@@ -14,7 +14,7 @@ import { api, errorText, resourcePath } from '../api'
 import { age, time } from '../format'
 import { streamProblems } from '../resources'
 import { useEngineDetail, useRefresh, useStorageClasses } from '../queries'
-import type { Engine, EngineDetail, JobInfo, PodInfo, Stream, VolumeInfo } from '../types'
+import type { Engine, JobInfo, PodInfo, Stream, VolumeInfo } from '../types'
 
 const props = defineProps<{ ns: string; name: string }>()
 const router = useRouter()
@@ -209,8 +209,7 @@ async function suspendWriters() {
 // A saved Engine shows right away; the refetch brings its status.
 const client = useQueryClient()
 function onSaved(obj: Record<string, any>) {
-  client.setQueryData(['engine', props.ns, props.name], (old: EngineDetail | undefined) =>
-    old ? { ...old, engine: obj as Engine } : old)
+  client.setQueryData(['engine', props.ns, props.name], obj as Engine)
 }
 </script>
 

@@ -147,8 +147,12 @@ func (c *envCluster) call(t *testing.T, user, method, path string, body any, out
 	resp, err := http.DefaultClient.Do(req)
 	require.NoError(t, err)
 	defer resp.Body.Close()
+	data, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
 	if out != nil && resp.StatusCode != http.StatusNoContent {
-		require.NoError(t, json.NewDecoder(resp.Body).Decode(out))
+		if !assert.NoError(t, json.Unmarshal(data, out), "body: %s", data) {
+			return resp.StatusCode
+		}
 	}
 	return resp.StatusCode
 }
@@ -173,8 +177,12 @@ func TestUIImpersonatesTheSignedInUser(t *testing.T) {
 	c.allow(t, ns, "ada")
 
 	var list map[string]any
-	assert.Equal(t, http.StatusForbidden, c.call(t, "bob", http.MethodGet, "/api/streams?namespace="+ns, nil, &list),
-		"bob may not list streams, although the manager may")
+	assert.Equal(
+		t,
+		http.StatusForbidden,
+		c.call(t, "bob", http.MethodGet, "/api/namespaces/"+ns+"/streams", nil, &list),
+		"bob may not list streams, although the manager may",
+	)
 	assert.Equal(t, http.StatusForbidden,
 		c.call(t, "bob", http.MethodPost, "/api/namespaces/"+ns+"/streams", streamObject(ns, "s", "debug"), nil))
 
@@ -183,12 +191,12 @@ func TestUIImpersonatesTheSignedInUser(t *testing.T) {
 		c.call(t, "ada", http.MethodPost, "/api/namespaces/"+ns+"/streams", streamObject(ns, "s", "debug"), &created))
 	assert.Equal(t, "s", created.Name)
 
-	require.Equal(t, http.StatusOK, c.call(t, "ada", http.MethodGet, "/api/streams?namespace="+ns, nil, &list))
+	require.Equal(t, http.StatusOK, c.call(t, "ada", http.MethodGet, "/api/namespaces/"+ns+"/streams", nil, &list))
 	assert.Len(t, list["items"], 1)
 
 	var other map[string]any
 	assert.Equal(t, http.StatusForbidden,
-		c.call(t, "ada", http.MethodGet, "/api/streams?namespace=default", nil, &other), "ada's role is in ns only")
+		c.call(t, "ada", http.MethodGet, "/api/namespaces/default/streams", nil, &other), "ada's role is in ns only")
 }
 
 func TestUIDetectsConflictingChanges(t *testing.T) {

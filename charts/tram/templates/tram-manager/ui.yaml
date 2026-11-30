@@ -4,9 +4,10 @@ and groups, which the UI needs to act as the signed-in user. Users and
 groups are cluster-wide, so the binding is too, even with watchNamespaces.
 Without sign-in, the UI acts as the manager, which then also needs what a
 user of the UI needs beyond the manager's own role: change Engines and
-Streams, read events, read the secrets and config maps streams refer to when
-validating them, port-forward to the Engines' pods for the tap and the
-metrics, and list storage classes when adding storage to an Engine.
+Streams, read what became of them (their pods, jobs, volume claims and
+events), read the secrets and config maps streams refer to when validating
+them, port-forward to the Engines' pods for the tap and the metrics, and
+list namespaces and storage classes when adding storage to an Engine.
 */}}
 {{- if and .Values.ui.enabled (eq .Values.ui.auth "none") }}
 apiVersion: rbac.authorization.k8s.io/v1
@@ -20,17 +21,20 @@ rules:
     resources: ["pods/portforward"]
     verbs: ["create"]
   - apiGroups: [""]
-    resources: ["events"]
-    verbs: ["get", "list"]
+    resources: ["pods", "events", "persistentvolumeclaims", "namespaces"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["get", "list", "watch"]
   - apiGroups: [""]
     resources: ["secrets", "configmaps"]
     verbs: ["get", "list"]
   - apiGroups: ["io.tram.core"]
     resources: ["engines", "streams"]
-    verbs: ["get", "list", "create", "update", "patch", "delete"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
   - apiGroups: ["storage.k8s.io"]
     resources: ["storageclasses"]
-    verbs: ["list"]
+    verbs: ["get", "list", "watch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

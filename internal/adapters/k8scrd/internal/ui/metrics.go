@@ -11,7 +11,6 @@ import (
 	"io"
 	"net/http"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -38,8 +37,6 @@ const (
 	metricDuration   = "tram_node_duration_seconds"
 	outcomeRejected  = "rejected"
 	outcomeError     = "error"
-	// keyItems is the key of a list in the answers of the UI's API.
-	keyItems = "items"
 )
 
 // nodeCounts are the counters of a component, summed over the pods. A
@@ -186,31 +183,4 @@ func addCounts(nodes map[string]*nodeCounts, families map[string]*dto.MetricFami
 		}
 		add(node, func(c *nodeCounts) **float64 { return &c.Failed }, failed)
 	})
-}
-
-// storageClasses lists the StorageClasses of the cluster for the storage of
-// an Engine; a user who may not list them types a class.
-func (s *Server) storageClasses(w http.ResponseWriter, r *http.Request) {
-	c := s.clients(w, r)
-	if c == nil {
-		return
-	}
-	type class struct {
-		Name    string `json:"name"`
-		Default bool   `json:"default"`
-	}
-	list, err := c.clientset.StorageV1().StorageClasses().List(r.Context(), metav1.ListOptions{})
-	if err != nil {
-		writeJSON(w, http.StatusOK, map[string]any{keyItems: []class{}, "error": errorMessage(err)})
-		return
-	}
-	items := make([]class, 0, len(list.Items))
-	for _, sc := range list.Items {
-		items = append(items, class{
-			Name:    sc.Name,
-			Default: sc.Annotations["storageclass.kubernetes.io/is-default-class"] == "true",
-		})
-	}
-	slices.SortFunc(items, func(a, b class) int { return strings.Compare(a.Name, b.Name) })
-	writeJSON(w, http.StatusOK, map[string]any{keyItems: items})
 }

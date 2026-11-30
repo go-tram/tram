@@ -18,7 +18,7 @@ import { streamProblems } from '../resources'
 import { useQueryClient } from '@tanstack/vue-query'
 import { useRefresh, useStreamDetail } from '../queries'
 import { toYaml } from '../yaml'
-import type { Stream, StreamDetail } from '../types'
+import type { Stream } from '../types'
 
 const props = defineProps<{ ns: string; name: string }>()
 const router = useRouter()
@@ -86,8 +86,7 @@ function edited(): Record<string, any> | undefined {
 // A saved Stream shows right away; the refetch brings its status.
 const client = useQueryClient()
 function onSaved(obj: Record<string, any>) {
-  client.setQueryData(['stream', props.ns, props.name], (old: StreamDetail | undefined) =>
-    old ? { ...old, stream: obj as Stream } : old)
+  client.setQueryData(['stream', props.ns, props.name], obj as Stream)
 }
 
 const problems = computed(() => (stream.value ? streamProblems(stream.value) : []))

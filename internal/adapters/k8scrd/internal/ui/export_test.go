@@ -39,6 +39,13 @@ func IdentityOf(opts OIDCOptions, claims map[string]any) (string, []string, erro
 
 func SafeReturn(path string) string { return safeReturn(path) }
 
+// ProxyAllows tells whether the proxy's allowlist of ADR 0021 allows verb on
+// the resource named plural.
+func ProxyAllows(plural, verb string) bool {
+	res, ok := proxied[plural]
+	return ok && res.verbs[verb]
+}
+
 const CSRFHeader = csrfHeader
 
 // CountsOf adds up the counters of stream in a Prometheus text exposition,

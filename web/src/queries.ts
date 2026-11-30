@@ -1,9 +1,18 @@
 // The reads of the UI as TanStack Query queries: caching, polling and
-// refetching after a change live here instead of in every view.
+// refetching after a change live here instead of in every view. Engines and
+// Streams, and what became of them, come straight from the Kubernetes API
+// through the manager's proxy (ADR 0021): the queries read raw objects, and
+// the detail views compose what the old API aggregated on the server.
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { QueryClient, keepPreviousData, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { api, resourcePath } from './api'
-import type { CatalogEntry, Engine, EngineDetail, Session, Stream, StreamDetail, StreamMetrics } from './types'
+import { api, ApiError, errorText, resourcePath, type Kind } from './api'
+import {
+  about, byEngine, eventRows, fetched, jobRow, type Job, type K8sEvent, type List, type Namespace,
+  type PersistentVolumeClaim, type Pod, podRow, type StorageClass, streamsOf, volumeRow, withoutManagedFields,
+} from './k8s'
+import type {
+  CatalogEntry, Engine, EngineDetail, EventInfo, Part, Session, Stream, StreamDetail, StreamMetrics,
+} from './types'
 
 // How often lists and details are read again while they are shown.
 export const LIST_POLL = 10_000
@@ -19,16 +28,43 @@ export const queryClient = new QueryClient({
   },
 })
 
-const listPath = (kind: 'engines' | 'streams', ns: string) => `/api/${kind}?namespace=${encodeURIComponent(ns)}`
+// listPath is the list of a kind, in one namespace or in all: the empty
+// namespace is the API server's whole collection.
+const listPath = (kind: Kind, ns: string) =>
+  ns ? `/api/namespaces/${encodeURIComponent(ns)}/${kind}` : `/api/${kind}`
 
 export function useSession() {
   return useQuery({ queryKey: ['session'], queryFn: () => api.get<Session>('/api/session'), staleTime: Infinity })
 }
 
+// useNamespaces offers the cluster's namespaces; a user who may not list
+// them gets the namespaces of the Engines and Streams they see in all of
+// them, as the old API offered.
 export function useNamespaces() {
   return useQuery({
     queryKey: ['namespaces'],
-    queryFn: () => api.get<{ namespaces: string[] | null; all: boolean }>('/api/namespaces'),
+    queryFn: async (): Promise<{ namespaces: string[]; all: boolean }> => {
+      try {
+        const list = await api.get<List<Namespace>>('/api/namespaces')
+        return { namespaces: list.items.map((n) => n.metadata.name).sort(), all: true }
+      } catch (e) {
+        if (!(e instanceof ApiError) || !e.forbidden) throw e
+      }
+      const [engines, streams] = await Promise.allSettled([
+        api.get<List<Engine>>('/api/engines'),
+        api.get<List<Stream>>('/api/streams'),
+      ])
+      const seen = new Set<string>()
+      const namespacesOf = (r: PromiseSettledResult<List<{ metadata: { namespace?: string } }>>) => {
+        if (r.status === 'fulfilled') for (const i of r.value.items) if (i.metadata.namespace) seen.add(i.metadata.namespace)
+      }
+      namespacesOf(engines)
+      namespacesOf(streams)
+      return {
+        namespaces: [...seen].sort(),
+        all: engines.status === 'fulfilled' && streams.status === 'fulfilled',
+      }
+    },
     staleTime: 60_000,
   })
 }
@@ -52,7 +88,10 @@ export function loadCatalog(): Promise<CatalogEntry[]> {
 export function useEngines(ns: MaybeRefOrGetter<string>) {
   return useQuery({
     queryKey: computed(() => ['engines', toValue(ns)]),
-    queryFn: async () => (await api.get<{ items: Engine[] }>(listPath('engines', toValue(ns)))).items,
+    queryFn: async () => {
+      const list = await api.get<List<Engine>>(listPath('engines', toValue(ns)))
+      return list.items.map(withoutManagedFields)
+    },
     refetchInterval: LIST_POLL,
     placeholderData: keepPreviousData,
   })
@@ -61,26 +100,104 @@ export function useEngines(ns: MaybeRefOrGetter<string>) {
 export function useStreams(ns: MaybeRefOrGetter<string>) {
   return useQuery({
     queryKey: computed(() => ['streams', toValue(ns)]),
-    queryFn: async () => (await api.get<{ items: Stream[] }>(listPath('streams', toValue(ns)))).items,
+    queryFn: async () => {
+      const list = await api.get<List<Stream>>(listPath('streams', toValue(ns)))
+      return list.items.map(withoutManagedFields)
+    },
     refetchInterval: LIST_POLL,
     placeholderData: keepPreviousData,
   })
 }
 
-export function useEngineDetail(ns: MaybeRefOrGetter<string>, name: MaybeRefOrGetter<string>) {
+// useResource reads one resource as the API server returns it, without the
+// managed fields nobody wants to read or edit.
+function useResource<T extends { metadata: import('./k8s').ObjectMeta }>(kind: Kind, ns: MaybeRefOrGetter<string>, name: MaybeRefOrGetter<string>) {
   return useQuery({
-    queryKey: computed(() => ['engine', toValue(ns), toValue(name)]),
-    queryFn: () => api.get<EngineDetail>(resourcePath('engines', toValue(ns), toValue(name))),
+    queryKey: computed(() => [kind === 'engines' ? 'engine' : 'stream', toValue(ns), toValue(name)]),
+    queryFn: async () => {
+      const obj = await api.get<T>(resourcePath(kind, toValue(ns), toValue(name)))
+      return withoutManagedFields(obj)
+    },
     refetchInterval: DETAIL_POLL,
   })
 }
 
-export function useStreamDetail(ns: MaybeRefOrGetter<string>, name: MaybeRefOrGetter<string>) {
+// section is a part of a detail view that is loaded on its own: a user may
+// see the Engine, but not its pods. A read the API server refuses shows its
+// error in the section's place.
+function section<T, R>(
+  key: string, ns: MaybeRefOrGetter<string>, name: MaybeRefOrGetter<string>,
+  path: () => string, rows: (list: List<T>) => R[],
+) {
   return useQuery({
-    queryKey: computed(() => ['stream', toValue(ns), toValue(name)]),
-    queryFn: () => api.get<StreamDetail>(resourcePath('streams', toValue(ns), toValue(name))),
+    queryKey: computed(() => [key, toValue(ns), toValue(name)]),
+    queryFn: () => fetched(() => api.get<List<T>>(path()), rows),
     refetchInterval: DETAIL_POLL,
   })
+}
+
+// The sections of an Engine: what the manager generated for it, and the
+// Streams that name it.
+export function useEngineDetail(ns: MaybeRefOrGetter<string>, name: MaybeRefOrGetter<string>) {
+  const engine = useResource<Engine>('engines', ns, name)
+  const podSection = section<Pod, ReturnType<typeof podRow>>('engine-pods', ns, name,
+    () => `/api/namespaces/${encodeURIComponent(toValue(ns))}/pods?labelSelector=${byEngine(toValue(name))}`,
+    (list) => list.items.map(podRow))
+  const volumeSection = section<PersistentVolumeClaim, ReturnType<typeof volumeRow>>('engine-volumes', ns, name,
+    () => `/api/namespaces/${encodeURIComponent(toValue(ns))}/persistentvolumeclaims?labelSelector=${byEngine(toValue(name))}`,
+    (list) => list.items.map(volumeRow))
+  const jobSection = section<Job, ReturnType<typeof jobRow>>('engine-jobs', ns, name,
+    () => `/api/namespaces/${encodeURIComponent(toValue(ns))}/jobs?labelSelector=${byEngine(toValue(name))}`,
+    (list) => list.items.map(jobRow))
+  const streamSection = section<Stream, Stream>('engine-streams', ns, name,
+    () => `/api/namespaces/${encodeURIComponent(toValue(ns))}/streams?labelSelector=${streamsOf(toValue(name))}`,
+    (list) => list.items.map(withoutManagedFields))
+  const eventSection = section<K8sEvent, EventInfo>('engine-events', ns, name,
+    () => `/api/namespaces/${encodeURIComponent(toValue(ns))}/events?fieldSelector=${about('Engine', toValue(name))}`,
+    eventRows)
+
+  const data = computed<EngineDetail | undefined>(() => {
+    const e = engine.data.value
+    if (!e) return undefined
+    const orEmpty = <T>(p: Part<T> | undefined): Part<T> => p ?? { items: [] }
+    return {
+      engine: e,
+      pods: orEmpty(podSection.data.value),
+      volumes: orEmpty(volumeSection.data.value),
+      jobs: orEmpty(jobSection.data.value),
+      streams: orEmpty(streamSection.data.value),
+      events: orEmpty(eventSection.data.value),
+    }
+  })
+  const error = computed(() => (engine.error.value ? errorText(engine.error.value) : ''))
+  const refetch = () => {
+    void engine.refetch()
+    void podSection.refetch()
+    void volumeSection.refetch()
+    void jobSection.refetch()
+    void streamSection.refetch()
+    void eventSection.refetch()
+  }
+  return { data, error, refetch }
+}
+
+export function useStreamDetail(ns: MaybeRefOrGetter<string>, name: MaybeRefOrGetter<string>) {
+  const stream = useResource<Stream>('streams', ns, name)
+  const eventSection = section<K8sEvent, EventInfo>('stream-events', ns, name,
+    () => `/api/namespaces/${encodeURIComponent(toValue(ns))}/events?fieldSelector=${about('Stream', toValue(name))}`,
+    eventRows)
+
+  const data = computed<StreamDetail | undefined>(() => {
+    const s = stream.data.value
+    if (!s) return undefined
+    return { stream: s, events: eventSection.data.value ?? { items: [] } }
+  })
+  const error = computed(() => (stream.error.value ? errorText(stream.error.value) : ''))
+  const refetch = () => {
+    void stream.refetch()
+    void eventSection.refetch()
+  }
+  return { data, error, refetch }
 }
 
 export function useStreamMetrics(ns: MaybeRefOrGetter<string>, name: MaybeRefOrGetter<string>, interval: number) {
@@ -93,10 +210,19 @@ export function useStreamMetrics(ns: MaybeRefOrGetter<string>, name: MaybeRefOrG
   })
 }
 
+// The classes of an Engine's storage, as the picker shows them.
 export function useStorageClasses() {
   return useQuery({
     queryKey: ['storageclasses'],
-    queryFn: async () => (await api.get<{ items: { name: string; default: boolean }[] }>('/api/storageclasses')).items,
+    queryFn: async () => {
+      const list = await api.get<List<StorageClass>>('/api/storageclasses')
+      const items = list.items.map((sc) => ({
+        name: sc.metadata.name,
+        default: sc.metadata.annotations?.['storageclass.kubernetes.io/is-default-class'] === 'true',
+      }))
+      items.sort((a, b) => a.name.localeCompare(b.name))
+      return items
+    },
     staleTime: 60_000,
   })
 }
@@ -105,5 +231,6 @@ export function useStorageClasses() {
 // Engines and Streams, whose status the change may move.
 export function useRefresh() {
   const client = useQueryClient()
-  return () => Promise.all(['engines', 'streams', 'engine', 'stream'].map((key) => client.invalidateQueries({ queryKey: [key] })))
+  return () => Promise.all(['engines', 'streams', 'engine', 'stream'].map((key) =>
+    client.invalidateQueries({ queryKey: [key] })))
 }

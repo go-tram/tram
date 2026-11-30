@@ -77,22 +77,34 @@ func (s *Server) routes() http.Handler {
 
 	api := http.NewServeMux()
 	api.HandleFunc("GET /api/session", s.session)
-	api.HandleFunc("GET /api/namespaces", s.namespaces)
 	api.HandleFunc("GET /api/components", s.components)
 
-	api.HandleFunc("GET /api/engines", s.list(engines))
-	api.HandleFunc("GET /api/namespaces/{ns}/engines/{name}", s.engineDetail)
-	api.HandleFunc("GET /api/streams", s.list(streams))
-	api.HandleFunc("GET /api/namespaces/{ns}/streams/{name}", s.streamDetail)
+	// The proxy of ADR 0021: reads and writes of Kubernetes resources pass
+	// through to the API server as the signed-in user. What passes is what
+	// is registered here; the verbs of every entry are checked again by the
+	// proxy itself.
+	api.HandleFunc("GET /api/namespaces", s.proxy(proxied["namespaces"]))
+	api.HandleFunc("GET /api/storageclasses", s.proxy(proxied["storageclasses"]))
+	api.HandleFunc("GET /api/engines", s.proxy(proxied["engines"]))
+	api.HandleFunc("GET /api/streams", s.proxy(proxied["streams"]))
+	for _, res := range []proxiedResource{proxied["engines"], proxied["streams"]} {
+		api.HandleFunc("GET /api/namespaces/{ns}/"+res.gvr.Resource, s.proxy(res))
+		api.HandleFunc("POST /api/namespaces/{ns}/"+res.gvr.Resource, s.proxy(res))
+		api.HandleFunc("GET /api/namespaces/{ns}/"+res.gvr.Resource+"/{name}", s.proxy(res))
+		api.HandleFunc("PUT /api/namespaces/{ns}/"+res.gvr.Resource+"/{name}", s.proxy(res))
+		api.HandleFunc("PATCH /api/namespaces/{ns}/"+res.gvr.Resource+"/{name}", s.proxy(res))
+		api.HandleFunc("DELETE /api/namespaces/{ns}/"+res.gvr.Resource+"/{name}", s.proxy(res))
+	}
+	// What the detail views read to show what became of a resource.
+	for _, res := range []proxiedResource{
+		proxied["pods"], proxied["jobs"], proxied["persistentvolumeclaims"], proxied["events"],
+	} {
+		api.HandleFunc("GET /api/namespaces/{ns}/"+res.gvr.Resource, s.proxy(res))
+		api.HandleFunc("GET /api/namespaces/{ns}/"+res.gvr.Resource+"/{name}", s.proxy(res))
+	}
+
 	api.HandleFunc("GET /api/namespaces/{ns}/streams/{name}/tap", s.tap)
 	api.HandleFunc("GET /api/namespaces/{ns}/streams/{name}/metrics", s.streamMetricsOf)
-	api.HandleFunc("GET /api/storageclasses", s.storageClasses)
-	for _, res := range []resource{engines, streams} {
-		api.HandleFunc("POST /api/namespaces/{ns}/"+res.gvr.Resource, s.create(res))
-		api.HandleFunc("PUT /api/namespaces/{ns}/"+res.gvr.Resource+"/{name}", s.update(res))
-		api.HandleFunc("PATCH /api/namespaces/{ns}/"+res.gvr.Resource+"/{name}", s.patch(res))
-		api.HandleFunc("DELETE /api/namespaces/{ns}/"+res.gvr.Resource+"/{name}", s.remove(res))
-	}
 
 	api.HandleFunc("POST /api/check/validate", s.validate)
 	api.HandleFunc("POST /api/check/test", s.test)

@@ -20,20 +20,16 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	tramv1 "github.com/go-tram/tram/internal/adapters/k8scrd/api/v1"
-	tramv1alpha1 "github.com/go-tram/tram/internal/adapters/k8scrd/api/v1alpha1"
 )
 
-// resource is a kind of resource the UI lists and changes.
+// resource is a kind of resource the UI reads or changes. The proxy of ADR
+// 0021 serves Engines and Streams; the checks read Streams.
 type resource struct {
-	gvr  schema.GroupVersionResource
-	kind string
+	gvr schema.GroupVersionResource
 }
 
-//nolint:gochecknoglobals // Fixed descriptions of the two kinds the UI edits.
-var (
-	engines = resource{gvr: tramv1alpha1.GroupVersion.WithResource("engines"), kind: "Engine"}
-	streams = resource{gvr: tramv1.GroupVersion.WithResource("streams"), kind: "Stream"}
-)
+//nolint:gochecknoglobals // The fixed description of the kind the checks read.
+var streams = resource{gvr: tramv1.GroupVersion.WithResource("streams")}
 
 // kubeFactory makes the clients of a request: they impersonate its user.
 type kubeFactory struct {
@@ -101,6 +97,15 @@ func writeJSON(w http.ResponseWriter, code int, value any) {
 
 func writeError(w http.ResponseWriter, code int, err error) {
 	writeJSON(w, code, apiError{Error: err.Error()})
+}
+
+// errorMessage is an error of the Kubernetes API as the UI shows it.
+func errorMessage(err error) string {
+	var status apierrors.APIStatus
+	if errors.As(err, &status) {
+		return status.Status().Message
+	}
+	return err.Error()
 }
 
 // writeKubeError answers with the status of an error of the Kubernetes API,

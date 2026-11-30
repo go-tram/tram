@@ -41,6 +41,9 @@ const (
 	sourceKubernetes = "kubernetes"
 )
 
+// maxBody bounds the resources the checks accept; the API server allows 3 MiB.
+const maxBody = 3 << 20
+
 func readCheck(r *http.Request) (checkRequest, error) {
 	var req checkRequest
 	data, err := io.ReadAll(io.LimitReader(r.Body, maxBody))

@@ -44,7 +44,11 @@ async function request<T>(method: string, path: string, body?: unknown, contentT
     data = { error: text }
   }
   if (!resp.ok) {
-    throw new ApiError(resp.status, data?.error ?? resp.statusText, data?.reason, data?.causes)
+    // The proxy passes the API server's Status through; the manager's own
+    // endpoints answer with { error, reason, causes }.
+    const causes = (data?.causes ?? data?.details?.causes)?.map((c: unknown) =>
+      typeof c === 'string' ? c : `${(c as { field: string }).field}: ${(c as { message: string }).message}`)
+    throw new ApiError(resp.status, data?.message ?? data?.error ?? resp.statusText, data?.reason, causes)
   }
   return data as T
 }
