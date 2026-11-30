@@ -81,7 +81,6 @@ tasks:
     desc: Create the Engine quickstart and the Stream hello
     cmds:
       - kubectl --context {{.CONTEXT}} apply -f {{.TASKFILE_DIR}}/engine.yaml
-      - kubectl --context {{.CONTEXT}} rollout status deployment/tram-engine-quickstart --timeout=180s
       - kubectl --context {{.CONTEXT}} wait engine/quickstart --for=condition=Ready --timeout=180s
       - kubectl --context {{.CONTEXT}} apply -f {{.TASKFILE_DIR}}/stream.yaml
       - kubectl --context {{.CONTEXT}} wait streams.io.tram.core/hello --for=jsonpath='{.status.mounted}'=true --timeout=120s
