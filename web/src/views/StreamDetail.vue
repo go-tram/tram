@@ -119,6 +119,7 @@ const components = computed(() => {
       </template>
     </NSpace>
     <NSpace v-if="stream">
+      <NButton @click="router.push(`/build/${ns}/${name}`)">Open in builder</NButton>
       <NButton v-if="stream.spec.suspended" type="primary" @click="setSuspended(false)">Resume</NButton>
       <NButton v-else @click="setSuspended(true)">Suspend</NButton>
       <NButton type="error" ghost @click="remove">Delete</NButton>

@@ -9,6 +9,8 @@ export const router = createRouter({
     { path: '/streams', name: 'streams', component: () => import('./views/Streams.vue') },
     { path: '/streams/:ns/:name', name: 'stream', component: () => import('./views/StreamDetail.vue'), props: true },
     { path: '/new/:kind(engines|streams)', name: 'new', component: () => import('./views/NewResource.vue'), props: true },
+    { path: '/build', name: 'build', component: () => import('./views/StreamBuilder.vue') },
+    { path: '/build/:ns/:name', name: 'build-stream', component: () => import('./views/StreamBuilder.vue'), props: true },
     { path: '/components', name: 'components', component: () => import('./views/Components.vue') },
     { path: '/:rest(.*)', name: 'missing', component: () => import('./views/NotFound.vue') },
   ],

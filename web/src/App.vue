@@ -6,7 +6,7 @@ import {
   NMenu, NSelect, NSpace, NButton, NIcon, NText, NTooltip, NGlobalStyle, darkTheme, type MenuOption,
 } from 'naive-ui'
 import { themeOverrides } from './theme'
-import { GridOutline, ServerOutline, GitNetworkOutline, ExtensionPuzzleOutline, MoonOutline, SunnyOutline, LogOutOutline } from '@vicons/ionicons5'
+import { GridOutline, ServerOutline, GitNetworkOutline, ExtensionPuzzleOutline, ConstructOutline, MoonOutline, SunnyOutline, LogOutOutline } from '@vicons/ionicons5'
 import { api } from './api'
 import { state } from './state'
 import type { Session } from './types'
@@ -27,6 +27,7 @@ const menu: MenuOption[] = [
   { key: 'overview', label: link('/', 'Overview'), icon: icon(GridOutline) },
   { key: 'engines', label: link('/engines', 'Engines'), icon: icon(ServerOutline) },
   { key: 'streams', label: link('/streams', 'Streams'), icon: icon(GitNetworkOutline) },
+  { key: 'build', label: link('/build', 'Stream Builder'), icon: icon(ConstructOutline) },
   { key: 'components', label: link('/components', 'Components'), icon: icon(ExtensionPuzzleOutline) },
 ]
 const active = computed(() => {
@@ -34,6 +35,7 @@ const active = computed(() => {
   if (name === 'engine') return 'engines'
   if (name === 'stream') return 'streams'
   if (name === 'new') return String(route.params.kind)
+  if (name === 'build-stream') return 'build'
   return name
 })
 

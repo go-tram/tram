@@ -134,6 +134,10 @@ export interface CatalogEntry {
   type: string
   drivers?: string[]
   description: string
+  // The spec the stream builder starts the component with, and per driver
+  // the options it puts under the driver's name.
+  example?: Record<string, unknown>
+  driverOptions?: Record<string, Record<string, unknown>>
 }
 
 export interface Problem {
