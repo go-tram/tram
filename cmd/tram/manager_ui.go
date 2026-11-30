@@ -110,10 +110,18 @@ func uiChecks(logger *slog.Logger) k8scrd.UIChecks {
 	quiet := slog.New(slog.DiscardHandler)
 	stages := stage.NewFactory(quiet)
 	list := components()
+	// The examples are embedded and tested, so an error is a bug of the
+	// build: the builder then starts components without a spec.
+	examples, examplesErr := uiExamples()
+	if examplesErr != nil {
+		logger.Error("No examples for the stream builder", slog.Any("error", examplesErr))
+	}
 	catalog := make([]k8scrd.UIComponent, 0, len(list))
 	for _, c := range list {
+		example := examples[c.Kind][c.Type]
 		catalog = append(catalog, k8scrd.UIComponent{
 			Kind: string(c.Kind), Type: c.Type, Drivers: c.Drivers, Description: c.Description,
+			Example: example.Spec, DriverOptions: example.Drivers,
 		})
 	}
 	return k8scrd.UIChecks{

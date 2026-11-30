@@ -28,28 +28,7 @@ import (
 func TestComponentsMatchTheFactories(t *testing.T) {
 	t.Parallel()
 
-	logger := slog.New(slog.DiscardHandler)
-	dataDir := t.TempDir()
-	sources := source.NewFactory(logger, source.WithDataDir(dataDir))
-	stages := stage.NewFactory(logger)
-	sinks := sink.NewFactory(logger, sink.WithDataDir(dataDir))
-
-	check := func(c component, spec map[string]any) error {
-		switch c.Kind {
-		case domain.KindSource:
-			return sources.Check(domain.SourceSpec{Name: "c", Type: c.Type, Spec: spec})
-		case domain.KindStage:
-			s, err := stages.New(domain.StageSpec{Name: "c", Type: c.Type, From: "in", Spec: spec}, "stream")
-			if err == nil {
-				err = s.Stop()
-			}
-			return err
-		case domain.KindSink:
-			return sinks.Check(domain.SinkSpec{Name: "c", Type: c.Type, From: "in", Spec: spec})
-		default:
-			return fmt.Errorf("unknown kind %s", c.Kind)
-		}
-	}
+	check := componentChecker(t)
 
 	for _, c := range components() {
 		t.Run(string(c.Kind)+"/"+c.Type, func(t *testing.T) {
@@ -88,4 +67,34 @@ func TestComponentsFilterAndPrintJSON(t *testing.T) {
 
 	_, err = runCmd(t, "components", "drivers")
 	require.Error(t, err)
+}
+
+// componentChecker checks a spec of a component with the factories, without
+// contacting anything outside.
+func componentChecker(t *testing.T) func(component, map[string]any) error {
+	t.Helper()
+
+	logger := slog.New(slog.DiscardHandler)
+	dataDir := t.TempDir()
+	sources := source.NewFactory(logger, source.WithDataDir(dataDir))
+	stages := stage.NewFactory(logger)
+	sinks := sink.NewFactory(logger, sink.WithDataDir(dataDir))
+
+	check := func(c component, spec map[string]any) error {
+		switch c.Kind {
+		case domain.KindSource:
+			return sources.Check(domain.SourceSpec{Name: "c", Type: c.Type, Spec: spec})
+		case domain.KindStage:
+			s, err := stages.New(domain.StageSpec{Name: "c", Type: c.Type, From: "in", Spec: spec}, "stream")
+			if err == nil {
+				err = s.Stop()
+			}
+			return err
+		case domain.KindSink:
+			return sinks.Check(domain.SinkSpec{Name: "c", Type: c.Type, From: "in", Spec: spec})
+		default:
+			return fmt.Errorf("unknown kind %s", c.Kind)
+		}
+	}
+	return check
 }

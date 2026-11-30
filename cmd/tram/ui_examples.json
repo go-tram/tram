@@ -1,0 +1,259 @@
+{
+  "sink": {
+    "broker": {
+      "drivers": {
+        "amqp": {
+          "url": "amqp://broker:5672"
+        },
+        "kafka": {
+          "brokers": [
+            "kafka:9092"
+          ]
+        },
+        "nats": {
+          "url": "nats://nats:4222"
+        }
+      },
+      "spec": {
+        "destination": {
+          "logs": "'telemetry.' + resource.attributes.get_attr('service.name') + '.logs'"
+        },
+        "driver": "nats",
+        "nats": {
+          "url": "nats://nats:4222"
+        }
+      }
+    },
+    "buffer": {
+      "drivers": {
+        "sqlite": {}
+      },
+      "spec": {
+        "driver": "sqlite",
+        "max_age": "24h",
+        "queue": "outbox",
+        "sqlite": {}
+      }
+    },
+    "debug": {},
+    "noop": {},
+    "otlp": {
+      "spec": {
+        "url": "http://otel-collector:4318"
+      }
+    }
+  },
+  "source": {
+    "broker": {
+      "drivers": {
+        "amqp": {
+          "address": "telemetry-logs",
+          "url": "amqp://broker:5672"
+        },
+        "kafka": {
+          "brokers": [
+            "kafka:9092"
+          ],
+          "group": "tram",
+          "topic": "telemetry-logs"
+        },
+        "nats": {
+          "subject": "telemetry.logs",
+          "url": "nats://nats:4222"
+        }
+      },
+      "spec": {
+        "driver": "nats",
+        "nats": {
+          "subject": "telemetry.logs",
+          "url": "nats://nats:4222"
+        },
+        "signal": "logs"
+      }
+    },
+    "buffer": {
+      "drivers": {
+        "sqlite": {}
+      },
+      "spec": {
+        "driver": "sqlite",
+        "queue": "outbox",
+        "sqlite": {}
+      }
+    },
+    "generator": {
+      "spec": {
+        "interval": "5s"
+      }
+    },
+    "otlp": {
+      "spec": {
+        "grpc_port": 4317,
+        "http_port": 4318
+      }
+    }
+  },
+  "stage": {
+    "batch": {
+      "spec": {
+        "max_records": 1000,
+        "timeout": "500ms"
+      }
+    },
+    "decryption": {
+      "drivers": {
+        "local": {
+          "key": {
+            "valueFrom": {
+              "secretKeyRef": {
+                "key": "key",
+                "name": "tram-encryption"
+              }
+            }
+          }
+        },
+        "stackit-kms": {
+          "key_id": "\u003ckey-id\u003e",
+          "key_version": 1,
+          "keyring_id": "\u003ckeyring-id\u003e",
+          "project_id": "\u003cproject-id\u003e",
+          "region": "eu01",
+          "token": {
+            "valueFrom": {
+              "secretKeyRef": {
+                "key": "token",
+                "name": "stackit-kms"
+              }
+            }
+          }
+        }
+      },
+      "spec": {
+        "attributes": [
+          "user.email"
+        ],
+        "driver": "local",
+        "local": {
+          "key": {
+            "valueFrom": {
+              "secretKeyRef": {
+                "key": "key",
+                "name": "tram-encryption"
+              }
+            }
+          }
+        }
+      }
+    },
+    "delay": {
+      "spec": {
+        "delay": "1s"
+      }
+    },
+    "encryption": {
+      "drivers": {
+        "local": {
+          "key": {
+            "valueFrom": {
+              "secretKeyRef": {
+                "key": "key",
+                "name": "tram-encryption"
+              }
+            }
+          }
+        },
+        "stackit-kms": {
+          "key_id": "\u003ckey-id\u003e",
+          "key_version": 1,
+          "keyring_id": "\u003ckeyring-id\u003e",
+          "project_id": "\u003cproject-id\u003e",
+          "region": "eu01",
+          "token": {
+            "valueFrom": {
+              "secretKeyRef": {
+                "key": "token",
+                "name": "stackit-kms"
+              }
+            }
+          }
+        }
+      },
+      "spec": {
+        "attributes": [
+          "user.email"
+        ],
+        "driver": "local",
+        "local": {
+          "key": {
+            "valueFrom": {
+              "secretKeyRef": {
+                "key": "key",
+                "name": "tram-encryption"
+              }
+            }
+          }
+        }
+      }
+    },
+    "filter": {
+      "drivers": {
+        "cel": {
+          "logs": "record.severity_number \u003e= 17"
+        }
+      },
+      "spec": {
+        "cel": {
+          "logs": "record.severity_number \u003e= 17"
+        },
+        "driver": "cel"
+      }
+    },
+    "noop": {},
+    "transform": {
+      "drivers": {
+        "cel": {
+          "logs": [
+            {
+              "delete": "attributes['password']"
+            }
+          ]
+        }
+      },
+      "spec": {
+        "cel": {
+          "logs": [
+            {
+              "delete": "attributes['password']"
+            }
+          ]
+        },
+        "driver": "cel"
+      }
+    },
+    "validation": {
+      "drivers": {
+        "cel": {
+          "logs": "true"
+        }
+      },
+      "spec": {
+        "cel": {
+          "logs": "logs.resource_logs.all(r, r.resource.attributes.exists(a, a.key == 'service.name'))"
+        },
+        "driver": "cel",
+        "on_mismatch": "reject"
+      }
+    },
+    "value_map": {
+      "spec": {
+        "default": "unassigned",
+        "source_attr": "team",
+        "table": {
+          "team-a": "1",
+          "team-b": "2"
+        },
+        "target_attr": "team.id"
+      }
+    }
+  }
+}

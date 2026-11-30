@@ -99,6 +99,11 @@ type Component struct {
 	Type        string   `json:"type"`
 	Drivers     []string `json:"drivers,omitempty"`
 	Description string   `json:"description"`
+	// Example is the spec the stream builder starts the component with.
+	Example map[string]any `json:"example,omitempty"`
+	// DriverOptions are, per driver, the options the stream builder puts
+	// under the driver's name when the user picks it.
+	DriverOptions map[string]map[string]any `json:"driverOptions,omitempty"`
 }
 
 var (
