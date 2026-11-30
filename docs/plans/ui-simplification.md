@@ -40,5 +40,9 @@ the tap's transport anyway.
 
 ## Next
 
-Write the ADR for phase 2 (Kubernetes API proxy: impersonation, allowlist,
-watch), then implement it.
+Phase 2, the Kubernetes API proxy, is decided in
+[ADR 0021](../adr/0021-ui-proxies-the-kubernetes-api.md): an allowlisted,
+impersonating proxy that passes watch streams through, with the detail views
+composing their reads in the frontend. Next is its implementation: the proxy
+handler, the allowlist tests, then the switch of `web/src/queries.ts`, then
+the removal of the replaced handlers in `resources.go`.

@@ -125,6 +125,7 @@ nav = [
           { "0018: Stream Resources Own Their Streams" = "development/decisions/0018-resources-own-their-streams.md" },
           { "0019: Tap Running Streams in the Core, Outside Their Spec" = "development/decisions/0019-tap-running-streams.md" },
           { "0020: A Web UI in the Manager That Acts as Its User" = "development/decisions/0020-manager-web-ui.md" },
+          { "0021: The UI Reads and Writes Through a Proxied Kubernetes API" = "development/decisions/0021-ui-proxies-the-kubernetes-api.md" },
       ] },
   ] },
 ]

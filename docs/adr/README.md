@@ -24,6 +24,7 @@ This directory records the decisions that shape TRAM, as Architecture Decision R
 | [0018](0018-resources-own-their-streams.md) | Stream resources own their streams | Accepted |
 | [0019](0019-tap-running-streams.md) | Tap running streams in the core, outside their spec | Accepted |
 | [0020](0020-manager-web-ui.md) | A web UI in the manager that acts as its user | Accepted |
+| [0021](0021-ui-proxies-the-kubernetes-api.md) | The UI reads and writes through a proxied Kubernetes API | Accepted |
 
 ## Writing a Record
 
