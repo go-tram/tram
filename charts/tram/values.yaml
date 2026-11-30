@@ -34,6 +34,68 @@ manager:
   # -- Environment variables of the manager's container.
   extraEnv: []
 
+# The web UI of the manager: Engines and Streams, editing them as resources,
+# validating and testing streams, and tapping running streams. Every replica
+# serves it. With OIDC, the UI acts as the signed-in user through
+# impersonation, so the cluster's RBAC decides what each user may see and
+# change; the manager's service account gets the impersonate verb on users
+# and groups for that.
+ui:
+  # -- Serve the web UI.
+  enabled: false
+  # -- Port of the UI in the manager's pods.
+  port: 8443
+  # -- Sign-in: oidc, or none. With none, the UI listens on 127.0.0.1 only and
+  # uses the manager's own credentials; reach it with kubectl port-forward.
+  auth: oidc
+  oidc:
+    # -- Issuer URL of the OIDC provider.
+    issuerURL: ""
+    # -- Client ID of the UI at the provider.
+    clientID: ""
+    # -- Callback URL as registered at the provider, e.g.
+    # https://tram.example.com/auth/callback.
+    redirectURL: ""
+    # -- Scopes; default openid, email, profile and groups.
+    scopes: []
+    # -- Claim that names the impersonated user.
+    usernameClaim: email
+    # -- Claim that lists the impersonated groups.
+    groupsClaim: groups
+    # -- Prefix of user names; match the API server's --oidc-username-prefix,
+    # so RoleBindings for OIDC users apply.
+    usernamePrefix: ""
+    # -- Prefix of groups; match the API server's --oidc-groups-prefix.
+    groupsPrefix: ""
+  # -- Secret with the keys client-secret and session-key. Without one, the
+  # chart creates it from clientSecret and a generated session key.
+  existingSecret: ""
+  # -- OIDC client secret, if the chart creates the secret.
+  clientSecret: ""
+  # -- How long a sign-in lasts.
+  sessionTTL: 8h
+  service:
+    # -- Type of the UI's service.
+    type: ClusterIP
+    # -- Port of the UI's service.
+    port: 80
+    # -- Annotations of the UI's service.
+    annotations: {}
+  ingress:
+    # -- Create an Ingress for the UI. Serve it over HTTPS: the session cookie
+    # is marked secure when redirectURL is https.
+    enabled: false
+    # -- Ingress class.
+    className: ""
+    # -- Annotations of the Ingress. The tap streams server-sent events;
+    # with ingress-nginx, set nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    # and a long proxy-read-timeout.
+    annotations: {}
+    # -- Host of the UI.
+    host: ""
+    # -- TLS of the Ingress, e.g. [{secretName: tram-ui-tls, hosts: [tram.example.com]}].
+    tls: []
+
 serviceAccount:
   # -- Create the manager's service account.
   create: true

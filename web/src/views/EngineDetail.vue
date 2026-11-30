@@ -1,0 +1,227 @@
+<script setup lang="ts">
+import { computed, h, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import {
+  NAlert, NButton, NCard, NDataTable, NDescriptions, NDescriptionsItem, NH2, NInput, NInputNumber, NSpace, NSpin,
+  NTabPane, NTabs, NTag, NText, useDialog, useMessage, type DataTableColumns,
+} from 'naive-ui'
+import ConditionTags from '../components/ConditionTags.vue'
+import EventsTable from '../components/EventsTable.vue'
+import ResourceEditor from '../components/ResourceEditor.vue'
+import { api, errorText, resourcePath } from '../api'
+import { age, time } from '../format'
+import { streamProblems } from '../resources'
+import type { Engine, EngineDetail, JobInfo, PodInfo, Stream, VolumeInfo } from '../types'
+
+const props = defineProps<{ ns: string; name: string }>()
+const router = useRouter()
+const route = useRoute()
+const tab = ref(String(route.query.tab ?? 'overview'))
+watch(tab, (t) => router.replace({ query: { ...route.query, tab: t } }))
+const message = useMessage()
+const dialog = useDialog()
+
+const detail = ref<EngineDetail>()
+const error = ref('')
+const replicas = ref<number | null>(null)
+let timer: number | undefined
+
+async function load() {
+  try {
+    detail.value = await api.get<EngineDetail>(resourcePath('engines', props.ns, props.name))
+    error.value = ''
+    if (replicas.value === null) replicas.value = detail.value.engine.spec.replicas ?? 1
+  } catch (e) {
+    error.value = errorText(e)
+  }
+}
+onMounted(() => {
+  load()
+  timer = window.setInterval(load, 5000)
+})
+onBeforeUnmount(() => clearInterval(timer))
+
+const engine = computed(() => detail.value?.engine)
+const autoscaling = computed(() => !!engine.value?.spec.autoscaling?.enabled)
+const path = computed(() => resourcePath('engines', props.ns, props.name))
+const discarding = computed(() => engine.value?.metadata.annotations?.['tram.io/discard-buffers'] !== undefined)
+
+async function scale() {
+  try {
+    await api.patch(path.value, { spec: { replicas: replicas.value } })
+    message.success(`Scaled to ${replicas.value}`)
+    load()
+  } catch (e) {
+    message.error(errorText(e))
+  }
+}
+
+// confirmByName asks the user to type the Engine's name before a change
+// that loses data or takes the Engine away.
+function confirmByName(title: string, text: string, action: () => Promise<unknown>) {
+  const typed = ref('')
+  dialog.error({
+    title,
+    content: () => h('div', [
+      h('p', text),
+      h('p', ['Type ', h('b', props.name), ' to confirm.']),
+      h(NInput, { value: typed.value, 'onUpdate:value': (v: string) => (typed.value = v) }),
+    ]),
+    positiveText: title,
+    negativeText: 'Cancel',
+    onPositiveClick: async () => {
+      if (typed.value !== props.name) {
+        message.error('The name does not match')
+        return false
+      }
+      try {
+        await action()
+      } catch (e) {
+        message.error(errorText(e))
+        return false
+      }
+    },
+  })
+}
+
+function discardBuffers() {
+  confirmByName('Discard buffers',
+    'The manager deletes the volumes of this Engine without draining them: events still in their buffer queues are lost.',
+    async () => {
+      await api.patch(path.value, { metadata: { annotations: { 'tram.io/discard-buffers': 'true' } } })
+      message.warning('Buffers will be discarded')
+      load()
+    })
+}
+
+function remove() {
+  confirmByName('Delete',
+    'The Engine and its instances are deleted. Streams that name it stop running there; volumes are drained before they are deleted.',
+    async () => {
+      await api.del(path.value)
+      message.success('Deleted')
+      router.push('/engines')
+    })
+}
+
+const podColumns: DataTableColumns<PodInfo> = [
+  { title: 'Pod', key: 'name', render: (p) => h('span', { class: 'mono' }, p.name) },
+  {
+    title: 'Status', key: 'phase',
+    render: (p) => h(NTag, { size: 'small', type: p.deleting ? 'warning' : p.ready ? 'success' : 'error' }, {
+      default: () => (p.deleting ? 'Terminating' : p.reason || (p.ready ? 'Ready' : p.phase)),
+    }),
+  },
+  { title: 'Restarts', key: 'restarts', width: 90 },
+  { title: 'Node', key: 'node' },
+  { title: 'IP', key: 'ip', width: 130 },
+  { title: 'Image', key: 'image', render: (p) => h('span', { class: 'mono' }, p.image) },
+  { title: 'Age', key: 'started', width: 70, render: (p) => age(p.started) },
+]
+const volumeColumns: DataTableColumns<VolumeInfo> = [
+  { title: 'Volume claim', key: 'name', render: (v) => h('span', { class: 'mono' }, v.name) },
+  { title: 'Phase', key: 'phase' },
+  { title: 'Capacity', key: 'capacity' },
+  { title: 'Storage class', key: 'storageClass' },
+]
+const jobColumns: DataTableColumns<JobInfo> = [
+  { title: 'Drain job', key: 'name', render: (j) => h('span', { class: 'mono' }, j.name) },
+  {
+    title: 'State', key: 'state',
+    render: (j) => h(NTag, { size: 'small', type: j.succeeded ? 'success' : j.failed ? 'error' : 'info' }, {
+      default: () => (j.succeeded ? 'Completed' : j.active ? 'Draining' : j.failed ? 'Failed' : 'Pending'),
+    }),
+  },
+  { title: 'Started', key: 'started', render: (j) => time(j.started) },
+  { title: 'Completed', key: 'completed', render: (j) => time(j.completed) },
+]
+const streamColumns: DataTableColumns<Stream> = [
+  { title: 'Stream', key: 'name', render: (s) => h(RouterLink, { to: `/streams/${s.metadata.namespace}/${s.metadata.name}` }, { default: () => h('b', s.metadata.name) }) },
+  { title: 'Source', key: 'source', render: (s) => s.spec.source.type },
+  {
+    title: 'Status', key: 'status',
+    render: (s) => {
+      if (s.spec.suspended) return h(NTag, { size: 'small' }, { default: () => 'suspended' })
+      const p = streamProblems(s)
+      return h(NTag, { size: 'small', type: p.length ? 'error' : 'success' }, { default: () => p.join(', ') || 'mounted' })
+    },
+  },
+]
+
+function onSaved(obj: Record<string, any>) {
+  if (detail.value) detail.value.engine = obj as Engine
+}
+</script>
+
+<template>
+  <NSpace justify="space-between" align="center">
+    <NSpace align="center">
+      <NH2 style="margin: 0">{{ name }}</NH2>
+      <NText depth="3">Engine in {{ ns }}</NText>
+      <NTag v-if="engine?.metadata.deletionTimestamp" type="warning">deleting</NTag>
+      <NTag v-if="discarding" type="error">discarding buffers</NTag>
+    </NSpace>
+    <NSpace>
+      <NButton v-if="engine?.spec.storage || detail?.volumes.items.length" type="warning" ghost :disabled="discarding" @click="discardBuffers">Discard buffers</NButton>
+      <NButton type="error" ghost @click="remove">Delete</NButton>
+    </NSpace>
+  </NSpace>
+  <NAlert v-if="error" type="error" :title="error" style="margin-top: 12px" />
+  <NSpin :show="!detail && !error">
+    <NTabs v-if="detail && engine" v-model:value="tab" type="line" style="margin-top: 8px" display-directive="show:lazy">
+      <NTabPane name="overview" tab="Overview">
+        <NSpace vertical size="large">
+          <NDescriptions bordered :column="3" label-placement="left" size="small">
+            <NDescriptionsItem label="Ready">{{ engine.status?.readyReplicas ?? 0 }} / {{ engine.status?.replicas ?? 0 }}</NDescriptionsItem>
+            <NDescriptionsItem label="Workload">{{ engine.status?.workload ?? '–' }}</NDescriptionsItem>
+            <NDescriptionsItem label="Streams">{{ engine.status?.streams ?? 0 }}</NDescriptionsItem>
+            <NDescriptionsItem label="Image"><span class="mono">{{ engine.spec.image || 'manager default' }}</span></NDescriptionsItem>
+            <NDescriptionsItem label="Storage">{{ engine.spec.storage ? `${engine.spec.storage.size} ${engine.spec.storage.storageClassName ?? ''}` : 'none' }}</NDescriptionsItem>
+            <NDescriptionsItem label="Volumes">{{ engine.status?.volumes ?? 0 }} ({{ engine.status?.drainingVolumes ?? 0 }} draining)</NDescriptionsItem>
+            <NDescriptionsItem label="Autoscaling">
+              {{ autoscaling ? `${engine.spec.autoscaling?.minReplicas ?? 1}–${engine.spec.autoscaling?.maxReplicas} at ${engine.spec.autoscaling?.targetCPUUtilizationPercentage ?? 80}% CPU` : 'off' }}
+            </NDescriptionsItem>
+            <NDescriptionsItem label="Log level">{{ engine.spec.runtime?.logLevel ?? 'info' }}</NDescriptionsItem>
+            <NDescriptionsItem label="Admin port">{{ engine.spec.runtime?.api?.adminPort ?? 50052 }}</NDescriptionsItem>
+            <NDescriptionsItem label="Ports" :span="3">
+              <NSpace size="small">
+                <NTag v-for="p in engine.spec.ports ?? []" :key="p.name" size="small" :bordered="false">{{ p.name }}: {{ p.port }}</NTag>
+              </NSpace>
+            </NDescriptionsItem>
+            <NDescriptionsItem label="Conditions" :span="3"><ConditionTags :conditions="engine.status?.conditions" /></NDescriptionsItem>
+          </NDescriptions>
+          <NCard title="Scale" size="small" style="max-width: 460px">
+            <NSpace align="center">
+              <NInputNumber v-model:value="replicas" :min="0" :max="100" :disabled="autoscaling" style="width: 120px" />
+              <NButton type="primary" :disabled="autoscaling || replicas === (engine.spec.replicas ?? 1)" @click="scale">Scale</NButton>
+              <NText v-if="autoscaling" depth="3">Autoscaling sets the replicas.</NText>
+            </NSpace>
+          </NCard>
+        </NSpace>
+      </NTabPane>
+      <NTabPane name="pods" :tab="`Pods (${detail.pods.items.length})`">
+        <NAlert v-if="detail.pods.error" type="warning" :title="detail.pods.error" />
+        <NDataTable :columns="podColumns" :data="detail.pods.items" size="small" :bordered="false" />
+      </NTabPane>
+      <NTabPane name="storage" tab="Storage">
+        <NSpace vertical size="large">
+          <NText depth="3">Volumes of the instances hold buffer queues. A volume without an instance is drained by a job before it is deleted.</NText>
+          <NAlert v-if="detail.volumes.error" type="warning" :title="detail.volumes.error" />
+          <NDataTable :columns="volumeColumns" :data="detail.volumes.items" size="small" :bordered="false" />
+          <NAlert v-if="detail.jobs.error" type="warning" :title="detail.jobs.error" />
+          <NDataTable :columns="jobColumns" :data="detail.jobs.items" size="small" :bordered="false" />
+        </NSpace>
+      </NTabPane>
+      <NTabPane name="streams" :tab="`Streams (${detail.streams.items.length})`">
+        <NAlert v-if="detail.streams.error" type="warning" :title="detail.streams.error" />
+        <NDataTable :columns="streamColumns" :data="detail.streams.items" size="small" :bordered="false" />
+      </NTabPane>
+      <NTabPane name="events" tab="Events">
+        <EventsTable :events="detail.events" />
+      </NTabPane>
+      <NTabPane name="yaml" tab="YAML">
+        <ResourceEditor :key="engine.metadata.uid as string" kind="engines" :namespace="ns" :original="engine" @saved="onSaved" />
+      </NTabPane>
+    </NTabs>
+  </NSpin>
+</template>

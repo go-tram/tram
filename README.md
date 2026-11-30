@@ -17,6 +17,7 @@ TRAM is a **cloud-native, in-memory data pipeline framework** for building real-
 - **Extensible Architecture**: Easily add custom sources, stages, and sinks
 - **Real-time Processing**: Event-driven architecture for low-latency data flows
 - **OTLP-Native**: Logs, metrics and traces flow through pipelines as OpenTelemetry Protocol (OTLP) data
+- **Web UI on Kubernetes**: `tram manager` serves a UI for Engines and Streams, to edit, validate, test and tap them as the signed-in user
 
 
 ---
@@ -778,6 +779,8 @@ helm install tram oci://ghcr.io/go-tram/charts/tram --namespace tram-system --cr
 kubectl apply --server-side -f https://github.com/go-tram/tram/releases/latest/download/tram.yaml
 ```
 
+With `--ui-address`, the manager also serves a [web UI](internal/adapters/k8scrd/README.md#the-web-ui) for Engines and Streams: their status, pods and events, editing them as resources with validation and diff, running test cases, and tapping. Users sign in with OIDC, and the UI acts as them through impersonation, so the cluster's RBAC decides what each user may do; the Helm chart turns it on with `ui.enabled`.
+
 Without `--version`, Helm installs the latest chart; every release publishes the chart and the manifests with its version, e.g. `--version 0.0.19` or `releases/download/v0.0.19/tram.yaml`. From the repository, `charts/tram` and `kubectl apply --server-side -k manifests/` deploy the image `latest`.
 
 ---
@@ -816,6 +819,7 @@ TRAM has no authentication or authorization of its own. Whoever can create a str
 - **OTLP source**: listens on the configured port on all network interfaces, without TLS or authentication. Anyone who can reach the port can send data into the stream. Restrict it on the network level, or terminate TLS and authenticate in a proxy in front of it
 - **Sinks**: an OTLP sink sends data to any URL in its spec, and `insecure: true` turns off certificate checks. Keep credentials in sink specs, e.g. in `headers` or NATS URLs, out of version control; the file sync writes new files readable only by their owner
 - **Kubernetes operator**: watches `Stream` resources in all namespaces unless `--watch-namespace` is set, so everyone allowed to create a `Stream` in a watched namespace can open ports on the TRAM pod and send data anywhere TRAM can reach. A `Stream` can also refer to secrets and config maps in its namespace, which TRAM reads and passes to the stream, so its author can send their values anywhere. Grant `create` on `streams.io.tram.core` only to users you would also trust with the TRAM deployment and with the secrets and config maps of that namespace. `spec.engineRefs` is no access control either: anyone who can create a `Stream` in an Engine's namespace can run it on that Engine
+- **Web UI of the manager**: with OIDC, the manager impersonates the signed-in users, so its service account may act as any user and group; protect the manager's pods and namespace accordingly, and serve the UI over HTTPS. `--ui-auth=none` lets whoever may port-forward to the manager use the UI with the manager's permissions plus those the chart adds for it; keep it to development clusters. See [the operator documentation](internal/adapters/k8scrd/README.md#the-web-ui)
 
 ---
 

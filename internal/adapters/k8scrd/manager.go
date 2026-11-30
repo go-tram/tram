@@ -30,6 +30,7 @@ import (
 	tramv1 "github.com/go-tram/tram/internal/adapters/k8scrd/api/v1"
 	tramv1alpha1 "github.com/go-tram/tram/internal/adapters/k8scrd/api/v1alpha1"
 	"github.com/go-tram/tram/internal/adapters/k8scrd/internal/engines"
+	"github.com/go-tram/tram/internal/adapters/k8scrd/internal/ui"
 )
 
 const (
@@ -58,6 +59,8 @@ type ManagerOptions struct {
 	// EngineClusterRole is bound to the service account of every Engine in
 	// its namespace; DefaultEngineClusterRole without it.
 	EngineClusterRole string
+	// UI serves the web UI on every replica; nil without it.
+	UI *UIOptions
 
 	skipNameValidation bool
 }
@@ -135,6 +138,16 @@ func NewManager(opts ManagerOptions, logger *slog.Logger) (*Manager, error) {
 		Recorder:    mgr.GetEventRecorder(engines.FieldOwner),
 	}).SetupWithManager(mgr); err != nil {
 		return nil, fmt.Errorf("set up engine controller: %w", err)
+	}
+
+	if opts.UI != nil {
+		server, uiErr := ui.New(*opts.UI, cfg, scheme, mgr.GetRESTMapper(), logger)
+		if uiErr != nil {
+			return nil, fmt.Errorf("set up UI: %w", uiErr)
+		}
+		if err = mgr.Add(server); err != nil {
+			return nil, fmt.Errorf("add UI: %w", err)
+		}
 	}
 
 	return &Manager{mgr: mgr, logger: logger}, nil

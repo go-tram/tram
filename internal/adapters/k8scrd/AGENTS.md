@@ -6,7 +6,10 @@ This adapter embeds a controller-runtime operator into Tram. It was scaffolded w
 
 ```
 operator.go                                Creates and runs the controller manager inside Tram; limits its cache to the selected namespaces and labels
-manager.go                                 Creates and runs the controller manager of `tram manager` (leader election, runs no streams)
+manager.go                                 Creates and runs the controller manager of `tram manager` (leader election, runs no streams); adds the web UI with --ui-address
+ui.go                                      Aliases of the UI's types for cmd/tram, which cannot import internal/ui
+internal/ui/                               The web UI: OIDC sign-in, impersonated clients, HTTP API, tap as server-sent events, embedded frontend (dist/, gitignored)
+podforward/                                Port forwards to pods through the API server, shared by the CLI's and the UI's tap
 api/v1/groupversion_info.go                API group io.tram.core/v1
 api/v1/stream_types.go                     Stream schema (+kubebuilder markers)
 api/v1/zz_generated.deepcopy.go            Generated (DO NOT EDIT)
@@ -72,6 +75,14 @@ Markers for `api/v1/*_types.go`:
 
 - Follow the [Kubernetes API conventions](https://github.com/kubernetes/community/blob/master/contributors/devel/sig-architecture/api-conventions.md): `spec`, `status`, `metadata`
 - Prefer `metav1.Condition` for new status fields
+
+## Web UI Rules
+
+- **Changes only through the resources**: the UI writes `Engine` and `Stream` resources, never the instances' API (`PutStream`); the operator would undo it. Updates carry the `resourceVersion` and use strict field validation
+- **Always as the user**: every Kubernetes request goes through the clients of `kubeFactory.forIdentity`, which impersonate the signed-in user; never use the manager's client for a user's request. Only `--ui-auth=none` uses the manager's credentials, on loopback
+- **Knows no components**: validation, tests, stream files and the component catalog come in as `ui.Checks` from `cmd/tram`; do not import sources, stages, sinks or `configsync` into `internal/ui`
+- **Frontend**: lives in `web/` (Vue, Naive UI, CodeMirror) and builds into `internal/ui/dist/` with `task ui:build`; the TRAM colors are in `web/src/theme.ts`, taken from `docs/content/stylesheets/extra.css`
+- **Chart**: the UI's roles are hand-written in `charts/tram/templates/tram-manager/ui.yaml`, not generated from markers: `impersonate` with OIDC, the users' permissions with `none`. A new request of the UI needs a permission there for `none` and a line in the README's table of user permissions
 
 ## Logging
 

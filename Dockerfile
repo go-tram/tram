@@ -5,6 +5,16 @@
 #   task image:build
 
 ARG GO_VERSION=1.27
+ARG NODE_VERSION=24
+
+# The manager's web UI, which the binary embeds. It is the same for every
+# platform, so it is built once on the build machine's.
+FROM --platform=$BUILDPLATFORM docker.io/library/node:${NODE_VERSION}-alpine AS ui
+WORKDIR /src/web
+COPY web/package.json web/pnpm-lock.yaml ./
+RUN corepack pnpm install --frozen-lockfile
+COPY web/ ./
+RUN corepack pnpm exec vue-tsc --noEmit && corepack pnpm exec vite build --outDir /out/dist
 
 # The build stage runs on the build machine's platform and cross-compiles for
 # the target, so building an image for another architecture needs no
@@ -18,6 +28,7 @@ COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 
 COPY . .
+COPY --from=ui /out/dist internal/adapters/k8scrd/internal/ui/dist
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/tram ./cmd/tram

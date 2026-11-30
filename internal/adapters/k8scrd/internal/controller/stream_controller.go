@@ -415,3 +415,9 @@ func (r *StreamReconciler) streamsReferringTo(ctx context.Context, secret client
 	}
 	return requests
 }
+
+// ToDomain translates a Stream resource into the spec of the core stream
+// name, as the reconciler does.
+func ToDomain(name string, s tramv1.Stream) (*domain.StreamSpec, error) {
+	return toDomain(name, s)
+}

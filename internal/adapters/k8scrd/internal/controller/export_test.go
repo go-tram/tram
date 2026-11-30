@@ -9,12 +9,7 @@ import (
 	"context"
 
 	tramv1 "github.com/go-tram/tram/internal/adapters/k8scrd/api/v1"
-	"github.com/go-tram/tram/internal/core/domain"
 )
-
-func ToDomain(name string, s tramv1.Stream) (*domain.StreamSpec, error) {
-	return toDomain(name, s)
-}
 
 // ReplaceRefs replaces the secret references in value with replace's result
 // for their name and key, and config map selectors with "configmaps:" and the

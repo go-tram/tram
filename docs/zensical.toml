@@ -76,6 +76,7 @@ nav = [
           { "Helm Chart" = "deployment/kubernetes/helm.md" },
           { "Engines" = "deployment/kubernetes/engines.md" },
           { "Storage for Buffers" = "deployment/kubernetes/storage.md" },
+          { "Web UI" = "deployment/kubernetes/ui.md" },
           { "Stream Resources" = "deployment/kubernetes/streams.md" },
       ] },
       { "Examples" = [
@@ -121,6 +122,7 @@ nav = [
           { "0017: Operations on Different Streams Run in Parallel" = "development/decisions/0017-parallel-stream-operations.md" },
           { "0018: Stream Resources Own Their Streams" = "development/decisions/0018-resources-own-their-streams.md" },
           { "0019: Tap Running Streams in the Core, Outside Their Spec" = "development/decisions/0019-tap-running-streams.md" },
+          { "0020: A Web UI in the Manager That Acts as Its User" = "development/decisions/0020-manager-web-ui.md" },
       ] },
   ] },
 ]

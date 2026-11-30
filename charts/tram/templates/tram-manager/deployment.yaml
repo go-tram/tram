@@ -44,6 +44,32 @@ spec:
             {{- with (include "tram.watchNamespaces" . | fromJsonArray) }}
             - --watch-namespace={{ join "," . }}
             {{- end }}
+            {{- if .Values.ui.enabled }}
+            {{- if eq .Values.ui.auth "none" }}
+            - --ui-address=127.0.0.1:{{ .Values.ui.port }}
+            - --ui-auth=none
+            {{- else }}
+            - --ui-address=:{{ .Values.ui.port }}
+            - --ui-auth=oidc
+            - --ui-oidc-issuer-url={{ required "ui.oidc.issuerURL is required" .Values.ui.oidc.issuerURL }}
+            - --ui-oidc-client-id={{ required "ui.oidc.clientID is required" .Values.ui.oidc.clientID }}
+            - --ui-oidc-redirect-url={{ required "ui.oidc.redirectURL is required" .Values.ui.oidc.redirectURL }}
+            - --ui-oidc-username-claim={{ .Values.ui.oidc.usernameClaim }}
+            - --ui-oidc-groups-claim={{ .Values.ui.oidc.groupsClaim }}
+            {{- with .Values.ui.oidc.scopes }}
+            - --ui-oidc-scopes={{ join "," . }}
+            {{- end }}
+            {{- with .Values.ui.oidc.usernamePrefix }}
+            - --ui-oidc-username-prefix={{ . }}
+            {{- end }}
+            {{- with .Values.ui.oidc.groupsPrefix }}
+            - --ui-oidc-groups-prefix={{ . }}
+            {{- end }}
+            - --ui-oidc-client-secret-file=/etc/tram-ui/client-secret
+            - --ui-session-key-file=/etc/tram-ui/session-key
+            {{- end }}
+            - --ui-session-ttl={{ .Values.ui.sessionTTL }}
+            {{- end }}
             {{- with .Values.manager.extraArgs }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -51,10 +77,42 @@ spec:
           env:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+          {{- if and .Values.ui.enabled (ne .Values.ui.auth "none") }}
+          ports:
+            - name: ui
+              containerPort: {{ .Values.ui.port }}
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: ui
+          {{- end }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
+          {{- if .Values.ui.enabled }}
+          volumeMounts:
+            # Validating a stream in the UI checks buffers in a temporary
+            # directory; the root file system is read-only.
+            - name: tmp
+              mountPath: /tmp
+            {{- if ne .Values.ui.auth "none" }}
+            - name: ui-secret
+              mountPath: /etc/tram-ui
+              readOnly: true
+            {{- end }}
+          {{- end }}
+      {{- if .Values.ui.enabled }}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        {{- if ne .Values.ui.auth "none" }}
+        - name: ui-secret
+          secret:
+            secretName: {{ include "tram.uiSecretName" . }}
+        {{- end }}
+      {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

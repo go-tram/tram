@@ -10,9 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -28,12 +26,10 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
-	"k8s.io/client-go/tools/portforward"
-	"k8s.io/client-go/transport/spdy"
 	"k8s.io/klog/v2"
-	"k8s.io/streaming/pkg/httpstream"
 
 	tramv1alpha1 "github.com/go-tram/tram/internal/adapters/k8scrd/api/v1alpha1"
+	"github.com/go-tram/tram/internal/adapters/k8scrd/podforward"
 )
 
 // podPollInterval is how often the pods of a target are listed while
@@ -240,17 +236,7 @@ func (k *kubeConnector) pods(ctx context.Context) ([]readyPod, error) {
 	return pods, nil
 }
 
-func ready(pod *corev1.Pod) bool {
-	if pod.DeletionTimestamp != nil || pod.Status.Phase != corev1.PodRunning {
-		return false
-	}
-	for _, c := range pod.Status.Conditions {
-		if c.Type == corev1.PodReady {
-			return c.Status == corev1.ConditionTrue
-		}
-	}
-	return false
-}
+func ready(pod *corev1.Pod) bool { return podforward.Ready(pod) }
 
 func (k *kubeConnector) one(ctx context.Context) (instance, func(), error) {
 	pods, err := k.pods(ctx)
@@ -363,41 +349,5 @@ func (k *kubeConnector) connectPod(ctx context.Context, pod readyPod) (instance,
 }
 
 func (k *kubeConnector) forward(ctx context.Context, pod readyPod) (string, error) {
-	url := k.clientset.CoreV1().RESTClient().Post().
-		Resource("pods").Namespace(k.namespace).Name(pod.name).SubResource("portforward").URL()
-	transport, upgrader, err := spdy.RoundTripperFor(k.config)
-	if err != nil {
-		return "", err
-	}
-	dialer := spdy.NewDialer(upgrader, &http.Client{Transport: transport}, http.MethodPost, url)
-	// Like kubectl, try port forwarding over websockets first.
-	if tunneling, tunnelErr := portforward.NewSPDYOverWebsocketDialer(url, k.config); tunnelErr == nil {
-		dialer = portforward.NewFallbackDialer(tunneling, dialer, func(err error) bool {
-			return httpstream.IsUpgradeFailure(err) || httpstream.IsHTTPSProxyError(err)
-		})
-	}
-
-	stop := make(chan struct{})
-	readyCh := make(chan struct{})
-	forwarder, err := portforward.NewOnAddresses(dialer, []string{"127.0.0.1"},
-		[]string{"0:" + strconv.Itoa(pod.port)}, stop, readyCh, io.Discard, io.Discard)
-	if err != nil {
-		return "", err
-	}
-	errs := make(chan error, 1)
-	go func() { errs <- forwarder.ForwardPorts() }()
-	select {
-	case <-readyCh:
-	case err = <-errs:
-		return "", fmt.Errorf("port-forward to %s: %w", pod.name, err)
-	case <-ctx.Done():
-		close(stop)
-		return "", ctx.Err()
-	}
-	context.AfterFunc(ctx, func() { close(stop) })
-	ports, err := forwarder.GetPorts()
-	if err != nil || len(ports) == 0 {
-		return "", fmt.Errorf("port-forward to %s: no local port: %w", pod.name, err)
-	}
-	return "127.0.0.1:" + strconv.Itoa(int(ports[0].Local)), nil
+	return podforward.Forward(ctx, k.config, k.clientset, k.namespace, pod.name, pod.port)
 }

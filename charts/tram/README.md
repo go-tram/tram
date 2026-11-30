@@ -74,6 +74,28 @@ kubectl delete engines --all -A
 kubectl delete crd engines.io.tram.core streams.io.tram.core
 ```
 
+## Web UI
+
+With `ui.enabled`, every replica of the manager serves a web UI: the Engines with their pods, volumes, drain jobs and events; the Streams with their pipeline, status, YAML editor with validation and diff, test cases and a live tap. Changes go to the Engine and Stream resources only, never to the instances directly.
+
+With `ui.auth: oidc`, users sign in at your OIDC provider and the UI sends every request to the Kubernetes API as them, through impersonation: the cluster's RBAC decides what each user sees and changes, not the manager's role. Grant users the verbs they need on `engines` and `streams` of `io.tram.core`; tapping a stream needs `create` on `pods/portforward` in its namespace, as `kubectl tram tap` does. The chart binds a ClusterRole that lets the manager's service account impersonate users and groups. The names must match what the API server knows, so set the prefixes like the API server's OIDC flags.
+
+```bash
+helm upgrade --install tram oci://ghcr.io/go-tram/charts/tram --namespace tram-system \
+  --set ui.enabled=true \
+  --set ui.oidc.issuerURL=https://idp.example.com \
+  --set ui.oidc.clientID=tram \
+  --set ui.clientSecret=... \
+  --set ui.oidc.redirectURL=https://tram.example.com/auth/callback \
+  --set ui.ingress.enabled=true --set ui.ingress.host=tram.example.com
+```
+
+Without an OIDC provider, `ui.auth: none` keeps the UI on the pods' loopback address and acts as the manager's service account, which then gets what the UI needs on top of its role: changing Engines and Streams, reading events, secrets and config maps, and port-forwarding to the Engines' pods. Anyone who may port-forward to the manager's pods can use it, so keep it to development clusters:
+
+```bash
+kubectl -n tram-system port-forward deploy/tram 8443
+```
+
 ## Values
 
 | Key | Default | Description |
@@ -91,6 +113,18 @@ kubectl delete crd engines.io.tram.core streams.io.tram.core
 | `manager.logLevel` | `info` | Log level: `debug`, `info`, `warn` or `error` |
 | `manager.extraArgs` | `[]` | More arguments for `tram manager` |
 | `manager.extraEnv` | `[]` | Environment variables of the manager's container |
+| `ui.enabled` | `false` | Serve the web UI on every replica, see [Web UI](#web-ui) |
+| `ui.port` | `8443` | Port of the UI in the manager's pods |
+| `ui.auth` | `oidc` | `oidc`, or `none`: the UI listens on `127.0.0.1` with the manager's credentials, reached with `kubectl port-forward` |
+| `ui.oidc.issuerURL`, `ui.oidc.clientID`, `ui.oidc.redirectURL` | `""` | The OIDC provider, the UI's client and its callback, e.g. `https://tram.example.com/auth/callback`; required with `oidc` |
+| `ui.oidc.scopes` | `[]` | Scopes; default `openid`, `email`, `profile`, `groups` |
+| `ui.oidc.usernameClaim`, `ui.oidc.groupsClaim` | `email`, `groups` | Claims of the ID token that become the impersonated user and groups |
+| `ui.oidc.usernamePrefix`, `ui.oidc.groupsPrefix` | `""` | Prefixes of users and groups; match the API server's `--oidc-username-prefix` and `--oidc-groups-prefix` |
+| `ui.existingSecret` | `""` | Secret with the keys `client-secret` and `session-key`; without one, the chart creates it |
+| `ui.clientSecret` | `""` | OIDC client secret for the secret the chart creates; the session key is generated and kept across upgrades |
+| `ui.sessionTTL` | `8h` | How long a sign-in lasts |
+| `ui.service.type`, `ui.service.port`, `ui.service.annotations` | `ClusterIP`, `80`, `{}` | The UI's service |
+| `ui.ingress.enabled`, `ui.ingress.className`, `ui.ingress.host`, `ui.ingress.tls`, `ui.ingress.annotations` | off | An Ingress for the UI; serve it over HTTPS |
 | `serviceAccount.create` | `true` | Create the manager's service account |
 | `serviceAccount.name` | `""` | Name of the service account; defaults to the full name |
 | `serviceAccount.annotations` | `{}` | Annotations of the service account |

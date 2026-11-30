@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"os/signal"
 	"syscall"
@@ -23,6 +24,7 @@ type managerOptions struct {
 	leaderElectionNamespace string
 	engineImage             string
 	engineClusterRole       string
+	ui                      uiFlags
 }
 
 func newManagerCmd(logger *slog.Logger) *cobra.Command {
@@ -49,6 +51,7 @@ func newManagerCmd(logger *slog.Logger) *cobra.Command {
 	flags.StringVar(&opts.engineClusterRole, "engine-cluster-role", k8scrd.DefaultEngineClusterRole,
 		"ClusterRole bound to the service account of every Engine in its namespace; "+
 			"the manager needs the bind verb on it")
+	addUIFlags(flags, &opts.ui)
 	return cmd
 }
 
@@ -56,6 +59,10 @@ func runManager(ctx context.Context, logger *slog.Logger, opts managerOptions) e
 	ctx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	uiOpts, err := opts.ui.options(opts.watchNamespaces, logger)
+	if err != nil {
+		return fmt.Errorf("web UI: %w", err)
+	}
 	m, err := k8scrd.NewManager(k8scrd.ManagerOptions{
 		Kubeconfig:              opts.kubeconfig,
 		Namespaces:              opts.watchNamespaces,
@@ -63,6 +70,7 @@ func runManager(ctx context.Context, logger *slog.Logger, opts managerOptions) e
 		LeaderElectionNamespace: opts.leaderElectionNamespace,
 		EngineImage:             opts.engineImage,
 		EngineClusterRole:       opts.engineClusterRole,
+		UI:                      uiOpts,
 	}, logger)
 	if err != nil {
 		return err

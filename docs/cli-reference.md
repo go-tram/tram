@@ -120,13 +120,26 @@ tram manager [flags]
 **Flags**
 
 ```
-      --engine-cluster-role string         ClusterRole bound to the service account of every Engine in its namespace; the manager needs the bind verb on it (default "manager-role")
-      --engine-image string                Tram image of the Engines that set no spec.image, usually the manager's own image
-  -h, --help                               help for manager
-      --kubeconfig string                  Kubernetes config file
-      --leader-elect                       Let only one of several manager replicas work at a time (default true)
-      --leader-election-namespace string   Namespace of the leader election lease (default the pod's namespace; required outside a cluster)
-      --watch-namespace strings            Namespaces whose Stream resources the manager labels, comma-separated (default all)
+      --engine-cluster-role string          ClusterRole bound to the service account of every Engine in its namespace; the manager needs the bind verb on it (default "manager-role")
+      --engine-image string                 Tram image of the Engines that set no spec.image, usually the manager's own image
+  -h, --help                                help for manager
+      --kubeconfig string                   Kubernetes config file
+      --leader-elect                        Let only one of several manager replicas work at a time (default true)
+      --leader-election-namespace string    Namespace of the leader election lease (default the pod's namespace; required outside a cluster)
+      --ui-address string                   Address of the web UI, e.g. :8443 (default off)
+      --ui-auth string                      Sign-in of the web UI: oidc impersonates the signed-in user; none uses the manager's own credentials and needs a loopback --ui-address (default "oidc")
+      --ui-oidc-client-id string            OIDC client ID of the web UI
+      --ui-oidc-client-secret-file string   File with the OIDC client secret (or env TRAM_UI_OIDC_CLIENT_SECRET)
+      --ui-oidc-groups-claim string         Claim of the ID token that lists the impersonated groups (default "groups")
+      --ui-oidc-groups-prefix string        Prefix of impersonated groups; match the API server's --oidc-groups-prefix
+      --ui-oidc-issuer-url string           Issuer URL of the OIDC provider
+      --ui-oidc-redirect-url string         Callback URL of the web UI as the provider knows it, e.g. https://tram.example.com/auth/callback
+      --ui-oidc-scopes strings              OIDC scopes (default openid,email,profile,groups)
+      --ui-oidc-username-claim string       Claim of the ID token that names the impersonated user (default "email")
+      --ui-oidc-username-prefix string      Prefix of impersonated user names; match the API server's --oidc-username-prefix
+      --ui-session-key-file string          File with the secret that encrypts session cookies, the same for all replicas (or env TRAM_UI_SESSION_KEY; default a random key per process)
+      --ui-session-ttl duration             How long a sign-in to the web UI lasts (default 8h0m0s)
+      --watch-namespace strings             Namespaces whose Stream resources the manager labels, comma-separated (default all)
 ```
 
 **Inherited flags**

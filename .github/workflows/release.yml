@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        target: [lint, test, containers, chart]
+        target: [lint, test, containers, chart, ui]
     env:
       TASK_VERSION: v3.54.0
     steps:
@@ -70,6 +70,14 @@ jobs:
           restore-keys: |
             ${{ steps.cache.outputs.prefix }}${{ steps.cache.outputs.deps }}-
             ${{ steps.cache.outputs.prefix }}
+
+      # The web UI's frontend needs Node.js; corepack, which comes with
+      # Node.js 24, runs the pnpm version of web/package.json.
+      - name: Set up Node.js
+        if: matrix.target == 'ui'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
 
       - name: Install Task
         run: go install github.com/go-task/task/v3/cmd/task@${TASK_VERSION}

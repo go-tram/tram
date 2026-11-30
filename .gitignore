@@ -43,3 +43,9 @@ examples/tenant-routing-loadtest/
 setup/
 # Worktree task test:upgrade builds a release from
 /.upgrade-from-v*/
+
+# The manager's web UI: dependencies, and the build that tram embeds
+# (task ui:build); only the placeholder is committed
+/web/node_modules/
+/internal/adapters/k8scrd/internal/ui/dist/*
+!/internal/adapters/k8scrd/internal/ui/dist/.gitkeep

@@ -1,0 +1,124 @@
+<script setup lang="ts">
+import { computed, h, onMounted, ref, type Component } from 'vue'
+import { RouterLink, RouterView, useRoute } from 'vue-router'
+import {
+  NConfigProvider, NMessageProvider, NDialogProvider, NLayout, NLayoutSider, NLayoutHeader, NLayoutContent,
+  NMenu, NSelect, NSpace, NButton, NIcon, NText, NTooltip, NGlobalStyle, darkTheme, type MenuOption,
+} from 'naive-ui'
+import { themeOverrides } from './theme'
+import { GridOutline, ServerOutline, GitNetworkOutline, ExtensionPuzzleOutline, MoonOutline, SunnyOutline, LogOutOutline } from '@vicons/ionicons5'
+import { api } from './api'
+import { state } from './state'
+import type { Session } from './types'
+
+const route = useRoute()
+const namespaces = ref<string[]>([])
+// all: the user may look at all namespaces at once.
+const all = ref(true)
+
+function icon(c: Component) {
+  return () => h(NIcon, null, { default: () => h(c) })
+}
+function link(to: string, label: string) {
+  return () => h(RouterLink, { to }, { default: () => label })
+}
+
+const menu: MenuOption[] = [
+  { key: 'overview', label: link('/', 'Overview'), icon: icon(GridOutline) },
+  { key: 'engines', label: link('/engines', 'Engines'), icon: icon(ServerOutline) },
+  { key: 'streams', label: link('/streams', 'Streams'), icon: icon(GitNetworkOutline) },
+  { key: 'components', label: link('/components', 'Components'), icon: icon(ExtensionPuzzleOutline) },
+]
+const active = computed(() => {
+  const name = String(route.name ?? '')
+  if (name === 'engine') return 'engines'
+  if (name === 'stream') return 'streams'
+  if (name === 'new') return String(route.params.kind)
+  return name
+})
+
+const namespaceOptions = computed(() => [
+  ...(all.value ? [{ label: 'All namespaces', value: '' }] : []),
+  ...namespaces.value.map((ns) => ({ label: ns, value: ns })),
+])
+
+onMounted(async () => {
+  state.session = await api.get<Session>('/api/session')
+  const resp = await api.get<{ namespaces: string[] | null; all: boolean }>('/api/namespaces')
+  namespaces.value = resp.namespaces ?? []
+  all.value = resp.all
+  if (!all.value && state.namespace === '' && namespaces.value.length) state.namespace = namespaces.value[0]
+})
+
+async function logout() {
+  await api.logout()
+  location.href = '/auth/login'
+}
+
+const theme = computed(() => (state.dark ? darkTheme : null))
+const overrides = computed(() => themeOverrides(state.dark))
+</script>
+
+<template>
+  <NConfigProvider :theme="theme" :theme-overrides="overrides">
+    <NGlobalStyle />
+    <NMessageProvider>
+      <NDialogProvider>
+        <NLayout has-sider position="absolute">
+          <NLayoutSider inverted :width="220" :native-scrollbar="false" class="sider">
+            <RouterLink to="/" class="brand">
+              <img src="/logo.png" alt="TRAM" />
+              <span>Manager</span>
+            </RouterLink>
+            <NMenu inverted :options="menu" :value="active" />
+          </NLayoutSider>
+          <NLayout>
+            <NLayoutHeader bordered class="header">
+              <NSpace align="center">
+                <NText depth="3">Namespace</NText>
+                <NSelect
+                  v-model:value="state.namespace"
+                  :options="namespaceOptions"
+                  filterable
+                  tag
+                  style="width: 260px"
+                  placeholder="Type a namespace"
+                />
+              </NSpace>
+              <NSpace align="center">
+                <NTooltip v-if="state.session">
+                  <template #trigger>
+                    <NText>{{ state.session.user }}</NText>
+                  </template>
+                  <div v-if="state.session.auth === 'none'">No sign-in: the UI uses the manager's credentials.</div>
+                  <div v-else>Groups: {{ state.session.groups?.join(', ') || 'none' }}</div>
+                </NTooltip>
+                <NButton quaternary circle @click="state.dark = !state.dark">
+                  <template #icon><NIcon :component="state.dark ? SunnyOutline : MoonOutline" /></template>
+                </NButton>
+                <NButton v-if="state.session?.auth === 'oidc'" quaternary circle title="Sign out" @click="logout">
+                  <template #icon><NIcon :component="LogOutOutline" /></template>
+                </NButton>
+              </NSpace>
+            </NLayoutHeader>
+            <NLayoutContent class="content" :native-scrollbar="false" content-style="padding: 20px 24px">
+              <RouterView :key="route.path" />
+            </NLayoutContent>
+          </NLayout>
+        </NLayout>
+      </NDialogProvider>
+    </NMessageProvider>
+  </NConfigProvider>
+</template>
+
+<style>
+body { margin: 0; }
+.brand { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 20px 22px 18px; text-decoration: none; }
+.brand img { width: 150px; display: block; }
+.brand span { color: #fdd100; font-size: 13px; letter-spacing: 0.32em; text-transform: uppercase; opacity: 0.85; padding-left: 0.32em; }
+/* A yellow stripe under the header, like the bumper of the tram and the docs. */
+.header { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; border-bottom: 3px solid #fdd100 !important; }
+.content { position: absolute; top: 59px; bottom: 0; left: 0; right: 0; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+a { color: inherit; }
+</style>

@@ -57,3 +57,10 @@ namespaces like the empty list. Use it with `include ... | fromJsonArray`.
 {{- define "tram.watchNamespaces" -}}
 {{- compact (default (list) .Values.manager.watchNamespaces) | toJson -}}
 {{- end }}
+
+{{/*
+Name of the secret with the UI's OIDC client secret and session key.
+*/}}
+{{- define "tram.uiSecretName" -}}
+{{- default (printf "%s-ui" (include "tram.fullname" .)) .Values.ui.existingSecret }}
+{{- end }}

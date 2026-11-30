@@ -143,6 +143,8 @@ flowchart LR
 ./tram manager --engine-image registry.example.com/tram:1.14.0
 ```
 
+With `--ui-address`, every replica of the manager also serves a [web UI](#the-web-ui) for Engines and Streams.
+
 ### RBAC
 
 | Role | File | Bound to |
@@ -151,6 +153,8 @@ flowchart LR
 | `manager-role` | `manifests/tram-manager/rbac/engine/role.yaml` | Each Engine's service account, by the manager, in the Engine's namespace |
 
 Both `ClusterRole`s have to exist. With another `--engine-cluster-role`, grant the manager `bind` on that role instead.
+
+The [web UI](#the-web-ui) needs more: with OIDC, the manager impersonates the signed-in users, so it needs `impersonate` on `users` and `groups`, cluster-wide; without sign-in, it acts as itself and needs what a user of the UI needs. The Helm chart creates these roles with `ui.enabled`.
 
 ### Storage for buffers
 
@@ -212,6 +216,59 @@ Limits:
 - `size` and `storageClassName` cannot be changed; resize the volumes by hand if the storage class allows it
 - When a node fails, the StatefulSet does not start its instance elsewhere until the pod is gone; the volume is delivered once the instance runs again
 - PVCs need Kubernetes 1.32 or later for `persistentVolumeClaimRetentionPolicy`; older clusters ignore it, and the manager's drains still delete volumes only when they are done
+
+## The Web UI
+
+`tram manager --ui-address=:8443` serves a web UI on every replica, also on those that wait for the leader election. It offers what the [CLI](../../../README.md#the-tram-cli) does for streams, and the Engines on top:
+
+- **Overview**: Engines, ready instances, mounted and suspended Streams, draining volumes, and the Engines and Streams whose conditions need attention
+- **Engines**: their status and conditions, pods, volumes and drain Jobs, the Streams that name them, events, and their YAML. Scale an Engine without autoscaling, or set the [discard annotation](#removing-storage)
+- **Streams**: the pipeline as a graph, the status per Engine, events, suspending and resuming, and the YAML. Validate a change like `tram validate` plus a dry run on the API server, look at the diff, apply it, or export the stream as a stream file
+- **Tests**: run [test cases](../../../README.md#testing-a-stream) against the Stream in the editor, before it is applied, like `tram test`
+- **Tap**: the events passing a Stream, from every pod of its Engines, like `tram tap --kube`
+- **Components**: the sources, stages and sinks of this TRAM version with their drivers, like `tram components`
+
+It changes Engines and Streams only through their resources, never through the API of the instances, which would undo the change right away ([ADR 0018](../../../docs/adr/0018-resources-own-their-streams.md)). A change carries the `resourceVersion` it was made from, so a change by someone else in between is reported as a conflict, not overwritten; unknown fields are refused, not dropped. Stream resources hold no test cases, so the UI keeps them in the browser; load them from a stream file.
+
+### Signing In
+
+With `--ui-auth=oidc`, the default, users sign in at an OpenID Connect provider, and the UI sends every request to the Kubernetes API as them, through [impersonation](https://kubernetes.io/docs/reference/access-authn-authz/authentication/#user-impersonation): the cluster's RBAC decides what each user sees and changes, not the manager's role. The user is the claim `--ui-oidc-username-claim` of the ID token, `email` by default, which is only accepted if the provider says it is verified; the groups are the claim `--ui-oidc-groups-claim`. To match the users and groups RoleBindings name, set the prefixes like the API server's `--oidc-username-prefix` and `--oidc-groups-prefix`.
+
+| Flag | Description |
+|------|-------------|
+| `--ui-address` | Address of the UI, e.g. `:8443`; off without it |
+| `--ui-auth` | `oidc`, or `none` (see below) |
+| `--ui-oidc-issuer-url`, `--ui-oidc-client-id` | The provider and the UI's client there |
+| `--ui-oidc-client-secret-file` | File with the client secret, or the environment variable `TRAM_UI_OIDC_CLIENT_SECRET` |
+| `--ui-oidc-redirect-url` | The UI's callback as registered at the provider, e.g. `https://tram.example.com/auth/callback` |
+| `--ui-oidc-scopes` | Scopes; default `openid,email,profile,groups` |
+| `--ui-oidc-username-claim`, `--ui-oidc-groups-claim` | Claims that become the user and the groups; `email` and `groups` by default |
+| `--ui-oidc-username-prefix`, `--ui-oidc-groups-prefix` | Prefixes of the user and the groups |
+| `--ui-session-key-file` | File with the secret that encrypts the session cookies, or `TRAM_UI_SESSION_KEY`. All replicas need the same; without one, each makes a random key and sessions end with the process |
+| `--ui-session-ttl` | How long a sign-in lasts, `8h` by default; the UI does not refresh tokens |
+
+The session lives in an encrypted cookie, marked secure when the redirect URL is `https`. Serve the UI over HTTPS, e.g. behind an Ingress; it streams the tap as server-sent events, so turn off response buffering in the proxy and allow long reads.
+
+A user of the UI needs these permissions in the namespaces they work in:
+
+| What | Permission |
+|------|------------|
+| See Engines and Streams | `get`, `list` on `engines` and `streams` of `io.tram.core` |
+| Change them | `create`, `update`, `patch`, `delete` on them |
+| Pods, volumes, drain Jobs, events | `list` on `pods`, `persistentvolumeclaims`, `jobs` (`batch`) and `events` |
+| Validate and test Streams that refer to secrets or config maps | `get` on those `secrets`, `list` on `configmaps` |
+| Tap | `create` on `pods/portforward`, as for `kubectl tram tap` |
+| Choose a namespace | `list` on `namespaces`, optional: without it, the UI offers the namespaces of the Engines and Streams the user sees |
+
+The UI resolves the references of a Stream as the user, so a user who may not read a secret cannot validate or test a Stream that refers to it.
+
+### Without Sign-In
+
+`--ui-auth=none` has no sign-in, and the UI acts as the manager's service account, which then needs the permissions above on top of its role. The manager only accepts it on a loopback address, e.g. `--ui-address=127.0.0.1:8443`, so it is reached through a port forward, and whoever may port-forward to the manager's pods uses the UI with these permissions. It is meant for development clusters:
+
+```sh
+kubectl -n tram-system port-forward deploy/tram 8443
+```
 
 ## The Stream Resource
 
@@ -352,6 +409,9 @@ data:
 | `internal/engines/` | The controllers of `tram manager`: `engine_controller.go` runs Engines, `resources.go` builds their resources, `stream_controller.go` derives engine labels and `status.engines`; with their RBAC markers |
 | `operator.go` | Starts the controller manager inside TRAM |
 | `manager.go` | Starts the controller manager of `tram manager`, with leader election; caches only the resources it generates |
+| `ui.go`, `internal/ui/` | The web UI of `tram manager`: sign-in, impersonated clients, the HTTP API for the frontend, the tap, and the built frontend it embeds (`dist/`, gitignored) |
+| `podforward/` | Port forwards to pods through the API server, for the tap of the CLI and the UI |
+| `../../../web/` | The frontend of the UI, Vue and Vite; `task ui:build` builds it into `internal/ui/dist/`, `task ui:dev` serves it with hot reload against a manager with `--ui-address=127.0.0.1:8443 --ui-auth=none` |
 
 After changing types or markers, regenerate the deepcopy code and the manifests with [controller-gen](https://book.kubebuilder.io/reference/controller-gen) v0.22.0. They write the CRDs to `manifests/crds/` and the roles to `manifests/tram-manager/rbac/` at the repository root, and the same files to the Helm chart `charts/tram`, the CRDs to its `crds/` directory and the roles to `templates/tram-manager/rbac/`:
 

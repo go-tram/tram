@@ -11,3 +11,5 @@ bench.txt
 coverage.out
 kubeconfig
 .task
+web/node_modules
+internal/adapters/k8scrd/internal/ui/dist

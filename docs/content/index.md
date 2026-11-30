@@ -69,6 +69,12 @@ flowchart LR
 
     Records, durations and request sizes of every node are served as Prometheus metrics.
 
+- :material-monitor-dashboard:{ .lg .middle } **Web UI**
+
+    ---
+
+    On Kubernetes, the manager serves a [UI](deployment/kubernetes/ui.md) to edit, validate, test and tap Engines and Streams, as the signed-in user.
+
 </div>
 
 ## Quick Start

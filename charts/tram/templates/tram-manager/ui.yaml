@@ -1,0 +1,148 @@
+{{- /*
+The web UI: its secret, service, ingress, and the right to impersonate users
+and groups, which the UI needs to act as the signed-in user. Users and
+groups are cluster-wide, so the binding is too, even with watchNamespaces.
+Without sign-in, the UI acts as the manager, which then also needs what a
+user of the UI needs beyond the manager's own role: change Engines and
+Streams, read events, read the secrets and config maps streams refer to when
+validating them, and port-forward to the Engines' pods for the tap.
+*/}}
+{{- if and .Values.ui.enabled (eq .Values.ui.auth "none") }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "tram.fullname" . }}-ui-user
+  labels:
+    {{- include "tram.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["pods/portforward"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["secrets", "configmaps"]
+    verbs: ["get", "list"]
+  - apiGroups: ["io.tram.core"]
+    resources: ["engines", "streams"]
+    verbs: ["get", "list", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "tram.fullname" . }}-ui-user
+  labels:
+    {{- include "tram.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "tram.fullname" . }}-ui-user
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "tram.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}
+{{- if and .Values.ui.enabled (ne .Values.ui.auth "none") }}
+{{- if not .Values.ui.existingSecret }}
+{{- $name := include "tram.uiSecretName" . }}
+{{- $existing := lookup "v1" "Secret" .Release.Namespace $name }}
+{{- $sessionKey := "" }}
+{{- if and $existing (index $existing.data "session-key") }}
+{{- /* Keep the key, so an upgrade does not sign everybody out. */}}
+{{- $sessionKey = index $existing.data "session-key" | b64dec }}
+{{- else }}
+{{- $sessionKey = randAlphaNum 48 }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "tram.labels" . | nindent 4 }}
+type: Opaque
+data:
+  client-secret: {{ .Values.ui.clientSecret | b64enc | quote }}
+  session-key: {{ $sessionKey | b64enc | quote }}
+---
+{{- end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "tram.fullname" . }}-ui
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "tram.labels" . | nindent 4 }}
+  {{- with .Values.ui.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.ui.service.type }}
+  selector:
+    {{- include "tram.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.ui.service.port }}
+      targetPort: ui
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "tram.fullname" . }}-ui-impersonator
+  labels:
+    {{- include "tram.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["users", "groups"]
+    verbs: ["impersonate"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "tram.fullname" . }}-ui-impersonator
+  labels:
+    {{- include "tram.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "tram.fullname" . }}-ui-impersonator
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "tram.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+{{- if .Values.ui.ingress.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "tram.fullname" . }}-ui
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "tram.labels" . | nindent 4 }}
+  {{- with .Values.ui.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ui.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- with .Values.ui.ingress.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    - host: {{ required "ui.ingress.host is required" .Values.ui.ingress.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "tram.fullname" . }}-ui
+                port:
+                  name: http
+{{- end }}
+{{- end }}

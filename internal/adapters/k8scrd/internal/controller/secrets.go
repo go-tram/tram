@@ -250,3 +250,16 @@ func streamRefs(stream *tramv1.Stream) []ref {
 	}
 	return refs
 }
+
+// ResolveRefs returns a copy of spec with the values of the secrets and config
+// maps it refers to, read from namespace through reader, as the reconciler
+// resolves them.
+func ResolveRefs(
+	ctx context.Context,
+	reader client.Reader,
+	namespace string,
+	spec domain.StreamSpec,
+) (domain.StreamSpec, error) {
+	resolved, _, err := resolveRefs(ctx, reader, namespace, spec)
+	return resolved, err
+}

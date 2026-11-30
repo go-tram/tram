@@ -25,6 +25,7 @@ Thank you for your interest in contributing to TRAM! This document provides guid
 - Go 1.26+
 - [Task](https://taskfile.dev), recommended, to run the common commands (see [Tasks](#tasks))
 - Docker or Podman, optional, for the container image, a local NATS server and the tests and benchmarks that use Testcontainers
+- Node.js 24+ with corepack (or pnpm), only to build the web UI of `tram manager` (`task ui:build`). Without it, `go build` works and embeds no frontend; the UI then says how to build it
 
 Only needed to regenerate code (`task generate`), installed with `task tools`:
 
@@ -63,7 +64,7 @@ task nats:up
 |------|--------------|
 | `task build` / `task run` | Build the binary, or run the server (`task run -- --enable-file-sync`) |
 | `task check` | Lint, unit and end-to-end tests: what a change should pass |
-| `task ci` / `task ci:lint` / `task ci:test` / `task ci:containers` / `task ci:envtest` | What the CI workflows run: the pinned golangci-lint and govulncheck (`ci:lint`), unit and end-to-end tests without the broker packages (`ci:test`), the broker tests against containers (`ci:containers`), and the operator tests against a real API server (`ci:envtest`) |
+| `task ci` / `task ci:lint` / `task ci:test` / `task ci:containers` / `task ci:envtest` / `task ci:ui` | What the CI workflows run: the pinned golangci-lint and govulncheck (`ci:lint`), unit and end-to-end tests without the broker packages (`ci:test`), the broker tests against containers (`ci:containers`), the operator, manager and web UI tests against a real API server (`ci:envtest`), and type-checking and building the web UI (`ci:ui`) |
 | `task vuln` | Checks the code and its dependencies for known vulnerabilities with govulncheck; fails only on vulnerable code that TRAM calls |
 | `task test:all` | `task check` plus the container and operator (envtest) tests; fails instead of skipping if Podman/Docker or setup-envtest is missing |
 | `task test` | All tests; tests that need containers are skipped without Docker or Podman |
@@ -77,7 +78,8 @@ task nats:up
 | `task bench` | Benchmarks, e.g. `task bench BENCH=Batch PKG=./internal/adapters/stage/batch/` |
 | `task bench:compare` | Compare two benchmark outputs with benchstat |
 | `task bench:report` | Run all benchmarks and regenerate [BENCHMARK.md](BENCHMARK.md) |
-| `task image:build` / `task image:run` | Build the container image `tram:dev`, or run it with the APIs on localhost |
+| `task image:build` / `task image:run` | Build the container image `tram:dev`, with the web UI, or run it with the APIs on localhost |
+| `task ui:build` / `task ui:dev` | Build the web UI of `tram manager` into the binary (build tram afterwards), or serve it with hot reload against `tram manager --ui-address=127.0.0.1:8443 --ui-auth=none` |
 | `task nats:up` / `task nats:down` | Start or stop a local NATS server with JetStream |
 | `task k8s:crd` | Install the Stream CRD into the current Kubernetes context |
 | `task tools` | Install the code generators, golangci-lint, benchstat and setup-envtest |
@@ -141,7 +143,7 @@ tram/
 │   │   ├── broker/                   # Broker driver contract, drivers (nats/, kafka/, amqp/), conformance tests
 │   │   ├── configsync/               # File sync (--enable-file-sync)
 │   │   ├── driver/                   # Resolves the `driver` of a component spec and splits off its options
-│   │   ├── k8scrd/                   # Kubernetes operator (--enable-k8s-operator)
+│   │   ├── k8scrd/                   # Kubernetes operator (--enable-k8s-operator), `tram manager` and its web UI (internal/ui/)
 │   │   ├── source/                   # Sources, base/ and factory.go
 │   │   ├── stage/                    # Stages, base/ and factory.go; filter/ and validation/ with their drivers (cel/)
 │   │   └── sink/                     # Sinks, base/ and factory.go
@@ -152,6 +154,7 @@ tram/
 │   ├── scenario/                     # End-to-end pipeline benchmarks
 │   └── testutil/                     # Test helpers: OTLP payloads (otlpgen), broker containers (natstest, kafkatest, amqptest), tcpproxy
 ├── pkg/gen/go/tram/v1/               # Generated protobuf, gRPC and gateway code
+├── web/                              # Frontend of the manager's web UI (Vue, Vite); its own go.mod keeps node_modules out of the Go module
 ├── examples/                            # Example configurations: config/, k8s/, nats/
 ├── tools/benchreport/                # Generates BENCHMARK.md
 ├── docs/adr/                         # Architecture Decision Records
