@@ -11,7 +11,7 @@ ARG NODE_VERSION=24
 # platform, so it is built once on the build machine's.
 FROM --platform=$BUILDPLATFORM docker.io/library/node:${NODE_VERSION}-alpine AS ui
 WORKDIR /src/web
-COPY web/package.json web/pnpm-lock.yaml ./
+COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
 RUN corepack pnpm install --frozen-lockfile
 COPY web/ ./
 RUN corepack pnpm exec vue-tsc --noEmit && corepack pnpm exec vite build --outDir /out/dist

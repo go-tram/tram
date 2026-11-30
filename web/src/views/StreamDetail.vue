@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   NAlert, NButton, NCard, NDescriptions, NDescriptionsItem, NSpace, NSpin, NTabPane, NTabs, NTag, NText,
@@ -15,6 +15,8 @@ import TestPanel from '../components/TestPanel.vue'
 import { api, errorText, resourcePath } from '../api'
 import { age } from '../format'
 import { streamProblems } from '../resources'
+import { useQueryClient } from '@tanstack/vue-query'
+import { useRefresh, useStreamDetail } from '../queries'
 import { toYaml } from '../yaml'
 import type { Stream, StreamDetail } from '../types'
 
@@ -24,38 +26,26 @@ const route = useRoute()
 const message = useMessage()
 const dialog = useDialog()
 
-const detail = ref<StreamDetail>()
-const error = ref('')
+const query = useStreamDetail(() => props.ns, () => props.name)
+const detail = computed(() => query.data.value)
+const error = computed(() => (query.error.value ? errorText(query.error.value) : ''))
+const refresh = useRefresh()
 // The tab is part of the URL, so a link can open it.
 const tab = ref(String(route.query.tab ?? 'pipeline'))
 watch(tab, (t) => router.replace({ query: { ...route.query, tab: t } }))
 const selected = ref(String(route.query.component ?? ''))
 const tapKey = ref(0)
 const editor = ref<InstanceType<typeof ResourceEditor>>()
-let timer: number | undefined
 
 const path = computed(() => resourcePath('streams', props.ns, props.name))
 const stream = computed(() => detail.value?.stream)
 
-async function load() {
-  try {
-    detail.value = await api.get<StreamDetail>(path.value)
-    error.value = ''
-  } catch (e) {
-    error.value = errorText(e)
-  }
-}
-onMounted(() => {
-  load()
-  timer = window.setInterval(load, 5000)
-})
-onBeforeUnmount(() => clearInterval(timer))
 
 async function setSuspended(suspended: boolean) {
   try {
     await api.patch(path.value, { spec: { suspended } })
     message.success(suspended ? 'Suspended' : 'Resumed')
-    load()
+    refresh()
   } catch (e) {
     message.error(errorText(e))
   }
@@ -71,6 +61,7 @@ function remove() {
       try {
         await api.del(path.value)
         message.success('Deleted')
+        refresh()
         router.push('/streams')
       } catch (e) {
         message.error(errorText(e))
@@ -92,8 +83,11 @@ function edited(): Record<string, any> | undefined {
   return editor.value?.parsed() ?? (stream.value ? JSON.parse(JSON.stringify(stream.value)) : undefined)
 }
 
+// A saved Stream shows right away; the refetch brings its status.
+const client = useQueryClient()
 function onSaved(obj: Record<string, any>) {
-  if (detail.value) detail.value.stream = obj as Stream
+  client.setQueryData(['stream', props.ns, props.name], (old: StreamDetail | undefined) =>
+    old ? { ...old, stream: obj as Stream } : old)
 }
 
 const problems = computed(() => (stream.value ? streamProblems(stream.value) : []))
@@ -101,7 +95,7 @@ const components = computed(() => {
   const s = stream.value?.spec
   if (!s) return []
   return [
-    { kind: 'source', ...s.source },
+    { kind: 'source', from: undefined as string | undefined, ...s.source },
     ...(s.stages ?? []).map((c) => ({ kind: 'stage', ...c })),
     ...s.sinks.map((c) => ({ kind: 'sink', ...c })),
   ]

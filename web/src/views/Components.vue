@@ -1,26 +1,17 @@
 <script setup lang="ts">
-import { computed, h, onMounted, ref } from 'vue'
+import { computed, h, ref } from 'vue'
 import { NAlert, NCard, NDataTable, NInput, NSpace, NTag, type DataTableColumns } from 'naive-ui'
 import PageHeader from '../components/PageHeader.vue'
 import SchemaPanel from '../components/SchemaPanel.vue'
-import { loadCatalog } from '../catalog'
 import { errorText } from '../api'
+import { useCatalog } from '../queries'
 import type { CatalogEntry } from '../types'
 
-const entries = ref<CatalogEntry[]>([])
-const error = ref('')
-const loading = ref(true)
 const search = ref('')
-
-onMounted(async () => {
-  try {
-    entries.value = await loadCatalog()
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    loading.value = false
-  }
-})
+const query = useCatalog()
+const entries = computed<CatalogEntry[]>(() => query.data.value ?? [])
+const loading = computed(() => query.isPending.value)
+const error = computed(() => (query.error.value ? errorText(query.error.value) : ''))
 
 const kindType = (k: string) => (k === 'source' ? 'info' : k === 'sink' ? 'success' : 'primary')
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, h, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, h, ref, watch } from 'vue'
+import { useQueryClient } from '@tanstack/vue-query'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {
   NAlert, NButton, NCard, NDataTable, NDescriptions, NDescriptionsItem, NForm, NFormItem, NInput, NInputNumber,
@@ -12,6 +13,7 @@ import ResourceEditor from '../components/ResourceEditor.vue'
 import { api, errorText, resourcePath } from '../api'
 import { age, time } from '../format'
 import { streamProblems } from '../resources'
+import { useEngineDetail, useRefresh, useStorageClasses } from '../queries'
 import type { Engine, EngineDetail, JobInfo, PodInfo, Stream, VolumeInfo } from '../types'
 
 const props = defineProps<{ ns: string; name: string }>()
@@ -22,25 +24,16 @@ watch(tab, (t) => router.replace({ query: { ...route.query, tab: t } }))
 const message = useMessage()
 const dialog = useDialog()
 
-const detail = ref<EngineDetail>()
-const error = ref('')
+const query = useEngineDetail(() => props.ns, () => props.name)
+const detail = computed(() => query.data.value)
+const error = computed(() => (query.error.value ? errorText(query.error.value) : ''))
+const refresh = useRefresh()
+const load = () => refresh()
+// The replicas the user edits start from the Engine's, once it is read.
 const replicas = ref<number | null>(null)
-let timer: number | undefined
-
-async function load() {
-  try {
-    detail.value = await api.get<EngineDetail>(resourcePath('engines', props.ns, props.name))
-    error.value = ''
-    if (replicas.value === null) replicas.value = detail.value.engine.spec.replicas ?? 1
-  } catch (e) {
-    error.value = errorText(e)
-  }
-}
-onMounted(() => {
-  load()
-  timer = window.setInterval(load, 5000)
-})
-onBeforeUnmount(() => clearInterval(timer))
+watch(detail, (d) => {
+  if (d && replicas.value === null) replicas.value = d.engine.spec.replicas ?? 1
+}, { immediate: true })
 
 const engine = computed(() => detail.value?.engine)
 const autoscaling = computed(() => !!engine.value?.spec.autoscaling?.enabled)
@@ -153,12 +146,9 @@ const streamColumns: DataTableColumns<Stream> = [
 // removing it waits until no Stream writes to a buffer, then drains the
 // volumes through the Streams that read them.
 const storageForm = ref({ size: '1Gi', storageClassName: null as string | null, mountPath: '' })
-const storageClasses = ref<{ name: string; default: boolean }[]>([])
-onMounted(async () => {
-  try {
-    storageClasses.value = (await api.get<{ items: { name: string; default: boolean }[] }>('/api/storageclasses')).items
-  } catch { /* the user types a class */ }
-})
+// Without permission to list them, the user types a class.
+const classQuery = useStorageClasses()
+const storageClasses = computed(() => classQuery.data.value ?? [])
 const classOptions = computed(() => storageClasses.value.map((c) => ({
   label: c.default ? `${c.name} (default)` : c.name, value: c.name,
 })))
@@ -216,8 +206,11 @@ async function suspendWriters() {
   }
 }
 
+// A saved Engine shows right away; the refetch brings its status.
+const client = useQueryClient()
 function onSaved(obj: Record<string, any>) {
-  if (detail.value) detail.value.engine = obj as Engine
+  client.setQueryData(['engine', props.ns, props.name], (old: EngineDetail | undefined) =>
+    old ? { ...old, engine: obj as Engine } : old)
 }
 </script>
 

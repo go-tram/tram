@@ -84,6 +84,7 @@ tasks:
     sources:
       - package.json
       - pnpm-lock.yaml
+      - pnpm-workspace.yaml
     cmds:
       - pnpm install --frozen-lockfile
 
@@ -107,7 +108,7 @@ tasks:
       - go run ./cmd/tram server {{.CLI_ARGS}}
 
   generate:
-    desc: Regenerate protobuf, gRPC gateway and swagger code (buf), the Kubernetes CRD (controller-gen) and the CLI reference
+    desc: Regenerate protobuf, gRPC gateway and swagger code (buf), the Kubernetes CRD (controller-gen), the CLI reference and the UI's types of the CRDs
     preconditions:
       - sh: command -v buf
         msg: buf is missing; run `task tools`
@@ -115,6 +116,10 @@ tasks:
         msg: controller-gen is missing; run `task tools`
     cmds:
       - go generate ./...
+      # The web UI's TypeScript types of the CRDs controller-gen wrote.
+      - task: ui:install
+      - cmd: pnpm gen
+        dir: web
 
   tidy:
     desc: Tidy go.mod and go.sum
@@ -209,10 +214,13 @@ tasks:
       - task: ci:chart
 
   ci:ui:
-    desc: Run the CI ui job - type-check and build the manager's web UI with the pnpm of web/package.json
+    desc: Run the CI ui job - check the generated types of the CRDs, type-check and build the manager's web UI with the pnpm of web/package.json
     dir: web
     cmds:
       - corepack pnpm install --frozen-lockfile
+      # The types of the CRDs are generated and committed; fail if stale.
+      - corepack pnpm gen
+      - git diff --exit-code -- src/gen
       - corepack pnpm build
 
   ci:lint:

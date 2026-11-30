@@ -1,34 +1,22 @@
 <script setup lang="ts">
-import { computed, h, onMounted, ref, watch } from 'vue'
+import { computed, h, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { NAlert, NCard, NButton, NDataTable, NInput, NTag, type DataTableColumns } from 'naive-ui'
 import PageHeader from '../components/PageHeader.vue'
 import ConditionTags from '../components/ConditionTags.vue'
 import { errorText } from '../api'
-import { listEngines } from '../resources'
+import { useEngines } from '../queries'
 import { age } from '../format'
 import { state } from '../state'
 import type { Engine } from '../types'
 
 const router = useRouter()
-const engines = ref<Engine[]>([])
-const loading = ref(true)
-const error = ref('')
 const search = ref('')
-
-async function load() {
-  loading.value = true
-  error.value = ''
-  try {
-    engines.value = await listEngines(state.namespace)
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    loading.value = false
-  }
-}
-onMounted(load)
-watch(() => state.namespace, load)
+const query = useEngines(() => state.namespace)
+const engines = computed<Engine[]>(() => query.data.value ?? [])
+const loading = computed(() => query.isFetching.value)
+const error = computed(() => (query.error.value ? errorText(query.error.value) : ''))
+const load = () => query.refetch()
 
 const columns = computed<DataTableColumns<Engine>>(() => [
   {

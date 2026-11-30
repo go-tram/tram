@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useClipboard } from '@vueuse/core'
 import { NButton, NEmpty, NScrollbar, NTag, NText, useMessage } from 'naive-ui'
 import { docsUrl, type NodeKind } from '../builder'
 import type { CatalogEntry, FieldDoc } from '../types'
@@ -9,6 +10,7 @@ import type { CatalogEntry, FieldDoc } from '../types'
 // the options of the driver in use.
 const props = defineProps<{ entry?: CatalogEntry; driver?: string }>()
 const message = useMessage()
+const clipboard = useClipboard({ legacy: true })
 
 const driver = computed(() => props.driver ?? props.entry?.drivers?.[0])
 const own = computed(() => (props.entry?.fields ?? []).filter((f) => !props.entry?.drivers?.includes(f.name) || f.name === driver.value))
@@ -58,7 +60,7 @@ const skeleton = computed(() => {
 })
 
 async function copy() {
-  await navigator.clipboard.writeText(skeleton.value)
+  await clipboard.copy(skeleton.value)
   message.success('Copied')
 }
 </script>

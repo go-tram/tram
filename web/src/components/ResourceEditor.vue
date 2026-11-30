@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { NAlert, NButton, NModal, NSpace, NText, useDialog, useMessage } from 'naive-ui'
 import YamlEditor from './YamlEditor.vue'
 import DiffView from './DiffView.vue'
 import ProblemList from './ProblemList.vue'
 import SchemaPanel from './SchemaPanel.vue'
-import { componentAt, loadCatalog } from '../catalog'
+import { componentAt } from '../catalog'
+import { useCatalog, useRefresh } from '../queries'
 import { state } from '../state'
 import { api, errorText, resourcePath, type Kind, ApiError } from '../api'
 import { editable, fromYaml, toYaml, withoutVersion } from '../yaml'
@@ -31,17 +32,13 @@ const check = ref<{ valid: boolean; problems: Problem[] }>()
 const diffOpen = ref(false)
 
 // Next to a Stream, the fields of the component the cursor is in.
-const catalog = ref<CatalogEntry[]>([])
+const catalogQuery = useCatalog()
+const catalog = computed<CatalogEntry[]>(() => catalogQuery.data.value ?? [])
+const refresh = useRefresh()
 const cursor = ref(0)
 const at = computed(() => (props.kind === 'streams' ? componentAt(text.value, cursor.value) : undefined))
 const atEntry = computed(() => catalog.value.find((c) => c.kind === at.value?.kind && c.type === at.value?.type))
 const showSchema = computed(() => props.kind === 'streams' && state.schema)
-onMounted(async () => {
-  if (props.kind !== 'streams') return
-  try {
-    catalog.value = await loadCatalog()
-  } catch { /* the editor works without it */ }
-})
 
 const changed = computed(() => withoutVersion(text.value) !== withoutVersion(originalText.value))
 
@@ -96,6 +93,7 @@ async function apply() {
     check.value = undefined
     if (props.original) base.value = saved
     emit('saved', saved)
+    refresh()
     text.value = toYaml(editable(saved))
   } catch (e) {
     if (e instanceof ApiError && e.conflict && props.original) conflict.value = true

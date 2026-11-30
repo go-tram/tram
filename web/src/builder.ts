@@ -114,20 +114,16 @@ export function problems(d: Draft): string[] {
 // toStream builds the resource; a spec that does not parse is left out, so
 // the graph and the preview still show the rest.
 export function toStream(d: Draft): Stream {
-  const component = (n: BuilderNode) => {
-    let spec: Record<string, any> | undefined
+  const specOf = (n: BuilderNode) => {
     try {
-      spec = parseSpec(n)
+      const spec = parseSpec(n)
+      return spec ? { spec } : {}
     } catch {
-      spec = undefined
-    }
-    return {
-      name: n.name,
-      type: n.type,
-      ...(n.kind !== 'source' ? { from: n.from || sourceName(d) } : {}),
-      ...(spec ? { spec } : {}),
+      return {}
     }
   }
+  const component = (n: BuilderNode) => ({ name: n.name, type: n.type, ...specOf(n) })
+  const child = (n: BuilderNode) => ({ ...component(n), from: n.from || sourceName(d) })
   const original = d.original
   const metadata: Stream['metadata'] = { name: d.name, namespace: d.namespace }
   if (original) {
@@ -139,8 +135,8 @@ export function toStream(d: Draft): Stream {
     ...(d.engines.length ? { engineRefs: d.engines.map((name) => ({ name })) } : {}),
     // Without a source, the preview shows the rest; problems() reports it.
     source: d.source ? component(d.source) : (undefined as unknown as ReturnType<typeof component>),
-    ...(d.stages.length ? { stages: d.stages.map(component) } : {}),
-    sinks: d.sinks.map(component),
+    ...(d.stages.length ? { stages: d.stages.map(child) } : {}),
+    sinks: d.sinks.map(child),
   }
   if (original?.spec.metrics) spec.metrics = original.spec.metrics
   if (d.suspended) spec.suspended = true

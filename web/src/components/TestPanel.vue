@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref } from 'vue'
+import { useLocalStorage } from '@vueuse/core'
 import { NAlert, NButton, NSpace, NTag, NText, NUpload, type UploadFileInfo } from 'naive-ui'
 import YamlEditor from './YamlEditor.vue'
 import { api, errorText } from '../api'
@@ -19,8 +20,7 @@ const example = [
 ]
 
 const key = 'tram.tests.' + props.storageKey
-const text = ref(localStorage.getItem(key) ?? JSON.stringify(example, null, 2))
-watch(text, (t) => localStorage.setItem(key, t))
+const text = useLocalStorage(key, JSON.stringify(example, null, 2))
 const results = ref<TestResult[]>()
 const error = ref('')
 const busy = ref(false)

@@ -1,29 +1,22 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { NAlert, NCard, NEmpty, NGi, NGrid, NList, NListItem, NSpin, NStatistic, NTag, NButton } from 'naive-ui'
 import PageHeader from '../components/PageHeader.vue'
 import { errorText } from '../api'
-import { engineProblems, listEngines, listStreams, streamProblems } from '../resources'
+import { engineProblems, streamProblems } from '../resources'
+import { useEngines, useStreams } from '../queries'
 import { state } from '../state'
 import type { Engine, Stream } from '../types'
 
-const engines = ref<Engine[]>([])
-const streams = ref<Stream[]>([])
-const loading = ref(true)
-const errors = ref<string[]>([])
-
-async function load() {
-  loading.value = true
-  errors.value = []
-  const [e, s] = await Promise.allSettled([listEngines(state.namespace), listStreams(state.namespace)])
-  if (e.status === 'fulfilled') engines.value = e.value
-  else errors.value.push('Engines: ' + errorText(e.reason))
-  if (s.status === 'fulfilled') streams.value = s.value
-  else errors.value.push('Streams: ' + errorText(s.reason))
-  loading.value = false
-}
-onMounted(load)
-watch(() => state.namespace, load)
+const engineQuery = useEngines(() => state.namespace)
+const streamQuery = useStreams(() => state.namespace)
+const engines = computed<Engine[]>(() => engineQuery.data.value ?? [])
+const streams = computed<Stream[]>(() => streamQuery.data.value ?? [])
+const loading = computed(() => engineQuery.isPending.value || streamQuery.isPending.value)
+const errors = computed(() => [
+  ...(engineQuery.error.value ? ['Engines: ' + errorText(engineQuery.error.value)] : []),
+  ...(streamQuery.error.value ? ['Streams: ' + errorText(streamQuery.error.value)] : []),
+])
 
 const replicas = computed(() => engines.value.reduce((n, e) => n + (e.status?.replicas ?? 0), 0))
 const ready = computed(() => engines.value.reduce((n, e) => n + (e.status?.readyReplicas ?? 0), 0))

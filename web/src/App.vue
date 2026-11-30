@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, ref, type Component } from 'vue'
+import { computed, h, watch, type Component } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import {
   NConfigProvider, NMessageProvider, NDialogProvider, NLayout, NLayoutSider, NLayoutHeader, NLayoutContent,
@@ -8,13 +8,15 @@ import {
 import { themeOverrides } from './theme'
 import { GridOutline, ServerOutline, GitNetworkOutline, ExtensionPuzzleOutline, ConstructOutline, MoonOutline, SunnyOutline, LogOutOutline } from '@vicons/ionicons5'
 import { api } from './api'
+import { useNamespaces, useSession } from './queries'
 import { state } from './state'
-import type { Session } from './types'
 
 const route = useRoute()
-const namespaces = ref<string[]>([])
+const sessionQuery = useSession()
+const namespaceQuery = useNamespaces()
+const namespaces = computed(() => namespaceQuery.data.value?.namespaces ?? [])
 // all: the user may look at all namespaces at once.
-const all = ref(true)
+const all = computed(() => namespaceQuery.data.value?.all ?? true)
 
 function icon(c: Component) {
   return () => h(NIcon, null, { default: () => h(c) })
@@ -45,13 +47,11 @@ const namespaceOptions = computed(() => [
   ...namespaces.value.map((ns) => ({ label: ns, value: ns })),
 ])
 
-onMounted(async () => {
-  state.session = await api.get<Session>('/api/session')
-  const resp = await api.get<{ namespaces: string[] | null; all: boolean }>('/api/namespaces')
-  namespaces.value = resp.namespaces ?? []
-  all.value = resp.all
-  if (!all.value && state.namespace === '' && namespaces.value.length) state.namespace = namespaces.value[0]
-})
+watch(() => sessionQuery.data.value, (s) => (state.session = s), { immediate: true })
+// A user who may not see all namespaces at once starts in the first one.
+watch(() => namespaceQuery.data.value, (resp) => {
+  if (resp && !resp.all && state.namespace === '' && resp.namespaces?.length) state.namespace = resp.namespaces[0]
+}, { immediate: true })
 
 async function logout() {
   await api.logout()

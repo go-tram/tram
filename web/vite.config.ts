@@ -9,6 +9,9 @@ export default defineConfig({
     outDir: '../internal/adapters/k8scrd/internal/ui/dist',
     emptyOutDir: true,
     chunkSizeWarningLimit: 1500,
+    // The licenses of the bundled dependencies, as MIT and the like require
+    // their notices with the code; the manager serves it at /licenses.md.
+    license: { fileName: 'licenses.md' },
   },
   server: {
     proxy: {

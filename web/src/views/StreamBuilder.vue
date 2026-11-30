@@ -1,24 +1,24 @@
 <script setup lang="ts">
-import { computed, h, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, h, onMounted, reactive, ref, watch } from 'vue'
+import { onKeyStroke, useClipboard, useDebounceFn } from '@vueuse/core'
 import { useRouter } from 'vue-router'
 import {
   NAlert, NButton, NCard, NEmpty, NForm, NFormItem, NGrid, NGridItem, NH3, NInput, NSelect, NSpace,
   NSpin, NStep, NSteps, NSwitch, NTabPane, NTabs, NTag, NText, useDialog, useMessage,
 } from 'naive-ui'
-import BuilderGraph from '../components/BuilderGraph.vue'
+import StreamFlow from '../flow/StreamFlow.vue'
 import PageHeader from '../components/PageHeader.vue'
 import ProblemList from '../components/ProblemList.vue'
 import TestPanel from '../components/TestPanel.vue'
 import YamlEditor from '../components/YamlEditor.vue'
 import SchemaPanel from '../components/SchemaPanel.vue'
-import { loadCatalog } from '../catalog'
+import { loadCatalog, useEngines, useRefresh } from '../queries'
 import { ApiError, api, errorText, resourcePath } from '../api'
 import {
   addSink, branchStage, changeDriver, docsUrl, changeType, clearDraft, driverOf, fromStream, insertBetween, loadDraft,
   draftSummary, managedElsewhere, newDraft, nodes, problems, reconnect, remove, rename, saveDraft, setSource, sourceName, toStream, upstream,
   type BuilderNode, type Draft,
 } from '../builder'
-import { listEngines } from '../resources'
 import { state } from '../state'
 import { toYaml } from '../yaml'
 import type { CatalogEntry, Engine, Problem, StreamDetail } from '../types'
@@ -30,9 +30,9 @@ const props = defineProps<{ ns?: string; name?: string }>()
 const router = useRouter()
 const message = useMessage()
 const dialog = useDialog()
+const clipboard = useClipboard({ legacy: true })
 
 const catalog = ref<CatalogEntry[]>([])
-const engines = ref<Engine[]>([])
 const draft = ref<Draft>()
 const selectedId = ref<number>()
 const loading = ref(true)
@@ -78,17 +78,14 @@ onMounted(async () => {
   }
 })
 
-watch(() => draft.value?.namespace, async (ns) => {
-  if (!ns) return
-  try {
-    engines.value = await listEngines(ns)
-  } catch {
-    engines.value = []
-  }
-}, { immediate: true })
+// The Engines of the namespace, to choose from; an empty namespace would
+// list all of them.
+const engineQuery = useEngines(() => draft.value?.namespace || 'default')
+const engines = computed<Engine[]>(() => engineQuery.data.value ?? [])
+const refresh = useRefresh()
 
 // Every change is kept as the draft and checked after a pause in typing.
-let timer: number | undefined
+const validateLater = useDebounceFn(() => validate(), 800)
 watch(draft, () => {
   if (!draft.value) return
   // A draft without a source would replace the one offered to continue.
@@ -97,10 +94,8 @@ watch(draft, () => {
     savedDraft.value = undefined
   }
   check.value = undefined
-  clearTimeout(timer)
-  timer = window.setTimeout(validate, 800)
+  validateLater()
 }, { deep: true })
-onBeforeUnmount(() => clearTimeout(timer))
 
 async function validate() {
   if (!stream.value || localProblems.value.length) return
@@ -193,17 +188,14 @@ function onRemove(name: string) {
 }
 // Delete or Backspace removes the selected stage or sink, unless the user
 // types somewhere.
-function onKey(ev: KeyboardEvent) {
-  if (ev.key !== 'Delete' && ev.key !== 'Backspace') return
+onKeyStroke(['Delete', 'Backspace'], (ev) => {
   const el = ev.target as HTMLElement | null
   if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return
   const n = selected.value
   if (!n || n.kind === 'source') return
   ev.preventDefault()
   removeNode(n)
-}
-onMounted(() => window.addEventListener('keydown', onKey))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+})
 const sources = computed(() => catalog.value.filter((c) => c.kind === 'source'))
 function select(name: string) {
   selectedId.value = all.value.find((n) => n.name === name)?.id
@@ -266,7 +258,7 @@ function download() {
 }
 
 async function copyYaml() {
-  await navigator.clipboard.writeText(yamlPreview.value)
+  await clipboard.copy(yamlPreview.value)
   message.success('Copied')
 }
 
@@ -278,6 +270,7 @@ async function save() {
     const saved = editing.value
       ? await api.put<any>(resourcePath('streams', props.ns!, props.name!), obj)
       : await api.post<any>(resourcePath('streams', obj.metadata.namespace), obj)
+    await refresh()
     message.success(editing.value ? 'Applied' : 'Created')
     if (!editing.value) clearDraft()
     router.push(`/streams/${saved.metadata.namespace}/${saved.metadata.name}`)
@@ -400,14 +393,14 @@ function testStream() {
       </NCard>
 
       <NCard size="small" title="Pipeline">
-        <BuilderGraph
-          v-if="stream" :stream="stream" :selected="selected?.name" :stage-types="stageTypes" :sink-types="sinkTypes"
+        <StreamFlow
+          v-if="stream" editable :stream="stream" :selected="selected?.name" :stage-types="stageTypes" :sink-types="sinkTypes"
           :can-connect="canConnect" @select="select" @add="onAdd" @insert="onInsert" @reconnect="onReconnect" @remove="onRemove"
         />
         <NText depth="3" style="font-size: 12px">
           Click a component to edit it. <b>+</b> right of a component adds a stage or sink after it, <b>+</b> on a connection
-          puts a stage in between. Drag the dot left of a stage or sink onto another component to connect it there; the
-          <b>×</b> on it, or Delete, removes it.
+          inserts a stage. Drag from the dot right of a component onto another one to make that one read from it.
+          The <b>×</b> of a stage or sink, or Delete, removes it.
         </NText>
       </NCard>
       <NCard v-if="selected" size="small" :key="selected.id">

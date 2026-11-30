@@ -1,40 +1,30 @@
 <script setup lang="ts">
-import { computed, h, onMounted, ref, watch } from 'vue'
+import { computed, h, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { NAlert, NButton, NCard, NDataTable, NInput, NSpace, NSwitch, NTag, useMessage, type DataTableColumns } from 'naive-ui'
 import PageHeader from '../components/PageHeader.vue'
 import StreamMetricsGraph from '../components/StreamMetricsGraph.vue'
 import { api, errorText, resourcePath } from '../api'
-import { listStreams, streamProblems } from '../resources'
+import { streamProblems } from '../resources'
+import { useRefresh, useStreams } from '../queries'
 import { age } from '../format'
 import { state } from '../state'
 import type { Stream } from '../types'
 
 const router = useRouter()
 const message = useMessage()
-const streams = ref<Stream[]>([])
-const loading = ref(true)
-const error = ref('')
 const search = ref('')
-
-async function load() {
-  loading.value = true
-  error.value = ''
-  try {
-    streams.value = await listStreams(state.namespace)
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    loading.value = false
-  }
-}
-onMounted(load)
-watch(() => state.namespace, load)
+const query = useStreams(() => state.namespace)
+const streams = computed<Stream[]>(() => query.data.value ?? [])
+const loading = computed(() => query.isFetching.value)
+const error = computed(() => (query.error.value ? errorText(query.error.value) : ''))
+const load = () => query.refetch()
+const refresh = useRefresh()
 
 async function setSuspended(s: Stream, suspended: boolean) {
   try {
-    const updated = await api.patch<Stream>(resourcePath('streams', s.metadata.namespace, s.metadata.name), { spec: { suspended } })
-    Object.assign(s, updated)
+    await api.patch<Stream>(resourcePath('streams', s.metadata.namespace, s.metadata.name), { spec: { suspended } })
+    await refresh()
     message.success(`${s.metadata.name} ${suspended ? 'suspended' : 'resumed'}`)
   } catch (e) {
     message.error(errorText(e))

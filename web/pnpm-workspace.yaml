@@ -1,0 +1,4 @@
+# Packages that may run install scripts. vue-demi, a dependency of Vue Flow,
+# picks the build for Vue 3 in its postinstall.
+allowBuilds:
+  vue-demi: true

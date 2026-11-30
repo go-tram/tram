@@ -1,17 +1,13 @@
-import { reactive, watch } from 'vue'
+import { reactive } from 'vue'
+import { useLocalStorage, usePreferredDark } from '@vueuse/core'
 import type { Session } from './types'
 
-// The namespace the views show; empty for all namespaces. It is kept in the
-// browser so a reload keeps it.
+// What the UI keeps across reloads, in the browser: the namespace the views
+// show (empty for all), whether YAML editors show the fields of components,
+// and dark mode, which starts as the system's.
 export const state = reactive({
-  namespace: localStorage.getItem('tram.namespace') ?? '',
+  namespace: useLocalStorage('tram.namespace', ''),
+  schema: useLocalStorage('tram.schema', true),
+  dark: useLocalStorage('tram.dark', usePreferredDark().value),
   session: undefined as Session | undefined,
-  // Whether YAML editors show the fields of the component next to them.
-  schema: localStorage.getItem('tram.schema') !== 'false',
-  dark: localStorage.getItem('tram.dark') === 'true' ||
-    (localStorage.getItem('tram.dark') === null && matchMedia('(prefers-color-scheme: dark)').matches),
 })
-
-watch(() => state.namespace, (ns) => localStorage.setItem('tram.namespace', ns))
-watch(() => state.dark, (dark) => localStorage.setItem('tram.dark', String(dark)))
-watch(() => state.schema, (schema) => localStorage.setItem('tram.schema', String(schema)))

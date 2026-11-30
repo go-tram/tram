@@ -1,13 +1,4 @@
-import { api } from './api'
 import type { Condition, Engine, Stream } from './types'
-
-export async function listEngines(namespace: string) {
-  return (await api.get<{ items: Engine[] }>(`/api/engines?namespace=${encodeURIComponent(namespace)}`)).items
-}
-
-export async function listStreams(namespace: string) {
-  return (await api.get<{ items: Stream[] }>(`/api/streams?namespace=${encodeURIComponent(namespace)}`)).items
-}
 
 // streamProblems names what keeps a Stream from running.
 export function streamProblems(s: Stream): string[] {

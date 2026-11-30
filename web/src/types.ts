@@ -1,5 +1,5 @@
-// Kubernetes objects as the UI receives them; only the fields it reads are
-// typed.
+// Kubernetes objects as the UI receives them.
+import type { EngineResource, StreamResource } from './gen/crds'
 
 export interface Condition {
   type: string
@@ -22,56 +22,16 @@ export interface Metadata {
   [key: string]: unknown
 }
 
-export interface Component {
-  name: string
-  type: string
+// A component of a Stream: its source, a stage or a sink.
+export type Component = Omit<StreamResource['spec']['source'], 'spec'> & {
   from?: string
   spec?: Record<string, unknown>
 }
 
-export interface Stream {
-  apiVersion: string
-  kind: 'Stream'
-  metadata: Metadata
-  spec: {
-    engineRefs?: { name: string }[]
-    source: Component
-    stages?: Component[]
-    sinks: Component[]
-    metrics?: Record<string, unknown>
-    suspended?: boolean
-  }
-  status?: {
-    mounted?: boolean
-    engines?: { name: string; conditions?: Condition[] }[]
-  }
-}
-
-export interface Engine {
-  apiVersion: string
-  kind: 'Engine'
-  metadata: Metadata
-  spec: {
-    replicas?: number
-    image?: string
-    autoscaling?: { enabled?: boolean; minReplicas?: number; maxReplicas?: number; targetCPUUtilizationPercentage?: number }
-    storage?: { size: string; storageClassName?: string; mountPath?: string }
-    resources?: Record<string, unknown>
-    runtime?: { logLevel?: string; api?: { httpPort?: number; grpcPort?: number; adminPort?: number } }
-    ports?: { name: string; port: number }[]
-    [key: string]: unknown
-  }
-  status?: {
-    observedGeneration?: number
-    replicas?: number
-    readyReplicas?: number
-    streams?: number
-    workload?: string
-    volumes?: number
-    drainingVolumes?: number
-    conditions?: Condition[]
-  }
-}
+// The resources as the API server returns them; their spec and status come
+// from the CRDs (src/gen/crds.ts, `pnpm gen`).
+export type Stream = StreamResource & { metadata: Metadata }
+export type Engine = EngineResource & { metadata: Metadata }
 
 export interface Part<T> {
   items: T[]

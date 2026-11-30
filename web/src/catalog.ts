@@ -1,17 +1,5 @@
-// The component catalog of the manager, loaded once per page load.
+// Where a component of a Stream resource is in its YAML.
 import { parseDocument, isMap, isSeq, type Node as YamlNode } from 'yaml'
-import { api } from './api'
-import type { CatalogEntry } from './types'
-
-let loading: Promise<CatalogEntry[]> | undefined
-
-export function loadCatalog(): Promise<CatalogEntry[]> {
-  loading ??= api.get<CatalogEntry[]>('/api/components').catch((e) => {
-    loading = undefined
-    throw e
-  })
-  return loading
-}
 
 export interface ComponentAt {
   kind: 'source' | 'stage' | 'sink'
