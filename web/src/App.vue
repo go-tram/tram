@@ -57,6 +57,9 @@ async function logout() {
   location.href = '/auth/login'
 }
 
+// The trigger that folds the sidebar sits at its bottom, not in the middle.
+const triggerStyle = { top: 'auto', bottom: '24px', transform: 'translateX(50%)' }
+
 const theme = computed(() => (state.dark ? darkTheme : null))
 const overrides = computed(() => themeOverrides(state.dark))
 </script>
@@ -67,12 +70,31 @@ const overrides = computed(() => themeOverrides(state.dark))
     <NMessageProvider>
       <NDialogProvider>
         <NLayout has-sider position="absolute">
-          <NLayoutSider inverted :width="220" :native-scrollbar="false" class="sider">
-            <RouterLink to="/" class="brand">
-              <img src="/logo.png" alt="TRAM" />
-              <span>Manager</span>
+          <NLayoutSider
+            inverted
+            :width="220"
+            :collapsed-width="64"
+            collapse-mode="width"
+            show-trigger="arrow-circle"
+            :trigger-style="triggerStyle"
+            :collapsed-trigger-style="triggerStyle"
+            :collapsed="state.collapsed"
+            :native-scrollbar="false"
+            class="sider"
+            @update:collapsed="(c: boolean) => (state.collapsed = c)"
+          >
+            <RouterLink to="/" class="brand" :class="{ collapsed: state.collapsed }">
+              <img :src="state.collapsed ? '/favicon.png' : '/logo.png'" alt="TRAM" />
+              <span v-if="!state.collapsed">Manager</span>
             </RouterLink>
-            <NMenu inverted :options="menu" :value="active" />
+            <NMenu
+              inverted
+              :options="menu"
+              :value="active"
+              :collapsed="state.collapsed"
+              :collapsed-width="64"
+              :collapsed-icon-size="22"
+            />
           </NLayoutSider>
           <NLayout>
             <NLayoutHeader bordered class="header">
@@ -117,6 +139,8 @@ const overrides = computed(() => themeOverrides(state.dark))
 body { margin: 0; }
 .brand { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 20px 22px 18px; text-decoration: none; }
 .brand img { width: 150px; display: block; }
+.brand.collapsed { padding: 16px 0 14px; }
+.brand.collapsed img { width: 32px; }
 .brand span { color: #fdd100; font-size: 13px; letter-spacing: 0.32em; text-transform: uppercase; opacity: 0.85; padding-left: 0.32em; }
 /* A yellow stripe under the header, like the bumper of the tram and the docs. */
 .header { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; border-bottom: 3px solid #fdd100 !important; }
