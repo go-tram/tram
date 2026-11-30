@@ -38,11 +38,27 @@ tap of `web/src/components/TapView.vue` needs named events and to suppress
 EventSource's reconnects; `useEventSource` supports neither. Phase 4 reworks
 the tap's transport anyway.
 
+## Phase 2 (done)
+
+The UI's API became a proxy, decided in
+[ADR 0021](../adr/0021-ui-proxies-the-kubernetes-api.md): an allowlisted,
+impersonating pass-through to the Kubernetes API. The manager no longer
+decodes resources; the API server's status and answer are the UI's. The
+allowlist is the route table of `internal/adapters/k8scrd/internal/ui/proxy.go`
+plus a verb check per entry, tested against a fake API server, and the
+envtest tests prove impersonation, RBAC refusal, conflict detection and
+strict field validation through it. `resources.go` is gone, the
+`storageClasses` handler with it, and the detail views compose their reads
+in the frontend: `web/src/k8s.ts` derives the pod, volume, job and event
+rows the Go handlers used to build, `web/src/queries.ts` fetches the
+sections as their own queries. The engines and streams lists follow the
+cluster through watch streams (`web/src/watch.ts`), with an interval
+fallback for users whom RBAC lets list but not watch; the detail views and
+their sections still poll. The chart's UI role and the permission table in
+the operator documentation carry the new reads.
+
 ## Next
 
-Phase 2, the Kubernetes API proxy, is decided in
-[ADR 0021](../adr/0021-ui-proxies-the-kubernetes-api.md): an allowlisted,
-impersonating proxy that passes watch streams through, with the detail views
-composing their reads in the frontend. Next is its implementation: the proxy
-handler, the allowlist tests, then the switch of `web/src/queries.ts`, then
-the removal of the replaced handlers in `resources.go`.
+Phase 3, the oauth2-proxy sidecar: an ADR first, then the sidecar with
+`--ui-auth=proxy` and the UI on loopback, replacing `auth.go`, `session.go`
+and go-oidc, and deprecating `--ui-auth=oidc`.

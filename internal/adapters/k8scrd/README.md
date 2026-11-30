@@ -254,13 +254,13 @@ A user of the UI needs these permissions in the namespaces they work in:
 
 | What | Permission |
 |------|------------|
-| See Engines and Streams | `get`, `list` on `engines` and `streams` of `io.tram.core` |
+| See Engines and Streams | `get`, `list`, `watch` on `engines` and `streams` of `io.tram.core`; without `watch`, the UI reads them on an interval instead of following the cluster |
 | Change them | `create`, `update`, `patch`, `delete` on them |
-| Pods, volumes, drain Jobs, events | `list` on `pods`, `persistentvolumeclaims`, `jobs` (`batch`) and `events` |
+| Pods, volumes, drain Jobs, events | `get`, `list`, `watch` on `pods`, `persistentvolumeclaims`, `jobs` (`batch`) and `events` |
 | Validate and test Streams that refer to secrets or config maps | `get` on those `secrets`, `list` on `configmaps` |
 | Tap, and the records per second of a Stream | `create` on `pods/portforward`, as for `kubectl tram tap`: the UI reads `/metrics` of the Engines' pods through a port forward |
-| Offer the storage classes when adding storage | `list` on `storageclasses` (`storage.k8s.io`), optional: without it, the user types the class |
-| Choose a namespace | `list` on `namespaces`, optional: without it, the UI offers the namespaces of the Engines and Streams the user sees |
+| Offer the storage classes when adding storage | `get`, `list`, `watch` on `storageclasses` (`storage.k8s.io`), optional: without it, the user types the class |
+| Choose a namespace | `get`, `list`, `watch` on `namespaces`, optional: without it, the UI offers the namespaces of the Engines and Streams the user sees |
 
 The UI resolves the references of a Stream as the user, so a user who may not read a secret cannot validate or test a Stream that refers to it.
 

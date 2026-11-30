@@ -10,12 +10,13 @@ import {
   about, byEngine, eventRows, fetched, jobRow, type Job, type K8sEvent, type List, type Namespace,
   type PersistentVolumeClaim, type Pod, podRow, type StorageClass, streamsOf, volumeRow, withoutManagedFields,
 } from './k8s'
+import { listKey, pollInterval, rememberVersion, useListWatch } from './watch'
 import type {
   CatalogEntry, Engine, EngineDetail, EventInfo, Part, Session, Stream, StreamDetail, StreamMetrics,
 } from './types'
 
-// How often lists and details are read again while they are shown.
-export const LIST_POLL = 10_000
+// How often the detail views read again while they are shown; their lists
+// are kept current by watches instead of reads.
 export const DETAIL_POLL = 5_000
 
 export const queryClient = new QueryClient({
@@ -86,25 +87,31 @@ export function loadCatalog(): Promise<CatalogEntry[]> {
 }
 
 export function useEngines(ns: MaybeRefOrGetter<string>) {
+  // The watch keeps the list current between reads; a user whom RBAC lets
+  // list but not watch falls back to reading on an interval.
+  useListWatch<Engine>(useQueryClient(), ns, 'engines', () => listPath('engines', toValue(ns)))
   return useQuery({
     queryKey: computed(() => ['engines', toValue(ns)]),
     queryFn: async () => {
       const list = await api.get<List<Engine>>(listPath('engines', toValue(ns)))
+      rememberVersion(listKey('engines', toValue(ns)), list)
       return list.items.map(withoutManagedFields)
     },
-    refetchInterval: LIST_POLL,
+    refetchInterval: pollInterval,
     placeholderData: keepPreviousData,
   })
 }
 
 export function useStreams(ns: MaybeRefOrGetter<string>) {
+  useListWatch<Stream>(useQueryClient(), ns, 'streams', () => listPath('streams', toValue(ns)))
   return useQuery({
     queryKey: computed(() => ['streams', toValue(ns)]),
     queryFn: async () => {
       const list = await api.get<List<Stream>>(listPath('streams', toValue(ns)))
+      rememberVersion(listKey('streams', toValue(ns)), list)
       return list.items.map(withoutManagedFields)
     },
-    refetchInterval: LIST_POLL,
+    refetchInterval: pollInterval,
     placeholderData: keepPreviousData,
   })
 }
