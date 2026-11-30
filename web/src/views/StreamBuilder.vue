@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, h, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   NAlert, NButton, NCard, NEmpty, NForm, NFormItem, NGrid, NGridItem, NH2, NH3, NInput, NSelect, NSpace,
@@ -160,13 +160,47 @@ function discardDraft() {
   savedDraft.value = undefined
 }
 // Removing the source keeps the rest; the next source takes its place.
-function removeSelected() {
-  const n = selected.value
-  if (!n) return
+// Removing a component can be undone for a while: the stages and sinks that
+// read from a removed stage were moved to its parent, which is easy to miss.
+function removeNode(n: BuilderNode) {
+  const before = JSON.stringify(d.value)
+  const selectedBefore = selectedId.value
   const parent = all.value.find((x) => x.name === n.from) ?? d.value.source
   remove(d.value, n)
-  selectedId.value = n.kind === 'source' ? undefined : parent?.id
+  if (selectedId.value === n.id || n.kind === 'source') selectedId.value = n.kind === 'source' ? undefined : parent?.id
+  const note = message.info(() => h('span', [
+    `${n.name} removed `,
+    h(NButton, {
+      text: true, type: 'primary', size: 'small', style: 'margin-left: 6px',
+      onClick: () => {
+        const original = d.value.original
+        draft.value = reactive({ ...JSON.parse(before), original }) as Draft
+        selectedId.value = selectedBefore
+        note.destroy()
+      },
+    }, { default: () => 'Undo' }),
+  ]), { duration: 6000 })
 }
+function removeSelected() {
+  if (selected.value) removeNode(selected.value)
+}
+function onRemove(name: string) {
+  const n = byName(name)
+  if (n) removeNode(n)
+}
+// Delete or Backspace removes the selected stage or sink, unless the user
+// types somewhere.
+function onKey(ev: KeyboardEvent) {
+  if (ev.key !== 'Delete' && ev.key !== 'Backspace') return
+  const el = ev.target as HTMLElement | null
+  if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return
+  const n = selected.value
+  if (!n || n.kind === 'source') return
+  ev.preventDefault()
+  removeNode(n)
+}
+onMounted(() => window.addEventListener('keydown', onKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 const sources = computed(() => catalog.value.filter((c) => c.kind === 'source'))
 function select(name: string) {
   selectedId.value = all.value.find((n) => n.name === name)?.id
@@ -369,11 +403,12 @@ function testStream() {
       <NCard size="small" title="Pipeline">
         <BuilderGraph
           v-if="stream" :stream="stream" :selected="selected?.name" :stage-types="stageTypes" :sink-types="sinkTypes"
-          :can-connect="canConnect" @select="select" @add="onAdd" @insert="onInsert" @reconnect="onReconnect"
+          :can-connect="canConnect" @select="select" @add="onAdd" @insert="onInsert" @reconnect="onReconnect" @remove="onRemove"
         />
         <NText depth="3" style="font-size: 12px">
           Click a component to edit it. <b>+</b> right of a component adds a stage or sink after it, <b>+</b> on a connection
-          puts a stage in between. Drag the dot left of a stage or sink onto another component to connect it there.
+          puts a stage in between. Drag the dot left of a stage or sink onto another component to connect it there; the
+          <b>×</b> on it, or Delete, removes it.
         </NText>
       </NCard>
       <NCard v-if="selected" size="small" :key="selected.id">

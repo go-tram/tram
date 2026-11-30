@@ -7,7 +7,8 @@ import type { Stream } from '../types'
 // The editable graph of the stream builder. The + right of a source or stage
 // adds a stage or sink that reads from it; the + on a connection puts a stage
 // in between. The handle left of a stage or sink is its connection: drag it
-// onto another component to read from that one instead.
+// onto another component to read from that one instead. The x that a stage
+// or sink shows under the mouse removes it.
 const props = defineProps<{
   stream: Stream
   selected?: string
@@ -21,6 +22,7 @@ const emit = defineEmits<{
   add: [parent: string, kind: 'stage' | 'sink', type: string]
   insert: [parent: string, child: string, type: string]
   reconnect: [child: string, parent: string]
+  remove: [string]
 }>()
 const vars = useThemeVars()
 
@@ -146,6 +148,14 @@ function target(n: GraphNode): 'valid' | 'invalid' | undefined {
             <text x="14" y="36" :fill="vars.textColor3" font-size="11">{{ n.kind }} · {{ n.type }}</text>
             <title>{{ n.kind }} {{ n.name }} ({{ n.type }})</title>
           </g>
+          <g
+            v-if="n.kind !== 'source' && hover === n.name && !drag" class="remove" :transform="`translate(${W - 2},2)`"
+            @click.stop="emit('remove', n.name)"
+          >
+            <circle r="8" :fill="vars.cardColor" :stroke="vars.errorColor" stroke-width="1.5" />
+            <path d="M-3,-3 L3,3 M3,-3 L-3,3" :stroke="vars.errorColor" stroke-width="1.8" />
+            <title>Remove {{ n.name }}</title>
+          </g>
           <!-- The connection of a stage or sink: drag it to another component. -->
           <g v-if="n.kind !== 'source'" class="handle" :transform="`translate(0,${H / 2})`" @pointerdown="startDrag($event, n)">
             <circle r="9" fill="transparent" />
@@ -176,4 +186,6 @@ function target(n: GraphNode): 'valid' | 'invalid' | undefined {
 .edge-plus { opacity: 0.55; }
 .edge-plus:hover { opacity: 1; }
 .handle { cursor: grab; }
+.remove { cursor: pointer; }
+.remove:hover circle { stroke-width: 2.5; }
 </style>
