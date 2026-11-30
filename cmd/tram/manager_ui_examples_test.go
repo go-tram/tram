@@ -12,10 +12,13 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	tram "github.com/go-tram/tram"
 	"github.com/go-tram/tram/internal/adapters/crypto/stackitkms"
 	"github.com/go-tram/tram/internal/adapters/stage/encryption"
+	"github.com/go-tram/tram/internal/componentdoc"
 )
 
 // TestUIExamplesAreValid checks that the stream builder starts every
@@ -90,4 +93,35 @@ func resolveSecrets(value map[string]any) map[string]any {
 		return nil
 	}
 	return resolve(value).(map[string]any)
+}
+
+// TestComponentsAreDocumented checks that COMPONENTS.md has a field table for
+// every component with a spec, and for each driver that has options, so the
+// UI can show them.
+func TestComponentsAreDocumented(t *testing.T) {
+	t.Parallel()
+
+	docs := componentdoc.Parse(tram.ComponentsMarkdown)
+	examples, err := uiExamples()
+	require.NoError(t, err)
+	for _, c := range components() {
+		example := examples[c.Kind][c.Type]
+		if len(example.Spec) == 0 {
+			continue
+		}
+		doc := docs[string(c.Kind)][c.Type]
+		assert.NotEmpty(t, doc.Fields, "COMPONENTS.md documents no fields of the %s %s", c.Kind, c.Type)
+		for field := range example.Spec {
+			documented := slices.ContainsFunc(doc.Fields, func(f componentdoc.Field) bool { return f.Name == field })
+			if slices.Contains(c.Drivers, field) {
+				// The options of a driver: in a table of their own or a row of
+				// the component's, unless the driver has none.
+				assert.True(t, documented || len(doc.Drivers[field]) > 0 || len(example.Drivers[field]) == 0,
+					"COMPONENTS.md documents no options of the driver %s of the %s %s", field, c.Kind, c.Type)
+				continue
+			}
+			assert.True(t, documented,
+				"COMPONENTS.md does not document the field %s of the %s %s", field, c.Kind, c.Type)
+		}
+	}
 }

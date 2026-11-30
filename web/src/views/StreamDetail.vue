@@ -2,12 +2,13 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  NAlert, NButton, NCard, NDescriptions, NDescriptionsItem, NH2, NSpace, NSpin, NTabPane, NTabs, NTag, NText,
+  NAlert, NButton, NCard, NDescriptions, NDescriptionsItem, NSpace, NSpin, NTabPane, NTabs, NTag, NText,
   useDialog, useMessage,
 } from 'naive-ui'
 import ConditionTags from '../components/ConditionTags.vue'
 import EventsTable from '../components/EventsTable.vue'
-import PipelineGraph from '../components/PipelineGraph.vue'
+import PageHeader from '../components/PageHeader.vue'
+import StreamMetricsGraph from '../components/StreamMetricsGraph.vue'
 import ResourceEditor from '../components/ResourceEditor.vue'
 import TapView from '../components/TapView.vue'
 import TestPanel from '../components/TestPanel.vue'
@@ -28,7 +29,7 @@ const error = ref('')
 // The tab is part of the URL, so a link can open it.
 const tab = ref(String(route.query.tab ?? 'pipeline'))
 watch(tab, (t) => router.replace({ query: { ...route.query, tab: t } }))
-const selected = ref('')
+const selected = ref(String(route.query.component ?? ''))
 const tapKey = ref(0)
 const editor = ref<InstanceType<typeof ResourceEditor>>()
 let timer: number | undefined
@@ -108,30 +109,28 @@ const components = computed(() => {
 </script>
 
 <template>
-  <NSpace justify="space-between" align="center">
-    <NSpace align="center">
-      <NH2 style="margin: 0">{{ name }}</NH2>
-      <NText depth="3">Stream in {{ ns }}</NText>
+  <PageHeader :title="name" :subtitle="`Stream in ${ns}`">
+    <template #tags>
       <template v-if="stream">
         <NTag v-if="stream.spec.suspended">suspended</NTag>
         <NTag v-else-if="!problems.length" type="success">mounted</NTag>
         <NTag v-for="p in problems" :key="p" type="error">{{ p }}</NTag>
       </template>
-    </NSpace>
-    <NSpace v-if="stream">
+    </template>
+    <template v-if="stream">
       <NButton @click="router.push(`/build/${ns}/${name}`)">Open in builder</NButton>
       <NButton v-if="stream.spec.suspended" type="primary" @click="setSuspended(false)">Resume</NButton>
       <NButton v-else @click="setSuspended(true)">Suspend</NButton>
       <NButton type="error" ghost @click="remove">Delete</NButton>
-    </NSpace>
-  </NSpace>
-  <NAlert v-if="error" type="error" :title="error" style="margin-top: 12px" />
+    </template>
+  </PageHeader>
+  <NAlert v-if="error" type="error" :title="error" class="block" />
   <NSpin :show="!detail && !error">
-    <NTabs v-if="detail && stream" v-model:value="tab" type="line" style="margin-top: 8px" display-directive="show:lazy">
+    <NTabs v-if="detail && stream" v-model:value="tab" type="line" display-directive="show:lazy">
       <NTabPane name="pipeline" tab="Pipeline">
         <NSpace vertical size="large">
           <NCard size="small">
-            <PipelineGraph :stream="stream" :selected="selected" @select="tapComponent" />
+            <StreamMetricsGraph :stream="stream" :selected="selected" @select="tapComponent" />
             <NText depth="3" style="font-size: 12px">Click a component to tap it.</NText>
           </NCard>
           <NDescriptions bordered :column="2" label-placement="left" size="small">

@@ -28,6 +28,7 @@ const menu: MenuOption[] = [
   { key: 'engines', label: link('/engines', 'Engines'), icon: icon(ServerOutline) },
   { key: 'streams', label: link('/streams', 'Streams'), icon: icon(GitNetworkOutline) },
   { key: 'build', label: link('/build', 'Stream Builder'), icon: icon(ConstructOutline) },
+  { type: 'divider', key: 'd1' },
   { key: 'components', label: link('/components', 'Components'), icon: icon(ExtensionPuzzleOutline) },
 ]
 const active = computed(() => {
@@ -122,5 +123,7 @@ body { margin: 0; }
 .header { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; border-bottom: 3px solid #fdd100 !important; }
 .content { position: absolute; top: 59px; bottom: 0; left: 0; right: 0; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+/* One rhythm for every page: blocks under the header are 16px apart. */
+.block { margin-bottom: 16px; }
 a { color: inherit; }
 </style>

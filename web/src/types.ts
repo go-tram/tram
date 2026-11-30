@@ -138,6 +138,39 @@ export interface CatalogEntry {
   // the options it puts under the driver's name.
   example?: Record<string, unknown>
   driverOptions?: Record<string, Record<string, unknown>>
+  // The fields of the spec and of each driver's options, from COMPONENTS.md.
+  fields?: FieldDoc[]
+  driverFields?: Record<string, FieldDoc[]>
+}
+
+export interface FieldDoc {
+  name: string
+  type: string
+  required?: string
+  default?: string
+  description: string
+}
+
+// NodeCounts are counters of a component, summed over the pods; a counter
+// the Stream's metrics turn off is missing.
+export interface NodeCounts {
+  in?: number
+  out?: number
+  events?: number
+  failed?: number
+}
+
+export interface StreamMetrics {
+  pods: number
+  nodes: Record<string, NodeCounts>
+  problems?: string[]
+}
+
+// NodeRates are per second, from two readings of the counters.
+export interface NodeRates {
+  in?: number
+  out?: number
+  failed?: number
 }
 
 export interface Problem {

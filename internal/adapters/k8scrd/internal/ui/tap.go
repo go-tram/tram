@@ -131,6 +131,20 @@ func (s *Server) tap(w http.ResponseWriter, r *http.Request) {
 }
 
 func tapTargetOf(ctx context.Context, c *kubeClients, ns, name string) (*tapTarget, error) {
+	return streamTarget(ctx, c, ns, name, func(e *tramv1alpha1.Engine) int {
+		if e.Spec.Runtime.API.AdminPort != 0 {
+			return int(e.Spec.Runtime.API.AdminPort)
+		}
+		return tramv1alpha1.DefaultAdminPort
+	})
+}
+
+// streamTarget is the pods of the Engines a Stream names, with the port of
+// each Engine that port returns; an Engine that cannot be read gets the port
+// of an empty Engine.
+func streamTarget(
+	ctx context.Context, c *kubeClients, ns, name string, port func(*tramv1alpha1.Engine) int,
+) (*tapTarget, error) {
 	var stream tramv1.Stream
 	if err := c.client.Get(ctx, types.NamespacedName{Namespace: ns, Name: name}, &stream); err != nil {
 		return nil, err
@@ -141,13 +155,11 @@ func tapTargetOf(ctx context.Context, c *kubeClients, ns, name string) (*tapTarg
 	target := &tapTarget{c: c, ns: ns, ports: map[string]int{}}
 	names := make([]string, 0, len(stream.Spec.EngineRefs))
 	for _, ref := range stream.Spec.EngineRefs {
-		port := tramv1alpha1.DefaultAdminPort
 		var engine tramv1alpha1.Engine
-		err := c.client.Get(ctx, types.NamespacedName{Namespace: ns, Name: ref.Name}, &engine)
-		if err == nil && engine.Spec.Runtime.API.AdminPort != 0 {
-			port = int(engine.Spec.Runtime.API.AdminPort)
+		if err := c.client.Get(ctx, types.NamespacedName{Namespace: ns, Name: ref.Name}, &engine); err != nil {
+			engine = tramv1alpha1.Engine{}
 		}
-		target.ports[ref.Name] = port
+		target.ports[ref.Name] = port(&engine)
 		names = append(names, ref.Name)
 	}
 	requirement, err := labels.NewRequirement(tramv1alpha1.EngineLabel, selection.In, names)

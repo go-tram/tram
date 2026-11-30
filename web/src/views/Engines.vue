@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, h, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { NAlert, NButton, NDataTable, NH2, NInput, NSpace, NTag, type DataTableColumns } from 'naive-ui'
+import { NAlert, NCard, NButton, NDataTable, NInput, NTag, type DataTableColumns } from 'naive-ui'
+import PageHeader from '../components/PageHeader.vue'
 import ConditionTags from '../components/ConditionTags.vue'
 import { errorText } from '../api'
 import { listEngines } from '../resources'
@@ -57,14 +58,16 @@ const shown = computed(() => engines.value.filter((e) => !search.value || e.meta
 </script>
 
 <template>
-  <NSpace justify="space-between" align="center">
-    <NH2 style="margin: 0">Engines</NH2>
-    <NSpace>
-      <NInput v-model:value="search" placeholder="Filter by name" clearable />
-      <NButton @click="load">Refresh</NButton>
-      <NButton type="primary" @click="router.push('/new/engines')">New Engine</NButton>
-    </NSpace>
-  </NSpace>
-  <NAlert v-if="error" type="error" :title="error" style="margin-top: 12px" />
-  <NDataTable :columns="columns" :data="shown" :loading="loading" :bordered="false" style="margin-top: 16px" :row-key="(e: Engine) => e.metadata.namespace + '/' + e.metadata.name" />
+  <PageHeader title="Engines" :subtitle="state.namespace || 'all namespaces'">
+    <NInput v-model:value="search" placeholder="Filter by name" clearable style="width: 220px" />
+    <NButton @click="load">Refresh</NButton>
+    <NButton type="primary" @click="router.push('/new/engines')">New Engine</NButton>
+  </PageHeader>
+  <NAlert v-if="error" type="error" :title="error" class="block" />
+  <NCard size="small">
+    <NDataTable
+      :columns="columns" :data="shown" :loading="loading" :bordered="false"
+      :row-key="(e: Engine) => e.metadata.namespace + '/' + e.metadata.name"
+    />
+  </NCard>
 </template>

@@ -1,25 +1,39 @@
 <script setup lang="ts">
 import { computed, h, onMounted, ref } from 'vue'
-import { NAlert, NDataTable, NH2, NInput, NSpace, NTag, NText, type DataTableColumns } from 'naive-ui'
-import { api, errorText } from '../api'
+import { NAlert, NCard, NDataTable, NInput, NSpace, NTag, type DataTableColumns } from 'naive-ui'
+import PageHeader from '../components/PageHeader.vue'
+import SchemaPanel from '../components/SchemaPanel.vue'
+import { loadCatalog } from '../catalog'
+import { errorText } from '../api'
 import type { CatalogEntry } from '../types'
 
 const entries = ref<CatalogEntry[]>([])
 const error = ref('')
+const loading = ref(true)
 const search = ref('')
 
 onMounted(async () => {
   try {
-    entries.value = await api.get('/api/components')
+    entries.value = await loadCatalog()
   } catch (e) {
     error.value = errorText(e)
+  } finally {
+    loading.value = false
   }
 })
 
+const kindType = (k: string) => (k === 'source' ? 'info' : k === 'sink' ? 'success' : 'primary')
+
 const columns: DataTableColumns<CatalogEntry> = [
+  // A row opens to the fields of the component.
+  {
+    type: 'expand',
+    expandable: (r) => !!r.fields?.length,
+    renderExpand: (r) => h(SchemaPanel, { entry: r, style: 'max-height: 520px' }),
+  },
   {
     title: 'Kind', key: 'kind', width: 100,
-    render: (r) => h(NTag, { size: 'small', type: r.kind === 'source' ? 'info' : r.kind === 'sink' ? 'success' : 'primary' }, { default: () => r.kind }),
+    render: (r) => h(NTag, { size: 'small', bordered: false, type: kindType(r.kind) }, { default: () => r.kind }),
   },
   { title: 'Type', key: 'type', width: 140, render: (r) => h('b', { class: 'mono' }, r.type) },
   {
@@ -36,9 +50,14 @@ const shown = computed(() => {
 </script>
 
 <template>
-  <NH2>Components</NH2>
-  <NText depth="3">The sources, stages and sinks this TRAM version knows, with their drivers, like <code>tram components</code>.</NText>
-  <NInput v-model:value="search" placeholder="Search" clearable style="margin: 14px 0; width: 300px" />
-  <NAlert v-if="error" type="error" :title="error" />
-  <NDataTable :columns="columns" :data="shown" :bordered="false" size="small" />
+  <PageHeader title="Components" subtitle="The sources, stages and sinks of this TRAM version, like tram components">
+    <NInput v-model:value="search" placeholder="Search" clearable style="width: 260px" />
+  </PageHeader>
+  <NAlert v-if="error" type="error" :title="error" class="block" />
+  <NCard size="small">
+    <NDataTable
+      :columns="columns" :data="shown" :loading="loading" :bordered="false"
+      :row-key="(r: CatalogEntry) => r.kind + '/' + r.type"
+    />
+  </NCard>
 </template>

@@ -15,10 +15,12 @@ import (
 
 	"github.com/spf13/pflag"
 
+	tram "github.com/go-tram/tram"
 	"github.com/go-tram/tram/internal/adapters/k8scrd"
 	"github.com/go-tram/tram/internal/adapters/sink"
 	"github.com/go-tram/tram/internal/adapters/source"
 	"github.com/go-tram/tram/internal/adapters/stage"
+	"github.com/go-tram/tram/internal/componentdoc"
 	"github.com/go-tram/tram/internal/core"
 	"github.com/go-tram/tram/internal/core/domain"
 )
@@ -112,6 +114,7 @@ func uiChecks(logger *slog.Logger) k8scrd.UIChecks {
 	list := components()
 	// The examples are embedded and tested, so an error is a bug of the
 	// build: the builder then starts components without a spec.
+	docs := componentdoc.Parse(tram.ComponentsMarkdown)
 	examples, examplesErr := uiExamples()
 	if examplesErr != nil {
 		logger.Error("No examples for the stream builder", slog.Any("error", examplesErr))
@@ -119,9 +122,11 @@ func uiChecks(logger *slog.Logger) k8scrd.UIChecks {
 	catalog := make([]k8scrd.UIComponent, 0, len(list))
 	for _, c := range list {
 		example := examples[c.Kind][c.Type]
+		doc := docs[string(c.Kind)][c.Type]
 		catalog = append(catalog, k8scrd.UIComponent{
 			Kind: string(c.Kind), Type: c.Type, Drivers: c.Drivers, Description: c.Description,
 			Example: example.Spec, DriverOptions: example.Drivers,
+			Fields: fieldDocs(doc.Fields), DriverFields: driverFieldDocs(doc.Drivers),
 		})
 	}
 	return k8scrd.UIChecks{
@@ -153,4 +158,20 @@ func uiChecks(logger *slog.Logger) k8scrd.UIChecks {
 		StreamFile: func(spec domain.StreamSpec) any { return streamFile(spec) },
 		Components: catalog,
 	}
+}
+
+func fieldDocs(fields []componentdoc.Field) []k8scrd.UIFieldDoc {
+	out := make([]k8scrd.UIFieldDoc, 0, len(fields))
+	for _, f := range fields {
+		out = append(out, k8scrd.UIFieldDoc(f))
+	}
+	return out
+}
+
+func driverFieldDocs(drivers map[string][]componentdoc.Field) map[string][]k8scrd.UIFieldDoc {
+	out := make(map[string][]k8scrd.UIFieldDoc, len(drivers))
+	for name, fields := range drivers {
+		out[name] = fieldDocs(fields)
+	}
+	return out
 }

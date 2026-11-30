@@ -10,7 +10,7 @@ import { state } from '../state'
 const props = withDefaults(defineProps<{ modelValue: string; readonly?: boolean; language?: 'yaml' | 'json'; height?: string }>(), {
   readonly: false, language: 'yaml', height: '520px',
 })
-const emit = defineEmits<{ 'update:modelValue': [string] }>()
+const emit = defineEmits<{ 'update:modelValue': [string]; cursor: [number] }>()
 
 const el = ref<HTMLElement>()
 let view: EditorView | undefined
@@ -28,6 +28,7 @@ onMounted(() => {
         theme.of(state.dark ? oneDark : []),
         EditorView.updateListener.of((u) => {
           if (u.docChanged) emit('update:modelValue', u.state.doc.toString())
+          if (u.selectionSet || u.docChanged) emit('cursor', u.state.selection.main.head)
         }),
       ],
     }),

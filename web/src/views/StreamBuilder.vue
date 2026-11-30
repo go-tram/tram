@@ -2,13 +2,16 @@
 import { computed, h, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  NAlert, NButton, NCard, NEmpty, NForm, NFormItem, NGrid, NGridItem, NH2, NH3, NInput, NSelect, NSpace,
+  NAlert, NButton, NCard, NEmpty, NForm, NFormItem, NGrid, NGridItem, NH3, NInput, NSelect, NSpace,
   NSpin, NStep, NSteps, NSwitch, NTabPane, NTabs, NTag, NText, useDialog, useMessage,
 } from 'naive-ui'
 import BuilderGraph from '../components/BuilderGraph.vue'
+import PageHeader from '../components/PageHeader.vue'
 import ProblemList from '../components/ProblemList.vue'
 import TestPanel from '../components/TestPanel.vue'
 import YamlEditor from '../components/YamlEditor.vue'
+import SchemaPanel from '../components/SchemaPanel.vue'
+import { loadCatalog } from '../catalog'
 import { ApiError, api, errorText, resourcePath } from '../api'
 import {
   addSink, branchStage, changeDriver, docsUrl, changeType, clearDraft, driverOf, fromStream, insertBetween, loadDraft,
@@ -58,7 +61,7 @@ const step = computed(() => {
 
 onMounted(async () => {
   try {
-    catalog.value = await api.get<CatalogEntry[]>('/api/components')
+    catalog.value = await loadCatalog()
     if (editing.value) {
       const detail = await api.get<StreamDetail>(resourcePath('streams', props.ns!, props.name!))
       draft.value = reactive(fromStream(detail.stream)) as Draft
@@ -311,12 +314,8 @@ function testStream() {
 </script>
 
 <template>
-  <NSpace justify="space-between" align="center">
-    <NSpace align="center">
-      <NH2 style="margin: 0">{{ editing ? `Build ${name}` : 'Stream Builder' }}</NH2>
-      <NText depth="3">{{ editing ? `Stream in ${ns}` : 'Build a Stream step by step.' }}</NText>
-    </NSpace>
-    <NSpace v-if="draft?.source">
+  <PageHeader :title="editing ? `Build ${name}` : 'Stream Builder'" :subtitle="editing ? `Stream in ${ns}` : 'Build a Stream step by step'">
+    <template v-if="draft?.source">
       <NButton v-if="!editing" quaternary @click="startOver">Start over</NButton>
       <NButton quaternary @click="copyYaml">Copy YAML</NButton>
       <NButton quaternary @click="download">Download YAML</NButton>
@@ -324,24 +323,24 @@ function testStream() {
       <NButton type="primary" :loading="busy" :disabled="localProblems.length > 0" @click="confirmSave">
         {{ editing ? 'Apply' : d.suspended ? 'Create suspended' : 'Create and mount' }}
       </NButton>
-    </NSpace>
-  </NSpace>
+    </template>
+  </PageHeader>
 
-  <NAlert v-if="error" type="error" closable style="margin-top: 12px" @close="error = ''">
+  <NAlert v-if="error" type="error" closable class="block" @close="error = ''">
     <pre class="mono" style="white-space: pre-wrap; margin: 0">{{ error }}</pre>
   </NAlert>
-  <NAlert v-if="managedBy" type="warning" style="margin-top: 12px" :title="`Managed by ${managedBy}`">
+  <NAlert v-if="managedBy" type="warning" class="block" :title="`Managed by ${managedBy}`">
     Changes made here are overwritten when {{ managedBy }} syncs the Stream. Change its source instead, e.g. with the YAML from here.
   </NAlert>
 
-  <NSteps v-if="draft && !editing" :current="step" size="small" style="margin: 18px 0 6px; max-width: 760px">
+  <NSteps v-if="draft && !editing" :current="step" size="small" class="block" style="max-width: 760px">
     <NStep title="Source" description="Where the data comes from" />
     <NStep title="Pipeline" description="Stages and sinks" />
     <NStep title="Create" description="Check, test and mount" />
   </NSteps>
 
   <NSpin :show="loading">
-    <NSpace v-if="draft && !d.source" vertical size="large" style="margin-top: 12px">
+    <NSpace v-if="draft && !d.source" vertical size="large">
       <NAlert v-if="savedDraft" type="info" :title="`Continue ${savedDraft.name}?`">
         <NSpace vertical>
           <span>You left the Stream {{ savedDraft.name }} in {{ savedDraft.namespace }} unfinished: {{ draftSummary(savedDraft) }}.</span>
@@ -372,7 +371,7 @@ function testStream() {
       </NGrid>
     </NSpace>
 
-    <NSpace v-else-if="draft" vertical size="large" style="margin-top: 12px">
+    <NSpace v-else-if="draft" vertical size="large">
       <NCard size="small" title="Stream">
         <NForm label-placement="top" :show-feedback="false">
           <NGrid :cols="24" :x-gap="16">
@@ -450,12 +449,16 @@ function testStream() {
           <NText strong>Spec</NText>
           <NSpace size="small">
             <NButton size="tiny" quaternary @click="resetSpec">Reset to example</NButton>
+            <NButton size="tiny" quaternary @click="state.schema = !state.schema">{{ state.schema ? 'Hide fields' : 'Show fields' }}</NButton>
             <a :href="docsUrl(selected.kind, selected.type)" target="_blank" rel="noopener">
               <NButton size="tiny" quaternary>Docs</NButton>
             </a>
           </NSpace>
         </NSpace>
-        <YamlEditor v-model="selected.specText" height="300px" />
+        <div :class="{ 'editor-with-schema': state.schema }">
+          <YamlEditor v-model="selected.specText" height="340px" />
+          <SchemaPanel v-if="state.schema" :entry="entry(selected)" :driver="driverOf(selected)" style="height: 340px" />
+        </div>
         <NText depth="3" style="font-size: 12px">
           A secret goes into a Secret of the namespace: <code>valueFrom: {secretKeyRef: {name: …, key: …}}</code>.
         </NText>
@@ -486,4 +489,5 @@ function testStream() {
 <style scoped>
 .source-choice { cursor: pointer; height: 100%; }
 .source-choice:hover { border-color: #fdd100; }
+.editor-with-schema { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 12px; }
 </style>

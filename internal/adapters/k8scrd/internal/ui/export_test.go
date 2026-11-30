@@ -8,7 +8,11 @@ package ui
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"time"
+
+	"github.com/prometheus/common/expfmt"
+	"github.com/prometheus/common/model"
 )
 
 // SessionCookie returns a session cookie for user and groups, as a sign-in
@@ -36,3 +40,25 @@ func IdentityOf(opts OIDCOptions, claims map[string]any) (string, []string, erro
 func SafeReturn(path string) string { return safeReturn(path) }
 
 const CSRFHeader = csrfHeader
+
+// CountsOf adds up the counters of stream in a Prometheus text exposition,
+// by node and counter.
+func CountsOf(text, stream string) (map[string]map[string]float64, error) {
+	parser := expfmt.NewTextParser(model.UTF8Validation)
+	families, err := parser.TextToMetricFamilies(strings.NewReader(text))
+	if err != nil {
+		return nil, err
+	}
+	nodes := map[string]*nodeCounts{}
+	addCounts(nodes, families, stream)
+	out := map[string]map[string]float64{}
+	for node, c := range nodes {
+		out[node] = map[string]float64{}
+		for name, p := range map[string]*float64{"in": c.In, "out": c.Out, "events": c.Events, "failed": c.Failed} {
+			if p != nil {
+				out[node][name] = *p
+			}
+		}
+	}
+	return out, nil
+}

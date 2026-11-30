@@ -19,6 +19,8 @@ type (
 	UITestResult = ui.TestResult
 	// UIComponent is an entry of the component catalog.
 	UIComponent = ui.Component
+	// UIFieldDoc documents a field of a component's spec.
+	UIFieldDoc = ui.FieldDoc
 	// UIAuthMode is how users sign in.
 	UIAuthMode = ui.AuthMode
 )

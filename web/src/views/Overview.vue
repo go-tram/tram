@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { NAlert, NCard, NEmpty, NGi, NGrid, NH2, NList, NListItem, NSpin, NStatistic, NTag, NText } from 'naive-ui'
+import { NAlert, NCard, NEmpty, NGi, NGrid, NList, NListItem, NSpin, NStatistic, NTag, NButton } from 'naive-ui'
+import PageHeader from '../components/PageHeader.vue'
 import { errorText } from '../api'
 import { engineProblems, listEngines, listStreams, streamProblems } from '../resources'
 import { state } from '../state'
@@ -34,19 +35,21 @@ const badStreams = computed(() => streams.value.map((s) => ({ s, p: streamProble
 </script>
 
 <template>
-  <NH2>Overview <NText depth="3" style="font-size: 14px">{{ state.namespace || 'all namespaces' }}</NText></NH2>
-  <NAlert v-for="e in errors" :key="e" type="error" :title="e" style="margin-bottom: 12px" />
+  <PageHeader title="Overview" :subtitle="state.namespace || 'all namespaces'">
+    <NButton @click="$router.push('/build')">Build a Stream</NButton>
+  </PageHeader>
+  <NAlert v-for="e in errors" :key="e" type="error" :title="e" class="block" />
   <NSpin :show="loading">
     <NGrid :cols="5" :x-gap="12" :y-gap="12" responsive="screen" item-responsive>
-      <NGi span="5 m:1"><NCard><NStatistic label="Engines" :value="engines.length" /></NCard></NGi>
-      <NGi span="5 m:1"><NCard><NStatistic label="Ready instances"><template #default>{{ ready }} / {{ replicas }}</template></NStatistic></NCard></NGi>
-      <NGi span="5 m:1"><NCard><NStatistic label="Streams mounted"><template #default>{{ mounted }} / {{ streams.length }}</template></NStatistic></NCard></NGi>
-      <NGi span="5 m:1"><NCard><NStatistic label="Suspended streams" :value="suspended" /></NCard></NGi>
-      <NGi span="5 m:1"><NCard><NStatistic label="Draining volumes" :value="draining" /></NCard></NGi>
+      <NGi span="5 m:1"><NCard size="small"><NStatistic label="Engines" :value="engines.length" /></NCard></NGi>
+      <NGi span="5 m:1"><NCard size="small"><NStatistic label="Ready instances"><template #default>{{ ready }} / {{ replicas }}</template></NStatistic></NCard></NGi>
+      <NGi span="5 m:1"><NCard size="small"><NStatistic label="Streams mounted"><template #default>{{ mounted }} / {{ streams.length }}</template></NStatistic></NCard></NGi>
+      <NGi span="5 m:1"><NCard size="small"><NStatistic label="Suspended streams" :value="suspended" /></NCard></NGi>
+      <NGi span="5 m:1"><NCard size="small"><NStatistic label="Draining volumes" :value="draining" /></NCard></NGi>
     </NGrid>
-    <NGrid :cols="2" :x-gap="12" style="margin-top: 16px" responsive="screen" item-responsive>
+    <NGrid :cols="2" :x-gap="12" :y-gap="12" style="margin-top: 12px" responsive="screen" item-responsive>
       <NGi span="2 l:1">
-        <NCard title="Engines needing attention">
+        <NCard size="small" title="Engines needing attention">
           <NEmpty v-if="!badEngines.length" description="All Engines are fine" />
           <NList v-else>
             <NListItem v-for="{ e, p } in badEngines" :key="e.metadata.namespace + e.metadata.name">
@@ -57,7 +60,7 @@ const badStreams = computed(() => streams.value.map((s) => ({ s, p: streamProble
         </NCard>
       </NGi>
       <NGi span="2 l:1">
-        <NCard title="Streams needing attention">
+        <NCard size="small" title="Streams needing attention">
           <NEmpty v-if="!badStreams.length" description="All Streams are fine" />
           <NList v-else>
             <NListItem v-for="{ s, p } in badStreams" :key="s.metadata.namespace + s.metadata.name">

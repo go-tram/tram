@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { NH2, NSpace, NText } from 'naive-ui'
+import { NButton, NText } from 'naive-ui'
+import PageHeader from '../components/PageHeader.vue'
 import ResourceEditor from '../components/ResourceEditor.vue'
 import { state } from '../state'
 import type { Kind } from '../api'
@@ -66,9 +67,11 @@ function saved(obj: Record<string, any>) {
 </script>
 
 <template>
-  <NSpace vertical>
-    <NH2 style="margin: 0">New {{ kind === 'engines' ? 'Engine' : 'Stream' }}</NH2>
-    <NText depth="3">Edit the resource and create it. Validate checks it with TRAM and the Kubernetes API server without creating it.</NText>
-    <ResourceEditor ref="editor" :kind="kind" :namespace="namespace" @saved="saved" />
-  </NSpace>
+  <PageHeader :title="kind === 'engines' ? 'New Engine' : 'New Stream from YAML'" :subtitle="`in ${namespace}`">
+    <NButton v-if="kind === 'streams'" quaternary @click="router.push('/build')">Use the Stream Builder</NButton>
+  </PageHeader>
+  <NText depth="3" class="block" style="display: block">
+    Edit the resource and create it. Validate checks it with TRAM and the Kubernetes API server without creating it.
+  </NText>
+  <ResourceEditor ref="editor" :kind="kind" :namespace="namespace" @saved="saved" />
 </template>

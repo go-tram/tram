@@ -5,7 +5,8 @@ groups are cluster-wide, so the binding is too, even with watchNamespaces.
 Without sign-in, the UI acts as the manager, which then also needs what a
 user of the UI needs beyond the manager's own role: change Engines and
 Streams, read events, read the secrets and config maps streams refer to when
-validating them, and port-forward to the Engines' pods for the tap.
+validating them, port-forward to the Engines' pods for the tap and the
+metrics, and list storage classes when adding storage to an Engine.
 */}}
 {{- if and .Values.ui.enabled (eq .Values.ui.auth "none") }}
 apiVersion: rbac.authorization.k8s.io/v1
@@ -27,6 +28,9 @@ rules:
   - apiGroups: ["io.tram.core"]
     resources: ["engines", "streams"]
     verbs: ["get", "list", "create", "update", "patch", "delete"]
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["storageclasses"]
+    verbs: ["list"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

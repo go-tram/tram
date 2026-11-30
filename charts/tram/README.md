@@ -78,7 +78,7 @@ kubectl delete crd engines.io.tram.core streams.io.tram.core
 
 With `ui.enabled`, every replica of the manager serves a web UI: the Engines with their pods, volumes, drain jobs and events; the Streams with their pipeline, status, YAML editor with validation and diff, test cases and a live tap. Changes go to the Engine and Stream resources only, never to the instances directly.
 
-With `ui.auth: oidc`, users sign in at your OIDC provider and the UI sends every request to the Kubernetes API as them, through impersonation: the cluster's RBAC decides what each user sees and changes, not the manager's role. Grant users the verbs they need on `engines` and `streams` of `io.tram.core`; tapping a stream needs `create` on `pods/portforward` in its namespace, as `kubectl tram tap` does. The chart binds a ClusterRole that lets the manager's service account impersonate users and groups. The names must match what the API server knows, so set the prefixes like the API server's OIDC flags.
+With `ui.auth: oidc`, users sign in at your OIDC provider and the UI sends every request to the Kubernetes API as them, through impersonation: the cluster's RBAC decides what each user sees and changes, not the manager's role. Grant users the verbs they need on `engines` and `streams` of `io.tram.core`; tapping a stream and showing its records per second need `create` on `pods/portforward` in its namespace, as `kubectl tram tap` does. The chart binds a ClusterRole that lets the manager's service account impersonate users and groups. The names must match what the API server knows, so set the prefixes like the API server's OIDC flags.
 
 ```bash
 helm upgrade --install tram oci://ghcr.io/go-tram/charts/tram --namespace tram-system \

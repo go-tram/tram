@@ -85,6 +85,8 @@ func (s *Server) routes() http.Handler {
 	api.HandleFunc("GET /api/streams", s.list(streams))
 	api.HandleFunc("GET /api/namespaces/{ns}/streams/{name}", s.streamDetail)
 	api.HandleFunc("GET /api/namespaces/{ns}/streams/{name}/tap", s.tap)
+	api.HandleFunc("GET /api/namespaces/{ns}/streams/{name}/metrics", s.streamMetricsOf)
+	api.HandleFunc("GET /api/storageclasses", s.storageClasses)
 	for _, res := range []resource{engines, streams} {
 		api.HandleFunc("POST /api/namespaces/{ns}/"+res.gvr.Resource, s.create(res))
 		api.HandleFunc("PUT /api/namespaces/{ns}/"+res.gvr.Resource+"/{name}", s.update(res))

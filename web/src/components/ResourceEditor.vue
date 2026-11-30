@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { NAlert, NButton, NModal, NSpace, NText, useDialog, useMessage } from 'naive-ui'
 import YamlEditor from './YamlEditor.vue'
 import DiffView from './DiffView.vue'
 import ProblemList from './ProblemList.vue'
+import SchemaPanel from './SchemaPanel.vue'
+import { componentAt, loadCatalog } from '../catalog'
+import { state } from '../state'
 import { api, errorText, resourcePath, type Kind, ApiError } from '../api'
 import { editable, fromYaml, toYaml, withoutVersion } from '../yaml'
-import type { Problem } from '../types'
+import type { CatalogEntry, Problem } from '../types'
 
 // Edits a resource as YAML. Changes go to the Kubernetes API as the signed-in
 // user; the resourceVersion makes a change made meanwhile a conflict instead
@@ -26,6 +29,19 @@ const error = ref('')
 const conflict = ref(false)
 const check = ref<{ valid: boolean; problems: Problem[] }>()
 const diffOpen = ref(false)
+
+// Next to a Stream, the fields of the component the cursor is in.
+const catalog = ref<CatalogEntry[]>([])
+const cursor = ref(0)
+const at = computed(() => (props.kind === 'streams' ? componentAt(text.value, cursor.value) : undefined))
+const atEntry = computed(() => catalog.value.find((c) => c.kind === at.value?.kind && c.type === at.value?.type))
+const showSchema = computed(() => props.kind === 'streams' && state.schema)
+onMounted(async () => {
+  if (props.kind !== 'streams') return
+  try {
+    catalog.value = await loadCatalog()
+  } catch { /* the editor works without it */ }
+})
 
 const changed = computed(() => withoutVersion(text.value) !== withoutVersion(originalText.value))
 
@@ -161,6 +177,9 @@ defineExpose({ text, parsed })
       <NButton v-if="original" :disabled="!changed" @click="reset">Reset</NButton>
       <NButton quaternary @click="save(`${parsed()?.metadata?.name ?? kind}.yaml`, text, 'application/yaml')">Download YAML</NButton>
       <NButton v-if="kind === 'streams'" quaternary @click="exportStreamFile">Export stream file</NButton>
+      <NButton v-if="kind === 'streams'" quaternary @click="state.schema = !state.schema">
+        {{ state.schema ? 'Hide fields' : 'Show fields' }}
+      </NButton>
       <NText v-if="original && changed" type="warning">Unsaved changes</NText>
     </NSpace>
     <NAlert v-if="conflict" type="warning" title="The resource changed meanwhile">
@@ -173,9 +192,16 @@ defineExpose({ text, parsed })
       <pre class="mono" style="white-space: pre-wrap; margin: 0">{{ error }}</pre>
     </NAlert>
     <ProblemList v-if="check" :valid="check.valid" :problems="check.problems" />
-    <YamlEditor v-model="text" />
+    <div :class="{ 'editor-with-schema': showSchema }">
+      <YamlEditor v-model="text" @cursor="cursor = $event" />
+      <SchemaPanel v-if="showSchema" :entry="atEntry" :driver="at?.driver" style="height: 520px" />
+    </div>
     <NModal v-model:show="diffOpen" preset="card" title="Changes" style="width: min(1400px, 95vw)">
       <DiffView v-if="diffOpen" :original="withoutVersion(originalText)" :modified="withoutVersion(text)" />
     </NModal>
   </NSpace>
 </template>
+
+<style scoped>
+.editor-with-schema { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 12px; }
+</style>

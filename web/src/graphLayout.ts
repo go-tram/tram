@@ -19,6 +19,7 @@ export interface GraphEdge {
 }
 
 export interface GraphLayout {
+  nodeH: number
   nodes: GraphNode[]
   edges: GraphEdge[]
   width: number
@@ -28,7 +29,7 @@ export interface GraphLayout {
 export const NODE_W = 170
 export const NODE_H = 46
 
-export function layoutStream(stream: Stream, gapX = 60, gapY = 18): GraphLayout {
+export function layoutStream(stream: Stream, gapX = 60, gapY = 18, nodeH = NODE_H): GraphLayout {
   const spec = stream.spec
   const root: GraphNode = { name: spec.source.name, type: spec.source.type, kind: 'source', children: [], x: 0, y: 0 }
   const byName = new Map<string, GraphNode>([[root.name, root]])
@@ -53,7 +54,7 @@ export function layoutStream(stream: Stream, gapX = 60, gapY = 18): GraphLayout 
     n.x = depth * (NODE_W + gapX)
     nodes.push(n)
     if (n.children.length === 0) {
-      n.y = row++ * (NODE_H + gapY)
+      n.y = row++ * (nodeH + gapY)
       return
     }
     for (const child of n.children) {
@@ -67,8 +68,8 @@ export function layoutStream(stream: Stream, gapX = 60, gapY = 18): GraphLayout 
   place(root, 0, seen)
   for (const o of orphans) place(o, 1, seen)
   const width = Math.max(...nodes.map((n) => n.x)) + NODE_W + 2
-  const height = Math.max(row, 1) * (NODE_H + gapY)
-  return { nodes, edges, width, height }
+  const height = Math.max(row, 1) * (nodeH + gapY)
+  return { nodeH, nodes, edges, width, height }
 }
 
 // edgePath is a curve from the right of one node to the left of another.

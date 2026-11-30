@@ -2,11 +2,12 @@
 import { computed, h, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {
-  NAlert, NButton, NCard, NDataTable, NDescriptions, NDescriptionsItem, NH2, NInput, NInputNumber, NSpace, NSpin,
-  NTabPane, NTabs, NTag, NText, useDialog, useMessage, type DataTableColumns,
+  NAlert, NButton, NCard, NDataTable, NDescriptions, NDescriptionsItem, NForm, NFormItem, NInput, NInputNumber,
+  NSelect, NSpace, NSpin, NTabPane, NTabs, NTag, NText, useDialog, useMessage, type DataTableColumns,
 } from 'naive-ui'
 import ConditionTags from '../components/ConditionTags.vue'
 import EventsTable from '../components/EventsTable.vue'
+import PageHeader from '../components/PageHeader.vue'
 import ResourceEditor from '../components/ResourceEditor.vue'
 import { api, errorText, resourcePath } from '../api'
 import { age, time } from '../format'
@@ -148,27 +149,90 @@ const streamColumns: DataTableColumns<Stream> = [
   },
 ]
 
+// Storage: adding it moves the instances to a StatefulSet with a volume each;
+// removing it waits until no Stream writes to a buffer, then drains the
+// volumes through the Streams that read them.
+const storageForm = ref({ size: '1Gi', storageClassName: null as string | null, mountPath: '' })
+const storageClasses = ref<{ name: string; default: boolean }[]>([])
+onMounted(async () => {
+  try {
+    storageClasses.value = (await api.get<{ items: { name: string; default: boolean }[] }>('/api/storageclasses')).items
+  } catch { /* the user types a class */ }
+})
+const classOptions = computed(() => storageClasses.value.map((c) => ({
+  label: c.default ? `${c.name} (default)` : c.name, value: c.name,
+})))
+// writers are the Streams on the Engine that write to buffers and keep
+// storage from being removed.
+const writers = computed(() => (detail.value?.streams.items ?? []).filter(
+  (s) => !s.spec.suspended && s.spec.sinks.some((k) => k.type === 'buffer'),
+))
+const storageInUse = computed(() => engine.value?.status?.conditions?.find((c) => c.type === 'Reconciled' && c.reason === 'StorageInUse'))
+const migrating = computed(() => engine.value?.status?.conditions?.find((c) => c.type === 'Migrating' && c.status === 'True'))
+
+function addStorage() {
+  const f = storageForm.value
+  const storage: Record<string, string> = { size: f.size.trim() }
+  if (f.storageClassName) storage.storageClassName = f.storageClassName
+  if (f.mountPath.trim()) storage.mountPath = f.mountPath.trim()
+  dialog.warning({
+    title: 'Add storage',
+    content: `Every instance gets a volume of ${storage.size}. The manager starts the instances as a StatefulSet next to the Deployment and switches over once they are ready; both serve meanwhile.`,
+    positiveText: 'Add storage', negativeText: 'Cancel',
+    onPositiveClick: async () => {
+      try {
+        await api.patch(path.value, { spec: { storage } })
+        message.success('Storage added; the instances move to a StatefulSet')
+        load()
+      } catch (e) {
+        message.error(errorText(e))
+        return false
+      }
+    },
+  })
+}
+
+function removeStorage() {
+  const waiting = writers.value.length
+    ? ` ${writers.value.length} Streams still write to buffers (${writers.value.map((s) => s.metadata.name).join(', ')}): the manager waits until they are suspended or lose their buffer sinks.`
+    : ''
+  confirmByName('Remove storage',
+    'The instances move back to a Deployment. The volumes stay until drain Jobs delivered what they hold through the Streams that read the buffers.' + waiting,
+    async () => {
+      await api.patch(path.value, { spec: { storage: null } })
+      message.success('Storage removed; the volumes are drained')
+      load()
+    })
+}
+
+async function suspendWriters() {
+  try {
+    await Promise.all(writers.value.map((s) =>
+      api.patch(resourcePath('streams', s.metadata.namespace, s.metadata.name), { spec: { suspended: true } })))
+    message.success(`Suspended ${writers.value.length} Streams`)
+    load()
+  } catch (e) {
+    message.error(errorText(e))
+  }
+}
+
 function onSaved(obj: Record<string, any>) {
   if (detail.value) detail.value.engine = obj as Engine
 }
 </script>
 
 <template>
-  <NSpace justify="space-between" align="center">
-    <NSpace align="center">
-      <NH2 style="margin: 0">{{ name }}</NH2>
-      <NText depth="3">Engine in {{ ns }}</NText>
+  <PageHeader :title="name" :subtitle="`Engine in ${ns}`">
+    <template #tags>
       <NTag v-if="engine?.metadata.deletionTimestamp" type="warning">deleting</NTag>
       <NTag v-if="discarding" type="error">discarding buffers</NTag>
-    </NSpace>
-    <NSpace>
-      <NButton v-if="engine?.spec.storage || detail?.volumes.items.length" type="warning" ghost :disabled="discarding" @click="discardBuffers">Discard buffers</NButton>
-      <NButton type="error" ghost @click="remove">Delete</NButton>
-    </NSpace>
-  </NSpace>
-  <NAlert v-if="error" type="error" :title="error" style="margin-top: 12px" />
+    </template>
+    <NButton v-if="engine?.spec.storage || detail?.volumes.items.length" type="warning" ghost :disabled="discarding" @click="discardBuffers">Discard buffers</NButton>
+    <NButton type="error" ghost @click="remove">Delete</NButton>
+  </PageHeader>
+  <NAlert v-if="error" type="error" :title="error" class="block" />
   <NSpin :show="!detail && !error">
-    <NTabs v-if="detail && engine" v-model:value="tab" type="line" style="margin-top: 8px" display-directive="show:lazy">
+    <NTabs v-if="detail && engine" v-model:value="tab" type="line" display-directive="show:lazy">
       <NTabPane name="overview" tab="Overview">
         <NSpace vertical size="large">
           <NDescriptions bordered :column="3" label-placement="left" size="small">
@@ -205,11 +269,59 @@ function onSaved(obj: Record<string, any>) {
       </NTabPane>
       <NTabPane name="storage" tab="Storage">
         <NSpace vertical size="large">
-          <NText depth="3">Volumes of the instances hold buffer queues. A volume without an instance is drained by a job before it is deleted.</NText>
-          <NAlert v-if="detail.volumes.error" type="warning" :title="detail.volumes.error" />
-          <NDataTable :columns="volumeColumns" :data="detail.volumes.items" size="small" :bordered="false" />
-          <NAlert v-if="detail.jobs.error" type="warning" :title="detail.jobs.error" />
-          <NDataTable :columns="jobColumns" :data="detail.jobs.items" size="small" :bordered="false" />
+          <NAlert v-if="migrating" type="info" title="Migrating">{{ migrating.message }}</NAlert>
+          <NAlert v-if="storageInUse" type="warning" title="Waiting to remove storage">
+            <NSpace vertical>
+              <span>{{ storageInUse.message }}</span>
+              <NButton v-if="writers.length" size="small" @click="suspendWriters">Suspend the {{ writers.length }} Streams</NButton>
+            </NSpace>
+          </NAlert>
+          <NCard v-if="engine.spec.storage" size="small" title="Storage">
+            <template #header-extra>
+              <NButton type="error" ghost size="small" @click="removeStorage">Remove storage</NButton>
+            </template>
+            <NDescriptions :column="3" label-placement="left" size="small">
+              <NDescriptionsItem label="Size per instance">{{ engine.spec.storage.size }}</NDescriptionsItem>
+              <NDescriptionsItem label="Storage class">{{ engine.spec.storage.storageClassName || 'cluster default' }}</NDescriptionsItem>
+              <NDescriptionsItem label="Mount path"><span class="mono">{{ engine.spec.storage.mountPath || '/var/lib/tram' }}</span></NDescriptionsItem>
+            </NDescriptions>
+            <NText v-if="writers.length" depth="3" style="display: block; margin-top: 8px; font-size: 12.5px">
+              {{ writers.length }} Streams write to buffers here; storage is removed once they are suspended.
+            </NText>
+          </NCard>
+          <NCard v-else size="small" title="Add storage">
+            <NText depth="3" style="display: block; margin-bottom: 10px">
+              Streams with a buffer sink or source need storage: a volume per instance for the buffer queues.
+            </NText>
+            <NForm inline label-placement="top" :show-feedback="false">
+              <NFormItem label="Size per instance">
+                <NInput v-model:value="storageForm.size" placeholder="1Gi" style="width: 120px" />
+              </NFormItem>
+              <NFormItem label="Storage class">
+                <NSelect
+                  v-model:value="storageForm.storageClassName" :options="classOptions" clearable filterable tag
+                  placeholder="Cluster default" style="width: 220px"
+                />
+              </NFormItem>
+              <NFormItem label="Mount path">
+                <NInput v-model:value="storageForm.mountPath" placeholder="/var/lib/tram" style="width: 180px" />
+              </NFormItem>
+              <NFormItem label=" ">
+                <NButton type="primary" :disabled="!storageForm.size.trim()" @click="addStorage">Add storage</NButton>
+              </NFormItem>
+            </NForm>
+          </NCard>
+          <NCard size="small" title="Volumes">
+            <NText depth="3" style="display: block; margin-bottom: 8px">
+              Volumes of the instances hold buffer queues. A volume without an instance is drained by a job before it is deleted.
+            </NText>
+            <NAlert v-if="detail.volumes.error" type="warning" :title="detail.volumes.error" />
+            <NDataTable :columns="volumeColumns" :data="detail.volumes.items" size="small" :bordered="false" />
+          </NCard>
+          <NCard size="small" title="Drain jobs">
+            <NAlert v-if="detail.jobs.error" type="warning" :title="detail.jobs.error" />
+            <NDataTable :columns="jobColumns" :data="detail.jobs.items" size="small" :bordered="false" />
+          </NCard>
         </NSpace>
       </NTabPane>
       <NTabPane name="streams" :tab="`Streams (${detail.streams.items.length})`">

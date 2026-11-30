@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, h, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { NAlert, NButton, NDataTable, NH2, NInput, NSpace, NSwitch, NTag, useMessage, type DataTableColumns } from 'naive-ui'
+import { NAlert, NButton, NCard, NDataTable, NInput, NSpace, NSwitch, NTag, useMessage, type DataTableColumns } from 'naive-ui'
+import PageHeader from '../components/PageHeader.vue'
+import StreamMetricsGraph from '../components/StreamMetricsGraph.vue'
 import { api, errorText, resourcePath } from '../api'
 import { listStreams, streamProblems } from '../resources'
 import { age } from '../format'
@@ -40,6 +42,15 @@ async function setSuspended(s: Stream, suspended: boolean) {
 }
 
 const columns = computed<DataTableColumns<Stream>>(() => [
+  // A row opens to the Stream's graph with the records per second of its
+  // components; clicking a component taps it.
+  {
+    type: 'expand',
+    renderExpand: (s) => h(StreamMetricsGraph, {
+      stream: s,
+      onSelect: (node: string) => router.push({ path: `/streams/${s.metadata.namespace}/${s.metadata.name}`, query: { tab: 'tap', component: node } }),
+    }),
+  },
   {
     title: 'Name', key: 'name', sorter: (a, b) => a.metadata.name.localeCompare(b.metadata.name),
     render: (s) => h(RouterLink, { to: `/streams/${s.metadata.namespace}/${s.metadata.name}` }, { default: () => h('b', s.metadata.name) }),
@@ -76,14 +87,17 @@ const shown = computed(() => streams.value.filter((s) => !search.value || s.meta
 </script>
 
 <template>
-  <NSpace justify="space-between" align="center">
-    <NH2 style="margin: 0">Streams</NH2>
-    <NSpace>
-      <NInput v-model:value="search" placeholder="Filter by name" clearable />
-      <NButton @click="load">Refresh</NButton>
-      <NButton type="primary" @click="router.push('/new/streams')">New Stream</NButton>
-    </NSpace>
-  </NSpace>
-  <NAlert v-if="error" type="error" :title="error" style="margin-top: 12px" />
-  <NDataTable :columns="columns" :data="shown" :loading="loading" :bordered="false" style="margin-top: 16px" :row-key="(s: Stream) => s.metadata.namespace + '/' + s.metadata.name" />
+  <PageHeader title="Streams" :subtitle="state.namespace || 'all namespaces'">
+    <NInput v-model:value="search" placeholder="Filter by name" clearable style="width: 220px" />
+    <NButton @click="load">Refresh</NButton>
+    <NButton quaternary @click="router.push('/new/streams')">From YAML</NButton>
+    <NButton type="primary" @click="router.push('/build')">New Stream</NButton>
+  </PageHeader>
+  <NAlert v-if="error" type="error" :title="error" class="block" />
+  <NCard size="small">
+    <NDataTable
+      :columns="columns" :data="shown" :loading="loading" :bordered="false"
+      :row-key="(s: Stream) => s.metadata.namespace + '/' + s.metadata.name"
+    />
+  </NCard>
 </template>

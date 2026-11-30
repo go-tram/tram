@@ -100,7 +100,7 @@ func (s *Server) list(res resource) http.HandlerFunc {
 		for i := range list.Items {
 			items = append(items, trimmed(&list.Items[i]))
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"items": items})
+		writeJSON(w, http.StatusOK, map[string]any{keyItems: items})
 	}
 }
 

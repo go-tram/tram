@@ -104,6 +104,19 @@ type Component struct {
 	// DriverOptions are, per driver, the options the stream builder puts
 	// under the driver's name when the user picks it.
 	DriverOptions map[string]map[string]any `json:"driverOptions,omitempty"`
+	// Fields document the spec, DriverFields the options of each driver, as
+	// COMPONENTS.md has them.
+	Fields       []FieldDoc            `json:"fields,omitempty"`
+	DriverFields map[string][]FieldDoc `json:"driverFields,omitempty"`
+}
+
+// FieldDoc documents a field of a component's spec.
+type FieldDoc struct {
+	Name        string `json:"name"`
+	Type        string `json:"type"`
+	Required    string `json:"required,omitempty"`
+	Default     string `json:"default,omitempty"`
+	Description string `json:"description"`
 }
 
 var (
