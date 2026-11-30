@@ -27,8 +27,8 @@ tram [flags]
 **Flags**
 
 ```
-  -h, --help               help for tram
-      --log-level string   Log level: debug, info, warn or error (default "info")
+  -h, --help[=true|false]   help for tram
+      --log-level string    Log level: debug, info, warn or error (default "info")
 ```
 
 **Commands:** [tram completion](#tram-completion), [tram components](#tram-components), [tram drain](#tram-drain), [tram manager](#tram-manager), [tram server](#tram-server), [tram stream](#tram-stream), [tram tap](#tram-tap), [tram test](#tram-test), [tram validate](#tram-validate)
@@ -43,7 +43,7 @@ See each sub-command's help for details on how to use the generated script.
 **Flags**
 
 ```
-  -h, --help   help for completion
+  -h, --help[=true|false]   help for completion
 ```
 
 **Inherited flags**
@@ -66,8 +66,8 @@ tram components [sources|stages|sinks] [flags]
 **Flags**
 
 ```
-  -h, --help            help for components
-  -o, --output string   Output: text or json (default "text")
+  -h, --help[=true|false]   help for components
+  -o, --output string       Output: text or json (default "text")
 ```
 
 **Inherited flags**
@@ -96,7 +96,7 @@ tram drain [flags]
 ```
       --data-dir string           Directory holding the buffer queue files
       --engine string             Engine whose Stream resources are drained
-  -h, --help                      help for drain
+  -h, --help[=true|false]         help for drain
       --kubeconfig string         Kubernetes config file
       --watch-namespace strings   Namespaces whose Stream resources are drained, comma-separated (default all)
 ```
@@ -122,9 +122,9 @@ tram manager [flags]
 ```
       --engine-cluster-role string         ClusterRole bound to the service account of every Engine in its namespace; the manager needs the bind verb on it (default "manager-role")
       --engine-image string                Tram image of the Engines that set no spec.image, usually the manager's own image
-  -h, --help                               help for manager
+  -h, --help[=true|false]                  help for manager
       --kubeconfig string                  Kubernetes config file
-      --leader-elect                       Let only one of several manager replicas work at a time (default true)
+      --leader-elect[=true|false]          Let only one of several manager replicas work at a time (default true)
       --leader-election-namespace string   Namespace of the leader election lease (default the pod's namespace; required outside a cluster)
       --watch-namespace strings            Namespaces whose Stream resources the manager labels, comma-separated (default all)
 ```
@@ -148,18 +148,18 @@ tram server [flags]
 **Flags**
 
 ```
-      --admin-endpoint string     Endpoint of the admin API (gRPC and HTTP), which shows the events of running streams, e.g. to tram tap; empty disables it (default "localhost:50052")
-  -c, --config-dir string         Configuration directory (default "config")
-      --data-dir string           Directory the buffer sink and source keep their queues in, e.g. on a persistent volume (default none: streams with a buffer fail to build)
-      --enable-file-sync          Enable the file sync
-      --enable-k8s-operator       Enable the Kubernetes operator
-      --engine string             Engine whose Stream resources the operator runs
-      --grpc-endpoint string      gRPC server endpoint (default "localhost:50051")
-  -h, --help                      help for server
-      --http-endpoint string      HTTP server endpoint (default "localhost:8080")
-      --kubeconfig string         Kubernetes config file
-      --pprof-endpoint string     Endpoint serving the Go profiles under /debug/pprof/, e.g. localhost:6060 (default disabled)
-      --watch-namespace strings   Namespaces whose Stream resources the operator runs, comma-separated (default all)
+      --admin-endpoint string              Endpoint of the admin API (gRPC and HTTP), which shows the events of running streams, e.g. to tram tap; empty disables it (default "localhost:50052")
+  -c, --config-dir string                  Configuration directory (default "config")
+      --data-dir string                    Directory the buffer sink and source keep their queues in, e.g. on a persistent volume (default none: streams with a buffer fail to build)
+      --enable-file-sync[=true|false]      Enable the file sync
+      --enable-k8s-operator[=true|false]   Enable the Kubernetes operator
+      --engine string                      Engine whose Stream resources the operator runs
+      --grpc-endpoint string               gRPC server endpoint (default "localhost:50051")
+  -h, --help[=true|false]                  help for server
+      --http-endpoint string               HTTP server endpoint (default "localhost:8080")
+      --kubeconfig string                  Kubernetes config file
+      --pprof-endpoint string              Endpoint serving the Go profiles under /debug/pprof/, e.g. localhost:6060 (default disabled)
+      --watch-namespace strings            Namespaces whose Stream resources the operator runs, comma-separated (default all)
 ```
 
 **Inherited flags**
@@ -185,32 +185,32 @@ resource is its name, in the namespace of -n or the kubeconfig, or
 **Flags**
 
 ```
-      --admin-endpoint string          Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
-      --admin-port int                 Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
-      --as string                      Username to impersonate for the operation
-      --as-group stringArray           Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
-      --as-uid string                  UID to impersonate for the operation
-      --certificate-authority string   Path to a cert file for the certificate authority
-      --client-certificate string      Path to a client certificate file for TLS
-      --client-key string              Path to a client key file for TLS
-      --cluster string                 The name of the kubeconfig cluster to use
-      --context string                 The name of the kubeconfig context to use
-      --disable-compression            If true, opt-out of response compression for all requests to the server
-      --engine string                  Kubernetes: talk to the pods of this Engine
-  -h, --help                           help for stream
-      --insecure-skip-tls-verify       If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
-      --kube                           Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
-      --kubeconfig string              Path to the kubeconfig file (default as kubectl)
-  -n, --namespace string               If present, the namespace scope for this CLI request
-      --password string                Password for basic authentication to the API server
-      --proxy-url string               If provided, this URL will be used to connect via proxy
-      --request-timeout string         The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
-  -l, --selector string                Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
-      --server string                  The address and port of the Kubernetes API server
-      --tls-server-name string         If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
-      --token string                   Bearer token for authentication to the API server
-      --user string                    The name of the kubeconfig user to use
-      --username string                Username for basic authentication to the API server
+      --admin-endpoint string                   Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
+      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
+      --as string                               Username to impersonate for the operation
+      --as-group stringArray                    Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
+      --as-uid string                           UID to impersonate for the operation
+      --certificate-authority string            Path to a cert file for the certificate authority
+      --client-certificate string               Path to a client certificate file for TLS
+      --client-key string                       Path to a client key file for TLS
+      --cluster string                          The name of the kubeconfig cluster to use
+      --context string                          The name of the kubeconfig context to use
+      --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
+      --engine string                           Kubernetes: talk to the pods of this Engine
+  -h, --help[=true|false]                       help for stream
+      --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
+      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
+      --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
+  -n, --namespace string                        If present, the namespace scope for this CLI request
+      --password string                         Password for basic authentication to the API server
+      --proxy-url string                        If provided, this URL will be used to connect via proxy
+      --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
+  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
+      --server string                           The address and port of the Kubernetes API server
+      --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
+      --token string                            Bearer token for authentication to the API server
+      --user string                             The name of the kubeconfig user to use
+      --username string                         Username for basic authentication to the API server
 ```
 
 **Inherited flags**
@@ -245,40 +245,40 @@ tram stream apply -f <file or directory>... [flags]
 **Flags**
 
 ```
-      --dry-run            Only show what applying would do
-  -f, --filename strings   Stream files or directories of them
-  -h, --help               help for apply
+      --dry-run[=true|false]   Only show what applying would do
+  -f, --filename strings       Stream files or directories of them
+  -h, --help[=true|false]      help for apply
 ```
 
 **Inherited flags**
 
 ```
-      --admin-endpoint string          Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
-      --admin-port int                 Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
-      --as string                      Username to impersonate for the operation
-      --as-group stringArray           Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
-      --as-uid string                  UID to impersonate for the operation
-      --certificate-authority string   Path to a cert file for the certificate authority
-      --client-certificate string      Path to a client certificate file for TLS
-      --client-key string              Path to a client key file for TLS
-      --cluster string                 The name of the kubeconfig cluster to use
-      --context string                 The name of the kubeconfig context to use
-      --disable-compression            If true, opt-out of response compression for all requests to the server
-      --engine string                  Kubernetes: talk to the pods of this Engine
-      --insecure-skip-tls-verify       If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
-      --kube                           Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
-      --kubeconfig string              Path to the kubeconfig file (default as kubectl)
-      --log-level string               Log level: debug, info, warn or error (default "info")
-  -n, --namespace string               If present, the namespace scope for this CLI request
-      --password string                Password for basic authentication to the API server
-      --proxy-url string               If provided, this URL will be used to connect via proxy
-      --request-timeout string         The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
-  -l, --selector string                Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
-      --server string                  The address and port of the Kubernetes API server
-      --tls-server-name string         If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
-      --token string                   Bearer token for authentication to the API server
-      --user string                    The name of the kubeconfig user to use
-      --username string                Username for basic authentication to the API server
+      --admin-endpoint string                   Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
+      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
+      --as string                               Username to impersonate for the operation
+      --as-group stringArray                    Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
+      --as-uid string                           UID to impersonate for the operation
+      --certificate-authority string            Path to a cert file for the certificate authority
+      --client-certificate string               Path to a client certificate file for TLS
+      --client-key string                       Path to a client key file for TLS
+      --cluster string                          The name of the kubeconfig cluster to use
+      --context string                          The name of the kubeconfig context to use
+      --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
+      --engine string                           Kubernetes: talk to the pods of this Engine
+      --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
+      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
+      --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
+      --log-level string                        Log level: debug, info, warn or error (default "info")
+  -n, --namespace string                        If present, the namespace scope for this CLI request
+      --password string                         Password for basic authentication to the API server
+      --proxy-url string                        If provided, this URL will be used to connect via proxy
+      --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
+  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
+      --server string                           The address and port of the Kubernetes API server
+      --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
+      --token string                            Bearer token for authentication to the API server
+      --user string                             The name of the kubeconfig user to use
+      --username string                         Username for basic authentication to the API server
 ```
 
 ## tram stream delete
@@ -292,38 +292,38 @@ tram stream delete <name>... [flags]
 **Flags**
 
 ```
-  -h, --help   help for delete
+  -h, --help[=true|false]   help for delete
 ```
 
 **Inherited flags**
 
 ```
-      --admin-endpoint string          Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
-      --admin-port int                 Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
-      --as string                      Username to impersonate for the operation
-      --as-group stringArray           Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
-      --as-uid string                  UID to impersonate for the operation
-      --certificate-authority string   Path to a cert file for the certificate authority
-      --client-certificate string      Path to a client certificate file for TLS
-      --client-key string              Path to a client key file for TLS
-      --cluster string                 The name of the kubeconfig cluster to use
-      --context string                 The name of the kubeconfig context to use
-      --disable-compression            If true, opt-out of response compression for all requests to the server
-      --engine string                  Kubernetes: talk to the pods of this Engine
-      --insecure-skip-tls-verify       If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
-      --kube                           Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
-      --kubeconfig string              Path to the kubeconfig file (default as kubectl)
-      --log-level string               Log level: debug, info, warn or error (default "info")
-  -n, --namespace string               If present, the namespace scope for this CLI request
-      --password string                Password for basic authentication to the API server
-      --proxy-url string               If provided, this URL will be used to connect via proxy
-      --request-timeout string         The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
-  -l, --selector string                Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
-      --server string                  The address and port of the Kubernetes API server
-      --tls-server-name string         If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
-      --token string                   Bearer token for authentication to the API server
-      --user string                    The name of the kubeconfig user to use
-      --username string                Username for basic authentication to the API server
+      --admin-endpoint string                   Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
+      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
+      --as string                               Username to impersonate for the operation
+      --as-group stringArray                    Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
+      --as-uid string                           UID to impersonate for the operation
+      --certificate-authority string            Path to a cert file for the certificate authority
+      --client-certificate string               Path to a client certificate file for TLS
+      --client-key string                       Path to a client key file for TLS
+      --cluster string                          The name of the kubeconfig cluster to use
+      --context string                          The name of the kubeconfig context to use
+      --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
+      --engine string                           Kubernetes: talk to the pods of this Engine
+      --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
+      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
+      --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
+      --log-level string                        Log level: debug, info, warn or error (default "info")
+  -n, --namespace string                        If present, the namespace scope for this CLI request
+      --password string                         Password for basic authentication to the API server
+      --proxy-url string                        If provided, this URL will be used to connect via proxy
+      --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
+  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
+      --server string                           The address and port of the Kubernetes API server
+      --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
+      --token string                            Bearer token for authentication to the API server
+      --user string                             The name of the kubeconfig user to use
+      --username string                         Username for basic authentication to the API server
 ```
 
 ## tram stream diff
@@ -340,39 +340,39 @@ tram stream diff -f <file or directory>... [flags]
 **Flags**
 
 ```
-  -f, --filename strings   Stream files or directories of them
-  -h, --help               help for diff
+  -f, --filename strings    Stream files or directories of them
+  -h, --help[=true|false]   help for diff
 ```
 
 **Inherited flags**
 
 ```
-      --admin-endpoint string          Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
-      --admin-port int                 Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
-      --as string                      Username to impersonate for the operation
-      --as-group stringArray           Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
-      --as-uid string                  UID to impersonate for the operation
-      --certificate-authority string   Path to a cert file for the certificate authority
-      --client-certificate string      Path to a client certificate file for TLS
-      --client-key string              Path to a client key file for TLS
-      --cluster string                 The name of the kubeconfig cluster to use
-      --context string                 The name of the kubeconfig context to use
-      --disable-compression            If true, opt-out of response compression for all requests to the server
-      --engine string                  Kubernetes: talk to the pods of this Engine
-      --insecure-skip-tls-verify       If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
-      --kube                           Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
-      --kubeconfig string              Path to the kubeconfig file (default as kubectl)
-      --log-level string               Log level: debug, info, warn or error (default "info")
-  -n, --namespace string               If present, the namespace scope for this CLI request
-      --password string                Password for basic authentication to the API server
-      --proxy-url string               If provided, this URL will be used to connect via proxy
-      --request-timeout string         The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
-  -l, --selector string                Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
-      --server string                  The address and port of the Kubernetes API server
-      --tls-server-name string         If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
-      --token string                   Bearer token for authentication to the API server
-      --user string                    The name of the kubeconfig user to use
-      --username string                Username for basic authentication to the API server
+      --admin-endpoint string                   Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
+      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
+      --as string                               Username to impersonate for the operation
+      --as-group stringArray                    Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
+      --as-uid string                           UID to impersonate for the operation
+      --certificate-authority string            Path to a cert file for the certificate authority
+      --client-certificate string               Path to a client certificate file for TLS
+      --client-key string                       Path to a client key file for TLS
+      --cluster string                          The name of the kubeconfig cluster to use
+      --context string                          The name of the kubeconfig context to use
+      --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
+      --engine string                           Kubernetes: talk to the pods of this Engine
+      --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
+      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
+      --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
+      --log-level string                        Log level: debug, info, warn or error (default "info")
+  -n, --namespace string                        If present, the namespace scope for this CLI request
+      --password string                         Password for basic authentication to the API server
+      --proxy-url string                        If provided, this URL will be used to connect via proxy
+      --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
+  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
+      --server string                           The address and port of the Kubernetes API server
+      --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
+      --token string                            Bearer token for authentication to the API server
+      --user string                             The name of the kubeconfig user to use
+      --username string                         Username for basic authentication to the API server
 ```
 
 ## tram stream get
@@ -386,38 +386,38 @@ tram stream get <name> [flags]
 **Flags**
 
 ```
-  -h, --help   help for get
+  -h, --help[=true|false]   help for get
 ```
 
 **Inherited flags**
 
 ```
-      --admin-endpoint string          Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
-      --admin-port int                 Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
-      --as string                      Username to impersonate for the operation
-      --as-group stringArray           Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
-      --as-uid string                  UID to impersonate for the operation
-      --certificate-authority string   Path to a cert file for the certificate authority
-      --client-certificate string      Path to a client certificate file for TLS
-      --client-key string              Path to a client key file for TLS
-      --cluster string                 The name of the kubeconfig cluster to use
-      --context string                 The name of the kubeconfig context to use
-      --disable-compression            If true, opt-out of response compression for all requests to the server
-      --engine string                  Kubernetes: talk to the pods of this Engine
-      --insecure-skip-tls-verify       If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
-      --kube                           Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
-      --kubeconfig string              Path to the kubeconfig file (default as kubectl)
-      --log-level string               Log level: debug, info, warn or error (default "info")
-  -n, --namespace string               If present, the namespace scope for this CLI request
-      --password string                Password for basic authentication to the API server
-      --proxy-url string               If provided, this URL will be used to connect via proxy
-      --request-timeout string         The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
-  -l, --selector string                Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
-      --server string                  The address and port of the Kubernetes API server
-      --tls-server-name string         If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
-      --token string                   Bearer token for authentication to the API server
-      --user string                    The name of the kubeconfig user to use
-      --username string                Username for basic authentication to the API server
+      --admin-endpoint string                   Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
+      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
+      --as string                               Username to impersonate for the operation
+      --as-group stringArray                    Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
+      --as-uid string                           UID to impersonate for the operation
+      --certificate-authority string            Path to a cert file for the certificate authority
+      --client-certificate string               Path to a client certificate file for TLS
+      --client-key string                       Path to a client key file for TLS
+      --cluster string                          The name of the kubeconfig cluster to use
+      --context string                          The name of the kubeconfig context to use
+      --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
+      --engine string                           Kubernetes: talk to the pods of this Engine
+      --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
+      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
+      --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
+      --log-level string                        Log level: debug, info, warn or error (default "info")
+  -n, --namespace string                        If present, the namespace scope for this CLI request
+      --password string                         Password for basic authentication to the API server
+      --proxy-url string                        If provided, this URL will be used to connect via proxy
+      --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
+  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
+      --server string                           The address and port of the Kubernetes API server
+      --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
+      --token string                            Bearer token for authentication to the API server
+      --user string                             The name of the kubeconfig user to use
+      --username string                         Username for basic authentication to the API server
 ```
 
 ## tram stream list
@@ -431,39 +431,39 @@ tram stream list [flags]
 **Flags**
 
 ```
-  -h, --help            help for list
-  -o, --output string   Output: text, or json with the streams as in stream files (default "text")
+  -h, --help[=true|false]   help for list
+  -o, --output string       Output: text, or json with the streams as in stream files (default "text")
 ```
 
 **Inherited flags**
 
 ```
-      --admin-endpoint string          Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
-      --admin-port int                 Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
-      --as string                      Username to impersonate for the operation
-      --as-group stringArray           Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
-      --as-uid string                  UID to impersonate for the operation
-      --certificate-authority string   Path to a cert file for the certificate authority
-      --client-certificate string      Path to a client certificate file for TLS
-      --client-key string              Path to a client key file for TLS
-      --cluster string                 The name of the kubeconfig cluster to use
-      --context string                 The name of the kubeconfig context to use
-      --disable-compression            If true, opt-out of response compression for all requests to the server
-      --engine string                  Kubernetes: talk to the pods of this Engine
-      --insecure-skip-tls-verify       If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
-      --kube                           Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
-      --kubeconfig string              Path to the kubeconfig file (default as kubectl)
-      --log-level string               Log level: debug, info, warn or error (default "info")
-  -n, --namespace string               If present, the namespace scope for this CLI request
-      --password string                Password for basic authentication to the API server
-      --proxy-url string               If provided, this URL will be used to connect via proxy
-      --request-timeout string         The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
-  -l, --selector string                Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
-      --server string                  The address and port of the Kubernetes API server
-      --tls-server-name string         If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
-      --token string                   Bearer token for authentication to the API server
-      --user string                    The name of the kubeconfig user to use
-      --username string                Username for basic authentication to the API server
+      --admin-endpoint string                   Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
+      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
+      --as string                               Username to impersonate for the operation
+      --as-group stringArray                    Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
+      --as-uid string                           UID to impersonate for the operation
+      --certificate-authority string            Path to a cert file for the certificate authority
+      --client-certificate string               Path to a client certificate file for TLS
+      --client-key string                       Path to a client key file for TLS
+      --cluster string                          The name of the kubeconfig cluster to use
+      --context string                          The name of the kubeconfig context to use
+      --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
+      --engine string                           Kubernetes: talk to the pods of this Engine
+      --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
+      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
+      --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
+      --log-level string                        Log level: debug, info, warn or error (default "info")
+  -n, --namespace string                        If present, the namespace scope for this CLI request
+      --password string                         Password for basic authentication to the API server
+      --proxy-url string                        If provided, this URL will be used to connect via proxy
+      --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
+  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
+      --server string                           The address and port of the Kubernetes API server
+      --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
+      --token string                            Bearer token for authentication to the API server
+      --user string                             The name of the kubeconfig user to use
+      --username string                         Username for basic authentication to the API server
 ```
 
 ## tram tap
@@ -507,36 +507,36 @@ tram tap <stream> [flags]
 **Flags**
 
 ```
-      --admin-endpoint string          Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
-      --admin-port int                 Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
-      --as string                      Username to impersonate for the operation
-      --as-group stringArray           Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
-      --as-uid string                  UID to impersonate for the operation
-      --certificate-authority string   Path to a cert file for the certificate authority
-      --client-certificate string      Path to a client certificate file for TLS
-      --client-key string              Path to a client key file for TLS
-      --cluster string                 The name of the kubeconfig cluster to use
-      --component string               Source, stage or sink to tap (default all)
-      --context string                 The name of the kubeconfig context to use
-      --disable-compression            If true, opt-out of response compression for all requests to the server
-      --engine string                  Kubernetes: talk to the pods of this Engine
-  -h, --help                           help for tap
-      --insecure-skip-tls-verify       If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
-      --kube                           Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
-      --kubeconfig string              Path to the kubeconfig file (default as kubectl)
-      --limit int                      Stop after this many events (default no limit)
-  -n, --namespace string               If present, the namespace scope for this CLI request
-  -o, --output string                  Output: text, or json with one event per line (default "text")
-      --password string                Password for basic authentication to the API server
-      --proxy-url string               If provided, this URL will be used to connect via proxy
-      --rate float                     Most events per second to show; more are dropped (default no limit)
-      --request-timeout string         The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
-  -l, --selector string                Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
-      --server string                  The address and port of the Kubernetes API server
-      --tls-server-name string         If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
-      --token string                   Bearer token for authentication to the API server
-      --user string                    The name of the kubeconfig user to use
-      --username string                Username for basic authentication to the API server
+      --admin-endpoint string                   Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
+      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
+      --as string                               Username to impersonate for the operation
+      --as-group stringArray                    Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
+      --as-uid string                           UID to impersonate for the operation
+      --certificate-authority string            Path to a cert file for the certificate authority
+      --client-certificate string               Path to a client certificate file for TLS
+      --client-key string                       Path to a client key file for TLS
+      --cluster string                          The name of the kubeconfig cluster to use
+      --component string                        Source, stage or sink to tap (default all)
+      --context string                          The name of the kubeconfig context to use
+      --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
+      --engine string                           Kubernetes: talk to the pods of this Engine
+  -h, --help[=true|false]                       help for tap
+      --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
+      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
+      --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
+      --limit int                               Stop after this many events (default no limit)
+  -n, --namespace string                        If present, the namespace scope for this CLI request
+  -o, --output string                           Output: text, or json with one event per line (default "text")
+      --password string                         Password for basic authentication to the API server
+      --proxy-url string                        If provided, this URL will be used to connect via proxy
+      --rate float                              Most events per second to show; more are dropped (default no limit)
+      --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
+  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
+      --server string                           The address and port of the Kubernetes API server
+      --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
+      --token string                            Bearer token for authentication to the API server
+      --user string                             The name of the kubeconfig user to use
+      --username string                         Username for basic authentication to the API server
 ```
 
 **Inherited flags**
@@ -567,8 +567,8 @@ tram test <stream.json> [flags]
 **Flags**
 
 ```
-  -h, --help             help for test
-      --secrets string   JSON file with secret values keyed "<name>/<key>" for references in stage specs
+  -h, --help[=true|false]   help for test
+      --secrets string      JSON file with secret values keyed "<name>/<key>" for references in stage specs
 ```
 
 **Inherited flags**
@@ -608,8 +608,8 @@ tram validate <file or directory>... [flags]
 **Flags**
 
 ```
-  -h, --help             help for validate
-      --secrets string   JSON file with secret values keyed "<name>/<key>" for references in component specs
+  -h, --help[=true|false]   help for validate
+      --secrets string      JSON file with secret values keyed "<name>/<key>" for references in component specs
 ```
 
 **Inherited flags**
