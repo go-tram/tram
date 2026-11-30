@@ -1,0 +1,20 @@
+{
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [{ "key": "service.name", "value": { "stringValue": "quickstart" } }]
+      },
+      "scopeLogs": [
+        {
+          "logRecords": [
+            {
+              "severityText": "INFO",
+              "severityNumber": 9,
+              "body": { "stringValue": "Hello, TRAM!" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

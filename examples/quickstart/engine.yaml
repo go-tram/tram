@@ -1,0 +1,25 @@
+# engine.yaml - The Engine of the quickstart: one TRAM instance that runs the
+# Streams naming it. Its ports are the ports the Streams' OTLP sources listen
+# on: 4318 for the Stream hello, 4319 and 4320 for Streams you build.
+apiVersion: io.tram.core/v1alpha1
+kind: Engine
+metadata:
+  name: quickstart
+  namespace: default
+spec:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+  ports:
+    - name: otlp-hello
+      port: 4318
+    - name: otlp-2
+      port: 4319
+    - name: otlp-3
+      port: 4320
+  runtime:
+    logLevel: info

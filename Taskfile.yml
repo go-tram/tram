@@ -6,6 +6,10 @@
 
 version: '3'
 
+includes:
+  # TRAM in a local kind cluster with the web UI; see examples/quickstart.
+  quickstart: ./examples/quickstart/Taskfile.yml
+
 vars:
   BINARY: tram
   IMAGE: tram:dev

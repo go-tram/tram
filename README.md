@@ -24,6 +24,8 @@ TRAM is a **cloud-native, in-memory data pipeline framework** for building real-
 
 ## 🚀 Quick Start
 
+To try TRAM in Kubernetes with its web UI, `task quickstart:up` sets up a local kind cluster with the manager, an Engine and a first Stream in a few minutes; see [Try TRAM in Kubernetes](examples/quickstart/README.md). To run TRAM on its own:
+
 ### Installation
 
 ```bash

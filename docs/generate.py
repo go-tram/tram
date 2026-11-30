@@ -45,6 +45,7 @@ RELEASES = "development/releases.md"
 # Title of every generated page, in the order of the navigation.
 TITLES = {
     GETTING_STARTED: "Getting Started",
+    "guide/kubernetes-quickstart.md": "Try TRAM in Kubernetes",
     STREAMS: "Streams",
     "guide/testing.md": "Testing Streams",
     "guide/sending-data.md": "Sending Data to TRAM",
@@ -132,6 +133,9 @@ SECTIONS = {
     },
     "charts/tram/README.md": {
         "TRAM Helm Chart": ("deployment/kubernetes/helm.md", UNWRAP),
+    },
+    "examples/quickstart/README.md": {
+        "Try TRAM in Kubernetes": ("guide/kubernetes-quickstart.md", UNWRAP),
     },
     "examples/config/README.md": {
         "TRAM Example Configurations": ("deployment/examples/streams.md", UNWRAP),

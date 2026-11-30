@@ -1,0 +1,10 @@
+# values.yaml - Helm values of the quickstart: one manager with the web UI
+# and no sign-in. The UI then listens on 127.0.0.1 in the pod only; `task
+# quickstart:open` forwards it with kubectl port-forward. The Taskfile sets
+# the image: built from the repository and pushed to the local registry, or a
+# release with TRAM_VERSION.
+replicaCount: 1
+
+ui:
+  enabled: true
+  auth: none

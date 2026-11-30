@@ -1,0 +1,126 @@
+# Taskfile.yml - The quickstart: TRAM in a local kind cluster with the web
+# UI, an Engine and a first Stream. The Taskfile of the repository includes
+# it, so run it from the root as `task quickstart:up`; see README.md.
+version: '3'
+
+vars:
+  CLUSTER: tram-quickstart
+  CONTEXT: kind-{{.CLUSTER}}
+  REGISTRY: localhost:5005
+  # Podman if installed, Docker otherwise; set CONTAINER_TOOL=docker to choose.
+  CONTAINER_TOOL:
+    sh: command -v podman >/dev/null 2>&1 && echo podman || echo docker
+  # ctlptl talks to the Docker API. Podman serves it on its socket: the
+  # machine's on macOS and Windows, the local service on Linux.
+  PODMAN_SOCKET:
+    sh: >-
+      podman machine inspect --format '{{`{{.ConnectionInfo.PodmanSocket.Path}}`}}' 2>/dev/null
+      || podman info --format '{{`{{.Host.RemoteSocket.Path}}`}}' 2>/dev/null
+      || true
+  # Every build gets a tag of its own, so the manager and the Engines roll
+  # out the new image without restarts. Not only digits: Helm would read
+  # them as a number, which the chart cannot put into the image name.
+  BUILD_TAG:
+    sh: echo "quickstart-$(date +%Y%m%d%H%M%S)"
+  REPO: '{{.TASKFILE_DIR}}/../..'
+
+env:
+  KIND_EXPERIMENTAL_PROVIDER: '{{if eq .CONTAINER_TOOL "podman"}}podman{{end}}'
+  DOCKER_HOST: '{{if and (eq .CONTAINER_TOOL "podman") .PODMAN_SOCKET}}unix://{{.PODMAN_SOCKET}}{{else}}{{.DOCKER_HOST}}{{end}}'
+
+tasks:
+  up:
+    desc: Set up TRAM in a local kind cluster with the web UI, an Engine and a first Stream (see examples/quickstart/README.md)
+    summary: |
+      Creates the kind cluster tram-quickstart with a registry on
+      localhost:5005 if they are missing, builds the image of the repository
+      and pushes it there, installs the Helm chart with the web UI and creates
+      the Engine quickstart and the Stream hello. Then it forwards the web UI
+      to http://localhost:8443 until Ctrl-C, like quickstart:open. Run it
+      again after a change to update TRAM. TRAM_VERSION=x.y.z installs that
+      release instead of building one.
+    preconditions:
+      - sh: command -v ctlptl && command -v kind && command -v kubectl && command -v helm && command -v {{.CONTAINER_TOOL}}
+        msg: the quickstart needs ctlptl, kind, kubectl, helm and {{.CONTAINER_TOOL}}
+    cmds:
+      - task: cluster
+      - task: image
+      - task: manager
+      - task: demo
+      - task: open
+
+  cluster:
+    internal: true
+    desc: Create the kind cluster of the quickstart and its registry, unless they exist
+    cmds:
+      - ctlptl apply -f {{.TASKFILE_DIR}}/ctlptl.yaml
+
+  image:
+    internal: true
+    desc: Build the image of the repository and push it to the registry of the quickstart
+    status:
+      - test -n "$TRAM_VERSION"
+    cmds:
+      - '{{.CONTAINER_TOOL}} build -t {{.REGISTRY}}/tram:{{.BUILD_TAG}} {{.REPO}}'
+      - '{{.CONTAINER_TOOL}} push {{if eq .CONTAINER_TOOL "podman"}}--tls-verify=false {{end}}{{.REGISTRY}}/tram:{{.BUILD_TAG}}'
+
+  manager:
+    internal: true
+    desc: Install or update the manager with the web UI
+    vars:
+      IMAGE: '{{if .TRAM_VERSION}}ghcr.io/go-tram/tram{{else}}{{.REGISTRY}}/tram{{end}}'
+      TAG: '{{.TRAM_VERSION | default .BUILD_TAG}}'
+    cmds:
+      - >-
+        helm upgrade --install tram {{.REPO}}/charts/tram --kube-context {{.CONTEXT}}
+        --namespace tram-system --create-namespace --wait
+        -f {{.TASKFILE_DIR}}/values.yaml --set-string image.repository={{.IMAGE}} --set-string image.tag={{.TAG}}
+
+  demo:
+    internal: true
+    desc: Create the Engine quickstart and the Stream hello
+    cmds:
+      - kubectl --context {{.CONTEXT}} apply -f {{.TASKFILE_DIR}}/engine.yaml
+      - kubectl --context {{.CONTEXT}} rollout status deployment/tram-engine-quickstart --timeout=180s
+      - kubectl --context {{.CONTEXT}} wait engine/quickstart --for=condition=Ready --timeout=180s
+      - kubectl --context {{.CONTEXT}} apply -f {{.TASKFILE_DIR}}/stream.yaml
+      - kubectl --context {{.CONTEXT}} wait streams.io.tram.core/hello --for=jsonpath='{.status.mounted}'=true --timeout=120s
+
+  open:
+    desc: Forward the web UI of the quickstart to http://localhost:8443 and its Stream hello to localhost:4318, until Ctrl-C
+    interactive: true
+    silent: true
+    cmds:
+      # Ctrl-C reaches the port-forwards too; the trap ends them otherwise.
+      - |
+        kubectl --context {{.CONTEXT}} -n tram-system port-forward deployment/tram 8443:8443 >/dev/null &
+        kubectl --context {{.CONTEXT}} port-forward deployment/tram-engine-quickstart 4318:4318 >/dev/null &
+        trap 'kill $(jobs -p) 2>/dev/null' EXIT
+        for _ in $(seq 30); do curl -sf localhost:8443/healthz >/dev/null && break; sleep 1; done
+        cat <<'DONE'
+
+        TRAM runs in the kind cluster {{.CLUSTER}}.
+
+          Open the web UI in your browser:  http://localhost:8443
+
+          The Stream hello takes OTLP over HTTP on localhost:4318. In another terminal:
+            task quickstart:send   # send a log record and show what TRAM logged
+            task quickstart:down   # delete the cluster and the registry
+
+        Forwarding until Ctrl-C; task quickstart:open forwards again.
+        DONE
+        wait
+
+  send:
+    desc: Send a log record to the Stream hello and show what its debug sink logged; needs task quickstart:open
+    cmds:
+      - >-
+        curl -sf -X POST localhost:4318/v1/logs -H 'Content-Type: application/json'
+        -d @{{.TASKFILE_DIR}}/log.json -o /dev/null
+      - sleep 1
+      - kubectl --context {{.CONTEXT}} logs deployment/tram-engine-quickstart --tail=1
+
+  down:
+    desc: Delete the kind cluster of the quickstart and its registry
+    cmds:
+      - ctlptl delete -f {{.TASKFILE_DIR}}/ctlptl.yaml

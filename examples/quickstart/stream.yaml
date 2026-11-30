@@ -1,0 +1,29 @@
+# stream.yaml - A first Stream: OTLP over HTTP on port 4318, an attribute
+# set by a transform stage, and the debug sink, which logs every record.
+apiVersion: io.tram.core/v1
+kind: Stream
+metadata:
+  name: hello
+  namespace: default
+spec:
+  engineRefs:
+    - name: quickstart
+  source:
+    name: otlp
+    type: otlp
+    spec:
+      http_port: 4318
+  stages:
+    - name: tag
+      type: transform
+      from: otlp
+      spec:
+        driver: cel
+        cel:
+          logs:
+            - set: "attributes['processed.by']"
+              value: "'tram'"
+  sinks:
+    - name: out
+      type: debug
+      from: tag

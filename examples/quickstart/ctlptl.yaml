@@ -1,0 +1,13 @@
+# ctlptl.yaml - The kind cluster of the quickstart with a local registry on
+# localhost:5005, which the cluster pulls from. `ctlptl apply -f ctlptl.yaml`
+# creates both, or leaves them as they are; `ctlptl delete -f` removes both.
+apiVersion: ctlptl.dev/v1alpha1
+kind: Registry
+name: tram-quickstart-registry
+port: 5005
+---
+apiVersion: ctlptl.dev/v1alpha1
+kind: Cluster
+product: kind
+name: kind-tram-quickstart
+registry: tram-quickstart-registry

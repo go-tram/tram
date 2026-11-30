@@ -6,6 +6,8 @@ Every example runs on the Engine `demo` from [`examples/engine.yaml`](examples/e
 
 ## Quick Start
 
+For a local cluster to try them in, set one up with [the quickstart](../quickstart/README.md): kind, the manager with the web UI, and an Engine.
+
 ### Prerequisites
 - Kubernetes cluster
 - NATS server or OpenTelemetry Collector deployment (depending on the example)

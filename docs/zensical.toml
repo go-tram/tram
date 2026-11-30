@@ -26,6 +26,7 @@ watch = [
   "../charts/tram/README.md",
   "../examples/config/README.md",
   "../examples/k8s/README.md",
+  "../examples/quickstart/README.md",
   "../examples/tests/README.md",
   "../cliff.toml",
 ]
@@ -34,6 +35,7 @@ nav = [
   { "Home" = "index.md" },
   { "Guide" = [
       { "Getting Started" = "guide/getting-started.md" },
+      { "Try TRAM in Kubernetes" = "guide/kubernetes-quickstart.md" },
       { "Streams" = "guide/streams.md" },
       { "Testing Streams" = "guide/testing.md" },
       { "Sending Data to TRAM" = "guide/sending-data.md" },
