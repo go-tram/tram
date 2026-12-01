@@ -45,30 +45,10 @@ spec:
             - --watch-namespace={{ join "," . }}
             {{- end }}
             {{- if .Values.ui.enabled }}
-            {{- if eq .Values.ui.auth "none" }}
+            # The UI listens on loopback only: the oauth2-proxy sidecar, or a
+            # port forward with ui.auth=none, is its only way in (ADR 0022).
             - --ui-address=127.0.0.1:{{ .Values.ui.port }}
-            - --ui-auth=none
-            {{- else }}
-            - --ui-address=:{{ .Values.ui.port }}
-            - --ui-auth=oidc
-            - --ui-oidc-issuer-url={{ required "ui.oidc.issuerURL is required" .Values.ui.oidc.issuerURL }}
-            - --ui-oidc-client-id={{ required "ui.oidc.clientID is required" .Values.ui.oidc.clientID }}
-            - --ui-oidc-redirect-url={{ required "ui.oidc.redirectURL is required" .Values.ui.oidc.redirectURL }}
-            - --ui-oidc-username-claim={{ .Values.ui.oidc.usernameClaim }}
-            - --ui-oidc-groups-claim={{ .Values.ui.oidc.groupsClaim }}
-            {{- with .Values.ui.oidc.scopes }}
-            - --ui-oidc-scopes={{ join "," . }}
-            {{- end }}
-            {{- with .Values.ui.oidc.usernamePrefix }}
-            - --ui-oidc-username-prefix={{ . }}
-            {{- end }}
-            {{- with .Values.ui.oidc.groupsPrefix }}
-            - --ui-oidc-groups-prefix={{ . }}
-            {{- end }}
-            - --ui-oidc-client-secret-file=/etc/tram-ui/client-secret
-            - --ui-session-key-file=/etc/tram-ui/session-key
-            {{- end }}
-            - --ui-session-ttl={{ .Values.ui.sessionTTL }}
+            - --ui-auth={{ include "tram.uiAuth" . }}
             {{- end }}
             {{- with .Values.manager.extraArgs }}
             {{- toYaml . | nindent 12 }}
@@ -76,15 +56,6 @@ spec:
           {{- with .Values.manager.extraEnv }}
           env:
             {{- toYaml . | nindent 12 }}
-          {{- end }}
-          {{- if and .Values.ui.enabled (ne .Values.ui.auth "none") }}
-          ports:
-            - name: ui
-              containerPort: {{ .Values.ui.port }}
-          readinessProbe:
-            httpGet:
-              path: /healthz
-              port: ui
           {{- end }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
@@ -96,19 +67,64 @@ spec:
             # directory; the root file system is read-only.
             - name: tmp
               mountPath: /tmp
-            {{- if ne .Values.ui.auth "none" }}
-            - name: ui-secret
-              mountPath: /etc/tram-ui
-              readOnly: true
-            {{- end }}
           {{- end }}
+        {{- if and .Values.ui.enabled (eq (include "tram.uiAuth" .) "proxy") }}
+        # Signs users in with the OIDC provider and passes them on to the UI on
+        # loopback, in headers the UI trusts for that reason (ADR 0022).
+        - name: oauth2-proxy
+          image: "{{ .Values.ui.oauth2Proxy.image.repository }}:{{ .Values.ui.oauth2Proxy.image.tag }}"
+          imagePullPolicy: {{ .Values.ui.oauth2Proxy.image.pullPolicy }}
+          args:
+            - --alpha-config=/etc/oauth2-proxy/config/alpha.yaml
+            - --cookie-secret-file=/etc/oauth2-proxy/secret/cookie-secret
+            - --cookie-secure={{ hasPrefix "https://" .Values.ui.oidc.redirectURL }}
+            - --cookie-expire={{ .Values.ui.sessionTTL }}
+            - --cookie-refresh={{ .Values.ui.oauth2Proxy.cookieRefresh }}
+            - --redirect-url={{ required "ui.oidc.redirectURL is required" .Values.ui.oidc.redirectURL }}
+            - --skip-provider-button=true
+            - --reverse-proxy=true
+            {{- range .Values.ui.oauth2Proxy.trustedProxyIPs }}
+            - --trusted-proxy-ip={{ . }}
+            {{- end }}
+            {{- range .Values.ui.oauth2Proxy.emailDomains }}
+            - --email-domain={{ . }}
+            {{- end }}
+            {{- with .Values.ui.oauth2Proxy.extraArgs }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: ui
+              containerPort: {{ .Values.ui.oauth2Proxy.port }}
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: ui
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: ui
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.ui.oauth2Proxy.resources | nindent 12 }}
+          volumeMounts:
+            - name: oauth2-proxy-config
+              mountPath: /etc/oauth2-proxy/config
+              readOnly: true
+            - name: oauth2-proxy-secret
+              mountPath: /etc/oauth2-proxy/secret
+              readOnly: true
+        {{- end }}
       {{- if .Values.ui.enabled }}
       volumes:
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi
-        {{- if ne .Values.ui.auth "none" }}
-        - name: ui-secret
+        {{- if eq (include "tram.uiAuth" .) "proxy" }}
+        - name: oauth2-proxy-config
+          configMap:
+            name: {{ include "tram.fullname" . }}-oauth2-proxy
+        - name: oauth2-proxy-secret
           secret:
             secretName: {{ include "tram.uiSecretName" . }}
         {{- end }}

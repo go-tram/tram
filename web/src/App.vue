@@ -7,7 +7,6 @@ import {
 } from 'naive-ui'
 import { themeOverrides } from './theme'
 import { GridOutline, ServerOutline, GitNetworkOutline, ExtensionPuzzleOutline, ConstructOutline, MoonOutline, SunnyOutline, LogOutOutline } from '@vicons/ionicons5'
-import { api } from './api'
 import { useNamespaces, useSession } from './queries'
 import { state } from './state'
 
@@ -53,9 +52,9 @@ watch(() => namespaceQuery.data.value, (resp) => {
   if (resp && !resp.all && state.namespace === '' && resp.namespaces?.length) state.namespace = resp.namespaces[0]
 }, { immediate: true })
 
-async function logout() {
-  await api.logout()
-  location.href = '/auth/login'
+// oauth2-proxy ends the session; afterwards its sign-in starts again.
+function logout() {
+  location.href = '/oauth2/sign_out?rd=' + encodeURIComponent('/')
 }
 
 // The trigger that folds the sidebar sits at its bottom, not in the middle.
@@ -121,7 +120,7 @@ const overrides = computed(() => themeOverrides(state.dark))
                 <NButton quaternary circle @click="state.dark = !state.dark">
                   <template #icon><NIcon :component="state.dark ? SunnyOutline : MoonOutline" /></template>
                 </NButton>
-                <NButton v-if="state.session?.auth === 'oidc'" quaternary circle title="Sign out" @click="logout">
+                <NButton v-if="state.session?.auth === 'proxy'" quaternary circle title="Sign out" @click="logout">
                   <template #icon><NIcon :component="LogOutOutline" /></template>
                 </NButton>
               </NSpace>

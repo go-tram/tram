@@ -45,16 +45,20 @@ ui:
   enabled: false
   # -- Port of the UI in the manager's pods.
   port: 8443
-  # -- Sign-in: oidc, or none. With none, the UI listens on 127.0.0.1 only and
-  # uses the manager's own credentials; reach it with kubectl port-forward.
-  auth: oidc
+  # -- Sign-in: proxy, or none. With proxy, an oauth2-proxy sidecar signs users
+  # in with the OIDC provider of ui.oidc and passes the user on to the UI,
+  # which impersonates them (ADR 0022). With none, the UI uses the manager's
+  # own credentials; reach it with kubectl port-forward. Either way the UI
+  # itself listens on 127.0.0.1 only. oidc is the old name of proxy.
+  auth: proxy
+  # The OIDC provider that oauth2-proxy signs users in with.
   oidc:
     # -- Issuer URL of the OIDC provider.
     issuerURL: ""
     # -- Client ID of the UI at the provider.
     clientID: ""
     # -- Callback URL as registered at the provider, e.g.
-    # https://tram.example.com/auth/callback.
+    # https://tram.example.com/oauth2/callback.
     redirectURL: ""
     # -- Scopes; default openid, email, profile and groups.
     scopes: []
@@ -67,13 +71,43 @@ ui:
     usernamePrefix: ""
     # -- Prefix of groups; match the API server's --oidc-groups-prefix.
     groupsPrefix: ""
-  # -- Secret with the keys client-secret and session-key. Without one, the
-  # chart creates it from clientSecret and a generated session key.
+  # -- Secret with the keys client-secret and cookie-secret (16, 24 or 32
+  # bytes). Without one, the chart creates it from clientSecret and a
+  # generated cookie secret.
   existingSecret: ""
   # -- OIDC client secret, if the chart creates the secret.
   clientSecret: ""
-  # -- How long a sign-in lasts.
+  # -- How long a sign-in lasts; oauth2-proxy refreshes the tokens meanwhile.
   sessionTTL: 8h
+  oauth2Proxy:
+    image:
+      # -- Image of the oauth2-proxy sidecar.
+      repository: quay.io/oauth2-proxy/oauth2-proxy
+      # -- Tag of the oauth2-proxy image.
+      tag: v7.15.6
+      # -- Pull policy of the oauth2-proxy image.
+      pullPolicy: IfNotPresent
+    # -- Port of oauth2-proxy in the manager's pods; the UI's service points
+    # to it.
+    port: 4180
+    # -- How often oauth2-proxy refreshes the tokens of a session.
+    cookieRefresh: 1h
+    # -- E-mail domains that may sign in; "*" leaves it to the provider and
+    # the cluster's RBAC.
+    emailDomains: ["*"]
+    # -- Addresses (CIDRs) of the reverse proxies in front, e.g. the ingress
+    # controller's, whose X-Forwarded-* headers oauth2-proxy trusts; empty
+    # trusts every address.
+    trustedProxyIPs: []
+    # -- More arguments for oauth2-proxy.
+    extraArgs: []
+    # -- Resources of the oauth2-proxy sidecar.
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
   service:
     # -- Type of the UI's service.
     type: ClusterIP
@@ -82,8 +116,8 @@ ui:
     # -- Annotations of the UI's service.
     annotations: {}
   ingress:
-    # -- Create an Ingress for the UI. Serve it over HTTPS: the session cookie
-    # is marked secure when redirectURL is https.
+    # -- Create an Ingress for the UI. Serve it over HTTPS: oauth2-proxy marks
+    # its session cookie secure when redirectURL is https.
     enabled: false
     # -- Ingress class.
     className: ""

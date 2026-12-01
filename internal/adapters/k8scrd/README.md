@@ -219,7 +219,7 @@ Limits:
 
 ## The Web UI
 
-`tram manager --ui-address=:8443` serves a web UI on every replica, also on those that wait for the leader election. It offers what the [CLI](../../../README.md#the-tram-cli) does for streams, and the Engines on top:
+`tram manager --ui-address=127.0.0.1:8443` serves a web UI on every replica, also on those that wait for the leader election. It offers what the [CLI](../../../README.md#the-tram-cli) does for streams, and the Engines on top:
 
 - **Overview**: Engines, ready instances, mounted and suspended Streams, draining volumes, and the Engines and Streams whose conditions need attention
 - **Engines**: their status and conditions, pods, volumes and drain Jobs, the Streams that name them, events, and their YAML. Scale an Engine without autoscaling, add or remove its [storage](#storage-for-buffers), or set the [discard annotation](#removing-storage). Removing storage names the Streams that still write to buffers and suspends them on request
@@ -233,22 +233,26 @@ It changes Engines and Streams only through their resources, never through the A
 
 ### Signing In
 
-With `--ui-auth=oidc`, the default, users sign in at an OpenID Connect provider, and the UI sends every request to the Kubernetes API as them, through [impersonation](https://kubernetes.io/docs/reference/access-authn-authz/authentication/#user-impersonation): the cluster's RBAC decides what each user sees and changes, not the manager's role. The user is the claim `--ui-oidc-username-claim` of the ID token, `email` by default, which is only accepted if the provider says it is verified; the groups are the claim `--ui-oidc-groups-claim`. To match the users and groups RoleBindings name, set the prefixes like the API server's `--oidc-username-prefix` and `--oidc-groups-prefix`.
+The UI does not sign users in itself ([ADR 0022](../../../docs/adr/0022-oauth2-proxy-signs-in-to-the-ui.md)): an [oauth2-proxy](https://oauth2-proxy.github.io/oauth2-proxy/) in front signs them in at an OpenID Connect provider and forwards to the UI with the user in `X-Forwarded-User` and the groups in `X-Forwarded-Groups`. With `--ui-auth=proxy`, the default, the UI sends every request to the Kubernetes API as that user, through [impersonation](https://kubernetes.io/docs/reference/access-authn-authz/authentication/#user-impersonation): the cluster's RBAC decides what each user sees and changes, not the manager's role.
+
+The UI listens on a loopback address only, so only a proxy in the same pod reaches it, and that is what makes the headers trustworthy: the manager refuses `--ui-auth=proxy` on any other address. The [Helm chart](../../../charts/tram/README.md) runs oauth2-proxy as a sidecar of the manager and configures it from `ui.oidc`. Without the chart, run it next to the manager with an upstream of `http://127.0.0.1:8443` and inject the headers from the token's claims, e.g. with its alpha configuration:
+
+```yaml
+injectRequestHeaders:
+  - name: X-Forwarded-User
+    values: [{claimSource: {claim: email, prefix: "oidc:"}}]
+  - name: X-Forwarded-Groups
+    values: [{claimSource: {claim: groups, prefix: "oidc:"}}]
+```
+
+The user and groups must be the names RoleBindings use, so take the claims and prefixes of the API server's `--oidc-username-claim`, `--oidc-groups-claim`, `--oidc-username-prefix` and `--oidc-groups-prefix`. oauth2-proxy keeps the session in its cookie and refreshes the tokens; *Sign out* in the UI ends it at `/oauth2/sign_out`.
 
 | Flag | Description |
 |------|-------------|
-| `--ui-address` | Address of the UI, e.g. `:8443`; off without it |
-| `--ui-auth` | `oidc`, or `none` (see below) |
-| `--ui-oidc-issuer-url`, `--ui-oidc-client-id` | The provider and the UI's client there |
-| `--ui-oidc-client-secret-file` | File with the client secret, or the environment variable `TRAM_UI_OIDC_CLIENT_SECRET` |
-| `--ui-oidc-redirect-url` | The UI's callback as registered at the provider, e.g. `https://tram.example.com/auth/callback` |
-| `--ui-oidc-scopes` | Scopes; default `openid,email,profile,groups` |
-| `--ui-oidc-username-claim`, `--ui-oidc-groups-claim` | Claims that become the user and the groups; `email` and `groups` by default |
-| `--ui-oidc-username-prefix`, `--ui-oidc-groups-prefix` | Prefixes of the user and the groups |
-| `--ui-session-key-file` | File with the secret that encrypts the session cookies, or `TRAM_UI_SESSION_KEY`. All replicas need the same; without one, each makes a random key and sessions end with the process |
-| `--ui-session-ttl` | How long a sign-in lasts, `8h` by default; the UI does not refresh tokens |
+| `--ui-address` | Loopback address of the UI, e.g. `127.0.0.1:8443`; off without it |
+| `--ui-auth` | `proxy`, the default, or `none` (see below). `oidc`, the manager's own sign-in, is gone; it fails with a hint to `proxy` |
 
-The session lives in an encrypted cookie, marked secure when the redirect URL is `https`. Serve the UI over HTTPS, e.g. behind an Ingress; it streams the tap as server-sent events, so turn off response buffering in the proxy and allow long reads.
+Serve the UI over HTTPS, e.g. behind an Ingress in front of oauth2-proxy. It streams the tap as server-sent events and the lists as watches, so turn off response buffering in the proxies and allow long reads.
 
 A user of the UI needs these permissions in the namespaces they work in:
 
@@ -266,7 +270,7 @@ The UI resolves the references of a Stream as the user, so a user who may not re
 
 ### Without Sign-In
 
-`--ui-auth=none` has no sign-in, and the UI acts as the manager's service account, which then needs the permissions above on top of its role. The manager only accepts it on a loopback address, e.g. `--ui-address=127.0.0.1:8443`, so it is reached through a port forward, and whoever may port-forward to the manager's pods uses the UI with these permissions. It is meant for development clusters:
+`--ui-auth=none` has no sign-in, and the UI acts as the manager's service account, which then needs the permissions above on top of its role. Like `proxy`, it needs a loopback address, so it is reached through a port forward, and whoever may port-forward to the manager's pods uses the UI with these permissions. It is meant for development clusters:
 
 ```sh
 kubectl -n tram-system port-forward deploy/tram 8443

@@ -18,18 +18,18 @@ import (
 	"context"
 	"errors"
 	"net"
-	"time"
 
 	"github.com/go-tram/tram/internal/core/domain"
 )
 
-// AuthMode is how users sign in.
+// AuthMode is how the UI's users are authenticated.
 type AuthMode string
 
 const (
-	// AuthOIDC signs users in with an OpenID Connect provider and
-	// impersonates them.
-	AuthOIDC AuthMode = "oidc"
+	// AuthProxy trusts the identity headers of the proxy in front,
+	// oauth2-proxy, and impersonates the user they name (ADR 0022). Only
+	// allowed on a loopback address, which the sidecar shares.
+	AuthProxy AuthMode = "proxy"
 	// AuthNone has no sign-in: requests use the manager's own credentials.
 	// Only allowed on a loopback address, for development or behind
 	// kubectl port-forward.
@@ -41,36 +41,7 @@ type Options struct {
 	// Address the UI listens on, e.g. ":8443"; empty turns the UI off.
 	Address string
 	Auth    AuthMode
-	OIDC    OIDCOptions
-	// SessionKey encrypts the session cookies. All replicas of the manager
-	// need the same key; without one, a random key is made and sessions end
-	// with the process.
-	SessionKey []byte
-	// SessionTTL is how long a sign-in lasts.
-	SessionTTL time.Duration
-	// Namespaces are offered when the user may not list namespaces, usually
-	// the manager's --watch-namespace.
-	Namespaces []string
-	Checks     Checks
-}
-
-// OIDCOptions configure the sign-in with an OpenID Connect provider.
-type OIDCOptions struct {
-	IssuerURL    string
-	ClientID     string
-	ClientSecret string
-	// RedirectURL is the callback of the UI, e.g.
-	// https://tram.example.com/auth/callback.
-	RedirectURL string
-	Scopes      []string
-	// UsernameClaim and GroupsClaim name the claims of the ID token that
-	// become the impersonated user and groups.
-	UsernameClaim string
-	GroupsClaim   string
-	// UsernamePrefix and GroupsPrefix are put in front of the names, to match
-	// the --oidc-username-prefix and --oidc-groups-prefix of the API server.
-	UsernamePrefix string
-	GroupsPrefix   string
+	Checks  Checks
 }
 
 // Checks are the checks of stream specs the manager's binary brings along;
@@ -120,10 +91,16 @@ type FieldDoc struct {
 }
 
 var (
-	ErrNoAddress      = errors.New("the UI needs an address")
-	ErrAuthNoneOpen   = errors.New("--ui-auth=none needs a loopback address such as 127.0.0.1:8443")
-	ErrOIDCIncomplete = errors.New("OIDC needs an issuer URL, a client ID and a redirect URL")
-	ErrUnknownAuth    = errors.New("unknown UI auth mode")
+	// ErrNoAddress is returned when the UI has no address to listen on.
+	ErrNoAddress = errors.New("the UI needs an address")
+	// ErrAuthOpen is returned when an address on an interface would make the
+	// identity headers or the manager's credentials reachable to everyone.
+	ErrAuthOpen = errors.New("--ui-auth=proxy and --ui-auth=none need a loopback address such as 127.0.0.1:8443")
+	// ErrAuthGone is returned for the sign-in the UI no longer implements
+	// itself (ADR 0022).
+	ErrAuthGone = errors.New("--ui-auth=oidc is gone: run an oauth2-proxy in front and use --ui-auth=proxy")
+	// ErrUnknownAuth is returned for a mode that does not exist.
+	ErrUnknownAuth = errors.New("unknown UI auth mode")
 )
 
 // Validate checks the options before the manager starts.
@@ -132,19 +109,20 @@ func (o Options) Validate() error {
 		return ErrNoAddress
 	}
 	switch o.Auth {
-	case AuthNone:
+	case AuthNone, AuthProxy:
+		// Only the proxy in front, or whoever port-forwards to the manager,
+		// may reach the UI: in proxy mode the headers name the user, in none
+		// mode the manager's own credentials are used.
 		host, _, err := net.SplitHostPort(o.Address)
 		if err != nil {
 			return err
 		}
 		ip := net.ParseIP(host)
 		if host != "localhost" && (ip == nil || !ip.IsLoopback()) {
-			return ErrAuthNoneOpen
+			return ErrAuthOpen
 		}
-	case AuthOIDC:
-		if o.OIDC.IssuerURL == "" || o.OIDC.ClientID == "" || o.OIDC.RedirectURL == "" {
-			return ErrOIDCIncomplete
-		}
+	case AuthMode("oidc"):
+		return ErrAuthGone
 	default:
 		return ErrUnknownAuth
 	}

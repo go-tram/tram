@@ -179,12 +179,14 @@ tasks:
         helm template tram charts/tram --namespace tram-system
         --set replicaCount=1 --set engineMetrics.podMonitor.enabled=true
         | kubeconform {{.KUBECONFORM_ARGS}} -skip PodMonitor
-      # The web UI with OIDC and an Ingress, then without sign-in.
+      # The web UI behind its oauth2-proxy sidecar with an Ingress, then
+      # without sign-in.
       - >-
         helm template tram charts/tram --namespace tram-system
         --set ui.enabled=true
         --set ui.oidc.issuerURL=https://idp.example.com --set ui.oidc.clientID=tram
-        --set ui.oidc.redirectURL=https://tram.example.com/auth/callback
+        --set ui.oidc.redirectURL=https://tram.example.com/oauth2/callback
+        --set ui.oauth2Proxy.trustedProxyIPs[0]=10.0.0.0/8
         --set ui.ingress.enabled=true --set ui.ingress.host=tram.example.com
         | kubeconform {{.KUBECONFORM_ARGS}}
       - >-

@@ -57,8 +57,71 @@ fallback for users whom RBAC lets list but not watch; the detail views and
 their sections still poll. The chart's UI role and the permission table in
 the operator documentation carry the new reads.
 
+## Phase 3 (done)
+
+Decided in [ADR 0022](../adr/0022-oauth2-proxy-signs-in-to-the-ui.md): an
+oauth2-proxy signs users in, the manager no longer does.
+
+- **Manager:** `--ui-auth=proxy` is the default. The identity of a request
+  is `X-Forwarded-User` and `X-Forwarded-Groups`
+  (`internal/adapters/k8scrd/internal/ui/auth.go`). Groups are read from
+  every header line, comma-separated or not. `proxy` and `none` both need a
+  loopback `--ui-address`; that restriction is the security model.
+  `--ui-auth=oidc` fails with a hint to `proxy` (`ErrAuthGone`).
+  `session.go`, the OIDC flow, the `--ui-oidc-*` and `--ui-session-*` flags
+  and `go-oidc` are gone. The CSRF header check stays: oauth2-proxy's
+  session is a cookie as well.
+- **Chart:**
+  - `ui.auth: proxy` runs `quay.io/oauth2-proxy/oauth2-proxy:v7.15.6` (MIT)
+    as a sidecar named `oauth2-proxy`, with port `ui`, the one the Service
+    targets.
+  - It is configured by an alpha-config ConfigMap
+    (`<fullname>-oauth2-proxy`), built from the unchanged `ui.oidc` values.
+    The claims and prefixes go into `injectRequestHeaders`, replacing the
+    manager's former prefix flags. The upstream is
+    `http://127.0.0.1:<ui.port>` with `flushInterval: 100ms`, for the tap
+    and the watches.
+  - The Secret now holds `client-secret` and `cookie-secret`; the cookie
+    secret is generated and kept across upgrades.
+  - `ui.auth: oidc` is accepted as the old name of `proxy`
+    (`tram.uiAuth` helper); anything else fails the render.
+  - New values are under `ui.oauth2Proxy` (image, port, cookieRefresh,
+    emailDomains, trustedProxyIPs, extraArgs, resources).
+- **Frontend:** a 401 sends the browser to `/oauth2/start?rd=<path>`;
+  *Sign out* goes to `/oauth2/sign_out?rd=/`. `Session.auth` is
+  `'proxy' | 'none'`.
+- **Docs:** the operator README ("Signing In"), the chart README (Web UI
+  and values), ADR 0020 (sign-in superseded), the ADR index and the docs
+  navigation. The CLI reference is regenerated.
+
+**Verified:**
+- unit tests and envtest (impersonation, RBAC, conflicts) with the header
+  identity;
+- `golangci-lint`, `task chart:lint` with kubeconform for proxy, oidc and
+  none, and the UI build;
+- a real oauth2-proxy v7.15.6 accepts the chart-rendered alpha config and
+  redirects an unsigned page straight to the provider with the right client,
+  callback and scopes.
+
+**Not verified, do before release:**
+- A full sign-in against a real IdP, e.g. Dex or Keycloak in kind:
+  - the headers arrive with the prefixes;
+  - groups with several values arrive;
+  - watches and the tap stream through the sidecar.
+- That oauth2-proxy strips a client-sent `X-Forwarded-Groups` when the
+  token has no groups claim. Its default `preserveRequestValue: false`
+  should do this; the tests here cannot sign in, so this needs a real
+  sign-in.
+
+**Commit:** suggested `feat(manager)!: sign users in to the UI through an
+oauth2-proxy sidecar` (breaking: the `--ui-oidc-*` and `--ui-session-*`
+flags are gone). `task ci:chart` refuses uncommitted changes under
+`charts/` and `internal/adapters/k8scrd`, so it passes only after the
+commit.
+
 ## Next
 
-Phase 3, the oauth2-proxy sidecar: an ADR first, then the sidecar with
-`--ui-auth=proxy` and the UI on loopback, replacing `auth.go`, `session.go`
-and go-oidc, and deprecating `--ui-auth=oidc`.
+Phase 4, tap and metrics through the API server's `pods/proxy` subresource
+instead of port forwards: a spike first, since the tap needs the admin API
+of the Engines' pods on an address the API server reaches; the fallback is
+keeping `tap.go` and `metrics.go`.

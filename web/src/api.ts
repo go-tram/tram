@@ -20,7 +20,8 @@ export class ApiError extends Error {
 
 function signIn(): never {
   const here = location.pathname + location.search
-  location.href = '/auth/login?return=' + encodeURIComponent(here)
+  // oauth2-proxy in front signs the user in and returns here (ADR 0022).
+  location.href = '/oauth2/start?rd=' + encodeURIComponent(here)
   throw new ApiError(401, 'not signed in')
 }
 
@@ -59,7 +60,6 @@ export const api = {
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body, 'application/merge-patch+json'),
   del: (path: string) => request<void>('DELETE', path),
-  logout: () => request<void>('POST', '/auth/logout'),
 }
 
 export type Kind = 'engines' | 'streams'

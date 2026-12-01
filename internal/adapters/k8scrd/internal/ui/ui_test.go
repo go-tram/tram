@@ -20,17 +20,8 @@ import (
 	"github.com/go-tram/tram/internal/adapters/k8scrd/internal/ui"
 )
 
-func oidcOptions(key []byte) ui.Options {
-	return ui.Options{
-		Address:    ":8443",
-		Auth:       ui.AuthOIDC,
-		SessionKey: key,
-		OIDC: ui.OIDCOptions{
-			IssuerURL:   "https://issuer.example.com",
-			ClientID:    "tram",
-			RedirectURL: "https://tram.example.com/auth/callback",
-		},
-	}
+func proxyOptions() ui.Options {
+	return ui.Options{Address: "127.0.0.1:8443", Auth: ui.AuthProxy}
 }
 
 func newServer(t *testing.T, opts ui.Options) *ui.Server {
@@ -41,6 +32,15 @@ func newServer(t *testing.T, opts ui.Options) *ui.Server {
 	return s
 }
 
+// asUser sets the headers with which oauth2-proxy names the signed-in user.
+func asUser(req *http.Request, user string, groups ...string) *http.Request {
+	req.Header.Set("X-Forwarded-User", user)
+	if len(groups) > 0 {
+		req.Header.Set("X-Forwarded-Groups", strings.Join(groups, ","))
+	}
+	return req
+}
+
 func TestOptionsValidate(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -48,30 +48,33 @@ func TestOptionsValidate(t *testing.T) {
 		mutate  func(*ui.Options)
 		wantErr error
 	}{
-		{name: "oidc", mutate: func(*ui.Options) {}},
+		{name: "proxy on loopback", mutate: func(*ui.Options) {}},
+		{name: "proxy on localhost", mutate: func(o *ui.Options) { o.Address = "localhost:8443" }},
+		{name: "proxy on IPv6 loopback", mutate: func(o *ui.Options) { o.Address = "[::1]:8443" }},
 		{name: "no address", mutate: func(o *ui.Options) { o.Address = "" }, wantErr: ui.ErrNoAddress},
 		{
-			name:    "oidc without client",
-			mutate:  func(o *ui.Options) { o.OIDC.ClientID = "" },
-			wantErr: ui.ErrOIDCIncomplete,
-		},
-		{name: "none on loopback", mutate: func(o *ui.Options) { o.Auth = ui.AuthNone; o.Address = "127.0.0.1:8443" }},
-		{name: "none on localhost", mutate: func(o *ui.Options) { o.Auth = ui.AuthNone; o.Address = "localhost:8443" }},
-		{
-			name: "none on all interfaces", mutate: func(o *ui.Options) { o.Auth = ui.AuthNone; o.Address = ":8443" },
-			wantErr: ui.ErrAuthNoneOpen,
+			name:    "proxy on all interfaces",
+			mutate:  func(o *ui.Options) { o.Address = ":8443" },
+			wantErr: ui.ErrAuthOpen,
 		},
 		{
-			name:    "none on a pod address",
-			mutate:  func(o *ui.Options) { o.Auth = ui.AuthNone; o.Address = "10.0.0.5:8443" },
-			wantErr: ui.ErrAuthNoneOpen,
+			name:    "proxy on a pod address",
+			mutate:  func(o *ui.Options) { o.Address = "10.0.0.5:8443" },
+			wantErr: ui.ErrAuthOpen,
 		},
+		{name: "none on loopback", mutate: func(o *ui.Options) { o.Auth = ui.AuthNone }},
+		{
+			name:    "none on all interfaces",
+			mutate:  func(o *ui.Options) { o.Auth = ui.AuthNone; o.Address = ":8443" },
+			wantErr: ui.ErrAuthOpen,
+		},
+		{name: "oidc is gone", mutate: func(o *ui.Options) { o.Auth = "oidc" }, wantErr: ui.ErrAuthGone},
 		{name: "unknown", mutate: func(o *ui.Options) { o.Auth = "basic" }, wantErr: ui.ErrUnknownAuth},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			opts := oidcOptions(nil)
+			opts := proxyOptions()
 			tt.mutate(&opts)
 			err := opts.Validate()
 			if tt.wantErr == nil {
@@ -83,79 +86,43 @@ func TestOptionsValidate(t *testing.T) {
 	}
 }
 
-func TestIdentityOfClaims(t *testing.T) {
+func TestIdentityFromTheProxyHeaders(t *testing.T) {
 	t.Parallel()
-	opts := ui.OIDCOptions{UsernamePrefix: "oidc:", GroupsPrefix: "oidc:"}
 
-	user, groups, err := ui.IdentityOf(opts, map[string]any{
-		"email": "ada@example.com", "email_verified": true, "groups": []any{"ops", "dev", 7, ""},
-	})
-	require.NoError(t, err)
-	assert.Equal(t, "oidc:ada@example.com", user)
-	assert.Equal(t, []string{"oidc:ops", "oidc:dev"}, groups, "non-strings and empty groups are dropped")
+	req := asUser(httptest.NewRequest(http.MethodGet, "/api/session", nil), " ada@example.com ", "ops", " ", "dev ")
+	user, groups, impersonate := ui.ProxyUser(req)
+	assert.Equal(t, "ada@example.com", user)
+	assert.Equal(t, []string{"ops", "dev"}, groups, "empty groups are dropped, names trimmed")
+	assert.True(t, impersonate)
 
-	_, _, err = ui.IdentityOf(opts, map[string]any{"email": "ada@example.com", "email_verified": false})
-	require.Error(t, err, "an unverified email is no identity")
+	req = asUser(httptest.NewRequest(http.MethodGet, "/api/session", nil), "ada", "ops")
+	req.Header.Add("X-Forwarded-Groups", "dev,qa")
+	_, groups, _ = ui.ProxyUser(req)
+	assert.Equal(t, []string{"ops", "dev", "qa"}, groups, "a group per header line, or several per line")
 
-	_, _, err = ui.IdentityOf(opts, map[string]any{"sub": "123"})
-	require.Error(t, err, "the username claim is required")
-
-	user, groups, err = ui.IdentityOf(ui.OIDCOptions{UsernameClaim: "preferred_username", GroupsClaim: "roles"},
-		map[string]any{"preferred_username": "ada", "roles": "admin"})
-	require.NoError(t, err)
-	assert.Equal(t, "ada", user)
-	assert.Equal(t, []string{"admin"}, groups, "a single group may be a string")
+	_, _, ok := ui.ProxyUser(httptest.NewRequest(http.MethodGet, "/api/session", nil))
+	assert.False(t, ok, "without the headers there is no user")
 }
 
-func TestSafeReturn(t *testing.T) {
+func TestAPINeedsAUser(t *testing.T) {
 	t.Parallel()
-	for path, want := range map[string]string{
-		"/streams/a/b?x=1":         "/streams/a/b?x=1",
-		"":                         "/",
-		"https://evil.example.com": "/",
-		"//evil.example.com":       "/",
-		"/\\evil.example.com":      "/",
-	} {
-		assert.Equal(t, want, ui.SafeReturn(path), path)
-	}
-}
-
-func TestAPINeedsASession(t *testing.T) {
-	t.Parallel()
-	key := []byte("key")
-	s := newServer(t, oidcOptions(key))
+	s := newServer(t, proxyOptions())
 
 	rec := httptest.NewRecorder()
 	s.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/session", nil))
 	assert.Equal(t, http.StatusUnauthorized, rec.Code)
 
-	other, err := ui.SessionCookie([]byte("other key"), "mallory")
-	require.NoError(t, err)
-	req := httptest.NewRequest(http.MethodGet, "/api/session", nil)
-	req.AddCookie(other)
 	rec = httptest.NewRecorder()
-	s.ServeHTTP(rec, req)
-	assert.Equal(t, http.StatusUnauthorized, rec.Code, "a cookie of another key is no session")
-
-	cookie, err := ui.SessionCookie(key, "ada", "ops")
-	require.NoError(t, err)
-	req = httptest.NewRequest(http.MethodGet, "/api/session", nil)
-	req.AddCookie(cookie)
-	rec = httptest.NewRecorder()
-	s.ServeHTTP(rec, req)
+	s.ServeHTTP(rec, asUser(httptest.NewRequest(http.MethodGet, "/api/session", nil), "ada", "ops"))
 	require.Equal(t, http.StatusOK, rec.Code)
-	assert.JSONEq(t, `{"user":"ada","groups":["ops"],"auth":"oidc"}`, rec.Body.String())
+	assert.JSONEq(t, `{"user":"ada","groups":["ops"],"auth":"proxy"}`, rec.Body.String())
 }
 
 func TestChangesNeedTheCSRFHeader(t *testing.T) {
 	t.Parallel()
-	key := []byte("key")
-	s := newServer(t, oidcOptions(key))
-	cookie, err := ui.SessionCookie(key, "ada")
-	require.NoError(t, err)
+	s := newServer(t, proxyOptions())
 
-	req := httptest.NewRequest(http.MethodDelete, "/api/namespaces/default/streams/x", nil)
-	req.AddCookie(cookie)
+	req := asUser(httptest.NewRequest(http.MethodDelete, "/api/namespaces/default/streams/x", nil), "ada")
 	rec := httptest.NewRecorder()
 	s.ServeHTTP(rec, req)
 	assert.Equal(t, http.StatusForbidden, rec.Code)
@@ -164,7 +131,7 @@ func TestChangesNeedTheCSRFHeader(t *testing.T) {
 
 func TestSecurityHeadersAndSPAFallback(t *testing.T) {
 	t.Parallel()
-	s := newServer(t, oidcOptions(nil))
+	s := newServer(t, proxyOptions())
 	rec := httptest.NewRecorder()
 	s.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/streams/default/x", nil))
 	assert.Contains(t, rec.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'")

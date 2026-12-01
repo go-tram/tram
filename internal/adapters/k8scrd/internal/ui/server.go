@@ -11,7 +11,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"strings"
 	"time"
 
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -22,7 +21,6 @@ import (
 const (
 	readHeaderTimeout = 10 * time.Second
 	shutdownTimeout   = 5 * time.Second
-	defaultSessionTTL = 8 * time.Hour
 	// csrfHeader must be sent with every request that changes something. A
 	// browser sends it cross-site only after a CORS preflight, which the UI
 	// never allows.
@@ -34,7 +32,6 @@ const (
 type Server struct {
 	opts    Options
 	kube    *kubeFactory
-	auth    *authenticator
 	handler http.Handler
 	logger  *slog.Logger
 }
@@ -47,21 +44,9 @@ func New(opts Options, config *rest.Config, scheme *runtime.Scheme, mapper meta.
 	if err := opts.Validate(); err != nil {
 		return nil, err
 	}
-	if opts.SessionTTL <= 0 {
-		opts.SessionTTL = defaultSessionTTL
-	}
-	if len(opts.SessionKey) == 0 && opts.Auth == AuthOIDC {
-		logger.Warn("The UI has no session key: sessions end with the process and differ between replicas; " +
-			"set --ui-session-key-file")
-	}
-	c, err := newCookies(opts.SessionKey, strings.HasPrefix(opts.OIDC.RedirectURL, "https://"))
-	if err != nil {
-		return nil, err
-	}
 	s := &Server{
 		opts:   opts,
 		kube:   &kubeFactory{base: config, scheme: scheme, mapper: mapper},
-		auth:   &authenticator{mode: opts.Auth, opts: opts.OIDC, ttl: opts.SessionTTL, cookies: c, logger: logger},
 		logger: logger,
 	}
 	s.handler = s.routes()
@@ -70,9 +55,6 @@ func New(opts Options, config *rest.Config, scheme *runtime.Scheme, mapper meta.
 
 func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /auth/login", s.auth.login)
-	mux.HandleFunc("GET /auth/callback", s.auth.callback)
-	mux.HandleFunc("POST /auth/logout", s.auth.logout)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 
 	api := http.NewServeMux()
@@ -119,7 +101,7 @@ func (s *Server) routes() http.Handler {
 // without one and requires the CSRF header for changes.
 func (s *Server) authenticated(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		id, err := s.auth.identify(r)
+		id, err := s.identify(r)
 		if err != nil {
 			writeError(w, http.StatusUnauthorized, err)
 			return
@@ -177,9 +159,9 @@ func (*Server) NeedLeaderElection() bool { return false }
 func (s *Server) session(w http.ResponseWriter, r *http.Request) {
 	id := identityFrom(r.Context())
 	writeJSON(w, http.StatusOK, map[string]any{
-		"user":      id.User,
-		claimGroups: id.Groups,
-		"auth":      s.opts.Auth,
+		"user":   id.User,
+		"groups": id.Groups,
+		"auth":   s.opts.Auth,
 	})
 }
 

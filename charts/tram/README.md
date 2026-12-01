@@ -78,7 +78,7 @@ kubectl delete crd engines.io.tram.core streams.io.tram.core
 
 With `ui.enabled`, every replica of the manager serves a web UI: the Engines with their pods, volumes, drain jobs and events; the Streams with their pipeline, status, YAML editor with validation and diff, test cases and a live tap. Changes go to the Engine and Stream resources only, never to the instances directly.
 
-With `ui.auth: oidc`, users sign in at your OIDC provider and the UI sends every request to the Kubernetes API as them, through impersonation: the cluster's RBAC decides what each user sees and changes, not the manager's role. Grant users the verbs they need on `engines` and `streams` of `io.tram.core`; tapping a stream and showing its records per second need `create` on `pods/portforward` in its namespace, as `kubectl tram tap` does. The chart binds a ClusterRole that lets the manager's service account impersonate users and groups. The names must match what the API server knows, so set the prefixes like the API server's OIDC flags.
+With `ui.auth: proxy`, the default, an [oauth2-proxy](https://oauth2-proxy.github.io/oauth2-proxy/) sidecar signs users in at your OIDC provider and passes them on to the UI, which listens on the pod's loopback address only and sends every request to the Kubernetes API as them, through impersonation: the cluster's RBAC decides what each user sees and changes, not the manager's role. Grant users the verbs they need on `engines` and `streams` of `io.tram.core`; tapping a stream and showing its records per second need `create` on `pods/portforward` in its namespace, as `kubectl tram tap` does. The chart binds a ClusterRole that lets the manager's service account impersonate users and groups. The names must match what the API server knows, so set the claims and prefixes like the API server's OIDC flags. oauth2-proxy keeps the session and refreshes its tokens; register `https://<host>/oauth2/callback` at the provider. `ui.auth: oidc` is the old name of `proxy` and works the same; the manager no longer signs users in itself ([ADR 0022](../../docs/adr/0022-oauth2-proxy-signs-in-to-the-ui.md)).
 
 ```bash
 helm upgrade --install tram oci://ghcr.io/go-tram/charts/tram --namespace tram-system \
@@ -86,7 +86,7 @@ helm upgrade --install tram oci://ghcr.io/go-tram/charts/tram --namespace tram-s
   --set ui.oidc.issuerURL=https://idp.example.com \
   --set ui.oidc.clientID=tram \
   --set ui.clientSecret=... \
-  --set ui.oidc.redirectURL=https://tram.example.com/auth/callback \
+  --set ui.oidc.redirectURL=https://tram.example.com/oauth2/callback \
   --set ui.ingress.enabled=true --set ui.ingress.host=tram.example.com
 ```
 
@@ -115,14 +115,20 @@ kubectl -n tram-system port-forward deploy/tram 8443
 | `manager.extraEnv` | `[]` | Environment variables of the manager's container |
 | `ui.enabled` | `false` | Serve the web UI on every replica, see [Web UI](#web-ui) |
 | `ui.port` | `8443` | Port of the UI in the manager's pods |
-| `ui.auth` | `oidc` | `oidc`, or `none`: the UI listens on `127.0.0.1` with the manager's credentials, reached with `kubectl port-forward` |
-| `ui.oidc.issuerURL`, `ui.oidc.clientID`, `ui.oidc.redirectURL` | `""` | The OIDC provider, the UI's client and its callback, e.g. `https://tram.example.com/auth/callback`; required with `oidc` |
+| `ui.auth` | `proxy` | `proxy`: an oauth2-proxy sidecar signs users in and the UI impersonates them; `none`: the UI uses the manager's credentials, reached with `kubectl port-forward`. The UI listens on `127.0.0.1` either way; `oidc` is the old name of `proxy` |
+| `ui.oidc.issuerURL`, `ui.oidc.clientID`, `ui.oidc.redirectURL` | `""` | The OIDC provider, the UI's client and its callback, e.g. `https://tram.example.com/oauth2/callback`; required with `proxy` |
 | `ui.oidc.scopes` | `[]` | Scopes; default `openid`, `email`, `profile`, `groups` |
-| `ui.oidc.usernameClaim`, `ui.oidc.groupsClaim` | `email`, `groups` | Claims of the ID token that become the impersonated user and groups |
+| `ui.oidc.usernameClaim`, `ui.oidc.groupsClaim` | `email`, `groups` | Claims of the token that become the impersonated user and groups |
 | `ui.oidc.usernamePrefix`, `ui.oidc.groupsPrefix` | `""` | Prefixes of users and groups; match the API server's `--oidc-username-prefix` and `--oidc-groups-prefix` |
-| `ui.existingSecret` | `""` | Secret with the keys `client-secret` and `session-key`; without one, the chart creates it |
-| `ui.clientSecret` | `""` | OIDC client secret for the secret the chart creates; the session key is generated and kept across upgrades |
-| `ui.sessionTTL` | `8h` | How long a sign-in lasts |
+| `ui.existingSecret` | `""` | Secret with the keys `client-secret` and `cookie-secret` (16, 24 or 32 bytes); without one, the chart creates it |
+| `ui.clientSecret` | `""` | OIDC client secret for the secret the chart creates; the cookie secret is generated and kept across upgrades |
+| `ui.sessionTTL` | `8h` | How long a sign-in lasts; oauth2-proxy refreshes the tokens meanwhile |
+| `ui.oauth2Proxy.image.repository`, `.tag`, `.pullPolicy` | `quay.io/oauth2-proxy/oauth2-proxy`, `v7.15.6`, `IfNotPresent` | Image of the oauth2-proxy sidecar |
+| `ui.oauth2Proxy.port` | `4180` | Port of oauth2-proxy; the UI's service points to it |
+| `ui.oauth2Proxy.cookieRefresh` | `1h` | How often oauth2-proxy refreshes the tokens of a session |
+| `ui.oauth2Proxy.emailDomains` | `["*"]` | E-mail domains that may sign in; `*` leaves it to the provider and RBAC |
+| `ui.oauth2Proxy.trustedProxyIPs` | `[]` | CIDRs of the reverse proxies in front, e.g. the ingress controller's, whose `X-Forwarded-*` headers oauth2-proxy trusts; empty trusts all |
+| `ui.oauth2Proxy.extraArgs`, `ui.oauth2Proxy.resources` | `[]`, small | More arguments and the resources of the sidecar |
 | `ui.service.type`, `ui.service.port`, `ui.service.annotations` | `ClusterIP`, `80`, `{}` | The UI's service |
 | `ui.ingress.enabled`, `ui.ingress.className`, `ui.ingress.host`, `ui.ingress.tls`, `ui.ingress.annotations` | off | An Ingress for the UI; serve it over HTTPS |
 | `serviceAccount.create` | `true` | Create the manager's service account |

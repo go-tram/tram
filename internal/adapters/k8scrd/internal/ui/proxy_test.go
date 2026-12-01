@@ -96,7 +96,7 @@ func proxyServer(t *testing.T, f *fakeAPI) *ui.Server {
 	t.Helper()
 	api := httptest.NewServer(f)
 	t.Cleanup(api.Close)
-	s, err := ui.New(oidcOptions([]byte("key")), &rest.Config{Host: api.URL}, runtime.NewScheme(), nil,
+	s, err := ui.New(proxyOptions(), &rest.Config{Host: api.URL}, runtime.NewScheme(), nil,
 		slog.New(slog.DiscardHandler))
 	require.NoError(t, err)
 	return s
@@ -105,10 +105,7 @@ func proxyServer(t *testing.T, f *fakeAPI) *ui.Server {
 // proxied sends path to the UI as ada of the group ops.
 func proxied(t *testing.T, s *ui.Server, method, path, body string) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequest(method, path, strings.NewReader(body))
-	cookie, err := ui.SessionCookie([]byte("key"), "ada", "ops")
-	require.NoError(t, err)
-	req.AddCookie(cookie)
+	req := asUser(httptest.NewRequest(method, path, strings.NewReader(body)), "ada", "ops")
 	req.Header.Set(ui.CSRFHeader, "1")
 	rec := httptest.NewRecorder()
 	s.ServeHTTP(rec, req)
@@ -202,11 +199,9 @@ func TestProxyStreamsWatchEventsAsTheyArrive(t *testing.T) {
 	uiSrv := httptest.NewServer(s)
 	t.Cleanup(uiSrv.Close)
 
-	cookie, err := ui.SessionCookie([]byte("key"), "ada")
-	require.NoError(t, err)
 	req, err := http.NewRequest(http.MethodGet, uiSrv.URL+"/api/namespaces/default/streams?watch=true", nil)
 	require.NoError(t, err)
-	req.AddCookie(cookie)
+	asUser(req, "ada")
 	resp, err := http.DefaultClient.Do(req)
 	require.NoError(t, err)
 	defer func() { _ = resp.Body.Close() }()

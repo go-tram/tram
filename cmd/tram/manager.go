@@ -59,7 +59,7 @@ func runManager(ctx context.Context, logger *slog.Logger, opts managerOptions) e
 	ctx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	uiOpts, err := opts.ui.options(opts.watchNamespaces, logger)
+	uiOpts, err := opts.ui.options(logger)
 	if err != nil {
 		return fmt.Errorf("web UI: %w", err)
 	}

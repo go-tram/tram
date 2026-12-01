@@ -7,37 +7,11 @@ package ui
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"strings"
-	"time"
 
 	"github.com/prometheus/common/expfmt"
 	"github.com/prometheus/common/model"
 )
-
-// SessionCookie returns a session cookie for user and groups, as a sign-in
-// with key would set it.
-func SessionCookie(key []byte, user string, groups ...string) (*http.Cookie, error) {
-	c, err := newCookies(key, false)
-	if err != nil {
-		return nil, err
-	}
-	rec := httptest.NewRecorder()
-	id := identity{User: user, Groups: groups, Expires: time.Now().Add(time.Hour).Unix()}
-	if err = c.set(rec, sessionCookie, id, time.Now().Add(time.Hour)); err != nil {
-		return nil, err
-	}
-	return rec.Result().Cookies()[0], nil
-}
-
-// IdentityOf maps the claims of an ID token as a sign-in with opts does.
-func IdentityOf(opts OIDCOptions, claims map[string]any) (string, []string, error) {
-	a := &authenticator{opts: opts, ttl: time.Hour}
-	id, err := a.identityOf(claims)
-	return id.User, id.Groups, err
-}
-
-func SafeReturn(path string) string { return safeReturn(path) }
 
 // ProxyAllows tells whether the proxy's allowlist of ADR 0021 allows verb on
 // the resource named plural.
@@ -47,6 +21,16 @@ func ProxyAllows(plural, verb string) bool {
 }
 
 const CSRFHeader = csrfHeader
+
+// ProxyUser returns the identity of a request that carries the headers of
+// the proxy in front, oauth2-proxy, as the UI reads them.
+func ProxyUser(r *http.Request) (string, []string, bool) {
+	id, err := new(Server).identify(r)
+	if err != nil {
+		return "", nil, false
+	}
+	return id.User, id.Groups, id.Impersonate
+}
 
 // CountsOf adds up the counters of stream in a Prometheus text exposition,
 // by node and counter.

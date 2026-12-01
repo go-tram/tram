@@ -11,8 +11,6 @@ import "github.com/go-tram/tram/internal/adapters/k8scrd/internal/ui"
 type (
 	// UIOptions configure the web UI.
 	UIOptions = ui.Options
-	// UIOIDCOptions configure the sign-in with an OpenID Connect provider.
-	UIOIDCOptions = ui.OIDCOptions
 	// UIChecks are the checks of stream specs the binary brings along.
 	UIChecks = ui.Checks
 	// UITestResult is the outcome of one test case.
@@ -21,13 +19,13 @@ type (
 	UIComponent = ui.Component
 	// UIFieldDoc documents a field of a component's spec.
 	UIFieldDoc = ui.FieldDoc
-	// UIAuthMode is how users sign in.
+	// UIAuthMode is how the UI's users are authenticated.
 	UIAuthMode = ui.AuthMode
 )
 
 const (
-	// UIAuthOIDC signs users in with OIDC and impersonates them.
-	UIAuthOIDC = ui.AuthOIDC
+	// UIAuthProxy trusts the identity headers of the oauth2-proxy in front.
+	UIAuthProxy = ui.AuthProxy
 	// UIAuthNone uses the manager's credentials, on a loopback address only.
 	UIAuthNone = ui.AuthNone
 )

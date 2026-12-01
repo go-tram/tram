@@ -64,3 +64,11 @@ Name of the secret with the UI's OIDC client secret and session key.
 {{- define "tram.uiSecretName" -}}
 {{- default (printf "%s-ui" (include "tram.fullname" .)) .Values.ui.existingSecret }}
 {{- end }}
+
+{{/*
+The UI's sign-in: proxy or none; oidc is the old name of proxy (ADR 0022).
+*/}}
+{{- define "tram.uiAuth" -}}
+{{- $auth := .Values.ui.auth | default "proxy" -}}
+{{- if eq $auth "oidc" }}proxy{{ else if has $auth (list "proxy" "none") }}{{ $auth }}{{ else }}{{ fail (printf "ui.auth must be proxy or none, not %q" $auth) }}{{ end -}}
+{{- end }}

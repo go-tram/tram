@@ -153,5 +153,5 @@ export interface TestResult {
 export interface Session {
   user: string
   groups?: string[]
-  auth: 'oidc' | 'none'
+  auth: 'proxy' | 'none'
 }

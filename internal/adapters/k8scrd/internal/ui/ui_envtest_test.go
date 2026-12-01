@@ -43,7 +43,6 @@ import (
 type envCluster struct {
 	admin client.Client
 	url   string
-	key   []byte
 }
 
 func crdPath() string {
@@ -72,8 +71,7 @@ func startUI(t *testing.T) *envCluster {
 	mapper, err := apiutil.NewDynamicRESTMapper(cfg, httpClient)
 	require.NoError(t, err)
 
-	key := []byte("test key")
-	opts := oidcOptions(key)
+	opts := proxyOptions()
 	logger := slog.New(slog.DiscardHandler)
 	stages := stage.NewFactory(logger)
 	opts.Checks = ui.Checks{
@@ -99,7 +97,7 @@ func startUI(t *testing.T) *envCluster {
 	require.NoError(t, err)
 	httpServer := httptest.NewServer(server)
 	t.Cleanup(httpServer.Close)
-	return &envCluster{admin: admin, url: httpServer.URL, key: key}
+	return &envCluster{admin: admin, url: httpServer.URL}
 }
 
 func (c *envCluster) namespace(t *testing.T) string {
@@ -140,9 +138,7 @@ func (c *envCluster) call(t *testing.T, user, method, path string, body any, out
 	}
 	req, err := http.NewRequestWithContext(t.Context(), method, c.url+path, reader)
 	require.NoError(t, err)
-	cookie, err := ui.SessionCookie(c.key, user)
-	require.NoError(t, err)
-	req.AddCookie(cookie)
+	asUser(req, user)
 	req.Header.Set(ui.CSRFHeader, "1")
 	resp, err := http.DefaultClient.Do(req)
 	require.NoError(t, err)

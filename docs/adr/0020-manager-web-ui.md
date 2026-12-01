@@ -1,6 +1,6 @@
 # 0020: A Web UI in the Manager That Acts as Its User
 
-- **Status:** Accepted
+- **Status:** Accepted; the sign-in is superseded by [0022](0022-oauth2-proxy-signs-in-to-the-ui.md)
 - **Date:** 2026-11-30
 
 ## Context
