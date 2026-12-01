@@ -13,6 +13,7 @@ import TestPanel from '../components/TestPanel.vue'
 import YamlEditor from '../components/YamlEditor.vue'
 import SchemaPanel from '../components/SchemaPanel.vue'
 import { loadCatalog, useEngines, useRefresh } from '../queries'
+import { specSchema } from '../schema'
 import { ApiError, api, errorText, resourcePath } from '../api'
 import {
   addSink, branchStage, changeDriver, docsUrl, changeType, clearDraft, driverOf, fromStream, insertBetween, loadDraft,
@@ -449,7 +450,7 @@ function testStream() {
           </NSpace>
         </NSpace>
         <div :class="{ 'editor-with-schema': state.schema }">
-          <YamlEditor v-model="selected.specText" height="340px" />
+          <YamlEditor v-model="selected.specText" height="340px" :schema="specSchema(entry(selected))" />
           <SchemaPanel v-if="state.schema" :entry="entry(selected)" :driver="driverOf(selected)" style="height: 340px" />
         </div>
         <NText depth="3" style="font-size: 12px">

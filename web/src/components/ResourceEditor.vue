@@ -7,6 +7,7 @@ import ProblemList from './ProblemList.vue'
 import SchemaPanel from './SchemaPanel.vue'
 import { componentAt } from '../catalog'
 import { useCatalog, useRefresh } from '../queries'
+import { streamSchema } from '../schema'
 import { state } from '../state'
 import { api, errorText, resourcePath, type Kind, ApiError } from '../api'
 import { editable, fromYaml, toYaml, withoutVersion } from '../yaml'
@@ -39,6 +40,8 @@ const cursor = ref(0)
 const at = computed(() => (props.kind === 'streams' ? componentAt(text.value, cursor.value) : undefined))
 const atEntry = computed(() => catalog.value.find((c) => c.kind === at.value?.kind && c.type === at.value?.type))
 const showSchema = computed(() => props.kind === 'streams' && state.schema)
+// Completion and checks of the YAML: Streams follow their components' schemas.
+const schema = computed(() => (props.kind === 'streams' ? streamSchema(catalog.value) : undefined))
 
 const changed = computed(() => withoutVersion(text.value) !== withoutVersion(originalText.value))
 
@@ -191,7 +194,7 @@ defineExpose({ text, parsed })
     </NAlert>
     <ProblemList v-if="check" :valid="check.valid" :problems="check.problems" />
     <div :class="{ 'editor-with-schema': showSchema }">
-      <YamlEditor v-model="text" @cursor="cursor = $event" />
+      <YamlEditor v-model="text" :schema="schema" @cursor="cursor = $event" />
       <SchemaPanel v-if="showSchema" :entry="atEntry" :driver="at?.driver" style="height: 520px" />
     </div>
     <NModal v-model:show="diffOpen" preset="card" title="Changes" style="width: min(1400px, 95vw)">

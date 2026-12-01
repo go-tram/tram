@@ -16,6 +16,7 @@ package ui
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net"
 
@@ -79,6 +80,9 @@ type Component struct {
 	// COMPONENTS.md has them.
 	Fields       []FieldDoc            `json:"fields,omitempty"`
 	DriverFields map[string][]FieldDoc `json:"driverFields,omitempty"`
+	// Schema is the JSON Schema of the spec, with the options of every
+	// driver, for completion and validation in the editors.
+	Schema json.RawMessage `json:"schema,omitempty"`
 }
 
 // FieldDoc documents a field of a component's spec.

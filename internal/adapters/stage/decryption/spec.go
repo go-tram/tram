@@ -10,17 +10,16 @@ package decryption
 // and are passed to the driver. The driver has to be the one the encryption
 // stage used, with the same key.
 type Spec struct {
-	// Driver selects the key source, e.g. local or stackit-kms.
+	// Key source: `local` or `stackit-kms`; its options go under a key of the same
+	// name.
 	Driver string `json:"driver" validate:"required"`
-	// Algorithm is the payload encryption algorithm of the records. Zero
-	// means the default, aes-256-gcm.
-	Algorithm string `json:"algorithm,omitempty" validate:"omitempty,oneof=aes-256-gcm"`
-	// Attributes lists record attributes to decrypt besides the body, e.g.
-	// the ones the encryption stage encrypted.
+	// Payload encryption algorithm of the records; must match the records'
+	// `tram.encryption.algorithm`.
+	Algorithm string `json:"algorithm,omitempty" validate:"omitempty,oneof=aes-256-gcm" default:"aes-256-gcm"`
+	// Record attributes to decrypt besides the body; list the same ones the
+	// encryption stage encrypted.
 	Attributes []string `json:"attributes,omitempty"`
-	// MarkerPrefix is the prefix of the marker attributes on encrypted
-	// records: "<prefix>.algorithm", "<prefix>.key_id" and
-	// "<prefix>.wrapped_key". Zero means the default, tram.encryption. It
-	// has to match the prefix the records were encrypted with.
-	MarkerPrefix string `json:"marker_prefix,omitempty"`
+	// Prefix of the marker attributes on encrypted records; has to match the
+	// prefix the records were encrypted with.
+	MarkerPrefix string `json:"marker_prefix,omitempty" default:"tram.encryption"`
 }

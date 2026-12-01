@@ -47,23 +47,20 @@ var (
 // In a Kubernetes Stream resource, Token can be a secretKeyRef, which the
 // operator resolves.
 type Spec struct {
-	// ProjectID is the STACKIT portal project UUID the key ring is part of.
+	// STACKIT project UUID.
 	ProjectID string `json:"project_id" validate:"required"`
-	// Region is the STACKIT region the key ring is located in, e.g. eu01.
+	// Region of the key ring, e.g. `eu01`.
 	Region string `json:"region" validate:"required"`
-	// KeyRingID is the key ring UUID.
+	// Key ring UUID.
 	KeyRingID string `json:"keyring_id" validate:"required"`
-	// KeyID is the key UUID.
+	// Key UUID.
 	KeyID string `json:"key_id" validate:"required"`
-	// KeyVersion is the version number of the key that wraps the data key.
+	// Version of the key that wraps the data key.
 	KeyVersion int64 `json:"key_version" validate:"required,min=1"`
-	// Endpoint overrides the KMS API base URL; the default is derived from
-	// Region, https://kms.api.<region>.stackit.cloud.
-	Endpoint string `json:"endpoint,omitempty"`
-	// Token is a bearer token of a STACKIT service account. When empty, the
-	// SDK's default authentication is used, e.g. from the
-	// STACKIT_SERVICE_ACCOUNT_* environment variables.
-	Token string `json:"token,omitempty"`
+	// KMS API base URL.
+	Endpoint string `json:"endpoint,omitempty" default:"https://kms.api.<region>.stackit.cloud"`
+	// Bearer token of a STACKIT service account.
+	Token string `json:"token,omitempty" default:"SDK default auth"`
 }
 
 // Driver creates crypters and decrypters backed by a STACKIT KMS key.

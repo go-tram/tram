@@ -73,3 +73,21 @@ func newDriver(validator *validator.Validate, name string) (broker.Driver, error
 func Names() []string {
 	return []string{amqp.Name, kafka.Name, nats.Name}
 }
+
+// PublisherSpecs returns, by driver name, the options struct of the broker
+// sink of every driver, for the component reference (ADR 0023).
+func PublisherSpecs() map[string]any {
+	return map[string]any{
+		amqp.Name:  amqp.PublisherSpec{},
+		kafka.Name: kafka.PublisherSpec{},
+		nats.Name:  nats.PublisherSpec{},
+	}
+}
+
+// SubscriberSpecs returns, by driver name, the options struct of the broker
+// source of every driver, for the component reference (ADR 0023).
+func SubscriberSpecs() map[string]any {
+	return map[string]any{
+		amqp.Name: amqp.SubscriberSpec{}, kafka.Name: kafka.SubscriberSpec{}, nats.Name: nats.SubscriberSpec{},
+	}
+}

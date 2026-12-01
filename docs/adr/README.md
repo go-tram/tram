@@ -26,6 +26,7 @@ This directory records the decisions that shape TRAM, as Architecture Decision R
 | [0020](0020-manager-web-ui.md) | A web UI in the manager that acts as its user | Accepted, sign-in superseded by [0022](0022-oauth2-proxy-signs-in-to-the-ui.md) |
 | [0021](0021-ui-proxies-the-kubernetes-api.md) | The UI reads and writes through a proxied Kubernetes API | Accepted |
 | [0022](0022-oauth2-proxy-signs-in-to-the-ui.md) | An oauth2-proxy signs users in to the UI | Accepted |
+| [0023](0023-component-reference-from-go.md) | The Go specs are the source of the component reference | Accepted |
 
 ## Writing a Record
 

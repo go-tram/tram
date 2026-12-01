@@ -34,10 +34,9 @@ const (
 // Spec is the spec of a validation stage. The driver's options are under the
 // driver's name, e.g. `cel: {logs: ...}`, and are passed to the driver.
 type Spec struct {
-	// Driver selects the technology of the rules, e.g. cel.
+	// The technology of the rules: `cel` (Common Expression Language).
 	Driver string `json:"driver" validate:"required"`
-	// OnMismatch is what happens to a signal that does not match: drop
-	// removes it from the event, reject rejects the whole event.
+	// Action when a signal does not match its rule: `"drop"` or `"reject"`.
 	OnMismatch string `json:"on_mismatch" validate:"required,oneof=drop reject"`
 }
 

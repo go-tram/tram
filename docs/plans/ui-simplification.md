@@ -119,9 +119,58 @@ flags are gone). `task ci:chart` refuses uncommitted changes under
 `charts/` and `internal/adapters/k8scrd`, so it passes only after the
 commit.
 
+## Phase 4 (dropped)
+
+Tap and metrics stay on port forwards (`tap.go`, `metrics.go`). The spike was
+settled by the code, without a cluster:
+
+- **Tap:** the Engines' pods start the admin API, which serves the tap, on
+  `127.0.0.1` (`internal/adapters/k8scrd/internal/engines/resources.go`). That
+  is deliberate: TRAM has no authentication
+  ([ADR 0009](../adr/0009-no-authentication-in-tram.md)), and whoever reaches
+  the admin endpoint reads the data of every stream
+  ([ADR 0019](../adr/0019-tap-running-streams.md)). The API server's pod
+  proxy reaches the pod IP, never its loopback. Using it would mean opening
+  the admin API to every pod in the cluster: a security regression, not a
+  simplification. Port forwards reach the loopback through the kubelet,
+  which is why the UI uses them.
+- **Metrics:** they could use the pod proxy, as the HTTP port listens on
+  `0.0.0.0`. But the tap keeps needing `pods/portforward`, so users would
+  need `pods/proxy` as well. That is a broader permission: it reaches every
+  HTTP port of the pods, including the OTLP ingestion. All that to remove
+  about 200 lines. Not worth it.
+
+Revisit only if the admin API gets authentication of its own.
+
+## Phase 5 (done)
+
+Decided in [ADR 0023](../adr/0023-component-reference-from-go.md): the Go
+specs are the source of the component reference.
+
+- **`internal/catalog`** registers every component and driver with the
+  struct its options parse into; the doc comment of a field is its
+  description, the `json` tag its name, the `validate` tags its
+  required-ness and limits, and a `default` tag its default.
+- **`go generate ./internal/catalog`** writes
+  `internal/catalog/reference.json`, which the binary embeds and serves in
+  the component catalog, and rewrites the field tables of COMPONENTS.md
+  between `<!-- reference -->` markers; a test fails when either is stale.
+- **The UI completes and validates with the schemas**: the catalog carries
+  a JSON Schema per component; `web/src/schema.ts` wraps every value so a
+  `valueFrom` reference is accepted next to it, and the YAML editors and
+  the stream builder pass the result to codemirror-json-schema.
+- **`internal/componentdoc` is gone**, with the Markdown table parser and
+  the hand-maintained field tables; what a component is for, its behavior,
+  examples and performance stay hand-written.
+
 ## Next
 
-Phase 4, tap and metrics through the API server's `pods/proxy` subresource
-instead of port forwards: a spike first, since the tap needs the admin API
-of the Engines' pods on an address the API server reaches; the fallback is
-keeping `tap.go` and `metrics.go`.
+The plan is complete. What remains before a release of these phases:
+
+- A full sign-in against a real IdP (Dex or Keycloak in kind): the identity
+  headers arrive with the prefixes, groups with several values arrive, and
+  watches and the tap stream through the sidecar.
+- That oauth2-proxy strips a client-sent `X-Forwarded-Groups` when the
+  token has no groups claim (`preserveRequestValue: false`).
+- The AMQP broker tests fail on the local podman machine (the Artemis
+  container vanishes on start), which is environmental: they pass in CI.

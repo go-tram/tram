@@ -1,0 +1,3590 @@
+[
+  {
+    "kind": "source",
+    "type": "otlp",
+    "fields": [
+      {
+        "name": "http_port",
+        "type": "int",
+        "required": "One of `http_port`, `grpc_port`",
+        "description": "Port for OTLP/HTTP, on all network interfaces; usually `4318`"
+      },
+      {
+        "name": "grpc_port",
+        "type": "int",
+        "required": "One of `grpc_port`, `http_port`",
+        "description": "Port for OTLP/gRPC, on all network interfaces; usually `4317`. Must differ from `http_port`"
+      },
+      {
+        "name": "delivery_timeout",
+        "type": "string",
+        "required": "No",
+        "default": "8s",
+        "description": "Maximum time to pass a request on to the stages and sinks, as a Go duration. A request that takes longer is cancelled and answered with `503`, which clients retry"
+      },
+      {
+        "name": "retry_after",
+        "type": "string",
+        "required": "No",
+        "default": "5s",
+        "description": "How long clients should wait before retrying a `503`, as a Go duration. Sent as the `Retry-After` header in whole seconds, rounded up"
+      },
+      {
+        "name": "header_attributes",
+        "type": "map of string",
+        "required": "No",
+        "description": "Request headers to copy into resource attributes, as header name → attribute key, e.g. `{\"X-Tram-Router\": \"tram.router.id\"}`. Over gRPC, the metadata of the same name. See below"
+      },
+      {
+        "name": "max_request_bytes",
+        "type": "int",
+        "required": "No",
+        "default": "20971520 (20 MiB)",
+        "description": "Largest request accepted, in bytes, from 1024 to 1073741824 (1 GiB). Applies to the body as sent and after decompression; larger requests are refused with `413` (`ResourceExhausted` over gRPC) before they are decoded. See below"
+      }
+    ],
+    "tables": [
+      {
+        "fields": [
+          {
+            "name": "http_port",
+            "type": "int",
+            "required": "One of `http_port`, `grpc_port`",
+            "description": "Port for OTLP/HTTP, on all network interfaces; usually `4318`"
+          },
+          {
+            "name": "grpc_port",
+            "type": "int",
+            "required": "One of `grpc_port`, `http_port`",
+            "description": "Port for OTLP/gRPC, on all network interfaces; usually `4317`. Must differ from `http_port`"
+          },
+          {
+            "name": "delivery_timeout",
+            "type": "string",
+            "required": "No",
+            "default": "8s",
+            "description": "Maximum time to pass a request on to the stages and sinks, as a Go duration. A request that takes longer is cancelled and answered with `503`, which clients retry"
+          },
+          {
+            "name": "retry_after",
+            "type": "string",
+            "required": "No",
+            "default": "5s",
+            "description": "How long clients should wait before retrying a `503`, as a Go duration. Sent as the `Retry-After` header in whole seconds, rounded up"
+          },
+          {
+            "name": "header_attributes",
+            "type": "map of string",
+            "required": "No",
+            "description": "Request headers to copy into resource attributes, as header name → attribute key, e.g. `{\"X-Tram-Router\": \"tram.router.id\"}`. Over gRPC, the metadata of the same name. See below"
+          },
+          {
+            "name": "max_request_bytes",
+            "type": "int",
+            "required": "No",
+            "default": "20971520 (20 MiB)",
+            "description": "Largest request accepted, in bytes, from 1024 to 1073741824 (1 GiB). Applies to the body as sent and after decompression; larger requests are refused with `413` (`ResourceExhausted` over gRPC) before they are decoded. See below"
+          }
+        ]
+      }
+    ],
+    "schema": {
+      "$id": "https://github.com/go-tram/tram/internal/adapters/source/otlp/spec",
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "required": [
+                "grpc_port"
+              ]
+            },
+            {
+              "required": [
+                "http_port"
+              ]
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "http_port": {
+          "type": "integer",
+          "maximum": 65535,
+          "minimum": 1,
+          "description": "Port for OTLP/HTTP, on all network interfaces; usually `4318`."
+        },
+        "grpc_port": {
+          "type": "integer",
+          "maximum": 65535,
+          "minimum": 1,
+          "description": "Port for OTLP/gRPC, on all network interfaces; usually `4317`. Must differ\nfrom `http_port`."
+        },
+        "delivery_timeout": {
+          "type": "string",
+          "description": "Maximum time to pass a request on to the stages and sinks, as a Go duration.\nA request that takes longer is cancelled and answered with `503`, which\nclients retry.",
+          "default": "8s"
+        },
+        "retry_after": {
+          "type": "string",
+          "description": "How long clients should wait before retrying a `503`, as a Go duration. Sent\nas the `Retry-After` header in whole seconds, rounded up.",
+          "default": "5s"
+        },
+        "header_attributes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "Request headers to copy into resource attributes, as header name → attribute\nkey, e.g. `{\"X-Tram-Router\": \"tram.router.id\"}`. Over gRPC, the metadata of\nthe same name. See below."
+        },
+        "max_request_bytes": {
+          "type": "integer",
+          "maximum": 1073741824,
+          "minimum": 1024,
+          "description": "Largest request accepted, in bytes, from 1024 to 1073741824 (1 GiB). Applies\nto the body as sent and after decompression; larger requests are refused\nwith `413` (`ResourceExhausted` over gRPC) before they are decoded. See\nbelow.",
+          "default": 20971520
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "title": "otlp source",
+      "description": "Spec configures an OTLP source."
+    }
+  },
+  {
+    "kind": "source",
+    "type": "broker",
+    "fields": [
+      {
+        "name": "driver",
+        "type": "string",
+        "required": "Yes",
+        "description": "The broker: `nats` (NATS JetStream), `kafka` (Apache Kafka and compatible brokers) or `amqp` (AMQP 1.0, e.g. ActiveMQ Artemis, RabbitMQ 4, Solace, Azure Service Bus)"
+      },
+      {
+        "name": "signal",
+        "type": "string",
+        "required": "Yes",
+        "description": "What every message holds: `logs`, `metrics` or `traces`. Messages name no signal themselves, so a source reads one signal; read several with one source each"
+      },
+      {
+        "name": "workers",
+        "type": "int",
+        "required": "No",
+        "default": "1",
+        "description": "Number of messages processed concurrently (1-10000)"
+      },
+      {
+        "name": "partition",
+        "type": "object",
+        "required": "No",
+        "description": "Reads the partition of a key from data a Broker Sink spread over partitions, see its fields below"
+      },
+      {
+        "name": "amqp",
+        "type": "object",
+        "required": "With `driver: amqp`",
+        "description": "Options of the `amqp` driver, see below"
+      },
+      {
+        "name": "kafka",
+        "type": "object",
+        "required": "With `driver: kafka`",
+        "description": "Options of the `kafka` driver, see below"
+      },
+      {
+        "name": "nats",
+        "type": "object",
+        "required": "With `driver: nats`",
+        "description": "Options of the `nats` driver, see below"
+      }
+    ],
+    "driverFields": {
+      "amqp": [
+        {
+          "name": "url",
+          "type": "string",
+          "required": "Yes",
+          "description": "Broker URL, `amqp://host:5672` or `amqps://host:5671`"
+        },
+        {
+          "name": "username",
+          "type": "string",
+          "required": "With `password`",
+          "description": "User name for SASL PLAIN, together with `password`; without both, the connection uses SASL ANONYMOUS. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef`"
+        },
+        {
+          "name": "password",
+          "type": "string",
+          "required": "With `username`",
+          "description": "Password for SASL PLAIN, together with `username`. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef`"
+        },
+        {
+          "name": "insecure_skip_verify",
+          "type": "bool",
+          "required": "No",
+          "default": "false",
+          "description": "Skip the verification of the broker's certificate with `amqps`, for tests only"
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "required": "Yes",
+          "description": "Address to read, e.g. a queue. Its form depends on the broker: a queue name on ActiveMQ Artemis and Solace, `/queues/\u003cname\u003e` on RabbitMQ 4"
+        }
+      ],
+      "kafka": [
+        {
+          "name": "brokers",
+          "type": "[]string",
+          "required": "Yes",
+          "description": "Seed brokers, `host:port`"
+        },
+        {
+          "name": "tls",
+          "type": "object",
+          "required": "No",
+          "description": "Connect with TLS and the system's certificate authorities; `insecure_skip_verify: true` skips the verification, for tests only"
+        },
+        {
+          "name": "sasl",
+          "type": "object",
+          "required": "No",
+          "description": "Authenticate with SASL, see its fields below"
+        },
+        {
+          "name": "topic",
+          "type": "string",
+          "required": "Yes",
+          "description": "Topic to read, from all its partitions"
+        },
+        {
+          "name": "group",
+          "type": "string",
+          "required": "Yes",
+          "description": "Consumer group. Sources that share it split the partitions; the group's committed offsets are where a source continues"
+        }
+      ],
+      "nats": [
+        {
+          "name": "url",
+          "type": "string",
+          "required": "Yes",
+          "description": "NATS server URL, e.g. `nats://localhost:4222`"
+        },
+        {
+          "name": "subject",
+          "type": "string",
+          "required": "Yes",
+          "description": "Subject filter of the consumer; wildcards like `logs.*` are allowed"
+        },
+        {
+          "name": "stream",
+          "type": "string",
+          "required": "No",
+          "description": "Stream that holds `subject`. Without it, the stream is looked up by `subject` when the source starts"
+        },
+        {
+          "name": "durable",
+          "type": "string",
+          "required": "No",
+          "description": "Name of a durable consumer. Without it, a temporary consumer is created whenever the source is created"
+        }
+      ]
+    },
+    "tables": [
+      {
+        "fields": [
+          {
+            "name": "driver",
+            "type": "string",
+            "required": "Yes",
+            "description": "The broker: `nats` (NATS JetStream), `kafka` (Apache Kafka and compatible brokers) or `amqp` (AMQP 1.0, e.g. ActiveMQ Artemis, RabbitMQ 4, Solace, Azure Service Bus)"
+          },
+          {
+            "name": "signal",
+            "type": "string",
+            "required": "Yes",
+            "description": "What every message holds: `logs`, `metrics` or `traces`. Messages name no signal themselves, so a source reads one signal; read several with one source each"
+          },
+          {
+            "name": "workers",
+            "type": "int",
+            "required": "No",
+            "default": "1",
+            "description": "Number of messages processed concurrently (1-10000)"
+          },
+          {
+            "name": "partition",
+            "type": "object",
+            "required": "No",
+            "description": "Reads the partition of a key from data a Broker Sink spread over partitions, see its fields below"
+          },
+          {
+            "name": "amqp",
+            "type": "object",
+            "required": "With `driver: amqp`",
+            "description": "Options of the `amqp` driver, see below"
+          },
+          {
+            "name": "kafka",
+            "type": "object",
+            "required": "With `driver: kafka`",
+            "description": "Options of the `kafka` driver, see below"
+          },
+          {
+            "name": "nats",
+            "type": "object",
+            "required": "With `driver: nats`",
+            "description": "Options of the `nats` driver, see below"
+          }
+        ]
+      },
+      {
+        "title": "Fields of `partition`",
+        "fields": [
+          {
+            "name": "count",
+            "type": "int",
+            "required": "Yes",
+            "description": "Number of partitions, from 1 to 1024, as in the Broker Sink that wrote the data"
+          },
+          {
+            "name": "key",
+            "type": "string",
+            "required": "Yes",
+            "description": "The key whose partition the source reads, e.g. a tenant. `{partition}` in the options of the driver is replaced by its partition"
+          }
+        ]
+      },
+      {
+        "title": "Options of the `amqp` driver",
+        "fields": [
+          {
+            "name": "url",
+            "type": "string",
+            "required": "Yes",
+            "description": "Broker URL, `amqp://host:5672` or `amqps://host:5671`"
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "required": "With `password`",
+            "description": "User name for SASL PLAIN, together with `password`; without both, the connection uses SASL ANONYMOUS. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef`"
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "required": "With `username`",
+            "description": "Password for SASL PLAIN, together with `username`. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef`"
+          },
+          {
+            "name": "insecure_skip_verify",
+            "type": "bool",
+            "required": "No",
+            "default": "false",
+            "description": "Skip the verification of the broker's certificate with `amqps`, for tests only"
+          },
+          {
+            "name": "address",
+            "type": "string",
+            "required": "Yes",
+            "description": "Address to read, e.g. a queue. Its form depends on the broker: a queue name on ActiveMQ Artemis and Solace, `/queues/\u003cname\u003e` on RabbitMQ 4"
+          }
+        ]
+      },
+      {
+        "title": "Options of the `kafka` driver",
+        "fields": [
+          {
+            "name": "brokers",
+            "type": "[]string",
+            "required": "Yes",
+            "description": "Seed brokers, `host:port`"
+          },
+          {
+            "name": "tls",
+            "type": "object",
+            "required": "No",
+            "description": "Connect with TLS and the system's certificate authorities; `insecure_skip_verify: true` skips the verification, for tests only"
+          },
+          {
+            "name": "sasl",
+            "type": "object",
+            "required": "No",
+            "description": "Authenticate with SASL, see its fields below"
+          },
+          {
+            "name": "topic",
+            "type": "string",
+            "required": "Yes",
+            "description": "Topic to read, from all its partitions"
+          },
+          {
+            "name": "group",
+            "type": "string",
+            "required": "Yes",
+            "description": "Consumer group. Sources that share it split the partitions; the group's committed offsets are where a source continues"
+          }
+        ]
+      },
+      {
+        "title": "Fields of `tls`",
+        "fields": [
+          {
+            "name": "insecure_skip_verify",
+            "type": "bool",
+            "required": "No",
+            "description": "Skip the verification of the broker's certificate, for tests only"
+          }
+        ]
+      },
+      {
+        "title": "Fields of `sasl`",
+        "fields": [
+          {
+            "name": "mechanism",
+            "type": "string",
+            "required": "Yes",
+            "description": "The SASL mechanism: `plain`, `scram-sha-256` or `scram-sha-512`"
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "required": "Yes",
+            "description": "User name. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef`"
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "required": "Yes",
+            "description": "Password. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef`"
+          }
+        ]
+      },
+      {
+        "title": "Options of the `nats` driver",
+        "fields": [
+          {
+            "name": "url",
+            "type": "string",
+            "required": "Yes",
+            "description": "NATS server URL, e.g. `nats://localhost:4222`"
+          },
+          {
+            "name": "subject",
+            "type": "string",
+            "required": "Yes",
+            "description": "Subject filter of the consumer; wildcards like `logs.*` are allowed"
+          },
+          {
+            "name": "stream",
+            "type": "string",
+            "required": "No",
+            "description": "Stream that holds `subject`. Without it, the stream is looked up by `subject` when the source starts"
+          },
+          {
+            "name": "durable",
+            "type": "string",
+            "required": "No",
+            "description": "Name of a durable consumer. Without it, a temporary consumer is created whenever the source is created"
+          }
+        ]
+      }
+    ],
+    "schema": {
+      "$id": "https://github.com/go-tram/tram/internal/adapters/source/broker/spec",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "driver": {
+                "const": "amqp"
+              }
+            },
+            "required": [
+              "driver"
+            ]
+          },
+          "then": {
+            "required": [
+              "amqp"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "driver": {
+                "const": "kafka"
+              }
+            },
+            "required": [
+              "driver"
+            ]
+          },
+          "then": {
+            "required": [
+              "kafka"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "driver": {
+                "const": "nats"
+              }
+            },
+            "required": [
+              "driver"
+            ]
+          },
+          "then": {
+            "required": [
+              "nats"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "driver": {
+          "type": "string",
+          "enum": [
+            "amqp",
+            "kafka",
+            "nats"
+          ],
+          "description": "The broker: `nats` (NATS JetStream), `kafka` (Apache Kafka and compatible\nbrokers) or `amqp` (AMQP 1.0, e.g. ActiveMQ Artemis, RabbitMQ 4, Solace,\nAzure Service Bus)."
+        },
+        "signal": {
+          "type": "string",
+          "enum": [
+            "logs",
+            "metrics",
+            "traces"
+          ],
+          "description": "What every message holds: `logs`, `metrics` or `traces`. Messages name no\nsignal themselves, so a source reads one signal; read several with one\nsource each."
+        },
+        "workers": {
+          "type": "integer",
+          "maximum": 10000,
+          "description": "Number of messages processed concurrently (1-10000).",
+          "default": 1
+        },
+        "partition": {
+          "properties": {
+            "count": {
+              "type": "integer",
+              "maximum": 1024,
+              "minimum": 1,
+              "description": "Number of partitions, from 1 to 1024, as in the Broker Sink that wrote the\ndata."
+            },
+            "key": {
+              "type": "string",
+              "description": "The key whose partition the source reads, e.g. a tenant. `{partition}` in\nthe options of the driver is replaced by its partition."
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "count",
+            "key"
+          ],
+          "description": "Reads the partition of a key from data a Broker Sink spread over partitions,\nsee its fields below."
+        },
+        "amqp": {
+          "$id": "https://github.com/go-tram/tram/internal/adapters/broker/amqp/subscriber-spec",
+          "properties": {
+            "url": {
+              "type": "string",
+              "description": "Broker URL, `amqp://host:5672` or `amqps://host:5671`."
+            },
+            "username": {
+              "type": "string",
+              "description": "User name for SASL PLAIN, together with `password`; without both, the\nconnection uses SASL ANONYMOUS. In a `Stream` resource, take it from a\nsecret with `valueFrom.secretKeyRef`."
+            },
+            "password": {
+              "type": "string",
+              "description": "Password for SASL PLAIN, together with `username`. In a `Stream` resource,\ntake it from a secret with `valueFrom.secretKeyRef`."
+            },
+            "insecure_skip_verify": {
+              "type": "boolean",
+              "description": "Skip the verification of the broker's certificate with `amqps`, for tests\nonly.",
+              "default": false
+            },
+            "address": {
+              "type": "string",
+              "description": "Address to read, e.g. a queue. Its form depends on the broker: a queue name\non ActiveMQ Artemis and Solace, `/queues/\u003cname\u003e` on RabbitMQ 4."
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "url",
+            "address"
+          ],
+          "description": "Options of the `amqp` driver"
+        },
+        "kafka": {
+          "$id": "https://github.com/go-tram/tram/internal/adapters/broker/kafka/subscriber-spec",
+          "properties": {
+            "brokers": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "minItems": 1,
+              "description": "Seed brokers, `host:port`."
+            },
+            "tls": {
+              "properties": {
+                "insecure_skip_verify": {
+                  "type": "boolean",
+                  "description": "Skip the verification of the broker's certificate, for tests only."
+                }
+              },
+              "additionalProperties": false,
+              "type": "object",
+              "description": "Connect with TLS and the system's certificate authorities;\n`insecure_skip_verify: true` skips the verification, for tests only."
+            },
+            "sasl": {
+              "properties": {
+                "mechanism": {
+                  "type": "string",
+                  "enum": [
+                    "plain",
+                    "scram-sha-256",
+                    "scram-sha-512"
+                  ],
+                  "description": "The SASL mechanism: `plain`, `scram-sha-256` or `scram-sha-512`."
+                },
+                "username": {
+                  "type": "string",
+                  "description": "User name. In a `Stream` resource, take it from a secret with\n`valueFrom.secretKeyRef`."
+                },
+                "password": {
+                  "type": "string",
+                  "description": "Password. In a `Stream` resource, take it from a secret with\n`valueFrom.secretKeyRef`."
+                }
+              },
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "mechanism",
+                "username",
+                "password"
+              ],
+              "description": "Authenticate with SASL, see its fields below."
+            },
+            "topic": {
+              "type": "string",
+              "description": "Topic to read, from all its partitions."
+            },
+            "group": {
+              "type": "string",
+              "description": "Consumer group. Sources that share it split the partitions; the group's\ncommitted offsets are where a source continues."
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "brokers",
+            "topic",
+            "group"
+          ],
+          "description": "Options of the `kafka` driver"
+        },
+        "nats": {
+          "$id": "https://github.com/go-tram/tram/internal/adapters/broker/nats/subscriber-spec",
+          "properties": {
+            "url": {
+              "type": "string",
+              "description": "NATS server URL, e.g. `nats://localhost:4222`."
+            },
+            "subject": {
+              "type": "string",
+              "description": "Subject filter of the consumer; wildcards like `logs.*` are allowed."
+            },
+            "stream": {
+              "type": "string",
+              "description": "Stream that holds `subject`. Without it, the stream is looked up by\n`subject` when the source starts."
+            },
+            "durable": {
+              "type": "string",
+              "description": "Name of a durable consumer. Without it, a temporary consumer is created\nwhenever the source is created."
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "url",
+            "subject"
+          ],
+          "description": "Options of the `nats` driver"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "driver",
+        "signal"
+      ],
+      "title": "broker source",
+      "description": "Spec is the spec of a broker source."
+    }
+  },
+  {
+    "kind": "source",
+    "type": "buffer",
+    "fields": [
+      {
+        "name": "driver",
+        "type": "string",
+        "required": "Yes",
+        "description": "The storage of the queue: `sqlite`"
+      },
+      {
+        "name": "queue",
+        "type": "string",
+        "required": "Yes",
+        "description": "The queue to read: letters, digits and `. _ -`, starting with a letter or digit. The same name as in the Buffer Sink"
+      },
+      {
+        "name": "signal",
+        "type": "string",
+        "required": "No",
+        "description": "Only for drivers whose queues do not record the signal; SQLite does, so a source reads logs, metrics and traces alike"
+      },
+      {
+        "name": "workers",
+        "type": "int",
+        "required": "No",
+        "default": "1",
+        "description": "Number of events delivered at once (1-10000)"
+      },
+      {
+        "name": "retry_initial",
+        "type": "string",
+        "required": "No",
+        "default": "1s",
+        "description": "Delay before the first retry of a failed delivery, as a Go duration; it doubles with every failure"
+      },
+      {
+        "name": "retry_max",
+        "type": "string",
+        "required": "No",
+        "default": "5m",
+        "description": "Longest delay between retries"
+      },
+      {
+        "name": "sqlite",
+        "type": "object",
+        "required": "With `driver: sqlite`",
+        "description": "Options of the `sqlite` driver, see below"
+      }
+    ],
+    "tables": [
+      {
+        "fields": [
+          {
+            "name": "driver",
+            "type": "string",
+            "required": "Yes",
+            "description": "The storage of the queue: `sqlite`"
+          },
+          {
+            "name": "queue",
+            "type": "string",
+            "required": "Yes",
+            "description": "The queue to read: letters, digits and `. _ -`, starting with a letter or digit. The same name as in the Buffer Sink"
+          },
+          {
+            "name": "signal",
+            "type": "string",
+            "required": "No",
+            "description": "Only for drivers whose queues do not record the signal; SQLite does, so a source reads logs, metrics and traces alike"
+          },
+          {
+            "name": "workers",
+            "type": "int",
+            "required": "No",
+            "default": "1",
+            "description": "Number of events delivered at once (1-10000)"
+          },
+          {
+            "name": "retry_initial",
+            "type": "string",
+            "required": "No",
+            "default": "1s",
+            "description": "Delay before the first retry of a failed delivery, as a Go duration; it doubles with every failure"
+          },
+          {
+            "name": "retry_max",
+            "type": "string",
+            "required": "No",
+            "default": "5m",
+            "description": "Longest delay between retries"
+          },
+          {
+            "name": "sqlite",
+            "type": "object",
+            "required": "With `driver: sqlite`",
+            "description": "Options of the `sqlite` driver, see below"
+          }
+        ]
+      }
+    ],
+    "schema": {
+      "$id": "https://github.com/go-tram/tram/internal/adapters/source/buffer/spec",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "driver": {
+                "const": "sqlite"
+              }
+            },
+            "required": [
+              "driver"
+            ]
+          },
+          "then": {
+            "required": [
+              "sqlite"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "driver": {
+          "type": "string",
+          "enum": [
+            "sqlite"
+          ],
+          "description": "The storage of the queue: `sqlite`."
+        },
+        "queue": {
+          "type": "string",
+          "description": "The queue to read: letters, digits and `. _ -`, starting with a letter or\ndigit. The same name as in the Buffer Sink."
+        },
+        "signal": {
+          "type": "string",
+          "enum": [
+            "logs",
+            "metrics",
+            "traces"
+          ],
+          "description": "Only for drivers whose queues do not record the signal; SQLite does, so a\nsource reads logs, metrics and traces alike."
+        },
+        "workers": {
+          "type": "integer",
+          "maximum": 10000,
+          "description": "Number of events delivered at once (1-10000).",
+          "default": 1
+        },
+        "retry_initial": {
+          "type": "string",
+          "description": "Delay before the first retry of a failed delivery, as a Go duration; it\ndoubles with every failure.",
+          "default": "1s"
+        },
+        "retry_max": {
+          "type": "string",
+          "description": "Longest delay between retries.",
+          "default": "5m"
+        },
+        "sqlite": {
+          "$id": "https://github.com/go-tram/tram/internal/adapters/buffer/sqlite/spec",
+          "properties": {},
+          "additionalProperties": false,
+          "type": "object",
+          "description": "Options of the `sqlite` driver"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "driver",
+        "queue"
+      ],
+      "title": "buffer source",
+      "description": "Spec is the spec of a buffer source."
+    }
+  },
+  {
+    "kind": "source",
+    "type": "generator",
+    "fields": [
+      {
+        "name": "interval",
+        "type": "string",
+        "required": "Yes",
+        "description": "Time interval between events (e.g., `\"5s\"`, `\"1m\"`)"
+      }
+    ],
+    "tables": [
+      {
+        "fields": [
+          {
+            "name": "interval",
+            "type": "string",
+            "required": "Yes",
+            "description": "Time interval between events (e.g., `\"5s\"`, `\"1m\"`)"
+          }
+        ]
+      }
+    ],
+    "schema": {
+      "$id": "https://github.com/go-tram/tram/internal/adapters/source/generator/spec",
+      "properties": {
+        "interval": {
+          "type": "string",
+          "description": "Time interval between events (e.g., `\"5s\"`, `\"1m\"`)."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "interval"
+      ],
+      "title": "generator source"
+    }
+  },
+  {
+    "kind": "stage",
+    "type": "validation",
+    "fields": [
+      {
+        "name": "driver",
+        "type": "string",
+        "required": "Yes",
+        "description": "The technology of the rules: `cel` (Common Expression Language)"
+      },
+      {
+        "name": "on_mismatch",
+        "type": "string",
+        "required": "Yes",
+        "description": "Action when a signal does not match its rule: `\"drop\"` or `\"reject\"`"
+      },
+      {
+        "name": "cel",
+        "type": "object",
+        "required": "With `driver: cel`",
+        "description": "Options of the `cel` driver, see below"
+      }
+    ],
+    "driverFields": {
+      "cel": [
+        {
+          "name": "logs",
+          "type": "string",
+          "required": "No",
+          "description": "CEL expression evaluated once for all logs of an event. Must return a boolean. Without it, all logs match"
+        },
+        {
+          "name": "metrics",
+          "type": "string",
+          "required": "No",
+          "description": "CEL expression evaluated once for all metrics of an event. Must return a boolean. Without it, all metrics match"
+        },
+        {
+          "name": "traces",
+          "type": "string",
+          "required": "No",
+          "description": "CEL expression evaluated once for all traces of an event. Must return a boolean. Without it, all traces match"
+        }
+      ]
+    },
+    "tables": [
+      {
+        "fields": [
+          {
+            "name": "driver",
+            "type": "string",
+            "required": "Yes",
+            "description": "The technology of the rules: `cel` (Common Expression Language)"
+          },
+          {
+            "name": "on_mismatch",
+            "type": "string",
+            "required": "Yes",
+            "description": "Action when a signal does not match its rule: `\"drop\"` or `\"reject\"`"
+          },
+          {
+            "name": "cel",
+            "type": "object",
+            "required": "With `driver: cel`",
+            "description": "Options of the `cel` driver, see below"
+          }
+        ]
+      },
+      {
+        "title": "Options of the `cel` driver",
+        "fields": [
+          {
+            "name": "logs",
+            "type": "string",
+            "required": "No",
+            "description": "CEL expression evaluated once for all logs of an event. Must return a boolean. Without it, all logs match"
+          },
+          {
+            "name": "metrics",
+            "type": "string",
+            "required": "No",
+            "description": "CEL expression evaluated once for all metrics of an event. Must return a boolean. Without it, all metrics match"
+          },
+          {
+            "name": "traces",
+            "type": "string",
+            "required": "No",
+            "description": "CEL expression evaluated once for all traces of an event. Must return a boolean. Without it, all traces match"
+          }
+        ]
+      }
+    ],
+    "schema": {
+      "$id": "https://github.com/go-tram/tram/internal/adapters/stage/validation/spec",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "driver": {
+                "const": "cel"
+              }
+            },
+            "required": [
+              "driver"
+            ]
+          },
+          "then": {
+            "required": [
+              "cel"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "driver": {
+          "type": "string",
+          "enum": [
+            "cel"
+          ],
+          "description": "The technology of the rules: `cel` (Common Expression Language)."
+        },
+        "on_mismatch": {
+          "type": "string",
+          "enum": [
+            "drop",
+            "reject"
+          ],
+          "description": "Action when a signal does not match its rule: `\"drop\"` or `\"reject\"`."
+        },
+        "cel": {
+          "$id": "https://github.com/go-tram/tram/internal/adapters/stage/validation/cel/spec",
+          "properties": {
+            "logs": {
+              "type": "string",
+              "description": "CEL expression evaluated once for all logs of an event. Must return a\nboolean. Without it, all logs match."
+            },
+            "metrics": {
+              "type": "string",
+              "description": "CEL expression evaluated once for all metrics of an event. Must return a\nboolean. Without it, all metrics match."
+            },
+            "traces": {
+              "type": "string",
+              "description": "CEL expression evaluated once for all traces of an event. Must return a\nboolean. Without it, all traces match."
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "description": "Options of the `cel` driver"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "driver",
+        "on_mismatch"
+      ],
+      "title": "validation stage",
+      "description": "Spec is the spec of a validation stage."
+    }
+  },
+  {
+    "kind": "stage",
+    "type": "filter",
+    "fields": [
+      {
+        "name": "driver",
+        "type": "string",
+        "required": "Yes",
+        "description": "The technology of the rules: `cel` (Common Expression Language)"
+      },
+      {
+        "name": "cel",
+        "type": "object",
+        "required": "With `driver: cel`",
+        "description": "Options of the `cel` driver, see below"
+      }
+    ],
+    "driverFields": {
+      "cel": [
+        {
+          "name": "logs",
+          "type": "string",
+          "required": "One of `logs`, `metrics`, `traces`",
+          "description": "CEL expression evaluated per log record. Must return a boolean"
+        },
+        {
+          "name": "metrics",
+          "type": "string",
+          "required": "One of `metrics`, `logs`, `traces`",
+          "description": "CEL expression evaluated per metric data point. Must return a boolean"
+        },
+        {
+          "name": "traces",
+          "type": "string",
+          "required": "One of `traces`, `logs`, `metrics`",
+          "description": "CEL expression evaluated per span. Must return a boolean"
+        }
+      ]
+    },
+    "tables": [
+      {
+        "fields": [
+          {
+            "name": "driver",
+            "type": "string",
+            "required": "Yes",
+            "description": "The technology of the rules: `cel` (Common Expression Language)"
+          },
+          {
+            "name": "cel",
+            "type": "object",
+            "required": "With `driver: cel`",
+            "description": "Options of the `cel` driver, see below"
+          }
+        ]
+      },
+      {
+        "title": "Options of the `cel` driver",
+        "fields": [
+          {
+            "name": "logs",
+            "type": "string",
+            "required": "One of `logs`, `metrics`, `traces`",
+            "description": "CEL expression evaluated per log record. Must return a boolean"
+          },
+          {
+            "name": "metrics",
+            "type": "string",
+            "required": "One of `metrics`, `logs`, `traces`",
+            "description": "CEL expression evaluated per metric data point. Must return a boolean"
+          },
+          {
+            "name": "traces",
+            "type": "string",
+            "required": "One of `traces`, `logs`, `metrics`",
+            "description": "CEL expression evaluated per span. Must return a boolean"
+          }
+        ]
+      }
+    ],
+    "schema": {
+      "$id": "https://github.com/go-tram/tram/internal/adapters/stage/filter/spec",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "driver": {
+                "const": "cel"
+              }
+            },
+            "required": [
+              "driver"
+            ]
+          },
+          "then": {
+            "required": [
+              "cel"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "driver": {
+          "type": "string",
+          "enum": [
+            "cel"
+          ],
+          "description": "The technology of the rules: `cel` (Common Expression Language)."
+        },
+        "cel": {
+          "$id": "https://github.com/go-tram/tram/internal/adapters/stage/filter/cel/spec",
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "required": [
+                    "logs"
+                  ]
+                },
+                {
+                  "required": [
+                    "metrics"
+                  ]
+                },
+                {
+                  "required": [
+                    "traces"
+                  ]
+                }
+              ]
+            }
+          ],
+          "properties": {
+            "logs": {
+              "type": "string",
+              "description": "CEL expression evaluated per log record. Must return a boolean."
+            },
+            "metrics": {
+              "type": "string",
+              "description": "CEL expression evaluated per metric data point. Must return a boolean."
+            },
+            "traces": {
+              "type": "string",
+              "description": "CEL expression evaluated per span. Must return a boolean."
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "description": "Options of the `cel` driver"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "driver"
+      ],
+      "title": "filter stage",
+      "description": "Spec is the spec of a filter stage."
+    }
+  },
+  {
+    "kind": "stage",
+    "type": "transform",
+    "fields": [
+      {
+        "name": "driver",
+        "type": "string",
+        "required": "Yes",
+        "description": "The language of the statements: `cel` (Common Expression Language)"
+      },
+      {
+        "name": "on_error",
+        "type": "string",
+        "required": "No",
+        "default": "skip",
+        "description": "What happens when a statement fails on a resource, scope or entry: `skip` the statement and keep the entry, `drop` the entry (or the resource or scope with its entries), or `reject` the event (`422` for OTLP clients)"
+      },
+      {
+        "name": "cel",
+        "type": "object",
+        "required": "With `driver: cel`",
+        "description": "Options of the `cel` driver, see below"
+      }
+    ],
+    "driverFields": {
+      "cel": [
+        {
+          "name": "logs",
+          "type": "[]statement",
+          "required": "No",
+          "description": "Statements for logs"
+        },
+        {
+          "name": "metrics",
+          "type": "[]statement",
+          "required": "No",
+          "description": "Statements for metrics, applied to their data points"
+        },
+        {
+          "name": "traces",
+          "type": "[]statement",
+          "required": "No",
+          "description": "Statements for traces"
+        }
+      ]
+    },
+    "tables": [
+      {
+        "fields": [
+          {
+            "name": "driver",
+            "type": "string",
+            "required": "Yes",
+            "description": "The language of the statements: `cel` (Common Expression Language)"
+          },
+          {
+            "name": "on_error",
+            "type": "string",
+            "required": "No",
+            "default": "skip",
+            "description": "What happens when a statement fails on a resource, scope or entry: `skip` the statement and keep the entry, `drop` the entry (or the resource or scope with its entries), or `reject` the event (`422` for OTLP clients)"
+          },
+          {
+            "name": "cel",
+            "type": "object",
+            "required": "With `driver: cel`",
+            "description": "Options of the `cel` driver, see below"
+          }
+        ]
+      },
+      {
+        "title": "Options of the `cel` driver",
+        "fields": [
+          {
+            "name": "logs",
+            "type": "[]statement",
+            "required": "No",
+            "description": "Statements for logs"
+          },
+          {
+            "name": "metrics",
+            "type": "[]statement",
+            "required": "No",
+            "description": "Statements for metrics, applied to their data points"
+          },
+          {
+            "name": "traces",
+            "type": "[]statement",
+            "required": "No",
+            "description": "Statements for traces"
+          }
+        ]
+      },
+      {
+        "title": "Fields of each of `logs`, `metrics` and `traces`",
+        "fields": [
+          {
+            "name": "set",
+            "type": "string",
+            "required": "No",
+            "description": "Sets the attribute at this path to `value`: a string, bool, int, double or bytes. Replaces an existing value"
+          },
+          {
+            "name": "delete",
+            "type": "string",
+            "required": "No",
+            "description": "Removes the attribute at this path; a missing one is no error"
+          },
+          {
+            "name": "rename",
+            "type": "string",
+            "required": "No",
+            "description": "Moves the value of the attribute at this path to the key `to` in the same attributes, replacing a value there; a missing attribute is no error"
+          },
+          {
+            "name": "truncate",
+            "type": "string",
+            "required": "No",
+            "description": "Shortens the string value of the attribute at this path to `length` characters; other types stay as they are"
+          },
+          {
+            "name": "value",
+            "type": "string",
+            "required": "No",
+            "description": "CEL expression whose result `set` sets"
+          },
+          {
+            "name": "to",
+            "type": "string",
+            "required": "No",
+            "description": "Key that `rename` moves the value to, in the same attributes"
+          },
+          {
+            "name": "length",
+            "type": "int",
+            "required": "No",
+            "description": "Number of characters `truncate` keeps, at least 1"
+          },
+          {
+            "name": "when",
+            "type": "string",
+            "required": "No",
+            "description": "Boolean CEL expression; the statement only runs where it returns `true`"
+          }
+        ]
+      }
+    ],
+    "schema": {
+      "$id": "https://github.com/go-tram/tram/internal/adapters/stage/transform/spec",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "driver": {
+                "const": "cel"
+              }
+            },
+            "required": [
+              "driver"
+            ]
+          },
+          "then": {
+            "required": [
+              "cel"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "driver": {
+          "type": "string",
+          "enum": [
+            "cel"
+          ],
+          "description": "The language of the statements: `cel` (Common Expression Language)."
+        },
+        "on_error": {
+          "type": "string",
+          "enum": [
+            "skip",
+            "drop",
+            "reject"
+          ],
+          "description": "What happens when a statement fails on a resource, scope or entry: `skip`\nthe statement and keep the entry, `drop` the entry (or the resource or scope\nwith its entries), or `reject` the event (`422` for OTLP clients).",
+          "default": "skip"
+        },
+        "cel": {
+          "$id": "https://github.com/go-tram/tram/internal/adapters/stage/transform/cel/spec",
+          "properties": {
+            "logs": {
+              "items": {
+                "properties": {
+                  "set": {
+                    "type": "string",
+                    "description": "Sets the attribute at this path to `value`: a string, bool, int, double or\nbytes. Replaces an existing value."
+                  },
+                  "delete": {
+                    "type": "string",
+                    "description": "Removes the attribute at this path; a missing one is no error."
+                  },
+                  "rename": {
+                    "type": "string",
+                    "description": "Moves the value of the attribute at this path to the key `to` in the same\nattributes, replacing a value there; a missing attribute is no error."
+                  },
+                  "truncate": {
+                    "type": "string",
+                    "description": "Shortens the string value of the attribute at this path to `length`\ncharacters; other types stay as they are."
+                  },
+                  "value": {
+                    "type": "string",
+                    "description": "CEL expression whose result `set` sets."
+                  },
+                  "to": {
+                    "type": "string",
+                    "description": "Key that `rename` moves the value to, in the same attributes."
+                  },
+                  "length": {
+                    "type": "integer",
+                    "description": "Number of characters `truncate` keeps, at least 1."
+                  },
+                  "when": {
+                    "type": "string",
+                    "description": "Boolean CEL expression; the statement only runs where it returns `true`."
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object",
+                "description": "Statement changes one attribute."
+              },
+              "type": "array",
+              "description": "Statements for logs."
+            },
+            "metrics": {
+              "items": {
+                "properties": {
+                  "set": {
+                    "type": "string",
+                    "description": "Sets the attribute at this path to `value`: a string, bool, int, double or\nbytes. Replaces an existing value."
+                  },
+                  "delete": {
+                    "type": "string",
+                    "description": "Removes the attribute at this path; a missing one is no error."
+                  },
+                  "rename": {
+                    "type": "string",
+                    "description": "Moves the value of the attribute at this path to the key `to` in the same\nattributes, replacing a value there; a missing attribute is no error."
+                  },
+                  "truncate": {
+                    "type": "string",
+                    "description": "Shortens the string value of the attribute at this path to `length`\ncharacters; other types stay as they are."
+                  },
+                  "value": {
+                    "type": "string",
+                    "description": "CEL expression whose result `set` sets."
+                  },
+                  "to": {
+                    "type": "string",
+                    "description": "Key that `rename` moves the value to, in the same attributes."
+                  },
+                  "length": {
+                    "type": "integer",
+                    "description": "Number of characters `truncate` keeps, at least 1."
+                  },
+                  "when": {
+                    "type": "string",
+                    "description": "Boolean CEL expression; the statement only runs where it returns `true`."
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object",
+                "description": "Statement changes one attribute."
+              },
+              "type": "array",
+              "description": "Statements for metrics, applied to their data points."
+            },
+            "traces": {
+              "items": {
+                "properties": {
+                  "set": {
+                    "type": "string",
+                    "description": "Sets the attribute at this path to `value`: a string, bool, int, double or\nbytes. Replaces an existing value."
+                  },
+                  "delete": {
+                    "type": "string",
+                    "description": "Removes the attribute at this path; a missing one is no error."
+                  },
+                  "rename": {
+                    "type": "string",
+                    "description": "Moves the value of the attribute at this path to the key `to` in the same\nattributes, replacing a value there; a missing attribute is no error."
+                  },
+                  "truncate": {
+                    "type": "string",
+                    "description": "Shortens the string value of the attribute at this path to `length`\ncharacters; other types stay as they are."
+                  },
+                  "value": {
+                    "type": "string",
+                    "description": "CEL expression whose result `set` sets."
+                  },
+                  "to": {
+                    "type": "string",
+                    "description": "Key that `rename` moves the value to, in the same attributes."
+                  },
+                  "length": {
+                    "type": "integer",
+                    "description": "Number of characters `truncate` keeps, at least 1."
+                  },
+                  "when": {
+                    "type": "string",
+                    "description": "Boolean CEL expression; the statement only runs where it returns `true`."
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object",
+                "description": "Statement changes one attribute."
+              },
+              "type": "array",
+              "description": "Statements for traces."
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "description": "Options of the `cel` driver"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "driver"
+      ],
+      "title": "transform stage",
+      "description": "Spec is the spec of a transform stage."
+    }
+  },
+  {
+    "kind": "stage",
+    "type": "value_map",
+    "fields": [
+      {
+        "name": "source_attr",
+        "type": "string",
+        "required": "Yes",
+        "description": "Attribute whose value is looked up"
+      },
+      {
+        "name": "target_attr",
+        "type": "string",
+        "required": "Yes",
+        "description": "Attribute set to the result of the lookup. An existing attribute of that name is replaced"
+      },
+      {
+        "name": "default",
+        "type": "string",
+        "required": "Yes",
+        "description": "Value set when the source attribute is missing or its value has no table entry"
+      },
+      {
+        "name": "level",
+        "type": "string",
+        "required": "No",
+        "default": "record",
+        "description": "Level the source attribute is read from: `record` (the record's own attributes) or `resource` (the attributes of the record's resource)"
+      },
+      {
+        "name": "table",
+        "type": "map of string",
+        "required": "One of `table`, `table_ref`",
+        "description": "Embedded lookup table, source value to target value. In a Kubernetes `Stream` resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps"
+      },
+      {
+        "name": "table_ref",
+        "type": "string",
+        "required": "One of `table_ref`, `table`",
+        "description": "Path to a JSON file that holds the lookup table as an object of string values, e.g. `{\"value-a\": \"target-a\"}`. Read once when the stage is created; an unreadable file or invalid JSON is rejected. Exactly one of `table` and `table_ref` has to be set"
+      }
+    ],
+    "tables": [
+      {
+        "fields": [
+          {
+            "name": "source_attr",
+            "type": "string",
+            "required": "Yes",
+            "description": "Attribute whose value is looked up"
+          },
+          {
+            "name": "target_attr",
+            "type": "string",
+            "required": "Yes",
+            "description": "Attribute set to the result of the lookup. An existing attribute of that name is replaced"
+          },
+          {
+            "name": "default",
+            "type": "string",
+            "required": "Yes",
+            "description": "Value set when the source attribute is missing or its value has no table entry"
+          },
+          {
+            "name": "level",
+            "type": "string",
+            "required": "No",
+            "default": "record",
+            "description": "Level the source attribute is read from: `record` (the record's own attributes) or `resource` (the attributes of the record's resource)"
+          },
+          {
+            "name": "table",
+            "type": "map of string",
+            "required": "One of `table`, `table_ref`",
+            "description": "Embedded lookup table, source value to target value. In a Kubernetes `Stream` resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps"
+          },
+          {
+            "name": "table_ref",
+            "type": "string",
+            "required": "One of `table_ref`, `table`",
+            "description": "Path to a JSON file that holds the lookup table as an object of string values, e.g. `{\"value-a\": \"target-a\"}`. Read once when the stage is created; an unreadable file or invalid JSON is rejected. Exactly one of `table` and `table_ref` has to be set"
+          }
+        ]
+      }
+    ],
+    "schema": {
+      "$id": "https://github.com/go-tram/tram/internal/adapters/stage/valuemap/spec",
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "required": [
+                "table"
+              ]
+            },
+            {
+              "required": [
+                "table_ref"
+              ]
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "source_attr": {
+          "type": "string",
+          "description": "Attribute whose value is looked up."
+        },
+        "target_attr": {
+          "type": "string",
+          "description": "Attribute set to the result of the lookup. An existing attribute of that\nname is replaced."
+        },
+        "default": {
+          "type": "string",
+          "description": "Value set when the source attribute is missing or its value has no table\nentry."
+        },
+        "level": {
+          "type": "string",
+          "enum": [
+            "record",
+            "resource"
+          ],
+          "description": "Level the source attribute is read from: `record` (the record's own\nattributes) or `resource` (the attributes of the record's resource).",
+          "default": "record"
+        },
+        "table": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "Embedded lookup table, source value to target value. In a Kubernetes\n`Stream` resource, the table can come from config maps selected by label,\nwhich keeps large tables out of the resource; see Config Maps."
+        },
+        "table_ref": {
+          "type": "string",
+          "description": "Path to a JSON file that holds the lookup table as an object of string\nvalues, e.g. `{\"value-a\": \"target-a\"}`. Read once when the stage is created;\nan unreadable file or invalid JSON is rejected. Exactly one of `table` and\n`table_ref` has to be set."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "source_attr",
+        "target_attr",
+        "default"
+      ],
+      "title": "value_map stage"
+    }
+  },
+  {
+    "kind": "stage",
+    "type": "encryption",
+    "fields": [
+      {
+        "name": "driver",
+        "type": "string",
+        "required": "Yes",
+        "description": "Key source: `local` or `stackit-kms`; its options go under a key of the same name"
+      },
+      {
+        "name": "algorithm",
+        "type": "string",
+        "required": "No",
+        "default": "aes-256-gcm",
+        "description": "Payload encryption algorithm"
+      },
+      {
+        "name": "attributes",
+        "type": "[]string",
+        "required": "No",
+        "description": "Record attributes to encrypt besides the body (string values only)"
+      },
+      {
+        "name": "marker_prefix",
+        "type": "string",
+        "required": "No",
+        "default": "tram.encryption",
+        "description": "Prefix of the marker attributes set on every encrypted record (`\u003cprefix\u003e.algorithm`, `\u003cprefix\u003e.key_id`, `\u003cprefix\u003e.wrapped_key`); set a neutral prefix if the attribute names should not reveal the product"
+      },
+      {
+        "name": "local",
+        "type": "object",
+        "required": "With `driver: local`",
+        "description": "Options of the `local` driver, see below"
+      },
+      {
+        "name": "stackit-kms",
+        "type": "object",
+        "required": "With `driver: stackit-kms`",
+        "description": "Options of the `stackit-kms` driver, see below"
+      }
+    ],
+    "driverFields": {
+      "local": [
+        {
+          "name": "key",
+          "type": "string",
+          "required": "No",
+          "description": "Base64-encoded 32-byte key; exactly one of `key`, `key_env`, `key_file`"
+        },
+        {
+          "name": "key_env",
+          "type": "string",
+          "required": "No",
+          "description": "Environment variable holding the base64-encoded key"
+        },
+        {
+          "name": "key_file",
+          "type": "string",
+          "required": "No",
+          "description": "File holding the base64-encoded key"
+        }
+      ],
+      "stackit-kms": [
+        {
+          "name": "project_id",
+          "type": "string",
+          "required": "Yes",
+          "description": "STACKIT project UUID"
+        },
+        {
+          "name": "region",
+          "type": "string",
+          "required": "Yes",
+          "description": "Region of the key ring, e.g. `eu01`"
+        },
+        {
+          "name": "keyring_id",
+          "type": "string",
+          "required": "Yes",
+          "description": "Key ring UUID"
+        },
+        {
+          "name": "key_id",
+          "type": "string",
+          "required": "Yes",
+          "description": "Key UUID"
+        },
+        {
+          "name": "key_version",
+          "type": "int",
+          "required": "Yes",
+          "description": "Version of the key that wraps the data key"
+        },
+        {
+          "name": "endpoint",
+          "type": "string",
+          "required": "No",
+          "default": "https://kms.api.\u003cregion\u003e.stackit.cloud",
+          "description": "KMS API base URL"
+        },
+        {
+          "name": "token",
+          "type": "string",
+          "required": "No",
+          "default": "SDK default auth",
+          "description": "Bearer token of a STACKIT service account"
+        }
+      ]
+    },
+    "tables": [
+      {
+        "fields": [
+          {
+            "name": "driver",
+            "type": "string",
+            "required": "Yes",
+            "description": "Key source: `local` or `stackit-kms`; its options go under a key of the same name"
+          },
+          {
+            "name": "algorithm",
+            "type": "string",
+            "required": "No",
+            "default": "aes-256-gcm",
+            "description": "Payload encryption algorithm"
+          },
+          {
+            "name": "attributes",
+            "type": "[]string",
+            "required": "No",
+            "description": "Record attributes to encrypt besides the body (string values only)"
+          },
+          {
+            "name": "marker_prefix",
+            "type": "string",
+            "required": "No",
+            "default": "tram.encryption",
+            "description": "Prefix of the marker attributes set on every encrypted record (`\u003cprefix\u003e.algorithm`, `\u003cprefix\u003e.key_id`, `\u003cprefix\u003e.wrapped_key`); set a neutral prefix if the attribute names should not reveal the product"
+          },
+          {
+            "name": "local",
+            "type": "object",
+            "required": "With `driver: local`",
+            "description": "Options of the `local` driver, see below"
+          },
+          {
+            "name": "stackit-kms",
+            "type": "object",
+            "required": "With `driver: stackit-kms`",
+            "description": "Options of the `stackit-kms` driver, see below"
+          }
+        ]
+      },
+      {
+        "title": "Options of the `local` driver",
+        "fields": [
+          {
+            "name": "key",
+            "type": "string",
+            "required": "No",
+            "description": "Base64-encoded 32-byte key; exactly one of `key`, `key_env`, `key_file`"
+          },
+          {
+            "name": "key_env",
+            "type": "string",
+            "required": "No",
+            "description": "Environment variable holding the base64-encoded key"
+          },
+          {
+            "name": "key_file",
+            "type": "string",
+            "required": "No",
+            "description": "File holding the base64-encoded key"
+          }
+        ]
+      },
+      {
+        "title": "Options of the `stackit-kms` driver",
+        "fields": [
+          {
+            "name": "project_id",
+            "type": "string",
+            "required": "Yes",
+            "description": "STACKIT project UUID"
+          },
+          {
+            "name": "region",
+            "type": "string",
+            "required": "Yes",
+            "description": "Region of the key ring, e.g. `eu01`"
+          },
+          {
+            "name": "keyring_id",
+            "type": "string",
+            "required": "Yes",
+            "description": "Key ring UUID"
+          },
+          {
+            "name": "key_id",
+            "type": "string",
+            "required": "Yes",
+            "description": "Key UUID"
+          },
+          {
+            "name": "key_version",
+            "type": "int",
+            "required": "Yes",
+            "description": "Version of the key that wraps the data key"
+          },
+          {
+            "name": "endpoint",
+            "type": "string",
+            "required": "No",
+            "default": "https://kms.api.\u003cregion\u003e.stackit.cloud",
+            "description": "KMS API base URL"
+          },
+          {
+            "name": "token",
+            "type": "string",
+            "required": "No",
+            "default": "SDK default auth",
+            "description": "Bearer token of a STACKIT service account"
+          }
+        ]
+      }
+    ],
+    "schema": {
+      "$id": "https://github.com/go-tram/tram/internal/adapters/stage/encryption/spec",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "driver": {
+                "const": "local"
+              }
+            },
+            "required": [
+              "driver"
+            ]
+          },
+          "then": {
+            "required": [
+              "local"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "driver": {
+                "const": "stackit-kms"
+              }
+            },
+            "required": [
+              "driver"
+            ]
+          },
+          "then": {
+            "required": [
+              "stackit-kms"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "driver": {
+          "type": "string",
+          "enum": [
+            "local",
+            "stackit-kms"
+          ],
+          "description": "Key source: `local` or `stackit-kms`; its options go under a key of the same\nname."
+        },
+        "algorithm": {
+          "type": "string",
+          "enum": [
+            "aes-256-gcm"
+          ],
+          "description": "Payload encryption algorithm.",
+          "default": "aes-256-gcm"
+        },
+        "attributes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Record attributes to encrypt besides the body (string values only)."
+        },
+        "marker_prefix": {
+          "type": "string",
+          "description": "Prefix of the marker attributes set on every encrypted record\n(`\u003cprefix\u003e.algorithm`, `\u003cprefix\u003e.key_id`, `\u003cprefix\u003e.wrapped_key`); set a\nneutral prefix if the attribute names should not reveal the product.",
+          "default": "tram.encryption"
+        },
+        "local": {
+          "$id": "https://github.com/go-tram/tram/internal/adapters/crypto/local/spec",
+          "properties": {
+            "key": {
+              "type": "string",
+              "description": "Base64-encoded 32-byte key; exactly one of `key`, `key_env`, `key_file`."
+            },
+            "key_env": {
+              "type": "string",
+              "description": "Environment variable holding the base64-encoded key."
+            },
+            "key_file": {
+              "type": "string",
+              "description": "File holding the base64-encoded key."
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "description": "Options of the `local` driver"
+        },
+        "stackit-kms": {
+          "$id": "https://github.com/go-tram/tram/internal/adapters/crypto/stackitkms/spec",
+          "properties": {
+            "project_id": {
+              "type": "string",
+              "description": "STACKIT project UUID."
+            },
+            "region": {
+              "type": "string",
+              "description": "Region of the key ring, e.g. `eu01`."
+            },
+            "keyring_id": {
+              "type": "string",
+              "description": "Key ring UUID."
+            },
+            "key_id": {
+              "type": "string",
+              "description": "Key UUID."
+            },
+            "key_version": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Version of the key that wraps the data key."
+            },
+            "endpoint": {
+              "type": "string",
+              "description": "KMS API base URL.",
+              "default": "https://kms.api.\u003cregion\u003e.stackit.cloud"
+            },
+            "token": {
+              "type": "string",
+              "description": "Bearer token of a STACKIT service account."
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "project_id",
+            "region",
+            "keyring_id",
+            "key_id",
+            "key_version"
+          ],
+          "description": "Options of the `stackit-kms` driver"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "driver"
+      ],
+      "title": "encryption stage",
+      "description": "Spec is the spec of an encryption stage."
+    }
+  },
+  {
+    "kind": "stage",
+    "type": "decryption",
+    "fields": [
+      {
+        "name": "driver",
+        "type": "string",
+        "required": "Yes",
+        "description": "Key source: `local` or `stackit-kms`; its options go under a key of the same name"
+      },
+      {
+        "name": "algorithm",
+        "type": "string",
+        "required": "No",
+        "default": "aes-256-gcm",
+        "description": "Payload encryption algorithm of the records; must match the records' `tram.encryption.algorithm`"
+      },
+      {
+        "name": "attributes",
+        "type": "[]string",
+        "required": "No",
+        "description": "Record attributes to decrypt besides the body; list the same ones the encryption stage encrypted"
+      },
+      {
+        "name": "marker_prefix",
+        "type": "string",
+        "required": "No",
+        "default": "tram.encryption",
+        "description": "Prefix of the marker attributes on encrypted records; has to match the prefix the records were encrypted with"
+      },
+      {
+        "name": "local",
+        "type": "object",
+        "required": "With `driver: local`",
+        "description": "Options of the `local` driver, see below"
+      },
+      {
+        "name": "stackit-kms",
+        "type": "object",
+        "required": "With `driver: stackit-kms`",
+        "description": "Options of the `stackit-kms` driver, see below"
+      }
+    ],
+    "driverFields": {
+      "local": [
+        {
+          "name": "key",
+          "type": "string",
+          "required": "No",
+          "description": "Base64-encoded 32-byte key; exactly one of `key`, `key_env`, `key_file`"
+        },
+        {
+          "name": "key_env",
+          "type": "string",
+          "required": "No",
+          "description": "Environment variable holding the base64-encoded key"
+        },
+        {
+          "name": "key_file",
+          "type": "string",
+          "required": "No",
+          "description": "File holding the base64-encoded key"
+        }
+      ],
+      "stackit-kms": [
+        {
+          "name": "project_id",
+          "type": "string",
+          "required": "Yes",
+          "description": "STACKIT project UUID"
+        },
+        {
+          "name": "region",
+          "type": "string",
+          "required": "Yes",
+          "description": "Region of the key ring, e.g. `eu01`"
+        },
+        {
+          "name": "keyring_id",
+          "type": "string",
+          "required": "Yes",
+          "description": "Key ring UUID"
+        },
+        {
+          "name": "key_id",
+          "type": "string",
+          "required": "Yes",
+          "description": "Key UUID"
+        },
+        {
+          "name": "key_version",
+          "type": "int",
+          "required": "Yes",
+          "description": "Version of the key that wraps the data key"
+        },
+        {
+          "name": "endpoint",
+          "type": "string",
+          "required": "No",
+          "default": "https://kms.api.\u003cregion\u003e.stackit.cloud",
+          "description": "KMS API base URL"
+        },
+        {
+          "name": "token",
+          "type": "string",
+          "required": "No",
+          "default": "SDK default auth",
+          "description": "Bearer token of a STACKIT service account"
+        }
+      ]
+    },
+    "tables": [
+      {
+        "fields": [
+          {
+            "name": "driver",
+            "type": "string",
+            "required": "Yes",
+            "description": "Key source: `local` or `stackit-kms`; its options go under a key of the same name"
+          },
+          {
+            "name": "algorithm",
+            "type": "string",
+            "required": "No",
+            "default": "aes-256-gcm",
+            "description": "Payload encryption algorithm of the records; must match the records' `tram.encryption.algorithm`"
+          },
+          {
+            "name": "attributes",
+            "type": "[]string",
+            "required": "No",
+            "description": "Record attributes to decrypt besides the body; list the same ones the encryption stage encrypted"
+          },
+          {
+            "name": "marker_prefix",
+            "type": "string",
+            "required": "No",
+            "default": "tram.encryption",
+            "description": "Prefix of the marker attributes on encrypted records; has to match the prefix the records were encrypted with"
+          },
+          {
+            "name": "local",
+            "type": "object",
+            "required": "With `driver: local`",
+            "description": "Options of the `local` driver, see below"
+          },
+          {
+            "name": "stackit-kms",
+            "type": "object",
+            "required": "With `driver: stackit-kms`",
+            "description": "Options of the `stackit-kms` driver, see below"
+          }
+        ]
+      },
+      {
+        "title": "Options of the `local` driver",
+        "fields": [
+          {
+            "name": "key",
+            "type": "string",
+            "required": "No",
+            "description": "Base64-encoded 32-byte key; exactly one of `key`, `key_env`, `key_file`"
+          },
+          {
+            "name": "key_env",
+            "type": "string",
+            "required": "No",
+            "description": "Environment variable holding the base64-encoded key"
+          },
+          {
+            "name": "key_file",
+            "type": "string",
+            "required": "No",
+            "description": "File holding the base64-encoded key"
+          }
+        ]
+      },
+      {
+        "title": "Options of the `stackit-kms` driver",
+        "fields": [
+          {
+            "name": "project_id",
+            "type": "string",
+            "required": "Yes",
+            "description": "STACKIT project UUID"
+          },
+          {
+            "name": "region",
+            "type": "string",
+            "required": "Yes",
+            "description": "Region of the key ring, e.g. `eu01`"
+          },
+          {
+            "name": "keyring_id",
+            "type": "string",
+            "required": "Yes",
+            "description": "Key ring UUID"
+          },
+          {
+            "name": "key_id",
+            "type": "string",
+            "required": "Yes",
+            "description": "Key UUID"
+          },
+          {
+            "name": "key_version",
+            "type": "int",
+            "required": "Yes",
+            "description": "Version of the key that wraps the data key"
+          },
+          {
+            "name": "endpoint",
+            "type": "string",
+            "required": "No",
+            "default": "https://kms.api.\u003cregion\u003e.stackit.cloud",
+            "description": "KMS API base URL"
+          },
+          {
+            "name": "token",
+            "type": "string",
+            "required": "No",
+            "default": "SDK default auth",
+            "description": "Bearer token of a STACKIT service account"
+          }
+        ]
+      }
+    ],
+    "schema": {
+      "$id": "https://github.com/go-tram/tram/internal/adapters/stage/decryption/spec",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "driver": {
+                "const": "local"
+              }
+            },
+            "required": [
+              "driver"
+            ]
+          },
+          "then": {
+            "required": [
+              "local"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "driver": {
+                "const": "stackit-kms"
+              }
+            },
+            "required": [
+              "driver"
+            ]
+          },
+          "then": {
+            "required": [
+              "stackit-kms"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "driver": {
+          "type": "string",
+          "enum": [
+            "local",
+            "stackit-kms"
+          ],
+          "description": "Key source: `local` or `stackit-kms`; its options go under a key of the same\nname."
+        },
+        "algorithm": {
+          "type": "string",
+          "enum": [
+            "aes-256-gcm"
+          ],
+          "description": "Payload encryption algorithm of the records; must match the records'\n`tram.encryption.algorithm`.",
+          "default": "aes-256-gcm"
+        },
+        "attributes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Record attributes to decrypt besides the body; list the same ones the\nencryption stage encrypted."
+        },
+        "marker_prefix": {
+          "type": "string",
+          "description": "Prefix of the marker attributes on encrypted records; has to match the\nprefix the records were encrypted with.",
+          "default": "tram.encryption"
+        },
+        "local": {
+          "$id": "https://github.com/go-tram/tram/internal/adapters/crypto/local/spec",
+          "properties": {
+            "key": {
+              "type": "string",
+              "description": "Base64-encoded 32-byte key; exactly one of `key`, `key_env`, `key_file`."
+            },
+            "key_env": {
+              "type": "string",
+              "description": "Environment variable holding the base64-encoded key."
+            },
+            "key_file": {
+              "type": "string",
+              "description": "File holding the base64-encoded key."
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "description": "Options of the `local` driver"
+        },
+        "stackit-kms": {
+          "$id": "https://github.com/go-tram/tram/internal/adapters/crypto/stackitkms/spec",
+          "properties": {
+            "project_id": {
+              "type": "string",
+              "description": "STACKIT project UUID."
+            },
+            "region": {
+              "type": "string",
+              "description": "Region of the key ring, e.g. `eu01`."
+            },
+            "keyring_id": {
+              "type": "string",
+              "description": "Key ring UUID."
+            },
+            "key_id": {
+              "type": "string",
+              "description": "Key UUID."
+            },
+            "key_version": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Version of the key that wraps the data key."
+            },
+            "endpoint": {
+              "type": "string",
+              "description": "KMS API base URL.",
+              "default": "https://kms.api.\u003cregion\u003e.stackit.cloud"
+            },
+            "token": {
+              "type": "string",
+              "description": "Bearer token of a STACKIT service account."
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "project_id",
+            "region",
+            "keyring_id",
+            "key_id",
+            "key_version"
+          ],
+          "description": "Options of the `stackit-kms` driver"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "driver"
+      ],
+      "title": "decryption stage",
+      "description": "Spec is the spec of a decryption stage."
+    }
+  },
+  {
+    "kind": "stage",
+    "type": "batch",
+    "fields": [
+      {
+        "name": "max_records",
+        "type": "int",
+        "required": "No",
+        "default": "8192",
+        "description": "Flushes once the batch holds at least this many records (log records, metric data points and spans). Events are never split, so a batch can exceed it by the size of the last event"
+      },
+      {
+        "name": "max_bytes",
+        "type": "int",
+        "required": "No",
+        "description": "Flushes a batch before the next event would take it over this many bytes of encoded OTLP data. Without it, the size is not limited"
+      },
+      {
+        "name": "timeout",
+        "type": "string",
+        "required": "No",
+        "default": "200ms",
+        "description": "Flushes a batch this long after its first event arrived"
+      }
+    ],
+    "tables": [
+      {
+        "fields": [
+          {
+            "name": "max_records",
+            "type": "int",
+            "required": "No",
+            "default": "8192",
+            "description": "Flushes once the batch holds at least this many records (log records, metric data points and spans). Events are never split, so a batch can exceed it by the size of the last event"
+          },
+          {
+            "name": "max_bytes",
+            "type": "int",
+            "required": "No",
+            "description": "Flushes a batch before the next event would take it over this many bytes of encoded OTLP data. Without it, the size is not limited"
+          },
+          {
+            "name": "timeout",
+            "type": "string",
+            "required": "No",
+            "default": "200ms",
+            "description": "Flushes a batch this long after its first event arrived"
+          }
+        ]
+      }
+    ],
+    "schema": {
+      "$id": "https://github.com/go-tram/tram/internal/adapters/stage/batch/spec",
+      "properties": {
+        "max_records": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Flushes once the batch holds at least this many records (log records, metric\ndata points and spans). Events are never split, so a batch can exceed it by\nthe size of the last event.",
+          "default": 8192
+        },
+        "max_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Flushes a batch before the next event would take it over this many bytes of\nencoded OTLP data. Without it, the size is not limited."
+        },
+        "timeout": {
+          "type": "string",
+          "description": "Flushes a batch this long after its first event arrived.",
+          "default": "200ms"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "title": "batch stage"
+    }
+  },
+  {
+    "kind": "stage",
+    "type": "delay",
+    "fields": [
+      {
+        "name": "delay",
+        "type": "string",
+        "required": "Yes",
+        "description": "Duration to hold each event back (e.g., `\"100ms\"`, `\"1s\"`, `\"5m\"`)"
+      }
+    ],
+    "tables": [
+      {
+        "fields": [
+          {
+            "name": "delay",
+            "type": "string",
+            "required": "Yes",
+            "description": "Duration to hold each event back (e.g., `\"100ms\"`, `\"1s\"`, `\"5m\"`)"
+          }
+        ]
+      }
+    ],
+    "schema": {
+      "$id": "https://github.com/go-tram/tram/internal/adapters/stage/delay/spec",
+      "properties": {
+        "delay": {
+          "type": "string",
+          "description": "Duration to hold each event back (e.g., `\"100ms\"`, `\"1s\"`, `\"5m\"`)."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "delay"
+      ],
+      "title": "delay stage"
+    }
+  },
+  {
+    "kind": "stage",
+    "type": "noop",
+    "tables": [
+      {
+        "fields": []
+      }
+    ],
+    "schema": {
+      "$id": "https://github.com/go-tram/tram/internal/adapters/stage/noop/spec",
+      "properties": {},
+      "additionalProperties": false,
+      "type": "object",
+      "title": "noop stage"
+    }
+  },
+  {
+    "kind": "sink",
+    "type": "otlp",
+    "fields": [
+      {
+        "name": "url",
+        "type": "string",
+        "required": "One of `url`, `url_expression`",
+        "description": "OTLP HTTP endpoint URL (e.g., `\"http://localhost:4318\"`)"
+      },
+      {
+        "name": "url_expression",
+        "type": "object",
+        "required": "No",
+        "description": "Sends each entry to the URL a CEL expression returns, see Routing by URL"
+      },
+      {
+        "name": "headers",
+        "type": "map of string",
+        "required": "No",
+        "description": "HTTP headers to send with each request"
+      },
+      {
+        "name": "timeout",
+        "type": "string",
+        "required": "No",
+        "default": "10s",
+        "description": "HTTP request timeout as a Go duration (e.g., `\"5s\"`, `\"30s\"`)"
+      },
+      {
+        "name": "insecure",
+        "type": "bool",
+        "required": "No",
+        "default": "false",
+        "description": "Allow connections to servers with invalid TLS certificates"
+      }
+    ],
+    "tables": [
+      {
+        "fields": [
+          {
+            "name": "url",
+            "type": "string",
+            "required": "One of `url`, `url_expression`",
+            "description": "OTLP HTTP endpoint URL (e.g., `\"http://localhost:4318\"`)"
+          },
+          {
+            "name": "url_expression",
+            "type": "object",
+            "required": "No",
+            "description": "Sends each entry to the URL a CEL expression returns, see Routing by URL"
+          },
+          {
+            "name": "headers",
+            "type": "map of string",
+            "required": "No",
+            "description": "HTTP headers to send with each request"
+          },
+          {
+            "name": "timeout",
+            "type": "string",
+            "required": "No",
+            "default": "10s",
+            "description": "HTTP request timeout as a Go duration (e.g., `\"5s\"`, `\"30s\"`)"
+          },
+          {
+            "name": "insecure",
+            "type": "bool",
+            "required": "No",
+            "default": "false",
+            "description": "Allow connections to servers with invalid TLS certificates"
+          }
+        ]
+      },
+      {
+        "title": "Fields of `url_expression`",
+        "fields": [
+          {
+            "name": "logs",
+            "type": "string",
+            "required": "One of `logs`, `metrics`, `traces`",
+            "description": "CEL expression returning the URL of a log record"
+          },
+          {
+            "name": "metrics",
+            "type": "string",
+            "required": "One of `metrics`, `logs`, `traces`",
+            "description": "CEL expression returning the URL of a metric data point"
+          },
+          {
+            "name": "traces",
+            "type": "string",
+            "required": "One of `traces`, `logs`, `metrics`",
+            "description": "CEL expression returning the URL of a span"
+          }
+        ]
+      }
+    ],
+    "schema": {
+      "$id": "https://github.com/go-tram/tram/internal/adapters/sink/otlp/spec",
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "required": [
+                "url"
+              ]
+            },
+            {
+              "required": [
+                "url_expression"
+              ]
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "OTLP HTTP endpoint URL (e.g., `\"http://localhost:4318\"`)."
+        },
+        "url_expression": {
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "required": [
+                    "logs"
+                  ]
+                },
+                {
+                  "required": [
+                    "metrics"
+                  ]
+                },
+                {
+                  "required": [
+                    "traces"
+                  ]
+                }
+              ]
+            }
+          ],
+          "properties": {
+            "logs": {
+              "type": "string",
+              "description": "CEL expression returning the URL of a log record."
+            },
+            "metrics": {
+              "type": "string",
+              "description": "CEL expression returning the URL of a metric data point."
+            },
+            "traces": {
+              "type": "string",
+              "description": "CEL expression returning the URL of a span."
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "description": "Sends each entry to the URL a CEL expression returns, see Routing by URL."
+        },
+        "headers": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "HTTP headers to send with each request."
+        },
+        "timeout": {
+          "type": "string",
+          "description": "HTTP request timeout as a Go duration (e.g., `\"5s\"`, `\"30s\"`).",
+          "default": "10s"
+        },
+        "insecure": {
+          "type": "boolean",
+          "description": "Allow connections to servers with invalid TLS certificates.",
+          "default": false
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "title": "otlp sink"
+    }
+  },
+  {
+    "kind": "sink",
+    "type": "broker",
+    "fields": [
+      {
+        "name": "driver",
+        "type": "string",
+        "required": "Yes",
+        "description": "The broker: `nats` (NATS JetStream), `kafka` (Apache Kafka and compatible brokers) or `amqp` (AMQP 1.0)"
+      },
+      {
+        "name": "destination",
+        "type": "object",
+        "required": "Yes",
+        "description": "CEL expressions per signal (`logs`, `metrics`, `traces`, at least one) that return the destination of each record, e.g. the NATS subject. Signals without an expression are not sent"
+      },
+      {
+        "name": "max_pending",
+        "type": "int",
+        "required": "No",
+        "default": "256",
+        "description": "How many messages the sink sends before it waits for their acknowledgements. The broker has to store them as they arrive"
+      },
+      {
+        "name": "partition",
+        "type": "object",
+        "required": "No",
+        "description": "Spreads records over partitions, see Partitioning"
+      },
+      {
+        "name": "amqp",
+        "type": "object",
+        "required": "With `driver: amqp`",
+        "description": "Options of the `amqp` driver, see below"
+      },
+      {
+        "name": "kafka",
+        "type": "object",
+        "required": "With `driver: kafka`",
+        "description": "Options of the `kafka` driver, see below"
+      },
+      {
+        "name": "nats",
+        "type": "object",
+        "required": "With `driver: nats`",
+        "description": "Options of the `nats` driver, see below"
+      }
+    ],
+    "driverFields": {
+      "amqp": [
+        {
+          "name": "url",
+          "type": "string",
+          "required": "Yes",
+          "description": "Broker URL, `amqp://host:5672` or `amqps://host:5671`"
+        },
+        {
+          "name": "username",
+          "type": "string",
+          "required": "With `password`",
+          "description": "User name for SASL PLAIN, together with `password`; without both, the connection uses SASL ANONYMOUS. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef`"
+        },
+        {
+          "name": "password",
+          "type": "string",
+          "required": "With `username`",
+          "description": "Password for SASL PLAIN, together with `username`. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef`"
+        },
+        {
+          "name": "insecure_skip_verify",
+          "type": "bool",
+          "required": "No",
+          "default": "false",
+          "description": "Skip the verification of the broker's certificate with `amqps`, for tests only"
+        },
+        {
+          "name": "max_message_bytes",
+          "type": "int",
+          "required": "No",
+          "default": "only the limit the broker announces per address",
+          "description": "Largest message sent; a larger one rejects the event"
+        }
+      ],
+      "kafka": [
+        {
+          "name": "brokers",
+          "type": "[]string",
+          "required": "Yes",
+          "description": "Seed brokers, `host:port`"
+        },
+        {
+          "name": "tls",
+          "type": "object",
+          "required": "No",
+          "description": "Connect with TLS and the system's certificate authorities; `insecure_skip_verify: true` skips the verification, for tests only"
+        },
+        {
+          "name": "sasl",
+          "type": "object",
+          "required": "No",
+          "description": "Authenticate with SASL, see its fields below"
+        },
+        {
+          "name": "max_message_bytes",
+          "type": "int",
+          "required": "No",
+          "default": "1048576 (1 MiB)",
+          "description": "Largest message sent; a larger one rejects the event. Keep it at or below the broker's `message.max.bytes`, at most 1 GiB"
+        }
+      ],
+      "nats": [
+        {
+          "name": "url",
+          "type": "string",
+          "required": "Yes",
+          "description": "NATS server URL, e.g. `nats://localhost:4222`"
+        }
+      ]
+    },
+    "tables": [
+      {
+        "fields": [
+          {
+            "name": "driver",
+            "type": "string",
+            "required": "Yes",
+            "description": "The broker: `nats` (NATS JetStream), `kafka` (Apache Kafka and compatible brokers) or `amqp` (AMQP 1.0)"
+          },
+          {
+            "name": "destination",
+            "type": "object",
+            "required": "Yes",
+            "description": "CEL expressions per signal (`logs`, `metrics`, `traces`, at least one) that return the destination of each record, e.g. the NATS subject. Signals without an expression are not sent"
+          },
+          {
+            "name": "max_pending",
+            "type": "int",
+            "required": "No",
+            "default": "256",
+            "description": "How many messages the sink sends before it waits for their acknowledgements. The broker has to store them as they arrive"
+          },
+          {
+            "name": "partition",
+            "type": "object",
+            "required": "No",
+            "description": "Spreads records over partitions, see Partitioning"
+          },
+          {
+            "name": "amqp",
+            "type": "object",
+            "required": "With `driver: amqp`",
+            "description": "Options of the `amqp` driver, see below"
+          },
+          {
+            "name": "kafka",
+            "type": "object",
+            "required": "With `driver: kafka`",
+            "description": "Options of the `kafka` driver, see below"
+          },
+          {
+            "name": "nats",
+            "type": "object",
+            "required": "With `driver: nats`",
+            "description": "Options of the `nats` driver, see below"
+          }
+        ]
+      },
+      {
+        "title": "Fields of `destination`",
+        "fields": [
+          {
+            "name": "logs",
+            "type": "string",
+            "required": "One of `logs`, `metrics`, `traces`",
+            "description": "CEL expression returning the destination of a log record, e.g. the NATS subject"
+          },
+          {
+            "name": "metrics",
+            "type": "string",
+            "required": "One of `metrics`, `logs`, `traces`",
+            "description": "CEL expression returning the destination of a metric data point"
+          },
+          {
+            "name": "traces",
+            "type": "string",
+            "required": "One of `traces`, `logs`, `metrics`",
+            "description": "CEL expression returning the destination of a span"
+          }
+        ]
+      },
+      {
+        "title": "Fields of `partition`",
+        "fields": [
+          {
+            "name": "count",
+            "type": "int",
+            "required": "Yes",
+            "description": "Number of partitions, from 1 to 1024"
+          },
+          {
+            "name": "logs",
+            "type": "string",
+            "required": "No",
+            "description": "CEL expression returning the key of a log record, with `destination.logs`. It has the same variables as the destination expression, without `partition`"
+          },
+          {
+            "name": "metrics",
+            "type": "string",
+            "required": "No",
+            "description": "CEL expression returning the key of a metric data point, with `destination.metrics`"
+          },
+          {
+            "name": "traces",
+            "type": "string",
+            "required": "No",
+            "description": "CEL expression returning the key of a span, with `destination.traces`"
+          }
+        ]
+      },
+      {
+        "title": "Options of the `amqp` driver",
+        "fields": [
+          {
+            "name": "url",
+            "type": "string",
+            "required": "Yes",
+            "description": "Broker URL, `amqp://host:5672` or `amqps://host:5671`"
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "required": "With `password`",
+            "description": "User name for SASL PLAIN, together with `password`; without both, the connection uses SASL ANONYMOUS. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef`"
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "required": "With `username`",
+            "description": "Password for SASL PLAIN, together with `username`. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef`"
+          },
+          {
+            "name": "insecure_skip_verify",
+            "type": "bool",
+            "required": "No",
+            "default": "false",
+            "description": "Skip the verification of the broker's certificate with `amqps`, for tests only"
+          },
+          {
+            "name": "max_message_bytes",
+            "type": "int",
+            "required": "No",
+            "default": "only the limit the broker announces per address",
+            "description": "Largest message sent; a larger one rejects the event"
+          }
+        ]
+      },
+      {
+        "title": "Options of the `kafka` driver",
+        "fields": [
+          {
+            "name": "brokers",
+            "type": "[]string",
+            "required": "Yes",
+            "description": "Seed brokers, `host:port`"
+          },
+          {
+            "name": "tls",
+            "type": "object",
+            "required": "No",
+            "description": "Connect with TLS and the system's certificate authorities; `insecure_skip_verify: true` skips the verification, for tests only"
+          },
+          {
+            "name": "sasl",
+            "type": "object",
+            "required": "No",
+            "description": "Authenticate with SASL, see its fields below"
+          },
+          {
+            "name": "max_message_bytes",
+            "type": "int",
+            "required": "No",
+            "default": "1048576 (1 MiB)",
+            "description": "Largest message sent; a larger one rejects the event. Keep it at or below the broker's `message.max.bytes`, at most 1 GiB"
+          }
+        ]
+      },
+      {
+        "title": "Fields of `tls`",
+        "fields": [
+          {
+            "name": "insecure_skip_verify",
+            "type": "bool",
+            "required": "No",
+            "description": "Skip the verification of the broker's certificate, for tests only"
+          }
+        ]
+      },
+      {
+        "title": "Fields of `sasl`",
+        "fields": [
+          {
+            "name": "mechanism",
+            "type": "string",
+            "required": "Yes",
+            "description": "The SASL mechanism: `plain`, `scram-sha-256` or `scram-sha-512`"
+          },
+          {
+            "name": "username",
+            "type": "string",
+            "required": "Yes",
+            "description": "User name. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef`"
+          },
+          {
+            "name": "password",
+            "type": "string",
+            "required": "Yes",
+            "description": "Password. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef`"
+          }
+        ]
+      },
+      {
+        "title": "Options of the `nats` driver",
+        "fields": [
+          {
+            "name": "url",
+            "type": "string",
+            "required": "Yes",
+            "description": "NATS server URL, e.g. `nats://localhost:4222`"
+          }
+        ]
+      }
+    ],
+    "schema": {
+      "$id": "https://github.com/go-tram/tram/internal/adapters/sink/broker/spec",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "driver": {
+                "const": "amqp"
+              }
+            },
+            "required": [
+              "driver"
+            ]
+          },
+          "then": {
+            "required": [
+              "amqp"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "driver": {
+                "const": "kafka"
+              }
+            },
+            "required": [
+              "driver"
+            ]
+          },
+          "then": {
+            "required": [
+              "kafka"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "driver": {
+                "const": "nats"
+              }
+            },
+            "required": [
+              "driver"
+            ]
+          },
+          "then": {
+            "required": [
+              "nats"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "driver": {
+          "type": "string",
+          "enum": [
+            "amqp",
+            "kafka",
+            "nats"
+          ],
+          "description": "The broker: `nats` (NATS JetStream), `kafka` (Apache Kafka and compatible\nbrokers) or `amqp` (AMQP 1.0)."
+        },
+        "destination": {
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "required": [
+                    "logs"
+                  ]
+                },
+                {
+                  "required": [
+                    "metrics"
+                  ]
+                },
+                {
+                  "required": [
+                    "traces"
+                  ]
+                }
+              ]
+            }
+          ],
+          "properties": {
+            "logs": {
+              "type": "string",
+              "description": "CEL expression returning the destination of a log record, e.g. the NATS\nsubject."
+            },
+            "metrics": {
+              "type": "string",
+              "description": "CEL expression returning the destination of a metric data point."
+            },
+            "traces": {
+              "type": "string",
+              "description": "CEL expression returning the destination of a span."
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "description": "CEL expressions per signal (`logs`, `metrics`, `traces`, at least one) that\nreturn the destination of each record, e.g. the NATS subject. Signals\nwithout an expression are not sent."
+        },
+        "max_pending": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "How many messages the sink sends before it waits for their acknowledgements.\nThe broker has to store them as they arrive.",
+          "default": 256
+        },
+        "partition": {
+          "properties": {
+            "count": {
+              "type": "integer",
+              "maximum": 1024,
+              "minimum": 1,
+              "description": "Number of partitions, from 1 to 1024."
+            },
+            "logs": {
+              "type": "string",
+              "description": "CEL expression returning the key of a log record, with `destination.logs`.\nIt has the same variables as the destination expression, without\n`partition`."
+            },
+            "metrics": {
+              "type": "string",
+              "description": "CEL expression returning the key of a metric data point, with\n`destination.metrics`."
+            },
+            "traces": {
+              "type": "string",
+              "description": "CEL expression returning the key of a span, with `destination.traces`."
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "count"
+          ],
+          "description": "Spreads records over partitions, see Partitioning."
+        },
+        "amqp": {
+          "$id": "https://github.com/go-tram/tram/internal/adapters/broker/amqp/publisher-spec",
+          "properties": {
+            "url": {
+              "type": "string",
+              "description": "Broker URL, `amqp://host:5672` or `amqps://host:5671`."
+            },
+            "username": {
+              "type": "string",
+              "description": "User name for SASL PLAIN, together with `password`; without both, the\nconnection uses SASL ANONYMOUS. In a `Stream` resource, take it from a\nsecret with `valueFrom.secretKeyRef`."
+            },
+            "password": {
+              "type": "string",
+              "description": "Password for SASL PLAIN, together with `username`. In a `Stream` resource,\ntake it from a secret with `valueFrom.secretKeyRef`."
+            },
+            "insecure_skip_verify": {
+              "type": "boolean",
+              "description": "Skip the verification of the broker's certificate with `amqps`, for tests\nonly.",
+              "default": false
+            },
+            "max_message_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Largest message sent; a larger one rejects the event."
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "url"
+          ],
+          "description": "Options of the `amqp` driver"
+        },
+        "kafka": {
+          "$id": "https://github.com/go-tram/tram/internal/adapters/broker/kafka/publisher-spec",
+          "properties": {
+            "brokers": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "minItems": 1,
+              "description": "Seed brokers, `host:port`."
+            },
+            "tls": {
+              "properties": {
+                "insecure_skip_verify": {
+                  "type": "boolean",
+                  "description": "Skip the verification of the broker's certificate, for tests only."
+                }
+              },
+              "additionalProperties": false,
+              "type": "object",
+              "description": "Connect with TLS and the system's certificate authorities;\n`insecure_skip_verify: true` skips the verification, for tests only."
+            },
+            "sasl": {
+              "properties": {
+                "mechanism": {
+                  "type": "string",
+                  "enum": [
+                    "plain",
+                    "scram-sha-256",
+                    "scram-sha-512"
+                  ],
+                  "description": "The SASL mechanism: `plain`, `scram-sha-256` or `scram-sha-512`."
+                },
+                "username": {
+                  "type": "string",
+                  "description": "User name. In a `Stream` resource, take it from a secret with\n`valueFrom.secretKeyRef`."
+                },
+                "password": {
+                  "type": "string",
+                  "description": "Password. In a `Stream` resource, take it from a secret with\n`valueFrom.secretKeyRef`."
+                }
+              },
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "mechanism",
+                "username",
+                "password"
+              ],
+              "description": "Authenticate with SASL, see its fields below."
+            },
+            "max_message_bytes": {
+              "type": "integer",
+              "maximum": 1073741824,
+              "minimum": 1,
+              "description": "Largest message sent; a larger one rejects the event. Keep it at or below\nthe broker's `message.max.bytes`, at most 1 GiB.",
+              "default": 1048576
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "brokers"
+          ],
+          "description": "Options of the `kafka` driver"
+        },
+        "nats": {
+          "$id": "https://github.com/go-tram/tram/internal/adapters/broker/nats/publisher-spec",
+          "properties": {
+            "url": {
+              "type": "string",
+              "description": "NATS server URL, e.g. `nats://localhost:4222`."
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "url"
+          ],
+          "description": "Options of the `nats` driver"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "driver",
+        "destination"
+      ],
+      "title": "broker sink",
+      "description": "Spec is the spec of a broker sink."
+    }
+  },
+  {
+    "kind": "sink",
+    "type": "buffer",
+    "fields": [
+      {
+        "name": "driver",
+        "type": "string",
+        "required": "Yes",
+        "description": "The storage of the queue: `sqlite`"
+      },
+      {
+        "name": "queue",
+        "type": "string",
+        "required": "Yes",
+        "description": "The queue to write: letters, digits and `. _ -`, starting with a letter or digit. SQLite keeps it in `\u003cdata dir\u003e/\u003cqueue\u003e.db`"
+      },
+      {
+        "name": "max_pending",
+        "type": "int",
+        "required": "No",
+        "default": "256",
+        "description": "Events handed to the queue but not yet synced; the sink waits beyond it"
+      },
+      {
+        "name": "max_age",
+        "type": "string",
+        "required": "No",
+        "default": "24h",
+        "description": "How long an event waits for its delivery at most, as a Go duration. It is kept with the queue, so its readers and drains know it"
+      },
+      {
+        "name": "max_bytes",
+        "type": "int",
+        "required": "No",
+        "default": "1073741824 (1 GiB)",
+        "description": "Size of the stored payloads at which the sink refuses further events with an error sources retry (`503` for OTLP clients)"
+      },
+      {
+        "name": "sqlite",
+        "type": "object",
+        "required": "With `driver: sqlite`",
+        "description": "Options of the `sqlite` driver, see below"
+      }
+    ],
+    "tables": [
+      {
+        "fields": [
+          {
+            "name": "driver",
+            "type": "string",
+            "required": "Yes",
+            "description": "The storage of the queue: `sqlite`"
+          },
+          {
+            "name": "queue",
+            "type": "string",
+            "required": "Yes",
+            "description": "The queue to write: letters, digits and `. _ -`, starting with a letter or digit. SQLite keeps it in `\u003cdata dir\u003e/\u003cqueue\u003e.db`"
+          },
+          {
+            "name": "max_pending",
+            "type": "int",
+            "required": "No",
+            "default": "256",
+            "description": "Events handed to the queue but not yet synced; the sink waits beyond it"
+          },
+          {
+            "name": "max_age",
+            "type": "string",
+            "required": "No",
+            "default": "24h",
+            "description": "How long an event waits for its delivery at most, as a Go duration. It is kept with the queue, so its readers and drains know it"
+          },
+          {
+            "name": "max_bytes",
+            "type": "int",
+            "required": "No",
+            "default": "1073741824 (1 GiB)",
+            "description": "Size of the stored payloads at which the sink refuses further events with an error sources retry (`503` for OTLP clients)"
+          },
+          {
+            "name": "sqlite",
+            "type": "object",
+            "required": "With `driver: sqlite`",
+            "description": "Options of the `sqlite` driver, see below"
+          }
+        ]
+      }
+    ],
+    "schema": {
+      "$id": "https://github.com/go-tram/tram/internal/adapters/sink/buffer/spec",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "driver": {
+                "const": "sqlite"
+              }
+            },
+            "required": [
+              "driver"
+            ]
+          },
+          "then": {
+            "required": [
+              "sqlite"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "driver": {
+          "type": "string",
+          "enum": [
+            "sqlite"
+          ],
+          "description": "The storage of the queue: `sqlite`."
+        },
+        "queue": {
+          "type": "string",
+          "description": "The queue to write: letters, digits and `. _ -`, starting with a letter or\ndigit. SQLite keeps it in `\u003cdata dir\u003e/\u003cqueue\u003e.db`."
+        },
+        "max_pending": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Events handed to the queue but not yet synced; the sink waits beyond it.",
+          "default": 256
+        },
+        "max_age": {
+          "type": "string",
+          "description": "How long an event waits for its delivery at most, as a Go duration. It is\nkept with the queue, so its readers and drains know it.",
+          "default": "24h"
+        },
+        "max_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Size of the stored payloads at which the sink refuses further events with an\nerror sources retry (`503` for OTLP clients).",
+          "default": 1073741824
+        },
+        "sqlite": {
+          "$id": "https://github.com/go-tram/tram/internal/adapters/buffer/sqlite/spec",
+          "properties": {},
+          "additionalProperties": false,
+          "type": "object",
+          "description": "Options of the `sqlite` driver"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "driver",
+        "queue"
+      ],
+      "title": "buffer sink",
+      "description": "Spec is the spec of a buffer sink."
+    }
+  },
+  {
+    "kind": "sink",
+    "type": "debug",
+    "tables": [
+      {
+        "fields": []
+      }
+    ],
+    "schema": {
+      "$id": "https://github.com/go-tram/tram/internal/adapters/sink/debug/spec",
+      "properties": {},
+      "additionalProperties": false,
+      "type": "object",
+      "title": "debug sink"
+    }
+  },
+  {
+    "kind": "sink",
+    "type": "noop",
+    "tables": [
+      {
+        "fields": []
+      }
+    ],
+    "schema": {
+      "$id": "https://github.com/go-tram/tram/internal/adapters/sink/noop/spec",
+      "properties": {},
+      "additionalProperties": false,
+      "type": "object",
+      "title": "noop sink"
+    }
+  }
+]

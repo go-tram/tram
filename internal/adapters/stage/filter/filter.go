@@ -29,7 +29,7 @@ const Type = "filter"
 // Spec is the spec of a filter stage. The driver's options are under the
 // driver's name, e.g. `cel: {logs: ...}`, and are passed to the driver.
 type Spec struct {
-	// Driver selects the technology of the rules, e.g. cel.
+	// The technology of the rules: `cel` (Common Expression Language).
 	Driver string `json:"driver" validate:"required"`
 }
 

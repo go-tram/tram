@@ -2,12 +2,17 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { EditorView, basicSetup } from 'codemirror'
 import { EditorState, Compartment } from '@codemirror/state'
-import { yaml } from '@codemirror/lang-yaml'
+import { yamlSchema } from 'codemirror-json-schema/yaml'
+import { updateSchema } from 'codemirror-json-schema'
 import { json } from '@codemirror/lang-json'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { state } from '../state'
 
-const props = withDefaults(defineProps<{ modelValue: string; readonly?: boolean; language?: 'yaml' | 'json'; height?: string }>(), {
+// With a schema, the YAML editor completes, explains on hover and checks
+// what it edits (codemirror-json-schema).
+const props = withDefaults(defineProps<{
+  modelValue: string; readonly?: boolean; language?: 'yaml' | 'json'; height?: string; schema?: Record<string, any>
+}>(), {
   readonly: false, language: 'yaml', height: '520px',
 })
 const emit = defineEmits<{ 'update:modelValue': [string]; cursor: [number] }>()
@@ -23,7 +28,7 @@ onMounted(() => {
       doc: props.modelValue,
       extensions: [
         basicSetup,
-        props.language === 'json' ? json() : yaml(),
+        props.language === 'json' ? json() : yamlSchema(props.schema as any),
         EditorState.readOnly.of(props.readonly),
         theme.of(state.dark ? oneDark : []),
         EditorView.updateListener.of((u) => {
@@ -39,6 +44,9 @@ watch(() => props.modelValue, (value) => {
   if (view && value !== view.state.doc.toString()) {
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } })
   }
+})
+watch(() => props.schema, (schema) => {
+  if (view && props.language !== 'json') updateSchema(view, schema as any)
 })
 watch(() => state.dark, (dark) => view?.dispatch({ effects: theme.reconfigure(dark ? oneDark : []) }))
 onBeforeUnmount(() => view?.destroy())

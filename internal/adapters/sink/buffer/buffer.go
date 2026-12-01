@@ -41,18 +41,19 @@ var ErrInvalidSpec = errors.New("invalid buffer spec")
 // Spec is the spec of a buffer sink. The driver's options are under the
 // driver's name, e.g. `sqlite: {}`.
 type Spec struct {
-	// Driver selects the storage of the queue, e.g. sqlite.
+	// The storage of the queue: `sqlite`.
 	Driver string `json:"driver" validate:"required"`
-	// Queue is the queue the events go to. The buffer source of the same
-	// instance reads it.
+	// The queue to write: letters, digits and `. _ -`, starting with a letter or
+	// digit. SQLite keeps it in `<data dir>/<queue>.db`.
 	Queue string `json:"queue" validate:"required"`
-	// MaxPending bounds the messages sent but not yet stored. Zero means
-	// defaultMaxPending.
-	MaxPending int `json:"max_pending,omitempty" validate:"omitempty,min=1"`
-	// MaxAge is how long an entry waits for its delivery at most.
-	MaxAge string `json:"max_age,omitempty"`
-	// MaxBytes limits the size of the stored payloads.
-	MaxBytes int64 `json:"max_bytes,omitempty" validate:"omitempty,min=1"`
+	// Events handed to the queue but not yet synced; the sink waits beyond it.
+	MaxPending int `json:"max_pending,omitempty" validate:"omitempty,min=1" default:"256"`
+	// How long an event waits for its delivery at most, as a Go duration. It is
+	// kept with the queue, so its readers and drains know it.
+	MaxAge string `json:"max_age,omitempty" default:"24h"`
+	// Size of the stored payloads at which the sink refuses further events with an
+	// error sources retry (`503` for OTLP clients).
+	MaxBytes int64 `json:"max_bytes,omitempty" validate:"omitempty,min=1" default:"1073741824 (1 GiB)"`
 }
 
 // Sink stores events in a queue.

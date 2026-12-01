@@ -29,9 +29,12 @@ const Name = "cel"
 
 // Spec is the options of the CEL driver, under `cel` in the filter spec.
 type Spec struct {
-	Logs    string `json:"logs,omitempty"    validate:"required_without_all=Metrics Traces"`
+	// CEL expression evaluated per log record. Must return a boolean.
+	Logs string `json:"logs,omitempty" validate:"required_without_all=Metrics Traces"`
+	// CEL expression evaluated per metric data point. Must return a boolean.
 	Metrics string `json:"metrics,omitempty" validate:"required_without_all=Logs Traces"`
-	Traces  string `json:"traces,omitempty"  validate:"required_without_all=Logs Metrics"`
+	// CEL expression evaluated per span. Must return a boolean.
+	Traces string `json:"traces,omitempty" validate:"required_without_all=Logs Metrics"`
 }
 
 type Driver struct {

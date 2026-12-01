@@ -6,5 +6,6 @@
 package delay
 
 type Spec struct {
+	// Duration to hold each event back (e.g., `"100ms"`, `"1s"`, `"5m"`).
 	Delay string `json:"delay" validate:"required"`
 }

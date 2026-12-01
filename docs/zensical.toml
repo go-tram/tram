@@ -68,6 +68,7 @@ nav = [
           { "Broker" = "components/sinks/broker.md" },
           { "Buffer" = "components/sinks/buffer.md" },
           { "Debug" = "components/sinks/debug.md" },
+          { "No-op" = "components/sinks/no-op.md" },
           { "OTLP" = "components/sinks/otlp.md" },
       ] },
   ] },
@@ -127,6 +128,7 @@ nav = [
           { "0020: A Web UI in the Manager That Acts as Its User" = "development/decisions/0020-manager-web-ui.md" },
           { "0021: The UI Reads and Writes Through a Proxied Kubernetes API" = "development/decisions/0021-ui-proxies-the-kubernetes-api.md" },
           { "0022: An oauth2-proxy Signs Users In to the UI" = "development/decisions/0022-oauth2-proxy-signs-in-to-the-ui.md" },
+          { "0023: The Go Specs Are the Source of the Component Reference" = "development/decisions/0023-component-reference-from-go.md" },
       ] },
   ] },
 ]

@@ -6,5 +6,6 @@
 package generator
 
 type Spec struct {
+	// Time interval between events (e.g., `"5s"`, `"1m"`).
 	Interval string `json:"interval" validate:"required"`
 }

@@ -6,19 +6,19 @@
 package main
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"maps"
 	"slices"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
+	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/stretchr/testify/require"
 
-	tram "github.com/go-tram/tram"
 	"github.com/go-tram/tram/internal/adapters/crypto/stackitkms"
 	"github.com/go-tram/tram/internal/adapters/stage/encryption"
-	"github.com/go-tram/tram/internal/componentdoc"
+	"github.com/go-tram/tram/internal/catalog"
 )
 
 // TestUIExamplesAreValid checks that the stream builder starts every
@@ -44,13 +44,18 @@ func TestUIExamplesAreValid(t *testing.T) {
 			spec[name] = deepCopy(t, options)
 			specs[name] = spec
 		}
+		schema := compileSchema(t, c)
 		for driverName, spec := range specs {
 			t.Run(string(c.Kind)+"/"+c.Type+"/"+driverName, func(t *testing.T) {
 				t.Parallel()
+				resolved := resolveSecrets(spec)
+				// The schema the UI completes and validates with accepts what
+				// the component accepts.
+				require.NoError(t, schema.Validate(asJSON(t, resolved)), "the schema refuses the example")
 				if c.Type == encryption.Type && driverName == stackitkms.Name {
 					t.Skip("the encryption stage wraps a data key with STACKIT KMS when it starts")
 				}
-				require.NoError(t, check(c, resolveSecrets(spec)))
+				require.NoError(t, check(c, resolved))
 			})
 		}
 	}
@@ -95,33 +100,53 @@ func resolveSecrets(value map[string]any) map[string]any {
 	return resolve(value).(map[string]any)
 }
 
-// TestComponentsAreDocumented checks that COMPONENTS.md has a field table for
-// every component with a spec, and for each driver that has options, so the
-// UI can show them.
-func TestComponentsAreDocumented(t *testing.T) {
-	t.Parallel()
-
-	docs := componentdoc.Parse(tram.ComponentsMarkdown)
-	examples, err := uiExamples()
+// compileSchema compiles the JSON Schema of the component reference of c.
+func compileSchema(t *testing.T, c component) *jsonschema.Schema {
+	t.Helper()
+	refs, err := catalog.References()
 	require.NoError(t, err)
-	for _, c := range components() {
-		example := examples[c.Kind][c.Type]
-		if len(example.Spec) == 0 {
+	for _, ref := range refs {
+		if ref.Kind != string(c.Kind) || ref.Type != c.Type {
 			continue
 		}
-		doc := docs[string(c.Kind)][c.Type]
-		assert.NotEmpty(t, doc.Fields, "COMPONENTS.md documents no fields of the %s %s", c.Kind, c.Type)
-		for field := range example.Spec {
-			documented := slices.ContainsFunc(doc.Fields, func(f componentdoc.Field) bool { return f.Name == field })
-			if slices.Contains(c.Drivers, field) {
-				// The options of a driver: in a table of their own or a row of
-				// the component's, unless the driver has none.
-				assert.True(t, documented || len(doc.Drivers[field]) > 0 || len(example.Drivers[field]) == 0,
-					"COMPONENTS.md documents no options of the driver %s of the %s %s", field, c.Kind, c.Type)
-				continue
-			}
-			assert.True(t, documented,
-				"COMPONENTS.md does not document the field %s of the %s %s", field, c.Kind, c.Type)
+		doc, unmarshalErr := jsonschema.UnmarshalJSON(bytes.NewReader(ref.Schema))
+		require.NoError(t, unmarshalErr)
+		compiler := jsonschema.NewCompiler()
+		require.NoError(t, compiler.AddResource("spec.json", doc))
+		schema, compileErr := compiler.Compile("spec.json")
+		require.NoError(t, compileErr)
+		return schema
+	}
+	t.Fatalf("%s %s has no reference", c.Kind, c.Type)
+	return nil
+}
+
+// asJSON turns a spec into what the schema validator reads: the values of
+// encoding/json. No spec is an empty one.
+func asJSON(t *testing.T, spec map[string]any) any {
+	t.Helper()
+	if spec == nil {
+		spec = map[string]any{}
+	}
+	data, err := json.Marshal(spec)
+	require.NoError(t, err)
+	value, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
+	require.NoError(t, err)
+	return value
+}
+
+// TestSchemasRefuseUnknownFields checks that the schemas catch what the
+// strict parsing of a spec refuses, e.g. a misspelled field.
+func TestSchemasRefuseUnknownFields(t *testing.T) {
+	t.Parallel()
+
+	for _, c := range components() {
+		if c.Type != "otlp" || c.Kind != "sink" {
+			continue
 		}
+		schema := compileSchema(t, c)
+		require.NoError(t, schema.Validate(asJSON(t, map[string]any{"url": "http://collector:4318"})))
+		require.Error(t, schema.Validate(asJSON(t, map[string]any{"url": "http://collector:4318", "urll": "x"})))
+		require.Error(t, schema.Validate(asJSON(t, map[string]any{"insecure": "yes"})), "a string is no bool")
 	}
 }

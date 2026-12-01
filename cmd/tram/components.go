@@ -14,30 +14,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	brokerdrivers "github.com/go-tram/tram/internal/adapters/broker/drivers"
-	bufferdrivers "github.com/go-tram/tram/internal/adapters/buffer/drivers"
-	cryptodrivers "github.com/go-tram/tram/internal/adapters/crypto/drivers"
-	sinkbroker "github.com/go-tram/tram/internal/adapters/sink/broker"
-	sinkbuffer "github.com/go-tram/tram/internal/adapters/sink/buffer"
-	"github.com/go-tram/tram/internal/adapters/sink/debug"
-	sinknoop "github.com/go-tram/tram/internal/adapters/sink/noop"
-	sinkotlp "github.com/go-tram/tram/internal/adapters/sink/otlp"
-	sourcebroker "github.com/go-tram/tram/internal/adapters/source/broker"
-	sourcebuffer "github.com/go-tram/tram/internal/adapters/source/buffer"
-	"github.com/go-tram/tram/internal/adapters/source/generator"
-	sourceotlp "github.com/go-tram/tram/internal/adapters/source/otlp"
-	"github.com/go-tram/tram/internal/adapters/stage/batch"
-	"github.com/go-tram/tram/internal/adapters/stage/decryption"
-	"github.com/go-tram/tram/internal/adapters/stage/delay"
-	"github.com/go-tram/tram/internal/adapters/stage/encryption"
-	"github.com/go-tram/tram/internal/adapters/stage/filter"
-	filterdrivers "github.com/go-tram/tram/internal/adapters/stage/filter/drivers"
-	stagenoop "github.com/go-tram/tram/internal/adapters/stage/noop"
-	"github.com/go-tram/tram/internal/adapters/stage/transform"
-	transformdrivers "github.com/go-tram/tram/internal/adapters/stage/transform/drivers"
-	"github.com/go-tram/tram/internal/adapters/stage/validation"
-	validationdrivers "github.com/go-tram/tram/internal/adapters/stage/validation/drivers"
-	"github.com/go-tram/tram/internal/adapters/stage/valuemap"
+	"github.com/go-tram/tram/internal/catalog"
 	"github.com/go-tram/tram/internal/core/domain"
 )
 
@@ -49,40 +26,15 @@ type component struct {
 	Description string          `json:"description"`
 }
 
-// components lists every component, in the order of COMPONENTS.md, with the
-// first sentence of its documentation. TestComponentsMatchTheFactories fails when
-// a type is missing in its factory.
+// components lists every component, in the order of COMPONENTS.md, from
+// the catalog.
 func components() []component {
-	broker := brokerdrivers.Names()
-	buffer := bufferdrivers.Names()
-	crypto := cryptodrivers.Names()
-	return []component{
-		{domain.KindSource, sourceotlp.Type, nil, "Receives OTLP over HTTP, gRPC or both"},
-		{domain.KindSource, sourcebroker.Type, broker, "Receives OTLP data from a message broker"},
-		{domain.KindSource, sourcebuffer.Type, buffer, "Reads the queue a buffer sink of the same instance writes"},
-		{
-			domain.KindSource,
-			generator.Type,
-			nil,
-			"Emits an empty event at a fixed interval, for testing how a stream is wired",
-		},
-		{domain.KindStage, validation.Type, validationdrivers.Names(),
-			"Checks each event as a whole and passes, drops or rejects it"},
-		{domain.KindStage, filter.Type, filterdrivers.Names(), "Keeps only the records that match its rules"},
-		{domain.KindStage, transform.Type, transformdrivers.Names(),
-			"Changes the attributes of records, scopes and resources"},
-		{domain.KindStage, valuemap.Type, nil, "Sets an attribute to the value a table maps another attribute to"},
-		{domain.KindStage, encryption.Type, crypto, "Encrypts the body and listed attributes of log records"},
-		{domain.KindStage, decryption.Type, crypto, "Decrypts what the encryption stage encrypted"},
-		{domain.KindStage, batch.Type, nil, "Merges events that arrive concurrently into one event"},
-		{domain.KindStage, delay.Type, nil, "Holds every event back for a fixed duration"},
-		{domain.KindStage, stagenoop.Type, nil, "Passes events on unchanged"},
-		{domain.KindSink, sinkotlp.Type, nil, "Sends OTLP over HTTP to an OTLP endpoint"},
-		{domain.KindSink, sinkbroker.Type, broker, "Sends OTLP data to a message broker"},
-		{domain.KindSink, sinkbuffer.Type, buffer, "Stores every event durably in a queue on the instance's disk"},
-		{domain.KindSink, debug.Type, nil, "Writes every event to the log"},
-		{domain.KindSink, sinknoop.Type, nil, "Drops every event"},
+	list := catalog.Components()
+	out := make([]component, 0, len(list))
+	for _, c := range list {
+		out = append(out, component{Kind: c.Kind, Type: c.Type, Drivers: c.Drivers(), Description: c.Description})
 	}
+	return out
 }
 
 func newComponentsCmd() *cobra.Command {

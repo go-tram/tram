@@ -44,11 +44,11 @@ var (
 // Exactly one of Key, KeyEnv and KeyFile has to be set. In a Kubernetes
 // Stream resource, Key can be a secretKeyRef, which the operator resolves.
 type Spec struct {
-	// Key is the base64-encoded 32-byte key.
+	// Base64-encoded 32-byte key; exactly one of `key`, `key_env`, `key_file`.
 	Key string `json:"key,omitempty"`
-	// KeyEnv names the environment variable that holds the base64-encoded key.
+	// Environment variable holding the base64-encoded key.
 	KeyEnv string `json:"key_env,omitempty"`
-	// KeyFile points to a file that holds the base64-encoded key.
+	// File holding the base64-encoded key.
 	KeyFile string `json:"key_file,omitempty"`
 }
 

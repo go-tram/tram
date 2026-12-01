@@ -14,21 +14,24 @@ const (
 )
 
 type Spec struct {
-	// SourceAttr is the attribute whose value is looked up.
+	// Attribute whose value is looked up.
 	SourceAttr string `json:"source_attr" validate:"required"`
-	// TargetAttr is the attribute set to the result of the lookup.
+	// Attribute set to the result of the lookup. An existing attribute of that
+	// name is replaced.
 	TargetAttr string `json:"target_attr" validate:"required"`
-	// Default is the value set on a lookup miss and on a missing source
-	// attribute.
+	// Value set when the source attribute is missing or its value has no table
+	// entry.
 	Default string `json:"default" validate:"required"`
-	// Level is the level the source attribute is read from: record (default)
-	// or resource.
-	Level string `json:"level,omitempty" validate:"omitempty,oneof=record resource"`
-	// Table holds the lookup table, source value to target value. Of table
-	// and table_ref, exactly one has to be set.
+	// Level the source attribute is read from: `record` (the record's own
+	// attributes) or `resource` (the attributes of the record's resource).
+	Level string `json:"level,omitempty" validate:"omitempty,oneof=record resource" default:"record"`
+	// Embedded lookup table, source value to target value. In a Kubernetes
+	// `Stream` resource, the table can come from config maps selected by label,
+	// which keeps large tables out of the resource; see Config Maps.
 	Table map[string]string `json:"table,omitempty" validate:"required_without=TableRef,excluded_with=TableRef"`
-	// TableRef points to a JSON file that holds the lookup table, read once
-	// when the stage is created. Of table and table_ref, exactly one has to
-	// be set.
+	// Path to a JSON file that holds the lookup table as an object of string
+	// values, e.g. `{"value-a": "target-a"}`. Read once when the stage is created;
+	// an unreadable file or invalid JSON is rejected. Exactly one of `table` and
+	// `table_ref` has to be set.
 	TableRef string `json:"table_ref,omitempty" validate:"required_without=Table,excluded_with=Table"`
 }

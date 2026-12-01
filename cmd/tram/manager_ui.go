@@ -12,12 +12,11 @@ import (
 
 	"github.com/spf13/pflag"
 
-	tram "github.com/go-tram/tram"
 	"github.com/go-tram/tram/internal/adapters/k8scrd"
 	"github.com/go-tram/tram/internal/adapters/sink"
 	"github.com/go-tram/tram/internal/adapters/source"
 	"github.com/go-tram/tram/internal/adapters/stage"
-	"github.com/go-tram/tram/internal/componentdoc"
+	"github.com/go-tram/tram/internal/catalog"
 	"github.com/go-tram/tram/internal/core"
 	"github.com/go-tram/tram/internal/core/domain"
 )
@@ -55,21 +54,29 @@ func uiChecks(logger *slog.Logger) k8scrd.UIChecks {
 	quiet := slog.New(slog.DiscardHandler)
 	stages := stage.NewFactory(quiet)
 	list := components()
-	// The examples are embedded and tested, so an error is a bug of the
-	// build: the builder then starts components without a spec.
-	docs := componentdoc.Parse(tram.ComponentsMarkdown)
+	// The examples and the reference are embedded and tested, so an error is
+	// a bug of the build: the builder then starts components without a spec,
+	// and the editors know no fields.
 	examples, examplesErr := uiExamples()
 	if examplesErr != nil {
 		logger.Error("No examples for the stream builder", slog.Any("error", examplesErr))
 	}
-	catalog := make([]k8scrd.UIComponent, 0, len(list))
+	refs, refsErr := catalog.References()
+	if refsErr != nil {
+		logger.Error("No component reference for the UI", slog.Any("error", refsErr))
+	}
+	byKey := make(map[string]catalog.Reference, len(refs))
+	for _, r := range refs {
+		byKey[r.Kind+"/"+r.Type] = r
+	}
+	entries := make([]k8scrd.UIComponent, 0, len(list))
 	for _, c := range list {
 		example := examples[c.Kind][c.Type]
-		doc := docs[string(c.Kind)][c.Type]
-		catalog = append(catalog, k8scrd.UIComponent{
+		ref := byKey[string(c.Kind)+"/"+c.Type]
+		entries = append(entries, k8scrd.UIComponent{
 			Kind: string(c.Kind), Type: c.Type, Drivers: c.Drivers, Description: c.Description,
 			Example: example.Spec, DriverOptions: example.Drivers,
-			Fields: fieldDocs(doc.Fields), DriverFields: driverFieldDocs(doc.Drivers),
+			Fields: fieldDocs(ref.Fields), DriverFields: driverFieldDocs(ref.DriverFields), Schema: ref.Schema,
 		})
 	}
 	return k8scrd.UIChecks{
@@ -99,11 +106,11 @@ func uiChecks(logger *slog.Logger) k8scrd.UIChecks {
 			return out, nil
 		},
 		StreamFile: func(spec domain.StreamSpec) any { return streamFile(spec) },
-		Components: catalog,
+		Components: entries,
 	}
 }
 
-func fieldDocs(fields []componentdoc.Field) []k8scrd.UIFieldDoc {
+func fieldDocs(fields []catalog.Field) []k8scrd.UIFieldDoc {
 	out := make([]k8scrd.UIFieldDoc, 0, len(fields))
 	for _, f := range fields {
 		out = append(out, k8scrd.UIFieldDoc(f))
@@ -111,7 +118,7 @@ func fieldDocs(fields []componentdoc.Field) []k8scrd.UIFieldDoc {
 	return out
 }
 
-func driverFieldDocs(drivers map[string][]componentdoc.Field) map[string][]k8scrd.UIFieldDoc {
+func driverFieldDocs(drivers map[string][]catalog.Field) map[string][]k8scrd.UIFieldDoc {
 	out := make(map[string][]k8scrd.UIFieldDoc, len(drivers))
 	for name, fields := range drivers {
 		out[name] = fieldDocs(fields)

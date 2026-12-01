@@ -50,3 +50,9 @@ func (f *Factory) All() []buffer.Driver {
 func Names() []string {
 	return []string{sqlite.Name}
 }
+
+// Specs returns, by driver name, the options struct of every driver, for
+// the component reference (ADR 0023).
+func Specs() map[string]any {
+	return map[string]any{sqlite.Name: sqlite.Spec{}}
+}

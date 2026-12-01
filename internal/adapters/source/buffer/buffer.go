@@ -42,21 +42,21 @@ var ErrInvalidSpec = errors.New("invalid buffer spec")
 // Spec is the spec of a buffer source. The driver's options are under the
 // driver's name, e.g. `sqlite: {}`.
 type Spec struct {
-	// Driver selects the storage of the queue, e.g. sqlite.
+	// The storage of the queue: `sqlite`.
 	Driver string `json:"driver" validate:"required"`
-	// Queue is the queue the messages come from. The buffer sink of the same
-	// instance writes it.
+	// The queue to read: letters, digits and `. _ -`, starting with a letter or
+	// digit. The same name as in the Buffer Sink.
 	Queue string `json:"queue" validate:"required"`
-	// Signal is what every message holds, if the driver's deliveries do not
-	// name it. The sqlite driver names it.
+	// Only for drivers whose queues do not record the signal; SQLite does, so a
+	// source reads logs, metrics and traces alike.
 	Signal string `json:"signal,omitempty" validate:"omitempty,oneof=logs metrics traces"`
-	// Workers bounds how many messages are handled at once. Zero means one.
-	Workers uint `json:"workers,omitempty" validate:"max=10000"`
-	// RetryInitial is the delay before the first retry of a failed delivery;
-	// it doubles with every failure.
-	RetryInitial string `json:"retry_initial,omitempty"`
-	// RetryMax is the longest delay between retries.
-	RetryMax string `json:"retry_max,omitempty"`
+	// Number of events delivered at once (1-10000).
+	Workers uint `json:"workers,omitempty" validate:"max=10000" default:"1"`
+	// Delay before the first retry of a failed delivery, as a Go duration; it
+	// doubles with every failure.
+	RetryInitial string `json:"retry_initial,omitempty" default:"1s"`
+	// Longest delay between retries.
+	RetryMax string `json:"retry_max,omitempty" default:"5m"`
 }
 
 // Source reads a queue and delivers its messages.

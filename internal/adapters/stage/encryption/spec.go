@@ -9,19 +9,15 @@ package encryption
 // driver's name, e.g. `local: {key: ...}` or `stackit-kms: {project_id: ...}`,
 // and are passed to the driver.
 type Spec struct {
-	// Driver selects the key source, e.g. local or stackit-kms.
+	// Key source: `local` or `stackit-kms`; its options go under a key of the same
+	// name.
 	Driver string `json:"driver" validate:"required"`
-	// Algorithm is the payload encryption algorithm. Zero means the default,
-	// aes-256-gcm.
-	Algorithm string `json:"algorithm,omitempty" validate:"omitempty,oneof=aes-256-gcm"`
-	// Attributes lists record attributes to encrypt besides the body. Only
-	// string attributes can be encrypted; a listed attribute with another
-	// value type rejects the event.
+	// Payload encryption algorithm.
+	Algorithm string `json:"algorithm,omitempty" validate:"omitempty,oneof=aes-256-gcm" default:"aes-256-gcm"`
+	// Record attributes to encrypt besides the body (string values only).
 	Attributes []string `json:"attributes,omitempty"`
-	// MarkerPrefix is the prefix of the marker attributes set on every
-	// encrypted record: "<prefix>.algorithm", "<prefix>.key_id" and
-	// "<prefix>.wrapped_key". Zero means the default, tram.encryption. Choose
-	// a neutral prefix if the attribute names should not reveal the product.
-	// The decryption stage needs the same prefix.
-	MarkerPrefix string `json:"marker_prefix,omitempty"`
+	// Prefix of the marker attributes set on every encrypted record
+	// (`<prefix>.algorithm`, `<prefix>.key_id`, `<prefix>.wrapped_key`); set a
+	// neutral prefix if the attribute names should not reveal the product.
+	MarkerPrefix string `json:"marker_prefix,omitempty" default:"tram.encryption"`
 }

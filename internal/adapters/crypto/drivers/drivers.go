@@ -39,3 +39,9 @@ func (Factory) Driver(name string) (crypto.Driver, error) {
 func Names() []string {
 	return []string{local.Name, stackitkms.Name}
 }
+
+// Specs returns, by driver name, the options struct of every driver, for
+// the component reference (ADR 0023).
+func Specs() map[string]any {
+	return map[string]any{local.Name: local.Spec{}, stackitkms.Name: stackitkms.Spec{}}
+}

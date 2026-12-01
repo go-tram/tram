@@ -56,11 +56,12 @@ const (
 // Spec is the spec of a transform stage. The driver's options are under the
 // driver's name, e.g. `cel: {logs: [...]}`, and are passed to the driver.
 type Spec struct {
-	// Driver selects the language of the statements, e.g. cel.
+	// The language of the statements: `cel` (Common Expression Language).
 	Driver string `json:"driver" validate:"required"`
-	// OnError is what happens when a statement fails on an entry: skip the
-	// statement (default), drop the entry, or reject the event.
-	OnError string `json:"on_error,omitempty" validate:"omitempty,oneof=skip drop reject"`
+	// What happens when a statement fails on a resource, scope or entry: `skip`
+	// the statement and keep the entry, `drop` the entry (or the resource or scope
+	// with its entries), or `reject` the event (`422` for OTLP clients).
+	OnError string `json:"on_error,omitempty" validate:"omitempty,oneof=skip drop reject" default:"skip"`
 }
 
 type Transform struct {

@@ -35,27 +35,36 @@ const Name = "cel"
 // Spec is the options of the CEL driver, under `cel` in the transform spec:
 // the statements per signal, run in order.
 type Spec struct {
-	Logs    []Statement `json:"logs,omitempty"`
+	// Statements for logs.
+	Logs []Statement `json:"logs,omitempty"`
+	// Statements for metrics, applied to their data points.
 	Metrics []Statement `json:"metrics,omitempty"`
-	Traces  []Statement `json:"traces,omitempty"`
+	// Statements for traces.
+	Traces []Statement `json:"traces,omitempty"`
 }
 
 // Statement changes one attribute. Exactly one of Set, Delete, Rename and
 // Truncate names the target path; Value, To and Length are their arguments.
 type Statement struct {
-	Set      string `json:"set,omitempty"`
-	Delete   string `json:"delete,omitempty"`
-	Rename   string `json:"rename,omitempty"`
+	// Sets the attribute at this path to `value`: a string, bool, int, double or
+	// bytes. Replaces an existing value.
+	Set string `json:"set,omitempty"`
+	// Removes the attribute at this path; a missing one is no error.
+	Delete string `json:"delete,omitempty"`
+	// Moves the value of the attribute at this path to the key `to` in the same
+	// attributes, replacing a value there; a missing attribute is no error.
+	Rename string `json:"rename,omitempty"`
+	// Shortens the string value of the attribute at this path to `length`
+	// characters; other types stay as they are.
 	Truncate string `json:"truncate,omitempty"`
 
-	// Value is the CEL expression whose result Set sets.
+	// CEL expression whose result `set` sets.
 	Value string `json:"value,omitempty"`
-	// To is the key Rename moves the value to, in the same attributes.
+	// Key that `rename` moves the value to, in the same attributes.
 	To string `json:"to,omitempty"`
-	// Length is the number of characters Truncate keeps.
+	// Number of characters `truncate` keeps, at least 1.
 	Length int `json:"length,omitempty"`
-	// When is an optional boolean CEL expression; the statement only runs
-	// where it is true.
+	// Boolean CEL expression; the statement only runs where it returns `true`.
 	When string `json:"when,omitempty"`
 }
 

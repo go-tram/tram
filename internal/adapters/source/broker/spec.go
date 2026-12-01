@@ -9,14 +9,19 @@ package broker
 // driver's name, e.g. `nats: {url: ..., subject: ...}`, and are passed to the
 // driver.
 type Spec struct {
-	// Driver selects the broker, e.g. nats.
+	// The broker: `nats` (NATS JetStream), `kafka` (Apache Kafka and compatible
+	// brokers) or `amqp` (AMQP 1.0, e.g. ActiveMQ Artemis, RabbitMQ 4, Solace,
+	// Azure Service Bus).
 	Driver string `json:"driver" validate:"required"`
-	// Signal is what every message holds: one serialized LogsData,
-	// MetricsData or TracesData. Messages carry no header naming it.
+	// What every message holds: `logs`, `metrics` or `traces`. Messages name no
+	// signal themselves, so a source reads one signal; read several with one
+	// source each.
 	Signal string `json:"signal" validate:"required,oneof=logs metrics traces"`
-	// Workers bounds how many messages are handled at once. Zero means one.
-	Workers uint `json:"workers,omitempty" validate:"max=10000"`
+	// Number of messages processed concurrently (1-10000).
+	Workers uint `json:"workers,omitempty" validate:"max=10000" default:"1"`
 
+	// Reads the partition of a key from data a Broker Sink spread over partitions,
+	// see its fields below.
 	Partition *PartitionSpec `json:"partition,omitempty"`
 }
 
@@ -24,6 +29,10 @@ type Spec struct {
 // over Count partitions: {partition} in the driver's options is replaced by
 // the partition number.
 type PartitionSpec struct {
-	Count int    `json:"count" validate:"required,min=1,max=1024"`
-	Key   string `json:"key"   validate:"required"`
+	// Number of partitions, from 1 to 1024, as in the Broker Sink that wrote the
+	// data.
+	Count int `json:"count" validate:"required,min=1,max=1024"`
+	// The key whose partition the source reads, e.g. a tenant. `{partition}` in
+	// the options of the driver is replaced by its partition.
+	Key string `json:"key" validate:"required"`
 }

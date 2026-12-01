@@ -7,19 +7,21 @@ package nats
 
 // PublisherSpec are the options of a broker sink with driver nats.
 type PublisherSpec struct {
+	// NATS server URL, e.g. `nats://localhost:4222`.
 	URL string `json:"url" validate:"required"`
 }
 
 // SubscriberSpec are the options of a broker source with driver nats. The
 // stream has to exist; TRAM creates or updates only the consumer.
 type SubscriberSpec struct {
+	// NATS server URL, e.g. `nats://localhost:4222`.
 	URL string `json:"url" validate:"required"`
-	// Subject is the consumer's filter; wildcards are allowed.
+	// Subject filter of the consumer; wildcards like `logs.*` are allowed.
 	Subject string `json:"subject" validate:"required"`
-	// Stream holds Subject. Empty means the stream is looked up by Subject
-	// when the source starts.
+	// Stream that holds `subject`. Without it, the stream is looked up by
+	// `subject` when the source starts.
 	Stream string `json:"stream,omitempty"`
-	// Durable names a durable consumer. Without it, a temporary consumer is
-	// created whenever the source starts.
+	// Name of a durable consumer. Without it, a temporary consumer is created
+	// whenever the source is created.
 	Durable string `json:"durable,omitempty"`
 }

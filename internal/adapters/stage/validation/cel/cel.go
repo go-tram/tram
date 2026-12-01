@@ -29,9 +29,15 @@ const Name = "cel"
 // Spec is the options of the CEL driver, under `cel` in the validation spec.
 // A signal without an expression matches.
 type Spec struct {
-	Logs    string `json:"logs,omitempty"`
+	// CEL expression evaluated once for all logs of an event. Must return a
+	// boolean. Without it, all logs match.
+	Logs string `json:"logs,omitempty"`
+	// CEL expression evaluated once for all metrics of an event. Must return a
+	// boolean. Without it, all metrics match.
 	Metrics string `json:"metrics,omitempty"`
-	Traces  string `json:"traces,omitempty"`
+	// CEL expression evaluated once for all traces of an event. Must return a
+	// boolean. Without it, all traces match.
+	Traces string `json:"traces,omitempty"`
 }
 
 type Driver struct {

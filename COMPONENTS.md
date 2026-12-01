@@ -94,11 +94,13 @@ Emits an empty event at a fixed interval, for testing how a stream is wired. Sta
 
 **Type:** `generator`
 
+<!-- reference: source/generator -->
 **Configuration:**
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `interval` | string | Yes | - | Time interval between events (e.g., `"5s"`, `"1m"`) |
+<!-- /reference -->
 
 **Example:**
 
@@ -118,16 +120,18 @@ Receives OpenTelemetry Protocol data over HTTP (OTLP/HTTP), over gRPC (OTLP/gRPC
 
 **Type:** `otlp`
 
+<!-- reference: source/otlp -->
 **Configuration:**
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `http_port` | int | One of the two | - | Port for OTLP/HTTP, on all network interfaces; usually `4318` |
-| `grpc_port` | int | One of the two | - | Port for OTLP/gRPC, on all network interfaces; usually `4317`. Must differ from `http_port` |
-| `delivery_timeout` | string | No | `"8s"` | Maximum time to pass a request on to the stages and sinks, as a Go duration. A request that takes longer is cancelled and answered with `503`, which clients retry |
-| `retry_after` | string | No | `"5s"` | How long clients should wait before retrying a `503`, as a Go duration. Sent as the `Retry-After` header in whole seconds, rounded up |
-| `header_attributes` | object | No | - | Request headers to copy into resource attributes, as header name → attribute key, e.g. `{"X-Tram-Router": "tram.router.id"}`. Over gRPC, the metadata of the same name. See below |
-| `max_request_bytes` | int | No | `20971520` (20 MiB) | Largest request accepted, in bytes, from 1024 to 1073741824 (1 GiB). Applies to the body as sent and after decompression; larger requests are refused with `413` (`ResourceExhausted` over gRPC) before they are decoded. See below |
+| `http_port` | int | One of `http_port`, `grpc_port` | - | Port for OTLP/HTTP, on all network interfaces; usually `4318` |
+| `grpc_port` | int | One of `grpc_port`, `http_port` | - | Port for OTLP/gRPC, on all network interfaces; usually `4317`. Must differ from `http_port` |
+| `delivery_timeout` | string | No | `8s` | Maximum time to pass a request on to the stages and sinks, as a Go duration. A request that takes longer is cancelled and answered with `503`, which clients retry |
+| `retry_after` | string | No | `5s` | How long clients should wait before retrying a `503`, as a Go duration. Sent as the `Retry-After` header in whole seconds, rounded up |
+| `header_attributes` | map of string | No | - | Request headers to copy into resource attributes, as header name → attribute key, e.g. `{"X-Tram-Router": "tram.router.id"}`. Over gRPC, the metadata of the same name. See below |
+| `max_request_bytes` | int | No | `20971520 (20 MiB)` | Largest request accepted, in bytes, from 1024 to 1073741824 (1 GiB). Applies to the body as sent and after decompression; larger requests are refused with `413` (`ResourceExhausted` over gRPC) before they are decoded. See below |
+<!-- /reference -->
 
 **Example:**
 
@@ -219,6 +223,7 @@ Receives OTLP data from a message broker chosen by `driver` (driver options unde
 
 **Type:** `broker`
 
+<!-- reference: source/broker -->
 **Configuration:**
 
 | Field | Type | Required | Default | Description |
@@ -226,12 +231,53 @@ Receives OTLP data from a message broker chosen by `driver` (driver options unde
 | `driver` | string | Yes | - | The broker: `nats` (NATS JetStream), `kafka` (Apache Kafka and compatible brokers) or `amqp` (AMQP 1.0, e.g. ActiveMQ Artemis, RabbitMQ 4, Solace, Azure Service Bus) |
 | `signal` | string | Yes | - | What every message holds: `logs`, `metrics` or `traces`. Messages name no signal themselves, so a source reads one signal; read several with one source each |
 | `workers` | int | No | `1` | Number of messages processed concurrently (1-10000) |
-| `partition` | object | No | - | Reads the partition of a key from data a Broker Sink spread over partitions: `count` (1-1024) as in the sink, and the required `key`. `{partition}` in the driver's options is replaced by the key's partition |
-| `nats` | object | With `driver: nats` | - | Options of the NATS driver, see below |
-| `kafka` | object | With `driver: kafka` | - | Options of the Kafka driver, see below |
-| `amqp` | object | With `driver: amqp` | - | Options of the AMQP driver, see below |
+| `partition` | object | No | - | Reads the partition of a key from data a Broker Sink spread over partitions, see its fields below |
+| `amqp` | object | With `driver: amqp` | - | Options of the `amqp` driver, see below |
+| `kafka` | object | With `driver: kafka` | - | Options of the `kafka` driver, see below |
+| `nats` | object | With `driver: nats` | - | Options of the `nats` driver, see below |
 
-**NATS driver options (`nats`):**
+**Fields of `partition`:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `count` | int | Yes | - | Number of partitions, from 1 to 1024, as in the Broker Sink that wrote the data |
+| `key` | string | Yes | - | The key whose partition the source reads, e.g. a tenant. `{partition}` in the options of the driver is replaced by its partition |
+
+**Options of the `amqp` driver:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `url` | string | Yes | - | Broker URL, `amqp://host:5672` or `amqps://host:5671` |
+| `username` | string | With `password` | - | User name for SASL PLAIN, together with `password`; without both, the connection uses SASL ANONYMOUS. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef` |
+| `password` | string | With `username` | - | Password for SASL PLAIN, together with `username`. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef` |
+| `insecure_skip_verify` | bool | No | `false` | Skip the verification of the broker's certificate with `amqps`, for tests only |
+| `address` | string | Yes | - | Address to read, e.g. a queue. Its form depends on the broker: a queue name on ActiveMQ Artemis and Solace, `/queues/<name>` on RabbitMQ 4 |
+
+**Options of the `kafka` driver:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `brokers` | []string | Yes | - | Seed brokers, `host:port` |
+| `tls` | object | No | - | Connect with TLS and the system's certificate authorities; `insecure_skip_verify: true` skips the verification, for tests only |
+| `sasl` | object | No | - | Authenticate with SASL, see its fields below |
+| `topic` | string | Yes | - | Topic to read, from all its partitions |
+| `group` | string | Yes | - | Consumer group. Sources that share it split the partitions; the group's committed offsets are where a source continues |
+
+**Fields of `tls`:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `insecure_skip_verify` | bool | No | - | Skip the verification of the broker's certificate, for tests only |
+
+**Fields of `sasl`:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `mechanism` | string | Yes | - | The SASL mechanism: `plain`, `scram-sha-256` or `scram-sha-512` |
+| `username` | string | Yes | - | User name. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef` |
+| `password` | string | Yes | - | Password. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef` |
+
+**Options of the `nats` driver:**
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
@@ -239,25 +285,7 @@ Receives OTLP data from a message broker chosen by `driver` (driver options unde
 | `subject` | string | Yes | - | Subject filter of the consumer; wildcards like `logs.*` are allowed |
 | `stream` | string | No | - | Stream that holds `subject`. Without it, the stream is looked up by `subject` when the source starts |
 | `durable` | string | No | - | Name of a durable consumer. Without it, a temporary consumer is created whenever the source is created |
-
-**Kafka driver options (`kafka`):**
-
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `brokers` | array[string] | Yes | - | Seed brokers, `host:port` |
-| `topic` | string | Yes | - | Topic to read, from all its partitions |
-| `group` | string | Yes | - | Consumer group. Sources that share it split the partitions; the group's committed offsets are where a source continues |
-| `tls` | object | No | - | Connect with TLS and the system's certificate authorities; `insecure_skip_verify: true` skips the verification, for tests only |
-| `sasl` | object | No | - | Authenticate: `mechanism` (`plain`, `scram-sha-256` or `scram-sha-512`), `username`, `password`. In a `Stream` resource, take them from a secret with `valueFrom.secretKeyRef` |
-
-**AMQP 1.0 driver options (`amqp`):**
-
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `url` | string | Yes | - | Broker URL, `amqp://host:5672` or `amqps://host:5671` |
-| `address` | string | Yes | - | Address to read, e.g. a queue. Its form depends on the broker: a queue name on ActiveMQ Artemis and Solace, `/queues/<name>` on RabbitMQ 4 |
-| `username`, `password` | string | No | - | Authenticate with SASL PLAIN; without them the connection uses SASL ANONYMOUS. In a `Stream` resource, take them from a secret with `valueFrom.secretKeyRef` |
-| `insecure_skip_verify` | bool | No | `false` | Skip the verification of the broker's certificate with `amqps`, for tests only |
+<!-- /reference -->
 
 ??? note "Solace with the AMQP driver"
 
@@ -327,17 +355,19 @@ Reads the queue a [Buffer Sink](#buffer-sink) of the same instance writes and de
 
 **Type:** `buffer`
 
+<!-- reference: source/buffer -->
 **Configuration:**
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `driver` | string | Yes | - | The storage of the queue: `sqlite` |
-| `sqlite` | object | With `driver: sqlite` | - | Options of the SQLite driver; it has none yet, so `{}` |
 | `queue` | string | Yes | - | The queue to read: letters, digits and `. _ -`, starting with a letter or digit. The same name as in the Buffer Sink |
-| `workers` | int | No | `1` | Number of events delivered at once (1-10000) |
-| `retry_initial` | string | No | `"1s"` | Delay before the first retry of a failed delivery, as a Go duration; it doubles with every failure |
-| `retry_max` | string | No | `"5m"` | Longest delay between retries |
 | `signal` | string | No | - | Only for drivers whose queues do not record the signal; SQLite does, so a source reads logs, metrics and traces alike |
+| `workers` | int | No | `1` | Number of events delivered at once (1-10000) |
+| `retry_initial` | string | No | `1s` | Delay before the first retry of a failed delivery, as a Go duration; it doubles with every failure |
+| `retry_max` | string | No | `5m` | Longest delay between retries |
+| `sqlite` | object | With `driver: sqlite` | - | Options of the `sqlite` driver, see below |
+<!-- /reference -->
 
 **Example:**
 
@@ -405,20 +435,22 @@ Keeps only the records that match the rules of the driver chosen by `driver`, de
 
 **Type:** `filter`
 
+<!-- reference: stage/filter -->
 **Configuration:**
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `driver` | string | Yes | - | The technology of the rules: `cel` (Common Expression Language) |
-| `cel` | object | With `driver: cel` | - | Options of the CEL driver, see below |
+| `cel` | object | With `driver: cel` | - | Options of the `cel` driver, see below |
 
-**CEL driver options:**
+**Options of the `cel` driver:**
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `logs` | string | One of `logs`, `metrics`, `traces` | - | CEL expression evaluated per log record. Must return a boolean |
-| `metrics` | string | One of `logs`, `metrics`, `traces` | - | CEL expression evaluated per metric data point. Must return a boolean |
-| `traces` | string | One of `logs`, `metrics`, `traces` | - | CEL expression evaluated per span. Must return a boolean |
+| `metrics` | string | One of `metrics`, `logs`, `traces` | - | CEL expression evaluated per metric data point. Must return a boolean |
+| `traces` | string | One of `traces`, `logs`, `metrics` | - | CEL expression evaluated per span. Must return a boolean |
+<!-- /reference -->
 
 Signal types without an expression are passed on unfiltered. Use `"false"` to remove a signal type completely.
 
@@ -504,21 +536,23 @@ Checks each incoming event as a whole — one OTLP request, one broker message, 
 
 **Type:** `validation`
 
+<!-- reference: stage/validation -->
 **Configuration:**
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `driver` | string | Yes | - | The technology of the rules: `cel` (Common Expression Language) |
 | `on_mismatch` | string | Yes | - | Action when a signal does not match its rule: `"drop"` or `"reject"` |
-| `cel` | object | With `driver: cel` | - | Options of the CEL driver, see below |
+| `cel` | object | With `driver: cel` | - | Options of the `cel` driver, see below |
 
-**CEL driver options:**
+**Options of the `cel` driver:**
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `logs` | string | No | - | CEL expression evaluated once for all logs of an event. Must return a boolean. Without it, all logs match |
 | `metrics` | string | No | - | CEL expression evaluated once for all metrics of an event. Must return a boolean. Without it, all metrics match |
 | `traces` | string | No | - | CEL expression evaluated once for all traces of an event. Must return a boolean. Without it, all traces match |
+<!-- /reference -->
 
 **CEL Expression Context:**
 - Each expression receives the complete payload of its signal type: `logs` (LogsData), `metrics` (MetricsData), or `traces` (TracesData)
@@ -606,13 +640,15 @@ Merges events that arrive concurrently into one event, so downstream components 
 
 **Type:** `batch`
 
+<!-- reference: stage/batch -->
 **Configuration:**
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `max_records` | int | No | `8192` | Flushes once the batch holds at least this many records (log records, metric data points and spans). Events are never split, so a batch can exceed it by the size of the last event |
 | `max_bytes` | int | No | - | Flushes a batch before the next event would take it over this many bytes of encoded OTLP data. Without it, the size is not limited |
-| `timeout` | string | No | `"200ms"` | Flushes a batch this long after its first event arrived |
+| `timeout` | string | No | `200ms` | Flushes a batch this long after its first event arrived |
+<!-- /reference -->
 
 **Example:**
 
@@ -661,11 +697,13 @@ Holds every event back for a fixed duration; the caller waits meanwhile, concurr
 
 **Type:** `delay`
 
+<!-- reference: stage/delay -->
 **Configuration:**
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `delay` | string | Yes | - | Duration to hold each event back (e.g., `"100ms"`, `"1s"`, `"5m"`) |
+<!-- /reference -->
 
 **Example:**
 
@@ -690,6 +728,7 @@ Encrypts the body of every log record and the record attributes listed in `attri
 
 **Type:** `encryption`
 
+<!-- reference: stage/encryption -->
 **Configuration:**
 
 | Field | Type | Required | Default | Description |
@@ -698,16 +737,29 @@ Encrypts the body of every log record and the record attributes listed in `attri
 | `algorithm` | string | No | `aes-256-gcm` | Payload encryption algorithm |
 | `attributes` | []string | No | - | Record attributes to encrypt besides the body (string values only) |
 | `marker_prefix` | string | No | `tram.encryption` | Prefix of the marker attributes set on every encrypted record (`<prefix>.algorithm`, `<prefix>.key_id`, `<prefix>.wrapped_key`); set a neutral prefix if the attribute names should not reveal the product |
-| `local.key` | string | With `driver: local` | - | Base64-encoded 32-byte key; exactly one of `key`, `key_env`, `key_file` |
-| `local.key_env` | string | With `driver: local` | - | Environment variable holding the base64-encoded key |
-| `local.key_file` | string | With `driver: local` | - | File holding the base64-encoded key |
-| `stackit-kms.project_id` | string | With `driver: stackit-kms` | - | STACKIT project UUID |
-| `stackit-kms.region` | string | With `driver: stackit-kms` | - | Region of the key ring, e.g. `eu01` |
-| `stackit-kms.keyring_id` | string | With `driver: stackit-kms` | - | Key ring UUID |
-| `stackit-kms.key_id` | string | With `driver: stackit-kms` | - | Key UUID |
-| `stackit-kms.key_version` | int | With `driver: stackit-kms` | - | Version of the key that wraps the data key |
-| `stackit-kms.endpoint` | string | With `driver: stackit-kms` | `https://kms.api.<region>.stackit.cloud` | KMS API base URL |
-| `stackit-kms.token` | string | With `driver: stackit-kms` | SDK default auth | Bearer token of a STACKIT service account |
+| `local` | object | With `driver: local` | - | Options of the `local` driver, see below |
+| `stackit-kms` | object | With `driver: stackit-kms` | - | Options of the `stackit-kms` driver, see below |
+
+**Options of the `local` driver:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `key` | string | No | - | Base64-encoded 32-byte key; exactly one of `key`, `key_env`, `key_file` |
+| `key_env` | string | No | - | Environment variable holding the base64-encoded key |
+| `key_file` | string | No | - | File holding the base64-encoded key |
+
+**Options of the `stackit-kms` driver:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `project_id` | string | Yes | - | STACKIT project UUID |
+| `region` | string | Yes | - | Region of the key ring, e.g. `eu01` |
+| `keyring_id` | string | Yes | - | Key ring UUID |
+| `key_id` | string | Yes | - | Key UUID |
+| `key_version` | int | Yes | - | Version of the key that wraps the data key |
+| `endpoint` | string | No | `https://kms.api.<region>.stackit.cloud` | KMS API base URL |
+| `token` | string | No | `SDK default auth` | Bearer token of a STACKIT service account |
+<!-- /reference -->
 
 **Example:**
 
@@ -810,6 +862,7 @@ Decrypts the body of every encrypted log record and the record attributes listed
 
 **Type:** `decryption`
 
+<!-- reference: stage/decryption -->
 **Configuration:**
 
 | Field | Type | Required | Default | Description |
@@ -818,16 +871,29 @@ Decrypts the body of every encrypted log record and the record attributes listed
 | `algorithm` | string | No | `aes-256-gcm` | Payload encryption algorithm of the records; must match the records' `tram.encryption.algorithm` |
 | `attributes` | []string | No | - | Record attributes to decrypt besides the body; list the same ones the encryption stage encrypted |
 | `marker_prefix` | string | No | `tram.encryption` | Prefix of the marker attributes on encrypted records; has to match the prefix the records were encrypted with |
-| `local.key` | string | With `driver: local` | - | Base64-encoded 32-byte key; exactly one of `key`, `key_env`, `key_file` |
-| `local.key_env` | string | With `driver: local` | - | Environment variable holding the base64-encoded key |
-| `local.key_file` | string | With `driver: local` | - | File holding the base64-encoded key |
-| `stackit-kms.project_id` | string | With `driver: stackit-kms` | - | STACKIT project UUID |
-| `stackit-kms.region` | string | With `driver: stackit-kms` | - | Region of the key ring, e.g. `eu01` |
-| `stackit-kms.keyring_id` | string | With `driver: stackit-kms` | - | Key ring UUID |
-| `stackit-kms.key_id` | string | With `driver: stackit-kms` | - | Key UUID |
-| `stackit-kms.key_version` | int | With `driver: stackit-kms` | - | Version of the key that unwraps the data key |
-| `stackit-kms.endpoint` | string | With `driver: stackit-kms` | `https://kms.api.<region>.stackit.cloud` | KMS API base URL |
-| `stackit-kms.token` | string | With `driver: stackit-kms` | SDK default auth | Bearer token of a STACKIT service account |
+| `local` | object | With `driver: local` | - | Options of the `local` driver, see below |
+| `stackit-kms` | object | With `driver: stackit-kms` | - | Options of the `stackit-kms` driver, see below |
+
+**Options of the `local` driver:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `key` | string | No | - | Base64-encoded 32-byte key; exactly one of `key`, `key_env`, `key_file` |
+| `key_env` | string | No | - | Environment variable holding the base64-encoded key |
+| `key_file` | string | No | - | File holding the base64-encoded key |
+
+**Options of the `stackit-kms` driver:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `project_id` | string | Yes | - | STACKIT project UUID |
+| `region` | string | Yes | - | Region of the key ring, e.g. `eu01` |
+| `keyring_id` | string | Yes | - | Key ring UUID |
+| `key_id` | string | Yes | - | Key UUID |
+| `key_version` | int | Yes | - | Version of the key that wraps the data key |
+| `endpoint` | string | No | `https://kms.api.<region>.stackit.cloud` | KMS API base URL |
+| `token` | string | No | `SDK default auth` | Bearer token of a STACKIT service account |
+<!-- /reference -->
 
 **Example:**
 
@@ -931,7 +997,9 @@ A pass-through stage that performs no processing — for testing, debugging, or 
 
 **Type:** `noop`
 
-**Configuration:** None required.
+<!-- reference: stage/noop -->
+It takes no `spec`.
+<!-- /reference -->
 
 **Example:**
 
@@ -965,6 +1033,7 @@ Looks up a source attribute in a table for every record and sets a target attrib
 
 **Type:** `value_map`
 
+<!-- reference: stage/value_map -->
 **Configuration:**
 
 | Field | Type | Required | Default | Description |
@@ -972,9 +1041,10 @@ Looks up a source attribute in a table for every record and sets a target attrib
 | `source_attr` | string | Yes | - | Attribute whose value is looked up |
 | `target_attr` | string | Yes | - | Attribute set to the result of the lookup. An existing attribute of that name is replaced |
 | `default` | string | Yes | - | Value set when the source attribute is missing or its value has no table entry |
-| `level` | string | No | `"record"` | Level the source attribute is read from: `record` (the record's own attributes) or `resource` (the attributes of the record's resource) |
-| `table` | object | One of `table`, `table_ref` | - | Embedded lookup table, source value to target value. In a Kubernetes `Stream` resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see [Config Maps](internal/adapters/k8scrd/README.md#config-maps) |
-| `table_ref` | string | One of `table`, `table_ref` | - | Path to a JSON file that holds the lookup table as an object of string values, e.g. `{"value-a": "target-a"}`. Read once when the stage is created; an unreadable file or invalid JSON is rejected. Exactly one of `table` and `table_ref` has to be set |
+| `level` | string | No | `record` | Level the source attribute is read from: `record` (the record's own attributes) or `resource` (the attributes of the record's resource) |
+| `table` | map of string | One of `table`, `table_ref` | - | Embedded lookup table, source value to target value. In a Kubernetes `Stream` resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps |
+| `table_ref` | string | One of `table_ref`, `table` | - | Path to a JSON file that holds the lookup table as an object of string values, e.g. `{"value-a": "target-a"}`. Read once when the stage is created; an unreadable file or invalid JSON is rejected. Exactly one of `table` and `table_ref` has to be set |
+<!-- /reference -->
 
 The target attribute is always set on the record itself, whatever `level` the source attribute is read from. A source value that is not a string cannot have a table entry and receives the default value.
 
@@ -1033,31 +1103,38 @@ Changes the attributes of log records, metric data points and spans, and of thei
 
 **Type:** `transform`
 
+<!-- reference: stage/transform -->
 **Configuration:**
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `driver` | string | Yes | - | The language of the statements: `cel` (Common Expression Language) |
 | `on_error` | string | No | `skip` | What happens when a statement fails on a resource, scope or entry: `skip` the statement and keep the entry, `drop` the entry (or the resource or scope with its entries), or `reject` the event (`422` for OTLP clients) |
-| `cel` | object | With `driver: cel` | - | Options of the CEL driver, see below |
+| `cel` | object | With `driver: cel` | - | Options of the `cel` driver, see below |
 
-**CEL driver options:** a list of statements per signal, at least one list.
+**Options of the `cel` driver:**
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `logs` | []statement | Statements for logs |
-| `metrics` | []statement | Statements for metrics, applied to their data points |
-| `traces` | []statement | Statements for traces |
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `logs` | []statement | No | - | Statements for logs |
+| `metrics` | []statement | No | - | Statements for metrics, applied to their data points |
+| `traces` | []statement | No | - | Statements for traces |
 
-**Statements:** each has exactly one operation, which names the target path, and an optional `when`:
+**Fields of each of `logs`, `metrics` and `traces`:**
 
-| Operation | Arguments | Effect |
-|-----------|-----------|--------|
-| `set` | `value`: CEL expression | Sets the attribute to the value: a string, bool, int, double or bytes. Replaces an existing value |
-| `delete` | - | Removes the attribute; a missing one is no error |
-| `rename` | `to`: key | Moves the value to the key `to` in the same attributes, replacing a value there; a missing attribute is no error |
-| `truncate` | `length`: int ≥ 1 | Shortens a string value to `length` characters; other types stay as they are |
-| (any) | `when`: CEL expression | The statement only runs where it returns `true` |
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `set` | string | No | - | Sets the attribute at this path to `value`: a string, bool, int, double or bytes. Replaces an existing value |
+| `delete` | string | No | - | Removes the attribute at this path; a missing one is no error |
+| `rename` | string | No | - | Moves the value of the attribute at this path to the key `to` in the same attributes, replacing a value there; a missing attribute is no error |
+| `truncate` | string | No | - | Shortens the string value of the attribute at this path to `length` characters; other types stay as they are |
+| `value` | string | No | - | CEL expression whose result `set` sets |
+| `to` | string | No | - | Key that `rename` moves the value to, in the same attributes |
+| `length` | int | No | - | Number of characters `truncate` keeps, at least 1 |
+| `when` | string | No | - | Boolean CEL expression; the statement only runs where it returns `true` |
+<!-- /reference -->
+
+**Statements:** each has exactly one operation, `set`, `delete`, `rename` or `truncate`, which names the target path, its arguments and an optional `when`; their fields are above.
 
 **Target paths and when statements run:** the path decides how often a statement runs, so a statement on the resource runs once per resource, not once per record that shares it:
 
@@ -1165,6 +1242,7 @@ Sinks are the terminal points of a pipeline that consume or export data.
 | [`buffer`](#buffer-sink) | Stores OTLP data durably in a queue on the instance's disk through a driver (SQLite), for a Buffer Source to deliver; see [Buffers](#buffers) |
 | [`debug`](#debug-sink) | Writes events to the log (stderr) for debugging and development |
 | [`otlp`](#otlp-sink) | Sends OTLP-encoded events via HTTP to an OpenTelemetry endpoint |
+| [`noop`](#no-op-sink) | Drops every event, e.g. to measure a stream without a destination |
 
 ### Debug Sink
 
@@ -1172,7 +1250,9 @@ Writes every event to the log on stderr as a `Debug event` record with the attri
 
 **Type:** `debug`
 
-**Configuration:** None required.
+<!-- reference: sink/debug -->
+It takes no `spec`.
+<!-- /reference -->
 
 **Example:**
 
@@ -1184,21 +1264,51 @@ Writes every event to the log on stderr as a `Debug event` record with the attri
 }
 ```
 
+### No-op Sink
+
+Drops every event and reports success. For trying out how a stream is wired, or for measuring the source and stages without a destination.
+
+**Type:** `noop`
+
+<!-- reference: sink/noop -->
+It takes no `spec`.
+<!-- /reference -->
+
+**Example:**
+
+```json
+{
+  "name": "discard",
+  "type": "noop",
+  "from": "source"
+}
+```
+
 ### OTLP Sink
 
 Sends OpenTelemetry Protocol data via HTTP to an OTLP-compatible endpoint. Sends logs to `/v1/logs`, metrics to `/v1/metrics`, and traces to `/v1/traces` with a protobuf-encoded body.
 
 **Type:** `otlp`
 
+<!-- reference: sink/otlp -->
 **Configuration:**
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `url` | string | Without `url_expression` | - | OTLP HTTP endpoint URL (e.g., `"http://localhost:4318"`) |
-| `url_expression` | object | No | - | Sends each entry to the URL a CEL expression returns, see [Routing by URL](#routing-by-url) |
-| `headers` | object | No | - | HTTP headers to send with each request |
-| `timeout` | string | No | `"10s"` | HTTP request timeout as a Go duration (e.g., `"5s"`, `"30s"`) |
-| `insecure` | boolean | No | `false` | Allow connections to servers with invalid TLS certificates |
+| `url` | string | One of `url`, `url_expression` | - | OTLP HTTP endpoint URL (e.g., `"http://localhost:4318"`) |
+| `url_expression` | object | No | - | Sends each entry to the URL a CEL expression returns, see Routing by URL |
+| `headers` | map of string | No | - | HTTP headers to send with each request |
+| `timeout` | string | No | `10s` | HTTP request timeout as a Go duration (e.g., `"5s"`, `"30s"`) |
+| `insecure` | bool | No | `false` | Allow connections to servers with invalid TLS certificates |
+
+**Fields of `url_expression`:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `logs` | string | One of `logs`, `metrics`, `traces` | - | CEL expression returning the URL of a log record |
+| `metrics` | string | One of `metrics`, `logs`, `traces` | - | CEL expression returning the URL of a metric data point |
+| `traces` | string | One of `traces`, `logs`, `metrics` | - | CEL expression returning the URL of a span |
+<!-- /reference -->
 
 **Example:**
 
@@ -1259,11 +1369,7 @@ Sends OpenTelemetry Protocol data via HTTP to an OTLP-compatible endpoint. Sends
 
 With `url_expression`, the sink sends each log record, metric data point and span to the URL its expression returns, e.g. to a tenant's own endpoint. It groups the entries by URL and sends one request per URL and signal type.
 
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `logs` | string | One of `logs`, `metrics`, `traces` | - | CEL expression returning the URL of a log record |
-| `metrics` | string | One of `logs`, `metrics`, `traces` | - | CEL expression returning the URL of a metric data point |
-| `traces` | string | One of `logs`, `metrics`, `traces` | - | CEL expression returning the URL of a span |
+Its fields are above, under `url_expression`.
 
 - The expressions have the same variables and `get_attr` function as the destination expressions of the [Broker Sink](#broker-sink), e.g. `record`, `resource` and `datapoint`. Metrics are split per data point the same way
 - A URL is the base URL like `url`; the sink appends `/v1/logs`, `/v1/metrics` or `/v1/traces`. It must be `http` or `https` and have a host. An expression that fails, does not return a string, or returns another URL rejects the event. `get_attr` returns `""` for a missing attribute, which is not a valid URL
@@ -1308,6 +1414,7 @@ Sends OTLP data to a message broker chosen by `driver` (driver options under `na
 
 **Type:** `broker`
 
+<!-- reference: sink/broker -->
 **Configuration:**
 
 | Field | Type | Required | Default | Description |
@@ -1315,10 +1422,67 @@ Sends OTLP data to a message broker chosen by `driver` (driver options under `na
 | `driver` | string | Yes | - | The broker: `nats` (NATS JetStream), `kafka` (Apache Kafka and compatible brokers) or `amqp` (AMQP 1.0) |
 | `destination` | object | Yes | - | CEL expressions per signal (`logs`, `metrics`, `traces`, at least one) that return the destination of each record, e.g. the NATS subject. Signals without an expression are not sent |
 | `max_pending` | int | No | `256` | How many messages the sink sends before it waits for their acknowledgements. The broker has to store them as they arrive |
-| `partition` | object | No | - | Spreads records over partitions, see [Partitioning](#broker-partitioning) |
-| `nats` | object | With `driver: nats` | - | Options of the NATS driver: `url` (required) |
-| `kafka` | object | With `driver: kafka` | - | Options of the Kafka driver: `brokers` (required), `tls` and `sasl` as for the [Broker Source](#broker-source), and `max_message_bytes` (default 1 MiB), the largest message sent; keep it at or below the broker's `message.max.bytes` |
-| `amqp` | object | With `driver: amqp` | - | Options of the AMQP driver: `url` (required), `username`, `password` and `insecure_skip_verify` as for the [Broker Source](#broker-source) (which also covers Solace), and `max_message_bytes`, the largest message sent (default: only the limit the broker announces per address) |
+| `partition` | object | No | - | Spreads records over partitions, see Partitioning |
+| `amqp` | object | With `driver: amqp` | - | Options of the `amqp` driver, see below |
+| `kafka` | object | With `driver: kafka` | - | Options of the `kafka` driver, see below |
+| `nats` | object | With `driver: nats` | - | Options of the `nats` driver, see below |
+
+**Fields of `destination`:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `logs` | string | One of `logs`, `metrics`, `traces` | - | CEL expression returning the destination of a log record, e.g. the NATS subject |
+| `metrics` | string | One of `metrics`, `logs`, `traces` | - | CEL expression returning the destination of a metric data point |
+| `traces` | string | One of `traces`, `logs`, `metrics` | - | CEL expression returning the destination of a span |
+
+**Fields of `partition`:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `count` | int | Yes | - | Number of partitions, from 1 to 1024 |
+| `logs` | string | No | - | CEL expression returning the key of a log record, with `destination.logs`. It has the same variables as the destination expression, without `partition` |
+| `metrics` | string | No | - | CEL expression returning the key of a metric data point, with `destination.metrics` |
+| `traces` | string | No | - | CEL expression returning the key of a span, with `destination.traces` |
+
+**Options of the `amqp` driver:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `url` | string | Yes | - | Broker URL, `amqp://host:5672` or `amqps://host:5671` |
+| `username` | string | With `password` | - | User name for SASL PLAIN, together with `password`; without both, the connection uses SASL ANONYMOUS. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef` |
+| `password` | string | With `username` | - | Password for SASL PLAIN, together with `username`. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef` |
+| `insecure_skip_verify` | bool | No | `false` | Skip the verification of the broker's certificate with `amqps`, for tests only |
+| `max_message_bytes` | int | No | `only the limit the broker announces per address` | Largest message sent; a larger one rejects the event |
+
+**Options of the `kafka` driver:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `brokers` | []string | Yes | - | Seed brokers, `host:port` |
+| `tls` | object | No | - | Connect with TLS and the system's certificate authorities; `insecure_skip_verify: true` skips the verification, for tests only |
+| `sasl` | object | No | - | Authenticate with SASL, see its fields below |
+| `max_message_bytes` | int | No | `1048576 (1 MiB)` | Largest message sent; a larger one rejects the event. Keep it at or below the broker's `message.max.bytes`, at most 1 GiB |
+
+**Fields of `tls`:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `insecure_skip_verify` | bool | No | - | Skip the verification of the broker's certificate, for tests only |
+
+**Fields of `sasl`:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `mechanism` | string | Yes | - | The SASL mechanism: `plain`, `scram-sha-256` or `scram-sha-512` |
+| `username` | string | Yes | - | User name. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef` |
+| `password` | string | Yes | - | Password. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef` |
+
+**Options of the `nats` driver:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `url` | string | Yes | - | NATS server URL, e.g. `nats://localhost:4222` |
+<!-- /reference -->
 
 **CEL Expression Context:**
 
@@ -1371,12 +1535,7 @@ With partitioning, the expressions also have `partition` (int), the partition of
 
 With `partition`, the sink computes a partition per record from a key, e.g. the tenant, and gives it to the destination expressions as `partition`. Put it into the destination, e.g. `'audit.' + string(partition) + '.' + ...`, and set up one stream per partition, so each stream holds a part of the data and the streams can be led by different servers.
 
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `count` | int | Yes | - | Number of partitions, from 1 to 1024 |
-| `logs` | string | With `destination.logs` | - | CEL expression returning the key of a log record. Has the same variables as the destination expression, without `partition` |
-| `metrics` | string | With `destination.metrics` | - | CEL expression returning the key of a metric data point |
-| `traces` | string | With `destination.traces` | - | CEL expression returning the key of a span |
+Its fields are above, under `partition`.
 
 - The partition of a key is its 32-bit FNV-1a hash modulo `count`, the same as the former NATS sink's. It never changes, so consumers can compute which partition holds a key; the [Broker Source](#broker-source) does so with its `partition` field
 - An expression for the key that fails or does not return a string rejects the event. A missing attribute gives the key `""`, which is a valid key like any other
@@ -1411,16 +1570,18 @@ Stores every event durably in a queue on the instance's disk, from which a [Buff
 
 **Type:** `buffer`
 
+<!-- reference: sink/buffer -->
 **Configuration:**
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `driver` | string | Yes | - | The storage of the queue: `sqlite` |
-| `sqlite` | object | With `driver: sqlite` | - | Options of the SQLite driver; it has none yet, so `{}` |
 | `queue` | string | Yes | - | The queue to write: letters, digits and `. _ -`, starting with a letter or digit. SQLite keeps it in `<data dir>/<queue>.db` |
-| `max_age` | string | No | `"24h"` | How long an event waits for its delivery at most, as a Go duration. It is kept with the queue, so its readers and drains know it |
-| `max_bytes` | int | No | `1073741824` (1 GiB) | Size of the stored payloads at which the sink refuses further events with an error sources retry (`503` for OTLP clients) |
 | `max_pending` | int | No | `256` | Events handed to the queue but not yet synced; the sink waits beyond it |
+| `max_age` | string | No | `24h` | How long an event waits for its delivery at most, as a Go duration. It is kept with the queue, so its readers and drains know it |
+| `max_bytes` | int | No | `1073741824 (1 GiB)` | Size of the stored payloads at which the sink refuses further events with an error sources retry (`503` for OTLP clients) |
+| `sqlite` | object | With `driver: sqlite` | - | Options of the `sqlite` driver, see below |
+<!-- /reference -->
 
 **Example:**
 
@@ -1465,7 +1626,6 @@ Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `79dd4fb`, 2026-11-23; 
 <!-- END benchreport:component:buffer-sink -->
 
 ---
-
 
 ## 📝 Stream Behavior
 

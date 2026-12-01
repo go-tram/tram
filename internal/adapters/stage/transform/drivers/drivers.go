@@ -33,3 +33,9 @@ func (Factory) Driver(name string) (statements.Driver, error) {
 func Names() []string {
 	return []string{cel.Name}
 }
+
+// Specs returns, by driver name, the options struct of every driver, for
+// the component reference (ADR 0023).
+func Specs() map[string]any {
+	return map[string]any{cel.Name: cel.Spec{}}
+}

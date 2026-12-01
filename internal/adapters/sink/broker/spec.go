@@ -8,31 +8,46 @@ package broker
 // Spec is the spec of a broker sink. The driver's options are under the
 // driver's name, e.g. `nats: {url: ...}`, and are passed to the driver.
 type Spec struct {
-	// Driver selects the broker, e.g. nats.
+	// The broker: `nats` (NATS JetStream), `kafka` (Apache Kafka and compatible
+	// brokers) or `amqp` (AMQP 1.0).
 	Driver string `json:"driver" validate:"required"`
-	// Destination resolves per record where it is sent.
+	// CEL expressions per signal (`logs`, `metrics`, `traces`, at least one) that
+	// return the destination of each record, e.g. the NATS subject. Signals
+	// without an expression are not sent.
 	Destination DestinationSpec `json:"destination" validate:"required"`
-	// MaxPending bounds the messages sent but not yet acknowledged. Zero
-	// means defaultMaxPending.
-	MaxPending int `json:"max_pending,omitempty" validate:"omitempty,min=1"`
+	// How many messages the sink sends before it waits for their acknowledgements.
+	// The broker has to store them as they arrive.
+	MaxPending int `json:"max_pending,omitempty" validate:"omitempty,min=1" default:"256"`
 
+	// Spreads records over partitions, see Partitioning.
 	Partition *PartitionSpec `json:"partition,omitempty"`
 }
 
 // DestinationSpec holds a CEL expression per signal; signals without one are
 // not sent.
 type DestinationSpec struct {
-	Logs    string `json:"logs,omitempty"    validate:"required_without_all=Metrics Traces"`
+	// CEL expression returning the destination of a log record, e.g. the NATS
+	// subject.
+	Logs string `json:"logs,omitempty" validate:"required_without_all=Metrics Traces"`
+	// CEL expression returning the destination of a metric data point.
 	Metrics string `json:"metrics,omitempty" validate:"required_without_all=Logs Traces"`
-	Traces  string `json:"traces,omitempty"  validate:"required_without_all=Logs Metrics"`
+	// CEL expression returning the destination of a span.
+	Traces string `json:"traces,omitempty" validate:"required_without_all=Logs Metrics"`
 }
 
 // PartitionSpec spreads records over Count partitions by the key the
 // expression of their signal returns. The destination expressions read the
 // partition as the variable `partition`.
 type PartitionSpec struct {
-	Count   int    `json:"count"             validate:"required,min=1,max=1024"`
-	Logs    string `json:"logs,omitempty"`
+	// Number of partitions, from 1 to 1024.
+	Count int `json:"count" validate:"required,min=1,max=1024"`
+	// CEL expression returning the key of a log record, with `destination.logs`.
+	// It has the same variables as the destination expression, without
+	// `partition`.
+	Logs string `json:"logs,omitempty"`
+	// CEL expression returning the key of a metric data point, with
+	// `destination.metrics`.
 	Metrics string `json:"metrics,omitempty"`
-	Traces  string `json:"traces,omitempty"`
+	// CEL expression returning the key of a span, with `destination.traces`.
+	Traces string `json:"traces,omitempty"`
 }

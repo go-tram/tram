@@ -101,6 +101,8 @@ export interface CatalogEntry {
   // The fields of the spec and of each driver's options, from COMPONENTS.md.
   fields?: FieldDoc[]
   driverFields?: Record<string, FieldDoc[]>
+  // The JSON Schema of the spec, generated from the Go specs.
+  schema?: Record<string, any>
 }
 
 export interface FieldDoc {
