@@ -3512,22 +3512,26 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>localhost:4318/v1/logs<span class="w"> </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span>-d<span class="w"> </span>@examples/quickstart/log.json
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>kubectl<span class="w"> </span>--context<span class="w"> </span>kind-tram-quickstart<span class="w"> </span>logs<span class="w"> </span>deployment/tram-engine-quickstart<span class="w"> </span>--tail<span class="o">=</span><span class="m">1</span>
 </code></pre></div>
-<p>The log shows the record with <code>processed.by: tram</code>. To watch records in the UI instead, open the Stream <code>hello</code>, choose the tab <strong>Tap</strong> and send again. Any OTLP exporter works too, e.g. an OpenTelemetry SDK or Collector that exports to <code>http://localhost:4318</code>.</p>
+<p>The log shows the record with <code>processed.by: tram</code>. To watch records in the UI instead, open the Stream <code>hello</code>, click a component in its graph, choose <strong>Tap</strong> in the panel below and send again. For a steady flow, e.g. to watch the tap and the records per second on the graph, send a record every second until Ctrl-C:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>task<span class="w"> </span>quickstart:stream<span class="w">               </span><span class="c1"># INTERVAL=0.2 task quickstart:stream sends five per second</span>
+</code></pre></div>
+<p>The records differ in a counter, severity and <code>service.name</code>, so a filter or transform has something to tell apart. Any OTLP exporter works too, e.g. an OpenTelemetry SDK or Collector that exports to <code>http://localhost:4318</code>.</p>
 <h2 id="build-a-stream">Build a Stream<a class="headerlink" href="#build-a-stream" title="Permanent link">&para;</a></h2>
-<p>In the UI, open <strong>Stream Builder</strong>:</p>
+<p>In the UI, open <strong>New Stream</strong>:</p>
 <ol>
-<li>Choose the Engine <code>quickstart</code> and a name for the Stream</li>
-<li>Select the source <code>otlp</code> and set its <code>http_port</code> to <code>4319</code>: the Engine has the ports 4319 and 4320 free for your Streams</li>
-<li>Add stages and sinks with <strong>+ Stage</strong> and <strong>+ Sink</strong>, e.g. a <code>filter</code> that keeps only errors before the <code>debug</code> sink. Each component starts with a valid example spec</li>
-<li><strong>Checks</strong> shows what TRAM and Kubernetes think of the Stream as you type; <strong>Test</strong> runs test cases against it without creating it</li>
-<li><strong>Create and mount</strong>, then tap it on its page</li>
+<li>Choose the source <code>otlp</code>; in the panel below the graph, set its <code>http_port</code> to <code>4319</code>: the Engine has the ports 4319 and 4320 free for your Streams</li>
+<li>Above the graph, give the Stream a name and choose the Engine <code>quickstart</code></li>
+<li>Add stages and sinks with the <strong>+</strong> right of a component, e.g. a <code>filter</code> that keeps only errors before a <code>debug</code> sink. Each component starts with a valid example spec</li>
+<li>The tag next to <strong>Create</strong> shows what TRAM and Kubernetes think of the Stream as you type; <strong>Test</strong> runs test cases against it without creating it</li>
+<li><strong>Create</strong>, then tap it on its page</li>
 </ol>
+<p>Existing Streams change the same way on their page: the changes are kept as a draft until <strong>Apply</strong>.</p>
 <p>To send to the new Stream, forward its port in another terminal and send to <code>localhost:4319</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>kubectl<span class="w"> </span>--context<span class="w"> </span>kind-tram-quickstart<span class="w"> </span>port-forward<span class="w"> </span>deployment/tram-engine-quickstart<span class="w"> </span><span class="m">4319</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>kubectl<span class="w"> </span>--context<span class="w"> </span>kind-tram-quickstart<span class="w"> </span>port-forward<span class="w"> </span>deployment/tram-engine-quickstart<span class="w"> </span><span class="m">4319</span>
 </code></pre></div>
 <p>Sinks that send elsewhere need a destination in the cluster, e.g. an OpenTelemetry Collector or NATS; the <a href="https://github.com/go-tram/tram/blob/main/examples/k8s">Kubernetes examples</a> have Streams for them. Secrets go into a <code>Secret</code> in the namespace <code>default</code>, see <a href="../../deployment/kubernetes/streams/#secrets">Secrets</a>.</p>
 <h2 id="clean-up">Clean Up<a class="headerlink" href="#clean-up" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>task<span class="w"> </span>quickstart:down
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>task<span class="w"> </span>quickstart:down
 </code></pre></div>
 <p>It deletes the kind cluster with everything in it, and the registry.</p>
 <h2 id="files">Files<a class="headerlink" href="#files" title="Permanent link">&para;</a></h2>
@@ -3541,7 +3545,11 @@
 <tbody>
 <tr>
 <td><a href="https://github.com/go-tram/tram/blob/main/examples/quickstart/Taskfile.yml"><code>Taskfile.yml</code></a></td>
-<td>The tasks <code>up</code> (which ends with <code>open</code>), <code>open</code>, <code>send</code> and <code>down</code>; the Taskfile of the repository includes them as <code>quickstart:…</code></td>
+<td>The tasks <code>up</code> (which ends with <code>open</code>), <code>open</code>, <code>send</code>, <code>stream</code> and <code>down</code>; the Taskfile of the repository includes them as <code>quickstart:…</code></td>
+</tr>
+<tr>
+<td><a href="https://github.com/go-tram/tram/blob/main/examples/quickstart/forward.sh"><code>forward.sh</code></a></td>
+<td>Forwards a port to a ready pod and follows the pods when a rollout replaces them; <code>open</code> runs it</td>
 </tr>
 <tr>
 <td><a href="https://github.com/go-tram/tram/blob/main/examples/quickstart/ctlptl.yaml"><code>ctlptl.yaml</code></a></td>
