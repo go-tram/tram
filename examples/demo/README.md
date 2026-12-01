@@ -71,7 +71,7 @@ The dashboards:
 
 - **Logs through Tram**: log records by service and by severity, and the latest 200 log lines. Only `checkout` and `INFO` show up.
 - **Metrics through Tram**: the rate and value of `checkout.orders`, and a panel for `debug.cache.size` that stays empty because Tram drops it.
-- **Tram internals**: Tram's own metrics, see [Metrics](../../README.md#metrics). Records the sources accepted per signal, the records each node received, the share each stage drops per signal, how many records a sink sends per request, the p95 duration per node, errors and rejections, and Tram's goroutines, heap and CPU. The p95 duration shows the backpressure: the batch stages wait for their flush, at most 5s, while the sinks answer within milliseconds.
+- **Tram internals**: Tram's own metrics, see [Metrics](../../docs.md#metrics). Records the sources accepted per signal, the records each node received, the share each stage drops per signal, how many records a sink sends per request, the p95 duration per node, errors and rejections, and Tram's goroutines, heap and CPU. The p95 duration shows the backpressure: the batch stages wait for their flush, at most 5s, while the sinks answer within milliseconds.
 - **Traces through Tram**: spans by service and the p95 span duration by operation, both showing only `checkout`, a table of the latest traces, and Grafana's trace view for the trace selected at the top. It defaults to the latest trace; click a trace ID in the table to show that one.
 
 The OpenObserve plugin is unsigned and not in the Grafana plugin catalog. OpenObserve only publishes its latest build, so its version in the Grafana image is not pinned. Infinity is pinned to 3.7.1, the last version that supports Grafana 11.5.

@@ -4,7 +4,7 @@ This document provides detailed documentation for all implemented sources, stage
 
 ## 🗺️ How Components Fit Together
 
-A stream is a tree of components: exactly one **source** at the root, which receives or produces events, any number of **stages**, which filter, check, change or merge them, and **sinks** as the leaves, which deliver them. Every component names the one it receives from in `from`, so a stream can branch: each branch gets the same events and handles them on its own. See [Streams](README.md#core-concepts) for how a stream runs.
+A stream is a tree of components: exactly one **source** at the root, which receives or produces events, any number of **stages**, which filter, check, change or merge them, and **sinks** as the leaves, which deliver them. Every component names the one it receives from in `from`, so a stream can branch: each branch gets the same events and handles them on its own. See [Streams](docs.md#core-concepts) for how a stream runs.
 
 ```mermaid
 flowchart LR
@@ -54,7 +54,7 @@ flowchart LR
 | keep values secret on their way | [`encryption`](#encryption-stage) before the sinks, [`decryption`](#decryption-stage) where they may be read |
 | send fewer, larger requests or messages | [`batch`](#batch-stage) before the sink |
 | route each record to its own destination | the `destination` expressions of the [`broker` sink](#broker-sink), or `url_expression` of the [`otlp` sink](#otlp-sink) |
-| see what a stream does | [`debug` sink](#debug-sink), or `tram test` with test cases; see [Testing a Stream](README.md#testing-a-stream) |
+| see what a stream does | [`debug` sink](#debug-sink), or `tram test` with test cases; see [Testing a Stream](docs.md#testing-a-stream) |
 | try out how a stream is wired | [`generator` source](#generator-source) and [`noop` stage](#no-op-stage) |
 
 ## 🔌 Drivers
@@ -1210,7 +1210,7 @@ The node metrics framework counts records and durations only, not failed stateme
     - A statement fails when an expression fails, e.g. on a missing attribute (`null` has no `split`), or returns a value that is no string, bool, int, double or bytes. With `on_error: skip`, use `when` or `attr(...) != null` to run a statement only where it applies, so the failed metric shows real problems
     - A resource or scope that an event does not have is created for statements that set something on it, and left out again otherwise
     - With `drop`, scopes and resources that lose all their entries are removed, and an event that loses all of them is not passed on
-    - The statements are compiled when the stream is created or updated, so an invalid statement fails the request, also as a [dry run](README.md#dry-run), naming the statement and its signal
+    - The statements are compiled when the stream is created or updated, so an invalid statement fails the request, also as a [dry run](docs.md#dry-run), naming the statement and its signal
     - Each entry statement costs a CEL evaluation per log record, data point or span; resource and scope statements run once per resource and scope and cost little; prefer resource statements where the value is the same for all entries of a resource
     - The stage holds no events back and does not count toward the [Hold Times](#hold-times)
 

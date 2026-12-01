@@ -18,7 +18,7 @@ site_dir = "site"
 # The generated pages themselves only change when generate.py runs again.
 watch = [
   "assets",
-  "../README.md",
+  "../docs.md",
   "../COMPONENTS.md",
   "../BENCHMARK.md",
   "../CONTRIBUTING.md",

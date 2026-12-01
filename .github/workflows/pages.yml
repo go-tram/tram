@@ -12,7 +12,7 @@ on:
       - "v*"
     paths:
       - docs/**
-      - README.md
+      - docs.md
       - COMPONENTS.md
       - BENCHMARK.md
       - CONTRIBUTING.md

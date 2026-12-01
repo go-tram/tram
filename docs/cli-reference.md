@@ -6,7 +6,7 @@
 Every command of the `tram` binary with its flags, as `--help` shows them. As the
 kubectl plugin `kubectl tram`, the binary has the commands that work with streams
 and stream files, and Kubernetes is their default target; see
-[The tram CLI](../README.md#the-tram-cli).
+[The tram CLI](../docs.md#the-tram-cli).
 
 ## tram
 

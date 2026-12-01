@@ -1,6 +1,6 @@
 """Generates the site pages from the Markdown files of the repository.
 
-README.md, COMPONENTS.md and the other documents stay the single source of
+docs.md, COMPONENTS.md and the other documents stay the single source of
 truth and keep working when browsed on GitHub. Run this script before
 `zensical build` or `zensical serve` (Zensical has no hooks, so the pages
 cannot be generated during the build):
@@ -84,8 +84,10 @@ TITLES = {
 # with UNWRAP, is dropped and its subsections take its place.
 UNWRAP = True
 SECTIONS = {
-    "README.md": {
-        "TRAM: A Lightweight, Extensible Data Pipeline Framework": None,
+    "docs.md": {
+        # The title and its introduction stay off the site; the README keeps
+        # the short overview, this document the long-form pages.
+        "TRAM Documentation": None,
         "Quick Start": (GETTING_STARTED, UNWRAP),
         "API Endpoints": (API, False),
         "Example API Usage": (API, UNWRAP),

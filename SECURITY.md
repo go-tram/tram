@@ -42,4 +42,4 @@ You will get an answer in the advisory. Once a fix is released, the advisory is 
 
 ## What Is Not a Vulnerability
 
-TRAM has no authentication or authorization of its own, by design. Whoever can create a stream decides which ports TRAM opens and where it sends data. The [Security section of the README](README.md#-security) describes these trust boundaries and how to restrict access, e.g. to the API, the OTLP source and the `Stream` resources of the Kubernetes operator. Behavior described there is not a vulnerability, but a way around those restrictions is.
+TRAM has no authentication or authorization of its own, by design. Whoever can create a stream decides which ports TRAM opens and where it sends data. The [Security section of the README](docs.md#-security) describes these trust boundaries and how to restrict access, e.g. to the API, the OTLP source and the `Stream` resources of the Kubernetes operator. Behavior described there is not a vulnerability, but a way around those restrictions is.
