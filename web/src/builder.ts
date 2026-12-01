@@ -1,4 +1,4 @@
-// The model of the stream builder: a Stream resource as the user builds it,
+// The model of a Stream as the user edits it in the graph: a draft,
 // with the spec of each component kept as YAML text, so a typo in one
 // component does not lose the others.
 import { fromYaml, toYaml } from './yaml'

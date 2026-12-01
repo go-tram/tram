@@ -43,28 +43,35 @@ export function specSchema(entry?: CatalogEntry): Schema | undefined {
   return entry?.schema ? allowRefs(entry.schema) : undefined
 }
 
+export type ComponentKind = 'source' | 'stage' | 'sink'
+
+// componentSchema is the schema of one component of a Stream, as the
+// detail view of a Stream edits it: its spec follows the schema of its type.
+export function componentSchema(catalog: CatalogEntry[], kind: ComponentKind): Schema | undefined {
+  if (!catalog.length) return undefined
+  const entries = catalog.filter((c) => c.kind === kind)
+  return {
+    type: 'object',
+    properties: {
+      name: { type: 'string', description: `Name of the ${kind}, unique in the Stream` },
+      type: { enum: entries.map((c) => c.type), description: `Type of the ${kind}` },
+      ...(kind !== 'source' ? { from: { type: 'string', description: 'The component it reads from' } } : {}),
+      spec: { type: 'object', description: 'The options of the component, see its type' },
+    },
+    required: kind === 'source' ? ['name', 'type'] : ['name', 'type', 'from'],
+    additionalProperties: false,
+    allOf: entries.filter((c) => c.schema).map((c) => ({
+      if: { properties: { type: { const: c.type } }, required: ['type'] },
+      then: { properties: { spec: specSchema(c) } },
+    })),
+  }
+}
+
 // streamSchema is the schema of a Stream resource: every component's spec
 // follows the schema of its type.
 export function streamSchema(catalog: CatalogEntry[]): Schema | undefined {
   if (!catalog.length) return undefined
-  const component = (kind: string): Schema => {
-    const entries = catalog.filter((c) => c.kind === kind)
-    return {
-      type: 'object',
-      properties: {
-        name: { type: 'string', description: `Name of the ${kind}, unique in the Stream` },
-        type: { enum: entries.map((c) => c.type), description: `Type of the ${kind}` },
-        ...(kind !== 'source' ? { from: { type: 'string', description: 'The component it reads from' } } : {}),
-        spec: { type: 'object', description: 'The options of the component, see its type' },
-      },
-      required: kind === 'source' ? ['name', 'type'] : ['name', 'type', 'from'],
-      additionalProperties: false,
-      allOf: entries.filter((c) => c.schema).map((c) => ({
-        if: { properties: { type: { const: c.type } }, required: ['type'] },
-        then: { properties: { spec: specSchema(c) } },
-      })),
-    }
-  }
+  const component = (kind: ComponentKind) => componentSchema(catalog, kind)!
   return {
     type: 'object',
     properties: {

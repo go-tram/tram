@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
 import {
-  NAlert, NButton, NCollapseTransition, NEmpty, NInput, NInputNumber, NSelect, NSpace, NTag, NText, NCode,
+  NAlert, NButton, NCollapseTransition, NEmpty, NIcon, NInput, NInputNumber, NSelect, NSpace, NTag, NText, NTooltip, NCode,
 } from 'naive-ui'
+import { InformationCircleOutline } from '@vicons/ionicons5'
 import type { Stream } from '../types'
 import { kindOf, lines, summary, type TapMessage } from '../tap'
 
@@ -115,25 +116,27 @@ onBeforeUnmount(stop)
 
 <template>
   <NSpace vertical>
-    <NSpace align="center">
-      <NSelect v-model:value="component" :options="componentOptions" style="width: 240px" :disabled="running" />
-      <NInputNumber v-model:value="rate" :min="0" placeholder="no limit" style="width: 170px" :disabled="running">
+    <NSpace align="center" size="small">
+      <NSelect v-model:value="component" size="small" :options="componentOptions" style="width: 190px" :disabled="running" />
+      <NInputNumber v-model:value="rate" size="small" :min="0" placeholder="no limit" style="width: 150px" :disabled="running">
         <template #suffix>events/s</template>
       </NInputNumber>
-      <NInputNumber v-model:value="keep" :min="10" :max="5000" style="width: 150px">
+      <NInputNumber v-model:value="keep" size="small" :min="10" :max="5000" style="width: 135px">
         <template #suffix>kept</template>
       </NInputNumber>
-      <NButton v-if="!running" type="primary" @click="start">Start tap</NButton>
-      <NButton v-else type="warning" @click="stop">Stop</NButton>
-      <NButton :disabled="!running" @click="paused = !paused">{{ paused ? 'Resume' : 'Pause' }}</NButton>
-      <NButton @click="clear">Clear</NButton>
-      <NButton :disabled="!messages.length" @click="download">Download NDJSON</NButton>
-      <NInput v-model:value="search" placeholder="Search events" clearable style="width: 220px" />
+      <NButton v-if="!running" size="small" type="primary" @click="start">Start tap</NButton>
+      <NButton v-else size="small" type="warning" @click="stop">Stop</NButton>
+      <NButton size="small" :disabled="!running" @click="paused = !paused">{{ paused ? 'Resume' : 'Pause' }}</NButton>
+      <NButton size="small" @click="clear">Clear</NButton>
+      <NButton size="small" :disabled="!messages.length" @click="download">Download NDJSON</NButton>
+      <NInput v-model:value="search" size="small" placeholder="Search events" clearable style="width: 180px" />
+      <NTooltip>
+        <template #trigger><NIcon :component="InformationCircleOutline" :size="16" style="opacity: 0.6; cursor: help; display: block" /></template>
+        The tap copies events at the source, every stage and every sink of every pod; the stream never waits for it.
+        Events beyond the rate are dropped.
+      </NTooltip>
+      <NText v-if="dropped" depth="3" style="font-size: 12.5px">{{ dropped }} dropped</NText>
     </NSpace>
-    <NText depth="3">
-      The tap copies events at the source, every stage and every sink of every pod; the stream never waits for it.
-      Events beyond the rate are dropped<span v-if="dropped">: {{ dropped }} so far</span>.
-    </NText>
     <NAlert v-if="error" type="error" :title="error" closable @close="error = ''" />
     <div v-if="notices.length" class="notices mono">
       <div v-for="(n, i) in notices.slice(0, 5)" :key="i">{{ n.time }} <b v-if="n.pod">{{ n.pod }}</b> {{ n.message }}</div>

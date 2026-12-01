@@ -7,22 +7,34 @@ import { flowContext } from './context'
 import { rate } from '../format'
 import type { StreamEdgeData } from './layout'
 
-// A connection: with metrics, it moves while records flow and shows how many
-// per second its child receives; in the builder, its + puts a stage in
+// A connection: with metrics, it is dashed, moves while records flow and
+// shows how many per second pass it; in the builder, its + puts a stage in
 // between.
 const props = defineProps<EdgeProps<StreamEdgeData>>()
 const ctx = inject(flowContext)!
 const vars = useThemeVars()
 
 const path = computed(() => getBezierPath(props))
-const r = computed(() => ctx.rates.value?.[props.target])
-const flowing = computed(() => (r.value?.in ?? 0) > 0)
-const label = computed(() => (ctx.rates.value && r.value?.in !== undefined ? `${rate(r.value.in)}/s` : undefined))
+// A child receives every record its parent emits, so the edge carries the
+// parent's records out; when the Stream's metrics turn those off, as for
+// stages by default, the records the child receives.
+const perSecond = computed(() => {
+  const rates = ctx.rates.value
+  // Nothing flows to or from a component that is not applied yet.
+  const marks = ctx.marks.value
+  if (!rates || marks?.[props.source] === 'new' || marks?.[props.target] === 'new') return undefined
+  return rates[props.source]?.out ?? rates[props.target]?.in
+})
+const pending = computed(() => ctx.marks.value?.[props.source] === 'new' || ctx.marks.value?.[props.target] === 'new')
+const metrics = computed(() => !!ctx.rates.value && !pending.value)
+const flowing = computed(() => (perSecond.value ?? 0) > 0)
+// With metrics, every edge has a label; a dash: no counter yet or none.
+const label = computed(() => (metrics.value ? (perSecond.value === undefined ? '–' : `${rate(perSecond.value)}/s`) : undefined))
 </script>
 
 <template>
   <path
-    :id="id" :d="path[0]" class="vue-flow__edge-path" :class="{ flowing }" fill="none"
+    :id="id" :d="path[0]" class="vue-flow__edge-path" :class="{ metrics, flowing }" fill="none"
     :style="{ stroke: flowing ? vars.primaryColor : vars.borderColor, strokeWidth: flowing ? 2.2 : 1.8 }"
   />
   <EdgeLabelRenderer>
@@ -46,6 +58,7 @@ const label = computed(() => (ctx.rates.value && r.value?.in !== undefined ? `${
   background: var(--card); border: 1px solid var(--border); color: var(--text2); opacity: 0.6;
 }
 .insert:hover { opacity: 1; border-color: var(--accent); color: var(--accent); }
-.flowing { stroke-dasharray: 6 4; animation: flow 0.8s linear infinite; }
+.metrics { stroke-dasharray: 6 4; }
+.flowing { animation: flow 0.8s linear infinite; }
 @keyframes flow { to { stroke-dashoffset: -10; } }
 </style>

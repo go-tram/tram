@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, h, ref } from 'vue'
 import { NAlert, NCard, NDataTable, NInput, NSpace, NTag, type DataTableColumns } from 'naive-ui'
+import KindTag from '../components/KindTag.vue'
 import PageHeader from '../components/PageHeader.vue'
 import SchemaPanel from '../components/SchemaPanel.vue'
 import { errorText } from '../api'
@@ -13,8 +14,6 @@ const entries = computed<CatalogEntry[]>(() => query.data.value ?? [])
 const loading = computed(() => query.isPending.value)
 const error = computed(() => (query.error.value ? errorText(query.error.value) : ''))
 
-const kindType = (k: string) => (k === 'source' ? 'info' : k === 'sink' ? 'success' : 'primary')
-
 const columns: DataTableColumns<CatalogEntry> = [
   // A row opens to the fields of the component.
   {
@@ -24,7 +23,7 @@ const columns: DataTableColumns<CatalogEntry> = [
   },
   {
     title: 'Kind', key: 'kind', width: 100,
-    render: (r) => h(NTag, { size: 'small', bordered: false, type: kindType(r.kind) }, { default: () => r.kind }),
+    render: (r) => h(KindTag, { kind: r.kind }),
   },
   { title: 'Type', key: 'type', width: 140, render: (r) => h('b', { class: 'mono' }, r.type) },
   {

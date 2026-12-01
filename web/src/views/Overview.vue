@@ -29,7 +29,7 @@ const badStreams = computed(() => streams.value.map((s) => ({ s, p: streamProble
 
 <template>
   <PageHeader title="Overview" :subtitle="state.namespace || 'all namespaces'">
-    <NButton @click="$router.push('/build')">Build a Stream</NButton>
+    <NButton @click="$router.push('/streams/new')">Build a Stream</NButton>
   </PageHeader>
   <NAlert v-for="e in errors" :key="e" type="error" :title="e" class="block" />
   <NSpin :show="loading">

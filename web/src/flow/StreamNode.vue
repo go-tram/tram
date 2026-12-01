@@ -20,28 +20,28 @@ const accent = computed(() => {
   return kind === 'source' ? vars.value.infoColor : kind === 'sink' ? vars.value.successColor : vars.value.primaryColor
 })
 const isSelected = computed(() => ctx.selected.value === props.id)
-const r = computed(() => ctx.rates.value?.[props.id])
-// The pill shows what the edges do not: the records the source receives,
-// and failures. The rate of every other component is on its edge.
-const pill = computed(() => {
-  if (!ctx.rates.value) return undefined
-  if (props.data.kind === 'source') return r.value?.in === undefined ? '–' : `${rate(r.value.in)}/s`
-  return r.value?.failed ? `${rate(r.value.failed)}/s failed` : undefined
-})
+const mark = computed(() => ctx.marks.value?.[props.id])
+// A new component runs nowhere yet, so it has no rates.
+const r = computed(() => (mark.value === 'new' ? undefined : ctx.rates.value?.[props.id]))
+// The rates are on the edges; the pill shows only failures.
+const pill = computed(() => (ctx.rates.value && r.value?.failed ? `${rate(r.value.failed)}/s failed` : undefined))
 </script>
 
 <template>
   <div
-    class="stream-node" :class="{ selected: isSelected, editable: ctx.editable.value }"
+    class="stream-node" :class="{ selected: isSelected, editable: ctx.editable.value, new: mark === 'new' }"
     :style="{ '--accent': accent, '--card': vars.cardColor, '--border': vars.borderColor, '--text1': vars.textColor1, '--text3': vars.textColor3, '--error': vars.errorColor }"
   >
     <Handle v-if="data.kind !== 'source'" type="target" :position="Position.Left" class="handle" />
     <div class="icon"><NIcon :component="iconOf(data.kind, data.type)" :size="18" /></div>
     <div class="text">
-      <div class="name" :title="id">{{ id }}</div>
+      <div class="name" :title="id">
+        {{ id }}<span v-if="mark === 'changed'" class="changed" title="Changed, not applied yet" />
+      </div>
       <div class="meta"><span class="kind">{{ data.kind }}</span><span class="type">{{ data.type }}</span></div>
     </div>
-    <div v-if="pill" class="pill" :class="{ failed: r?.failed }" :title="r?.failed ? `${rate(r.failed)}/s failed` : 'records per second'">
+    <div v-if="mark === 'new'" class="pill new-pill" title="Added, not applied yet">new</div>
+    <div v-else-if="pill" class="pill" :class="{ failed: r?.failed }" :title="`${rate(r?.failed ?? 0)} records per second failed`">
       {{ pill }}
     </div>
     <Handle v-if="data.kind !== 'sink'" type="source" :position="Position.Right" class="handle" />
@@ -66,7 +66,7 @@ const pill = computed(() => {
   display: flex; align-items: center; gap: 10px;
   background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 10px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.06);
-  transition: box-shadow 0.15s, border-color 0.15s; cursor: pointer;
+  transition: box-shadow 0.15s, border-color 0.15s; cursor: inherit;
 }
 .stream-node:hover { box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08), 0 6px 16px rgba(0, 0, 0, 0.1); }
 .stream-node.selected { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
@@ -82,6 +82,9 @@ const pill = computed(() => {
   position: absolute; top: -10px; right: 10px; padding: 1px 7px; border-radius: 9px; font-size: 11px; font-weight: 600;
   background: var(--card); border: 1px solid var(--border); color: var(--text1); white-space: nowrap;
 }
+.new { border-style: dashed; border-left-style: solid; }
+.new-pill { color: var(--accent); border-color: var(--accent); border-style: dashed; }
+.changed { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
 .pill.failed { color: var(--error); border-color: var(--error); }
 .handle { width: 10px; height: 10px; min-width: 0; min-height: 0; border-radius: 50%; background: var(--card); border: 2px solid var(--accent); }
 .handle:hover, .handle.connecting { background: var(--accent); }

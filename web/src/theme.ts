@@ -59,6 +59,9 @@ export function themeOverrides(dark: boolean): GlobalThemeOverrides {
     Menu: {
       itemColorActiveInverted: tram.slateLight,
       itemColorActiveHoverInverted: tram.slateLight,
+      // Folded, the active item would be filled with the primary color, on
+      // which the light icon is hardly visible; it looks as unfolded instead.
+      itemColorActiveCollapsedInverted: tram.slateLight,
       itemTextColorActiveInverted: tram.yellow,
       itemTextColorActiveHoverInverted: tram.yellow,
       itemIconColorActiveInverted: tram.yellow,

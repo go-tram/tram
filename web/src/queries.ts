@@ -7,7 +7,7 @@ import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { QueryClient, keepPreviousData, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { api, ApiError, errorText, resourcePath, type Kind } from './api'
 import {
-  about, byEngine, eventRows, fetched, jobRow, type Job, type K8sEvent, type List, type Namespace,
+  about, byEngine, drainsOf, eventRows, fetched, jobRow, type Job, type K8sEvent, type List, type Namespace,
   type PersistentVolumeClaim, type Pod, podRow, type StorageClass, streamsOf, volumeRow, withoutManagedFields,
 } from './k8s'
 import { listKey, pollInterval, rememberVersion, useListWatch } from './watch'
@@ -154,7 +154,7 @@ export function useEngineDetail(ns: MaybeRefOrGetter<string>, name: MaybeRefOrGe
     () => `/api/namespaces/${encodeURIComponent(toValue(ns))}/persistentvolumeclaims?labelSelector=${byEngine(toValue(name))}`,
     (list) => list.items.map(volumeRow))
   const jobSection = section<Job, ReturnType<typeof jobRow>>('engine-jobs', ns, name,
-    () => `/api/namespaces/${encodeURIComponent(toValue(ns))}/jobs?labelSelector=${byEngine(toValue(name))}`,
+    () => `/api/namespaces/${encodeURIComponent(toValue(ns))}/jobs?labelSelector=${drainsOf(toValue(name))}`,
     (list) => list.items.map(jobRow))
   const streamSection = section<Stream, Stream>('engine-streams', ns, name,
     () => `/api/namespaces/${encodeURIComponent(toValue(ns))}/streams?labelSelector=${streamsOf(toValue(name))}`,

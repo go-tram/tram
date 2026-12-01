@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { NText, NTooltip } from 'naive-ui'
-import PipelineGraph from './PipelineGraph.vue'
+import StreamFlow from '../flow/StreamFlow.vue'
 import { errorText } from '../api'
 import { useStreamMetrics } from '../queries'
 import type { NodeCounts, NodeRates, Stream } from '../types'
@@ -9,7 +9,15 @@ import type { NodeCounts, NodeRates, Stream } from '../types'
 // The graph of a running Stream with the records per second of each
 // component. The manager reads the counters from the pods of the Stream's
 // Engines; the rates come from two readings, so they show from the second.
-const props = withDefaults(defineProps<{ stream: Stream; selected?: string; interval?: number }>(), { interval: 5000 })
+// The graph shows display, e.g. a draft with changes, and stream's rates;
+// other attributes, such as editable and its events, go to the graph.
+// With statusFirst, the line about the metrics comes above the graph, with
+// the slot extra at its end.
+defineOptions({ inheritAttrs: false })
+const props = withDefaults(defineProps<{
+  stream: Stream; display?: Stream; selected?: string; interval?: number; interactive?: boolean; maxHeight?: number
+  statusFirst?: boolean
+}>(), { interval: 5000, interactive: true, statusFirst: false })
 const emit = defineEmits<{ select: [string] }>()
 
 const query = useStreamMetrics(() => props.stream.metadata.namespace, () => props.stream.metadata.name, props.interval)
@@ -39,8 +47,11 @@ watch(() => query.dataUpdatedAt.value, (at) => {
 </script>
 
 <template>
-  <div>
-    <PipelineGraph :stream="stream" :selected="selected" :rates="rates" @select="(n) => emit('select', n)" />
+  <div class="metrics-graph" :class="{ 'status-first': statusFirst }">
+    <StreamFlow
+      v-bind="$attrs" :stream="display ?? stream" :selected="selected" :rates="rates" :interactive="interactive" :max-height="maxHeight"
+      @select="(n: string) => emit('select', n)"
+    />
     <div class="metrics-status">
       <NText v-if="error" type="error">Metrics: {{ error }}</NText>
       <NText v-else-if="pods === undefined" depth="3">Reading metrics…</NText>
@@ -54,10 +65,15 @@ watch(() => query.dataUpdatedAt.value, (at) => {
         <template #trigger><NText type="warning" style="margin-left: 8px">{{ problems.length }} pods not read</NText></template>
         <div v-for="p in problems" :key="p">{{ p }}</div>
       </NTooltip>
+      <slot name="extra" />
     </div>
   </div>
 </template>
 
 <style scoped>
-.metrics-status { font-size: 12px; margin-top: 6px; }
+.metrics-status { font-size: 12px; margin-top: 6px; display: flex; align-items: center; gap: 8px; }
+.metrics-status > :first-child { flex: 1; min-width: 0; }
+.status-first { display: flex; flex-direction: column-reverse; }
+.status-first .metrics-status { margin: 0 0 6px; height: 18px; }
+.status-first .metrics-status > :first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>

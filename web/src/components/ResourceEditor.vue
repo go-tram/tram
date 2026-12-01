@@ -122,8 +122,8 @@ async function reloadLatest() {
   if (!props.original) return
   const ns = props.original.metadata.namespace
   const path = resourcePath(props.kind, ns, props.original.metadata.name)
-  const latest = await api.get<any>(path)
-  const obj = props.kind === 'streams' ? latest.stream : latest.engine
+  // The Kubernetes API proxy returns the resource itself.
+  const obj = await api.get<Record<string, any>>(path)
   base.value = obj
   emit('saved', obj)
   conflict.value = false

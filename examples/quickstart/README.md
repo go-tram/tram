@@ -39,17 +39,25 @@ curl -X POST localhost:4318/v1/logs -H 'Content-Type: application/json' -d @exam
 kubectl --context kind-tram-quickstart logs deployment/tram-engine-quickstart --tail=1
 ```
 
-The log shows the record with `processed.by: tram`. To watch records in the UI instead, open the Stream `hello`, choose the tab **Tap** and send again. Any OTLP exporter works too, e.g. an OpenTelemetry SDK or Collector that exports to `http://localhost:4318`.
+The log shows the record with `processed.by: tram`. To watch records in the UI instead, open the Stream `hello`, click a component in its graph, choose **Tap** in the panel below and send again. For a steady flow, e.g. to watch the tap and the records per second on the graph, send a record every second until Ctrl-C:
+
+```bash
+task quickstart:stream               # INTERVAL=0.2 task quickstart:stream sends five per second
+```
+
+The records differ in a counter, severity and `service.name`, so a filter or transform has something to tell apart. Any OTLP exporter works too, e.g. an OpenTelemetry SDK or Collector that exports to `http://localhost:4318`.
 
 ## Build a Stream
 
-In the UI, open **Stream Builder**:
+In the UI, open **New Stream**:
 
-1. Choose the Engine `quickstart` and a name for the Stream
-2. Select the source `otlp` and set its `http_port` to `4319`: the Engine has the ports 4319 and 4320 free for your Streams
-3. Add stages and sinks with **+ Stage** and **+ Sink**, e.g. a `filter` that keeps only errors before the `debug` sink. Each component starts with a valid example spec
-4. **Checks** shows what TRAM and Kubernetes think of the Stream as you type; **Test** runs test cases against it without creating it
-5. **Create and mount**, then tap it on its page
+1. Choose the source `otlp`; in the panel below the graph, set its `http_port` to `4319`: the Engine has the ports 4319 and 4320 free for your Streams
+2. Above the graph, give the Stream a name and choose the Engine `quickstart`
+3. Add stages and sinks with the **+** right of a component, e.g. a `filter` that keeps only errors before a `debug` sink. Each component starts with a valid example spec
+4. The tag next to **Create** shows what TRAM and Kubernetes think of the Stream as you type; **Test** runs test cases against it without creating it
+5. **Create**, then tap it on its page
+
+Existing Streams change the same way on their page: the changes are kept as a draft until **Apply**.
 
 To send to the new Stream, forward its port in another terminal and send to `localhost:4319`:
 
@@ -71,7 +79,8 @@ It deletes the kind cluster with everything in it, and the registry.
 
 | File | What it is |
 |------|------------|
-| [`Taskfile.yml`](Taskfile.yml) | The tasks `up` (which ends with `open`), `open`, `send` and `down`; the Taskfile of the repository includes them as `quickstart:…` |
+| [`Taskfile.yml`](Taskfile.yml) | The tasks `up` (which ends with `open`), `open`, `send`, `stream` and `down`; the Taskfile of the repository includes them as `quickstart:…` |
+| [`forward.sh`](forward.sh) | Forwards a port to a ready pod and follows the pods when a rollout replaces them; `open` runs it |
 | [`ctlptl.yaml`](ctlptl.yaml) | The kind cluster and its registry on localhost:5005 |
 | [`values.yaml`](values.yaml) | Helm values: one manager replica, the web UI without sign-in |
 | [`engine.yaml`](engine.yaml) | The Engine `quickstart` with the ports 4318 to 4320 |

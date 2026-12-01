@@ -79,11 +79,16 @@ export interface StorageClass {
 // Engine a resource belongs to, and the label that assigns a Stream to one.
 export const engineLabel = 'tram.io/engine'
 export const engineStreamLabel = (engine: string) => `engine.tram.io/${engine}`
+// drainLabel names the Engine on its drain Jobs, which do not carry
+// engineLabel: the Engine's Service and disruption budget select by it.
+export const drainLabel = 'tram.io/drain'
 
 // byEngine selects the resources the manager generated for an Engine, and
 // streamsOf the Streams that name it.
 export const byEngine = (engine: string) => encodeURIComponent(`${engineLabel}=${engine}`)
 export const streamsOf = (engine: string) => encodeURIComponent(engineStreamLabel(engine))
+// drainsOf selects the drain Jobs of an Engine.
+export const drainsOf = (engine: string) => encodeURIComponent(`${drainLabel}=${engine}`)
 
 // about selects the events about an object of kind.
 export const about = (kind: string, name: string) =>

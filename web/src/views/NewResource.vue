@@ -68,7 +68,7 @@ function saved(obj: Record<string, any>) {
 
 <template>
   <PageHeader :title="kind === 'engines' ? 'New Engine' : 'New Stream from YAML'" :subtitle="`in ${namespace}`">
-    <NButton v-if="kind === 'streams'" quaternary @click="router.push('/build')">Use the Stream Builder</NButton>
+    <NButton v-if="kind === 'streams'" quaternary @click="router.push('/streams/new')">Build it in the graph</NButton>
   </PageHeader>
   <NText depth="3" class="block" style="display: block">
     Edit the resource and create it. Validate checks it with TRAM and the Kubernetes API server without creating it.

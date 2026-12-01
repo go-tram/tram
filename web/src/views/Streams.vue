@@ -33,14 +33,8 @@ async function setSuspended(s: Stream, suspended: boolean) {
 
 const columns = computed<DataTableColumns<Stream>>(() => [
   // A row opens to the Stream's graph with the records per second of its
-  // components; clicking a component taps it.
-  {
-    type: 'expand',
-    renderExpand: (s) => h(StreamMetricsGraph, {
-      stream: s,
-      onSelect: (node: string) => router.push({ path: `/streams/${s.metadata.namespace}/${s.metadata.name}`, query: { tab: 'tap', component: node } }),
-    }),
-  },
+  // components. It only shows; the detail view of the Stream acts on it.
+  { type: 'expand', renderExpand: (s) => h(StreamMetricsGraph, { stream: s, interactive: false }) },
   {
     title: 'Name', key: 'name', sorter: (a, b) => a.metadata.name.localeCompare(b.metadata.name),
     render: (s) => h(RouterLink, { to: `/streams/${s.metadata.namespace}/${s.metadata.name}` }, { default: () => h('b', s.metadata.name) }),
@@ -81,7 +75,7 @@ const shown = computed(() => streams.value.filter((s) => !search.value || s.meta
     <NInput v-model:value="search" placeholder="Filter by name" clearable style="width: 220px" />
     <NButton @click="load">Refresh</NButton>
     <NButton quaternary @click="router.push('/new/streams')">From YAML</NButton>
-    <NButton type="primary" @click="router.push('/build')">New Stream</NButton>
+    <NButton type="primary" @click="router.push('/streams/new')">New Stream</NButton>
   </PageHeader>
   <NAlert v-if="error" type="error" :title="error" class="block" />
   <NCard size="small">

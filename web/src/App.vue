@@ -6,7 +6,7 @@ import {
   NMenu, NSelect, NSpace, NButton, NIcon, NText, NTooltip, NGlobalStyle, darkTheme, type MenuOption,
 } from 'naive-ui'
 import { themeOverrides } from './theme'
-import { GridOutline, ServerOutline, GitNetworkOutline, ExtensionPuzzleOutline, ConstructOutline, MoonOutline, SunnyOutline, LogOutOutline } from '@vicons/ionicons5'
+import { GridOutline, ServerOutline, GitNetworkOutline, ExtensionPuzzleOutline, MoonOutline, SunnyOutline, LogOutOutline } from '@vicons/ionicons5'
 import { useNamespaces, useSession } from './queries'
 import { state } from './state'
 
@@ -28,16 +28,14 @@ const menu: MenuOption[] = [
   { key: 'overview', label: link('/', 'Overview'), icon: icon(GridOutline) },
   { key: 'engines', label: link('/engines', 'Engines'), icon: icon(ServerOutline) },
   { key: 'streams', label: link('/streams', 'Streams'), icon: icon(GitNetworkOutline) },
-  { key: 'build', label: link('/build', 'Stream Builder'), icon: icon(ConstructOutline) },
   { type: 'divider', key: 'd1' },
   { key: 'components', label: link('/components', 'Components'), icon: icon(ExtensionPuzzleOutline) },
 ]
 const active = computed(() => {
   const name = String(route.name ?? '')
   if (name === 'engine') return 'engines'
-  if (name === 'stream') return 'streams'
+  if (name === 'stream' || name === 'new-stream') return 'streams'
   if (name === 'new') return String(route.params.kind)
-  if (name === 'build-stream') return 'build'
   return name
 })
 
@@ -144,7 +142,9 @@ body { margin: 0; }
 .brand span { color: #fdd100; font-size: 13px; letter-spacing: 0.32em; text-transform: uppercase; opacity: 0.85; padding-left: 0.32em; }
 /* A yellow stripe under the header, like the bumper of the tram and the docs. */
 .header { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; border-bottom: 3px solid #fdd100 !important; }
-.content { position: absolute; top: 59px; bottom: 0; left: 0; right: 0; }
+/* The content stacks below the sidebar as a whole, so its drawers stay
+   under the sidebar's toggle, which reaches into the content. */
+.content { position: absolute; top: 59px; bottom: 0; left: 0; right: 0; z-index: 0; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
 /* One rhythm for every page: blocks under the header are 16px apart. */
 .block { margin-bottom: 16px; }

@@ -82,6 +82,17 @@ tasks:
     cmds:
       - kubectl --context {{.CONTEXT}} apply -f {{.TASKFILE_DIR}}/engine.yaml
       - kubectl --context {{.CONTEXT}} wait engine/quickstart --for=condition=Ready --timeout=180s
+      # On an existing cluster, the Engine is Ready with its old pod while
+      # the new manager rolls it out with the new image. Wait for the
+      # rollout, so that open forwards to the new pod.
+      - |
+        manager=$(kubectl --context {{.CONTEXT}} -n tram-system get deployment tram -o jsonpath='{.spec.template.spec.containers[0].image}')
+        for _ in $(seq 90); do
+          engine=$(kubectl --context {{.CONTEXT}} get deployment tram-engine-quickstart -o jsonpath='{.spec.template.spec.containers[0].image}')
+          [ "$engine" = "$manager" ] && break
+          sleep 2
+        done
+        kubectl --context {{.CONTEXT}} rollout status deployment/tram-engine-quickstart --timeout=180s
       - kubectl --context {{.CONTEXT}} apply -f {{.TASKFILE_DIR}}/stream.yaml
       - kubectl --context {{.CONTEXT}} wait streams.io.tram.core/hello --for=jsonpath='{.status.mounted}'=true --timeout=120s
 
@@ -90,12 +101,30 @@ tasks:
     interactive: true
     silent: true
     cmds:
-      # Ctrl-C reaches the port-forwards too; the trap ends them otherwise.
+      # A port in use would leave a forward that fails; curl exits with 7
+      # when nothing listens. Task stops at a failing command, hence || code=$?.
       - |
-        kubectl --context {{.CONTEXT}} -n tram-system port-forward deployment/tram 8443:8443 >/dev/null &
-        kubectl --context {{.CONTEXT}} port-forward deployment/tram-engine-quickstart 4318:4318 >/dev/null &
+        for port in 8443 4318; do
+          code=0
+          curl -s -o /dev/null --max-time 2 localhost:$port || code=$?
+          if [ $code -ne 7 ]; then
+            echo "localhost:$port is in use. If task quickstart:open runs in another terminal, it already forwards; otherwise stop what listens there." >&2
+            exit 1
+          fi
+        done
+      # forward.sh follows the pods when they are replaced, e.g. after
+      # quickstart:up rebuilt TRAM. Ctrl-C reaches the forwards too; the trap
+      # ends them otherwise.
+      - |
+        {{.TASKFILE_DIR}}/forward.sh {{.CONTEXT}} tram-system app.kubernetes.io/instance=tram,app.kubernetes.io/component=manager 8443 &
+        {{.TASKFILE_DIR}}/forward.sh {{.CONTEXT}} default tram.io/engine=quickstart 4318 &
         trap 'kill $(jobs -p) 2>/dev/null' EXIT
-        for _ in $(seq 30); do curl -sf localhost:8443/healthz >/dev/null && break; sleep 1; done
+        for _ in $(seq 60); do
+          code=0
+          curl -s -o /dev/null localhost:4318 || code=$?
+          if [ $code -ne 7 ] && curl -sf localhost:8443/healthz >/dev/null; then break; fi
+          sleep 1
+        done
         cat <<'DONE'
 
         TRAM runs in the kind cluster {{.CLUSTER}}.
@@ -104,6 +133,7 @@ tasks:
 
           The Stream hello takes OTLP over HTTP on localhost:4318. In another terminal:
             task quickstart:send   # send a log record and show what TRAM logged
+            task quickstart:stream # send a log record every second, to watch the tap
             task quickstart:down   # delete the cluster and the registry
 
         Forwarding until Ctrl-C; task quickstart:open forwards again.
@@ -118,6 +148,47 @@ tasks:
         -d @{{.TASKFILE_DIR}}/log.json -o /dev/null
       - sleep 1
       - kubectl --context {{.CONTEXT}} logs deployment/tram-engine-quickstart --tail=1
+
+  stream:
+    desc: Send a log record to the Stream hello every second until Ctrl-C, to watch the tap and the rates in the UI; needs task quickstart:open
+    summary: |
+      Sends a log record to localhost:4318 every INTERVAL seconds (default 1,
+      e.g. INTERVAL=0.2 task quickstart:stream) until Ctrl-C. The records
+      differ: a counter in the body, the time, a severity and a service.name
+      that rotate. A dot is a record sent, an x one that failed.
+    interactive: true
+    silent: true
+    vars:
+      INTERVAL: '{{.INTERVAL | default "1"}}'
+    cmds:
+      - |
+        echo "Sending a log record every {{.INTERVAL}}s to localhost:4318 until Ctrl-C."
+        i=0
+        while :; do
+          i=$((i + 1))
+          case $((i % 3)) in
+            0) severity=ERROR number=17 ;;
+            1) severity=INFO number=9 ;;
+            2) severity=WARN number=13 ;;
+          esac
+          case $((i % 4)) in
+            0) service=checkout ;;
+            1) service=quickstart ;;
+            2) service=payments ;;
+            3) service=frontend ;;
+          esac
+          body='{"resourceLogs":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"'$service'"}}]},"scopeLogs":[{"logRecords":[{"timeUnixNano":"'$(date +%s)'000000000","severityText":"'$severity'","severityNumber":'$number',"body":{"stringValue":"Hello, TRAM! #'$i'"}}]}]}]}'
+          # Ctrl-C stops only the command that runs, so the loop ends when
+          # curl or sleep ends by a signal: with a code above 128.
+          code=0
+          curl -sf -X POST localhost:4318/v1/logs -H 'Content-Type: application/json' -d "$body" -o /dev/null || code=$?
+          if [ $code -gt 128 ]; then echo; echo "Sent $((i - 1)) records."; exit 0; fi
+          if [ $code -eq 0 ]; then printf .; else printf x; fi
+          [ $((i % 60)) -ne 0 ] || echo " $i"
+          code=0
+          sleep {{.INTERVAL}} || code=$?
+          if [ $code -ne 0 ]; then echo; echo "Sent $i records."; exit 0; fi
+        done
 
   down:
     desc: Delete the kind cluster of the quickstart and its registry

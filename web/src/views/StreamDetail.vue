@@ -1,25 +1,35 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useEventListener } from '@vueuse/core'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import {
-  NAlert, NButton, NCard, NDescriptions, NDescriptionsItem, NSpace, NSpin, NTabPane, NTabs, NTag, NText,
+  NAlert, NButton, NDescriptions, NDescriptionsItem, NModal, NSpace, NSpin, NTabPane, NTabs, NTag, NText, NTooltip,
   useDialog, useMessage,
 } from 'naive-ui'
+import CheckTag from '../components/CheckTag.vue'
 import ConditionTags from '../components/ConditionTags.vue'
+import DiffView from '../components/DiffView.vue'
 import EventsTable from '../components/EventsTable.vue'
 import PageHeader from '../components/PageHeader.vue'
-import StreamMetricsGraph from '../components/StreamMetricsGraph.vue'
 import ResourceEditor from '../components/ResourceEditor.vue'
-import TapView from '../components/TapView.vue'
+import StreamCanvas from '../components/StreamCanvas.vue'
+import StreamSettings from '../components/StreamSettings.vue'
 import TestPanel from '../components/TestPanel.vue'
+import YamlEditor from '../components/YamlEditor.vue'
 import { api, errorText, resourcePath } from '../api'
 import { age } from '../format'
 import { streamProblems } from '../resources'
 import { useQueryClient } from '@tanstack/vue-query'
-import { useRefresh, useStreamDetail } from '../queries'
+import { useCatalog, useRefresh, useStreamDetail } from '../queries'
+import { useStreamEditor } from '../streamEditor'
 import { toYaml } from '../yaml'
-import type { Stream } from '../types'
+import type { CatalogEntry, Stream } from '../types'
 
+// The detail view of a Stream: its graph with the records per second, and
+// editing. The page works on a draft of the Stream, which equals the
+// running one until the user changes it: the graph adds, inserts, rewires
+// and removes components, the drawer edits or taps one, the row above the
+// graph sets the Engines. Apply puts the whole Stream.
 const props = defineProps<{ ns: string; name: string }>()
 const router = useRouter()
 const route = useRoute()
@@ -28,18 +38,33 @@ const dialog = useDialog()
 
 const query = useStreamDetail(() => props.ns, () => props.name)
 const detail = computed(() => query.data.value)
-const error = computed(() => (query.error.value ? errorText(query.error.value) : ''))
+const loadError = computed(() => (query.error.value ? errorText(query.error.value) : ''))
 const refresh = useRefresh()
-// The tab is part of the URL, so a link can open it.
-const tab = ref(String(route.query.tab ?? 'pipeline'))
-watch(tab, (t) => router.replace({ query: { ...route.query, tab: t } }))
-const selected = ref(String(route.query.component ?? ''))
-const tapKey = ref(0)
-const editor = ref<InstanceType<typeof ResourceEditor>>()
-
 const path = computed(() => resourcePath('streams', props.ns, props.name))
+// stream is the running Stream; ed.display the draft the page shows.
 const stream = computed(() => detail.value?.stream)
 
+const catalogQuery = useCatalog()
+const catalog = computed<CatalogEntry[]>(() => catalogQuery.data.value ?? [])
+const ed = useStreamEditor(stream, catalog)
+const node = computed(() => ed.selected.value)
+
+// The tab, the selected component and the tab of its drawer are part of
+// the URL, so a link can open them.
+const tabs = ['pipeline', 'yaml', 'test', 'status']
+const tab = ref(tabs.includes(String(route.query.tab)) ? String(route.query.tab) : 'pipeline')
+const panel = ref(route.query.panel === 'tap' ? 'tap' : 'edit')
+let initial = route.query.component ? String(route.query.component) : undefined
+watch(() => ed.draft.value, (d) => {
+  if (d && initial) {
+    ed.select(initial)
+    initial = undefined
+  }
+}, { immediate: true })
+watch([tab, () => node.value?.name, panel], ([t, c, p]) => {
+  router.replace({ query: { tab: t, ...(c ? { component: c, panel: p } : {}) } })
+})
+const editor = ref<InstanceType<typeof ResourceEditor>>()
 
 async function setSuspended(suspended: boolean) {
   try {
@@ -60,6 +85,7 @@ function remove() {
     onPositiveClick: async () => {
       try {
         await api.del(path.value)
+        ed.discard()
         message.success('Deleted')
         refresh()
         router.push('/streams')
@@ -71,34 +97,60 @@ function remove() {
   })
 }
 
-function tapComponent(name: string) {
-  selected.value = name
-  tapKey.value++
-  tab.value = 'tap'
-}
-
-// The tests run against the YAML in the editor, so a change can be tested
-// before it is applied.
-function edited(): Record<string, any> | undefined {
-  return editor.value?.parsed() ?? (stream.value ? JSON.parse(JSON.stringify(stream.value)) : undefined)
-}
-
-// A saved Stream shows right away; the refetch brings its status.
+// The changes: a diff of the components, Apply and Discard.
+const diffOpen = ref(false)
 const client = useQueryClient()
+// A saved Stream shows right away; the refetch brings its status.
 function onSaved(obj: Record<string, any>) {
   client.setQueryData(['stream', props.ns, props.name], obj as Stream)
 }
+async function save() {
+  const saved = await ed.apply()
+  if (saved) {
+    onSaved(saved)
+    refresh()
+  }
+}
+// Apply asks first when the checks found problems.
+function apply() {
+  if (!ed.check.value || ed.check.value.valid) return save()
+  dialog.warning({
+    title: 'Apply',
+    content: 'TRAM or Kubernetes found problems, see the checks. The Stream may not run. Apply anyway?',
+    positiveText: 'Apply', negativeText: 'Cancel', onPositiveClick: save,
+  })
+}
+function discard() {
+  dialog.warning({
+    title: 'Discard changes',
+    content: 'The changes to the Stream are lost; the page shows the running Stream again.',
+    positiveText: 'Discard', negativeText: 'Cancel', onPositiveClick: ed.discard,
+  })
+}
+// Leaving the page with changes asks first.
+onBeforeRouteLeave(() => {
+  if (!ed.changed.value) return true
+  return new Promise<boolean>((resolve) => {
+    dialog.warning({
+      title: 'Unsaved changes',
+      content: 'The changes to the Stream are not applied. Leave and lose them?',
+      positiveText: 'Leave', negativeText: 'Stay',
+      onPositiveClick: () => resolve(true), onNegativeClick: () => resolve(false), onClose: () => resolve(false),
+      onMaskClick: () => resolve(false),
+    })
+  })
+})
+useEventListener(window, 'beforeunload', (ev: BeforeUnloadEvent) => {
+  if (ed.changed.value) ev.preventDefault()
+})
+
+// The tests run against the YAML tab's editor or else the draft, so a
+// change can be tested before it is applied.
+function tested(): Record<string, any> | undefined {
+  return editor.value?.parsed() ?? ed.display.value
+}
 
 const problems = computed(() => (stream.value ? streamProblems(stream.value) : []))
-const components = computed(() => {
-  const s = stream.value?.spec
-  if (!s) return []
-  return [
-    { kind: 'source', from: undefined as string | undefined, ...s.source },
-    ...(s.stages ?? []).map((c) => ({ kind: 'stage', ...c })),
-    ...s.sinks.map((c) => ({ kind: 'sink', ...c })),
-  ]
-})
 </script>
 
 <template>
@@ -111,21 +163,67 @@ const components = computed(() => {
       </template>
     </template>
     <template v-if="stream">
-      <NButton @click="router.push(`/build/${ns}/${name}`)">Open in builder</NButton>
       <NButton v-if="stream.spec.suspended" type="primary" @click="setSuspended(false)">Resume</NButton>
       <NButton v-else @click="setSuspended(true)">Suspend</NButton>
       <NButton type="error" ghost @click="remove">Delete</NButton>
     </template>
   </PageHeader>
-  <NAlert v-if="error" type="error" :title="error" class="block" />
-  <NSpin :show="!detail && !error">
-    <NTabs v-if="detail && stream" v-model:value="tab" type="line" display-directive="show:lazy">
+  <NAlert v-if="loadError" type="error" :title="loadError" class="block" />
+
+  <NAlert v-if="ed.stale.value || ed.conflict.value" type="warning" title="The Stream changed meanwhile" class="block">
+    <NSpace align="center">
+      <span>Someone else changed its components since you started. Discard your changes to see theirs, or keep yours on top: then check the diff before you apply.</span>
+      <NButton size="small" @click="ed.discard">Discard mine</NButton>
+      <NButton size="small" @click="ed.keepMine">Keep mine</NButton>
+    </NSpace>
+  </NAlert>
+  <NAlert v-if="ed.error.value" type="error" closable class="block" @close="ed.error.value = ''">
+    <pre class="mono" style="white-space: pre-wrap; margin: 0">{{ ed.error.value }}</pre>
+  </NAlert>
+  <NModal v-model:show="diffOpen" preset="card" title="Changes to the Stream" style="width: min(1400px, 95vw)">
+    <DiffView v-if="diffOpen" :original="ed.original.value" :modified="ed.edited.value" />
+  </NModal>
+
+  <NSpin :show="!detail && !loadError">
+    <NTabs v-if="detail && stream && ed.display.value" v-model:value="tab" type="line" display-directive="show:lazy">
+      <!-- The changes of the draft, next to the tabs, so they show on every tab. -->
+      <template #suffix>
+        <div v-if="ed.changed.value" class="changes">
+          <NText strong style="font-size: 13px">Unsaved changes</NText>
+          <CheckTag :ed="ed" />
+          <NTooltip v-if="ed.managedBy.value">
+            <template #trigger><NTag size="small" type="warning" :bordered="false">{{ ed.managedBy.value }}</NTag></template>
+            {{ ed.managedBy.value }} manages this Stream and overwrites changes made here.
+          </NTooltip>
+          <NButton size="small" @click="diffOpen = true">Diff</NButton>
+          <NButton size="small" @click="discard">Discard</NButton>
+          <NButton
+            size="small" type="primary" :loading="ed.busy.value"
+            :disabled="ed.localProblems.value.length > 0 || ed.stale.value || ed.conflict.value" @click="apply"
+          >
+            Apply
+          </NButton>
+        </div>
+      </template>
       <NTabPane name="pipeline" tab="Pipeline">
+        <StreamCanvas v-model:panel="panel" :ed="ed" :catalog="catalog" :live="stream" :active="tab === 'pipeline'">
+          <template #settings><StreamSettings :draft="ed.draft.value!" /></template>
+        </StreamCanvas>
+      </NTabPane>
+      <NTabPane name="yaml" tab="YAML" display-directive="show">
+        <template v-if="ed.changed.value">
+          <NAlert type="info" :show-icon="false" class="block">
+            The YAML with the unsaved changes. Apply or discard them to edit the YAML here.
+          </NAlert>
+          <YamlEditor :model-value="toYaml(ed.display.value)" readonly />
+        </template>
+        <ResourceEditor v-else ref="editor" :key="stream.metadata.uid as string" kind="streams" :namespace="ns" :original="stream" @saved="onSaved" />
+      </NTabPane>
+      <NTabPane name="test" tab="Test">
+        <TestPanel :storage-key="`${ns}/${name}`" :stream="tested" />
+      </NTabPane>
+      <NTabPane name="status" tab="Status">
         <NSpace vertical size="large">
-          <NCard size="small">
-            <StreamMetricsGraph :stream="stream" :selected="selected" @select="tapComponent" />
-            <NText depth="3" style="font-size: 12px">Click a component to tap it.</NText>
-          </NCard>
           <NDescriptions bordered :column="2" label-placement="left" size="small">
             <NDescriptionsItem label="Mounted">{{ stream.status?.mounted ? 'yes' : 'no' }}</NDescriptionsItem>
             <NDescriptionsItem label="Age">{{ age(stream.metadata.creationTimestamp) }}</NDescriptionsItem>
@@ -136,30 +234,16 @@ const components = computed(() => {
               </NSpace>
             </NDescriptionsItem>
           </NDescriptions>
-          <NCard v-for="c in components" :key="c.name" size="small" :title="`${c.kind} ${c.name}`">
-            <template #header-extra>
-              <NSpace size="small">
-                <NTag size="small" :bordered="false">{{ c.type }}</NTag>
-                <NTag v-if="c.from" size="small" :bordered="false">from {{ c.from }}</NTag>
-                <NButton size="tiny" @click="tapComponent(c.name)">Tap</NButton>
-              </NSpace>
-            </template>
-            <pre class="mono" style="margin: 0; white-space: pre-wrap">{{ c.spec ? toYaml(c.spec) : '{}' }}</pre>
-          </NCard>
+          <EventsTable :events="detail.events" />
         </NSpace>
-      </NTabPane>
-      <NTabPane name="yaml" tab="YAML" display-directive="show">
-        <ResourceEditor ref="editor" :key="stream.metadata.uid as string" kind="streams" :namespace="ns" :original="stream" @saved="onSaved" />
-      </NTabPane>
-      <NTabPane name="test" tab="Test">
-        <TestPanel :storage-key="`${ns}/${name}`" :stream="edited" />
-      </NTabPane>
-      <NTabPane name="tap" tab="Tap">
-        <TapView :key="tapKey" :stream="stream" :component="selected" />
-      </NTabPane>
-      <NTabPane name="events" tab="Events">
-        <EventsTable :events="detail.events" />
       </NTabPane>
     </NTabs>
   </NSpin>
 </template>
+
+<style scoped>
+.changes {
+  display: flex; align-items: center; gap: 8px; padding: 3px 4px 3px 12px; margin-bottom: 4px; border-radius: 6px;
+  border: 1px solid rgba(253, 209, 0, 0.6); background: rgba(253, 209, 0, 0.08);
+}
+</style>
