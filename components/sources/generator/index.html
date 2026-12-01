@@ -236,6 +236,8 @@
       
         
       
+        
+      
     
     
     
@@ -500,6 +502,8 @@
       
         
       
+        
+      
     
     
     
@@ -557,6 +561,33 @@
     
   
   Getting Started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guide/kubernetes-quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Try TRAM in Kubernetes
 
     
   </span>
@@ -1343,6 +1374,8 @@
       
         
       
+        
+      
     
     
     
@@ -1463,6 +1496,33 @@
     
   
   Debug
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sinks/no-op/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  No-op
 
     
   </span>
@@ -1624,6 +1684,8 @@
       
         
       
+        
+      
     
     
     
@@ -1744,6 +1806,33 @@
     
   
   Storage for Buffers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../deployment/kubernetes/ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Web UI
 
     
   </span>
@@ -2475,6 +2564,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3039,6 +3136,114 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0020-manager-web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0020: A Web UI in the Manager That Acts as Its User
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0021-ui-proxies-the-kubernetes-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0021: The UI Reads and Writes Through a Proxied Kubernetes API
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0022-oauth2-proxy-signs-in-to-the-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0022: An oauth2-proxy Signs Users In to the UI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0023-component-reference-from-go/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0023: The Go Specs Are the Source of the Component Reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3106,6 +3311,7 @@
 <h1 id="generator-source">Generator Source<a class="headerlink" href="#generator-source" title="Permanent link">&para;</a></h1>
 <p>Emits an empty event at a fixed interval, for testing how a stream is wired. Stages that count or inspect records, like <code>batch</code> or <code>filter</code>, ignore the events.</p>
 <p><strong>Type:</strong> <code>generator</code></p>
+<!-- reference: source/generator -->
 <p><strong>Configuration:</strong></p>
 <table>
 <thead>
@@ -3127,6 +3333,8 @@
 </tr>
 </tbody>
 </table>
+<!-- /reference -->
+
 <p><strong>Example:</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"event-generator"</span><span class="p">,</span>

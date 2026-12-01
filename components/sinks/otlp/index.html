@@ -17,7 +17,7 @@
       
       
       
-        <link rel="prev" href="../debug/">
+        <link rel="prev" href="../no-op/">
       
       
         <link rel="next" href="../../../deployment/container/">
@@ -223,6 +223,8 @@
   
     
       
+      
+        
       
         
       
@@ -500,6 +502,8 @@
       
         
       
+        
+      
     
     
     
@@ -557,6 +561,33 @@
     
   
   Getting Started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guide/kubernetes-quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Try TRAM in Kubernetes
 
     
   </span>
@@ -1333,6 +1364,8 @@
       
         
       
+        
+      
     
     
     
@@ -1453,6 +1486,33 @@
     
   
   Debug
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../no-op/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  No-op
 
     
   </span>
@@ -1683,6 +1743,8 @@
       
         
       
+        
+      
     
     
     
@@ -1803,6 +1865,33 @@
     
   
   Storage for Buffers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../deployment/kubernetes/ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Web UI
 
     
   </span>
@@ -2534,6 +2623,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3098,6 +3195,114 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0020-manager-web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0020: A Web UI in the Manager That Acts as Its User
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0021-ui-proxies-the-kubernetes-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0021: The UI Reads and Writes Through a Proxied Kubernetes API
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0022-oauth2-proxy-signs-in-to-the-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0022: An oauth2-proxy Signs Users In to the UI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0023-component-reference-from-go/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0023: The Go Specs Are the Source of the Component Reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3200,6 +3405,7 @@
 <h1 id="otlp-sink">OTLP Sink<a class="headerlink" href="#otlp-sink" title="Permanent link">&para;</a></h1>
 <p>Sends OpenTelemetry Protocol data via HTTP to an OTLP-compatible endpoint. Sends logs to <code>/v1/logs</code>, metrics to <code>/v1/metrics</code>, and traces to <code>/v1/traces</code> with a protobuf-encoded body.</p>
 <p><strong>Type:</strong> <code>otlp</code></p>
+<!-- reference: sink/otlp -->
 <p><strong>Configuration:</strong></p>
 <table>
 <thead>
@@ -3215,7 +3421,7 @@
 <tr>
 <td><code>url</code></td>
 <td>string</td>
-<td>Without <code>url_expression</code></td>
+<td>One of <code>url</code>, <code>url_expression</code></td>
 <td>-</td>
 <td>OTLP HTTP endpoint URL (e.g., <code>"http://localhost:4318"</code>)</td>
 </tr>
@@ -3224,11 +3430,11 @@
 <td>object</td>
 <td>No</td>
 <td>-</td>
-<td>Sends each entry to the URL a CEL expression returns, see <a href="#routing-by-url">Routing by URL</a></td>
+<td>Sends each entry to the URL a CEL expression returns, see Routing by URL</td>
 </tr>
 <tr>
 <td><code>headers</code></td>
-<td>object</td>
+<td>map of string</td>
 <td>No</td>
 <td>-</td>
 <td>HTTP headers to send with each request</td>
@@ -3237,18 +3443,55 @@
 <td><code>timeout</code></td>
 <td>string</td>
 <td>No</td>
-<td><code>"10s"</code></td>
+<td><code>10s</code></td>
 <td>HTTP request timeout as a Go duration (e.g., <code>"5s"</code>, <code>"30s"</code>)</td>
 </tr>
 <tr>
 <td><code>insecure</code></td>
-<td>boolean</td>
+<td>bool</td>
 <td>No</td>
 <td><code>false</code></td>
 <td>Allow connections to servers with invalid TLS certificates</td>
 </tr>
 </tbody>
 </table>
+<p><strong>Fields of <code>url_expression</code>:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>logs</code></td>
+<td>string</td>
+<td>One of <code>logs</code>, <code>metrics</code>, <code>traces</code></td>
+<td>-</td>
+<td>CEL expression returning the URL of a log record</td>
+</tr>
+<tr>
+<td><code>metrics</code></td>
+<td>string</td>
+<td>One of <code>metrics</code>, <code>logs</code>, <code>traces</code></td>
+<td>-</td>
+<td>CEL expression returning the URL of a metric data point</td>
+</tr>
+<tr>
+<td><code>traces</code></td>
+<td>string</td>
+<td>One of <code>traces</code>, <code>logs</code>, <code>metrics</code></td>
+<td>-</td>
+<td>CEL expression returning the URL of a span</td>
+</tr>
+</tbody>
+</table>
+<!-- /reference -->
+
 <p><strong>Example:</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"otlp-sink"</span><span class="p">,</span>
@@ -3299,40 +3542,7 @@
 </details>
 <h2 id="routing-by-url">Routing by URL<a class="headerlink" href="#routing-by-url" title="Permanent link">&para;</a></h2>
 <p>With <code>url_expression</code>, the sink sends each log record, metric data point and span to the URL its expression returns, e.g. to a tenant's own endpoint. It groups the entries by URL and sends one request per URL and signal type.</p>
-<table>
-<thead>
-<tr>
-<th>Field</th>
-<th>Type</th>
-<th>Required</th>
-<th>Default</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>logs</code></td>
-<td>string</td>
-<td>One of <code>logs</code>, <code>metrics</code>, <code>traces</code></td>
-<td>-</td>
-<td>CEL expression returning the URL of a log record</td>
-</tr>
-<tr>
-<td><code>metrics</code></td>
-<td>string</td>
-<td>One of <code>logs</code>, <code>metrics</code>, <code>traces</code></td>
-<td>-</td>
-<td>CEL expression returning the URL of a metric data point</td>
-</tr>
-<tr>
-<td><code>traces</code></td>
-<td>string</td>
-<td>One of <code>logs</code>, <code>metrics</code>, <code>traces</code></td>
-<td>-</td>
-<td>CEL expression returning the URL of a span</td>
-</tr>
-</tbody>
-</table>
+<p>Its fields are above, under <code>url_expression</code>.</p>
 <ul>
 <li>The expressions have the same variables and <code>get_attr</code> function as the destination expressions of the <a href="../broker/">Broker Sink</a>, e.g. <code>record</code>, <code>resource</code> and <code>datapoint</code>. Metrics are split per data point the same way</li>
 <li>A URL is the base URL like <code>url</code>; the sink appends <code>/v1/logs</code>, <code>/v1/metrics</code> or <code>/v1/traces</code>. It must be <code>http</code> or <code>https</code> and have a host. An expression that fails, does not return a string, or returns another URL rejects the event. <code>get_attr</code> returns <code>""</code> for a missing attribute, which is not a valid URL</li>
@@ -3436,7 +3646,7 @@
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../debug/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Debug">
+          <a href="../no-op/" class="md-footer__link md-footer__link--prev" aria-label="Previous: No-op">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -3446,7 +3656,7 @@
                 Previous
               </span>
               <div class="md-ellipsis">
-                Debug
+                No-op
               </div>
             </div>
           </a>

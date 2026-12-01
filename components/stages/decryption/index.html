@@ -236,6 +236,8 @@
       
         
       
+        
+      
     
     
     
@@ -500,6 +502,8 @@
       
         
       
+        
+      
     
     
     
@@ -557,6 +561,33 @@
     
   
   Getting Started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guide/kubernetes-quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Try TRAM in Kubernetes
 
     
   </span>
@@ -1391,6 +1422,8 @@
       
         
       
+        
+      
     
     
     
@@ -1511,6 +1544,33 @@
     
   
   Debug
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sinks/no-op/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  No-op
 
     
   </span>
@@ -1672,6 +1732,8 @@
       
         
       
+        
+      
     
     
     
@@ -1792,6 +1854,33 @@
     
   
   Storage for Buffers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../deployment/kubernetes/ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Web UI
 
     
   </span>
@@ -2523,6 +2612,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3087,6 +3184,114 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0020-manager-web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0020: A Web UI in the Manager That Acts as Its User
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0021-ui-proxies-the-kubernetes-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0021: The UI Reads and Writes Through a Proxied Kubernetes API
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0022-oauth2-proxy-signs-in-to-the-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0022: An oauth2-proxy Signs Users In to the UI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0023-component-reference-from-go/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0023: The Go Specs Are the Source of the Component Reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3178,6 +3383,7 @@
 <h1 id="decryption-stage">Decryption Stage<a class="headerlink" href="#decryption-stage" title="Permanent link">&para;</a></h1>
 <p>Decrypts the body of every encrypted log record and the record attributes listed in <code>attributes</code>, and removes the encryption marker attributes the <a href="../encryption/">Encryption Stage</a> sets. Records without a marker attribute pass through unchanged, so the stage is idempotent and can sit in a branch that also receives plaintext. Metrics and traces pass through unchanged. The <code>driver</code> and key have to match the records' <code>tram.encryption.key_id</code> marker, no matter which stream or producer encrypted them: <code>local</code> (the raw AES-256 key, in a Kubernetes <code>Stream</code> resource via <code>secretKeyRef</code>) or <code>stackit-kms</code> (the STACKIT KMS key that wrapped the per-record data key, which the stage unwraps).</p>
 <p><strong>Type:</strong> <code>decryption</code></p>
+<!-- reference: stage/decryption -->
 <p><strong>Configuration:</strong></p>
 <table>
 <thead>
@@ -3219,77 +3425,121 @@
 <td>Prefix of the marker attributes on encrypted records; has to match the prefix the records were encrypted with</td>
 </tr>
 <tr>
-<td><code>local.key</code></td>
-<td>string</td>
+<td><code>local</code></td>
+<td>object</td>
 <td>With <code>driver: local</code></td>
+<td>-</td>
+<td>Options of the <code>local</code> driver, see below</td>
+</tr>
+<tr>
+<td><code>stackit-kms</code></td>
+<td>object</td>
+<td>With <code>driver: stackit-kms</code></td>
+<td>-</td>
+<td>Options of the <code>stackit-kms</code> driver, see below</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Options of the <code>local</code> driver:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>key</code></td>
+<td>string</td>
+<td>No</td>
 <td>-</td>
 <td>Base64-encoded 32-byte key; exactly one of <code>key</code>, <code>key_env</code>, <code>key_file</code></td>
 </tr>
 <tr>
-<td><code>local.key_env</code></td>
+<td><code>key_env</code></td>
 <td>string</td>
-<td>With <code>driver: local</code></td>
+<td>No</td>
 <td>-</td>
 <td>Environment variable holding the base64-encoded key</td>
 </tr>
 <tr>
-<td><code>local.key_file</code></td>
+<td><code>key_file</code></td>
 <td>string</td>
-<td>With <code>driver: local</code></td>
+<td>No</td>
 <td>-</td>
 <td>File holding the base64-encoded key</td>
 </tr>
+</tbody>
+</table>
+<p><strong>Options of the <code>stackit-kms</code> driver:</strong></p>
+<table>
+<thead>
 <tr>
-<td><code>stackit-kms.project_id</code></td>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>project_id</code></td>
 <td>string</td>
-<td>With <code>driver: stackit-kms</code></td>
+<td>Yes</td>
 <td>-</td>
 <td>STACKIT project UUID</td>
 </tr>
 <tr>
-<td><code>stackit-kms.region</code></td>
+<td><code>region</code></td>
 <td>string</td>
-<td>With <code>driver: stackit-kms</code></td>
+<td>Yes</td>
 <td>-</td>
 <td>Region of the key ring, e.g. <code>eu01</code></td>
 </tr>
 <tr>
-<td><code>stackit-kms.keyring_id</code></td>
+<td><code>keyring_id</code></td>
 <td>string</td>
-<td>With <code>driver: stackit-kms</code></td>
+<td>Yes</td>
 <td>-</td>
 <td>Key ring UUID</td>
 </tr>
 <tr>
-<td><code>stackit-kms.key_id</code></td>
+<td><code>key_id</code></td>
 <td>string</td>
-<td>With <code>driver: stackit-kms</code></td>
+<td>Yes</td>
 <td>-</td>
 <td>Key UUID</td>
 </tr>
 <tr>
-<td><code>stackit-kms.key_version</code></td>
+<td><code>key_version</code></td>
 <td>int</td>
-<td>With <code>driver: stackit-kms</code></td>
+<td>Yes</td>
 <td>-</td>
-<td>Version of the key that unwraps the data key</td>
+<td>Version of the key that wraps the data key</td>
 </tr>
 <tr>
-<td><code>stackit-kms.endpoint</code></td>
+<td><code>endpoint</code></td>
 <td>string</td>
-<td>With <code>driver: stackit-kms</code></td>
+<td>No</td>
 <td><code>https://kms.api.&lt;region&gt;.stackit.cloud</code></td>
 <td>KMS API base URL</td>
 </tr>
 <tr>
-<td><code>stackit-kms.token</code></td>
+<td><code>token</code></td>
 <td>string</td>
-<td>With <code>driver: stackit-kms</code></td>
-<td>SDK default auth</td>
+<td>No</td>
+<td><code>SDK default auth</code></td>
 <td>Bearer token of a STACKIT service account</td>
 </tr>
 </tbody>
 </table>
+<!-- /reference -->
+
 <p><strong>Example:</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"decrypt"</span><span class="p">,</span>

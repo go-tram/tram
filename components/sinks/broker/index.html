@@ -236,6 +236,8 @@
       
         
       
+        
+      
     
     
     
@@ -500,6 +502,8 @@
       
         
       
+        
+      
     
     
     
@@ -557,6 +561,33 @@
     
   
   Getting Started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guide/kubernetes-quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Try TRAM in Kubernetes
 
     
   </span>
@@ -1333,6 +1364,8 @@
       
         
       
+        
+      
     
     
     
@@ -1541,6 +1574,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../no-op/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  No-op
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../otlp/" class="md-nav__link">
         
   
@@ -1683,6 +1743,8 @@
       
         
       
+        
+      
     
     
     
@@ -1803,6 +1865,33 @@
     
   
   Storage for Buffers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../deployment/kubernetes/ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Web UI
 
     
   </span>
@@ -2534,6 +2623,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3098,6 +3195,114 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0020-manager-web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0020: A Web UI in the Manager That Acts as Its User
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0021-ui-proxies-the-kubernetes-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0021: The UI Reads and Writes Through a Proxied Kubernetes API
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0022-oauth2-proxy-signs-in-to-the-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0022: An oauth2-proxy Signs Users In to the UI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0023-component-reference-from-go/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0023: The Go Specs Are the Source of the Component Reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3200,6 +3405,7 @@
 <h1 id="broker-sink">Broker Sink<a class="headerlink" href="#broker-sink" title="Permanent link">&para;</a></h1>
 <p>Sends OTLP data to a message broker chosen by <code>driver</code> (driver options under <code>nats:</code>, <code>kafka:</code>, <code>amqp:</code>). A CEL expression per signal computes each record's destination; the records of one signal and destination become one message. The broker is set up outside TRAM: the sink creates no streams, topics or queues.</p>
 <p><strong>Type:</strong> <code>broker</code></p>
+<!-- reference: sink/broker -->
 <p><strong>Configuration:</strong></p>
 <table>
 <thead>
@@ -3238,31 +3444,278 @@
 <td>object</td>
 <td>No</td>
 <td>-</td>
-<td>Spreads records over partitions, see <a href="#broker-partitioning">Partitioning</a></td>
-</tr>
-<tr>
-<td><code>nats</code></td>
-<td>object</td>
-<td>With <code>driver: nats</code></td>
-<td>-</td>
-<td>Options of the NATS driver: <code>url</code> (required)</td>
-</tr>
-<tr>
-<td><code>kafka</code></td>
-<td>object</td>
-<td>With <code>driver: kafka</code></td>
-<td>-</td>
-<td>Options of the Kafka driver: <code>brokers</code> (required), <code>tls</code> and <code>sasl</code> as for the <a href="../../sources/broker/">Broker Source</a>, and <code>max_message_bytes</code> (default 1 MiB), the largest message sent; keep it at or below the broker's <code>message.max.bytes</code></td>
+<td>Spreads records over partitions, see Partitioning</td>
 </tr>
 <tr>
 <td><code>amqp</code></td>
 <td>object</td>
 <td>With <code>driver: amqp</code></td>
 <td>-</td>
-<td>Options of the AMQP driver: <code>url</code> (required), <code>username</code>, <code>password</code> and <code>insecure_skip_verify</code> as for the <a href="../../sources/broker/">Broker Source</a> (which also covers Solace), and <code>max_message_bytes</code>, the largest message sent (default: only the limit the broker announces per address)</td>
+<td>Options of the <code>amqp</code> driver, see below</td>
+</tr>
+<tr>
+<td><code>kafka</code></td>
+<td>object</td>
+<td>With <code>driver: kafka</code></td>
+<td>-</td>
+<td>Options of the <code>kafka</code> driver, see below</td>
+</tr>
+<tr>
+<td><code>nats</code></td>
+<td>object</td>
+<td>With <code>driver: nats</code></td>
+<td>-</td>
+<td>Options of the <code>nats</code> driver, see below</td>
 </tr>
 </tbody>
 </table>
+<p><strong>Fields of <code>destination</code>:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>logs</code></td>
+<td>string</td>
+<td>One of <code>logs</code>, <code>metrics</code>, <code>traces</code></td>
+<td>-</td>
+<td>CEL expression returning the destination of a log record, e.g. the NATS subject</td>
+</tr>
+<tr>
+<td><code>metrics</code></td>
+<td>string</td>
+<td>One of <code>metrics</code>, <code>logs</code>, <code>traces</code></td>
+<td>-</td>
+<td>CEL expression returning the destination of a metric data point</td>
+</tr>
+<tr>
+<td><code>traces</code></td>
+<td>string</td>
+<td>One of <code>traces</code>, <code>logs</code>, <code>metrics</code></td>
+<td>-</td>
+<td>CEL expression returning the destination of a span</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Fields of <code>partition</code>:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>count</code></td>
+<td>int</td>
+<td>Yes</td>
+<td>-</td>
+<td>Number of partitions, from 1 to 1024</td>
+</tr>
+<tr>
+<td><code>logs</code></td>
+<td>string</td>
+<td>No</td>
+<td>-</td>
+<td>CEL expression returning the key of a log record, with <code>destination.logs</code>. It has the same variables as the destination expression, without <code>partition</code></td>
+</tr>
+<tr>
+<td><code>metrics</code></td>
+<td>string</td>
+<td>No</td>
+<td>-</td>
+<td>CEL expression returning the key of a metric data point, with <code>destination.metrics</code></td>
+</tr>
+<tr>
+<td><code>traces</code></td>
+<td>string</td>
+<td>No</td>
+<td>-</td>
+<td>CEL expression returning the key of a span, with <code>destination.traces</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Options of the <code>amqp</code> driver:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>url</code></td>
+<td>string</td>
+<td>Yes</td>
+<td>-</td>
+<td>Broker URL, <code>amqp://host:5672</code> or <code>amqps://host:5671</code></td>
+</tr>
+<tr>
+<td><code>username</code></td>
+<td>string</td>
+<td>With <code>password</code></td>
+<td>-</td>
+<td>User name for SASL PLAIN, together with <code>password</code>; without both, the connection uses SASL ANONYMOUS. In a <code>Stream</code> resource, take it from a secret with <code>valueFrom.secretKeyRef</code></td>
+</tr>
+<tr>
+<td><code>password</code></td>
+<td>string</td>
+<td>With <code>username</code></td>
+<td>-</td>
+<td>Password for SASL PLAIN, together with <code>username</code>. In a <code>Stream</code> resource, take it from a secret with <code>valueFrom.secretKeyRef</code></td>
+</tr>
+<tr>
+<td><code>insecure_skip_verify</code></td>
+<td>bool</td>
+<td>No</td>
+<td><code>false</code></td>
+<td>Skip the verification of the broker's certificate with <code>amqps</code>, for tests only</td>
+</tr>
+<tr>
+<td><code>max_message_bytes</code></td>
+<td>int</td>
+<td>No</td>
+<td><code>only the limit the broker announces per address</code></td>
+<td>Largest message sent; a larger one rejects the event</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Options of the <code>kafka</code> driver:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>brokers</code></td>
+<td>[]string</td>
+<td>Yes</td>
+<td>-</td>
+<td>Seed brokers, <code>host:port</code></td>
+</tr>
+<tr>
+<td><code>tls</code></td>
+<td>object</td>
+<td>No</td>
+<td>-</td>
+<td>Connect with TLS and the system's certificate authorities; <code>insecure_skip_verify: true</code> skips the verification, for tests only</td>
+</tr>
+<tr>
+<td><code>sasl</code></td>
+<td>object</td>
+<td>No</td>
+<td>-</td>
+<td>Authenticate with SASL, see its fields below</td>
+</tr>
+<tr>
+<td><code>max_message_bytes</code></td>
+<td>int</td>
+<td>No</td>
+<td><code>1048576 (1 MiB)</code></td>
+<td>Largest message sent; a larger one rejects the event. Keep it at or below the broker's <code>message.max.bytes</code>, at most 1 GiB</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Fields of <code>tls</code>:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>insecure_skip_verify</code></td>
+<td>bool</td>
+<td>No</td>
+<td>-</td>
+<td>Skip the verification of the broker's certificate, for tests only</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Fields of <code>sasl</code>:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mechanism</code></td>
+<td>string</td>
+<td>Yes</td>
+<td>-</td>
+<td>The SASL mechanism: <code>plain</code>, <code>scram-sha-256</code> or <code>scram-sha-512</code></td>
+</tr>
+<tr>
+<td><code>username</code></td>
+<td>string</td>
+<td>Yes</td>
+<td>-</td>
+<td>User name. In a <code>Stream</code> resource, take it from a secret with <code>valueFrom.secretKeyRef</code></td>
+</tr>
+<tr>
+<td><code>password</code></td>
+<td>string</td>
+<td>Yes</td>
+<td>-</td>
+<td>Password. In a <code>Stream</code> resource, take it from a secret with <code>valueFrom.secretKeyRef</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Options of the <code>nats</code> driver:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>url</code></td>
+<td>string</td>
+<td>Yes</td>
+<td>-</td>
+<td>NATS server URL, e.g. <code>nats://localhost:4222</code></td>
+</tr>
+</tbody>
+</table>
+<!-- /reference -->
+
 <p><strong>CEL Expression Context:</strong></p>
 <table>
 <thead>
@@ -3326,47 +3779,7 @@
 </details>
 <h2 id="broker-partitioning">Broker Partitioning<a class="headerlink" href="#broker-partitioning" title="Permanent link">&para;</a></h2>
 <p>With <code>partition</code>, the sink computes a partition per record from a key, e.g. the tenant, and gives it to the destination expressions as <code>partition</code>. Put it into the destination, e.g. <code>'audit.' + string(partition) + '.' + ...</code>, and set up one stream per partition, so each stream holds a part of the data and the streams can be led by different servers.</p>
-<table>
-<thead>
-<tr>
-<th>Field</th>
-<th>Type</th>
-<th>Required</th>
-<th>Default</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>count</code></td>
-<td>int</td>
-<td>Yes</td>
-<td>-</td>
-<td>Number of partitions, from 1 to 1024</td>
-</tr>
-<tr>
-<td><code>logs</code></td>
-<td>string</td>
-<td>With <code>destination.logs</code></td>
-<td>-</td>
-<td>CEL expression returning the key of a log record. Has the same variables as the destination expression, without <code>partition</code></td>
-</tr>
-<tr>
-<td><code>metrics</code></td>
-<td>string</td>
-<td>With <code>destination.metrics</code></td>
-<td>-</td>
-<td>CEL expression returning the key of a metric data point</td>
-</tr>
-<tr>
-<td><code>traces</code></td>
-<td>string</td>
-<td>With <code>destination.traces</code></td>
-<td>-</td>
-<td>CEL expression returning the key of a span</td>
-</tr>
-</tbody>
-</table>
+<p>Its fields are above, under <code>partition</code>.</p>
 <ul>
 <li>The partition of a key is its 32-bit FNV-1a hash modulo <code>count</code>, the same as the former NATS sink's. It never changes, so consumers can compute which partition holds a key; the <a href="../../sources/broker/">Broker Source</a> does so with its <code>partition</code> field</li>
 <li>An expression for the key that fails or does not return a string rejects the event. A missing attribute gives the key <code>""</code>, which is a valid key like any other</li>

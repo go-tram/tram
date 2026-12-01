@@ -236,6 +236,8 @@
       
         
       
+        
+      
     
     
     
@@ -500,6 +502,8 @@
       
         
       
+        
+      
     
     
     
@@ -557,6 +561,33 @@
     
   
   Getting Started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guide/kubernetes-quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Try TRAM in Kubernetes
 
     
   </span>
@@ -1391,6 +1422,8 @@
       
         
       
+        
+      
     
     
     
@@ -1511,6 +1544,33 @@
     
   
   Debug
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sinks/no-op/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  No-op
 
     
   </span>
@@ -1672,6 +1732,8 @@
       
         
       
+        
+      
     
     
     
@@ -1792,6 +1854,33 @@
     
   
   Storage for Buffers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../deployment/kubernetes/ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Web UI
 
     
   </span>
@@ -2523,6 +2612,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3087,6 +3184,114 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0020-manager-web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0020: A Web UI in the Manager That Acts as Its User
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0021-ui-proxies-the-kubernetes-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0021: The UI Reads and Writes Through a Proxied Kubernetes API
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0022-oauth2-proxy-signs-in-to-the-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0022: An oauth2-proxy Signs Users In to the UI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0023-component-reference-from-go/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0023: The Go Specs Are the Source of the Component Reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3178,6 +3383,7 @@
 <h1 id="value-map-stage">Value Map Stage<a class="headerlink" href="#value-map-stage" title="Permanent link">&para;</a></h1>
 <p>Looks up a source attribute in a table for every record and sets a target attribute to the mapped value, or to <code>default</code> on a miss (missing attribute or no table entry). Every record is passed on; nothing is filtered, dropped or held back. It maps values by data, a table; to compute attributes from others by logic, use the <a href="../transform/">Transform Stage</a>, e.g. after this stage on its result.</p>
 <p><strong>Type:</strong> <code>value_map</code></p>
+<!-- reference: stage/value_map -->
 <p><strong>Configuration:</strong></p>
 <table>
 <thead>
@@ -3215,25 +3421,27 @@
 <td><code>level</code></td>
 <td>string</td>
 <td>No</td>
-<td><code>"record"</code></td>
+<td><code>record</code></td>
 <td>Level the source attribute is read from: <code>record</code> (the record's own attributes) or <code>resource</code> (the attributes of the record's resource)</td>
 </tr>
 <tr>
 <td><code>table</code></td>
-<td>object</td>
+<td>map of string</td>
 <td>One of <code>table</code>, <code>table_ref</code></td>
 <td>-</td>
-<td>Embedded lookup table, source value to target value. In a Kubernetes <code>Stream</code> resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see <a href="../../../deployment/kubernetes/streams/#config-maps">Config Maps</a></td>
+<td>Embedded lookup table, source value to target value. In a Kubernetes <code>Stream</code> resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps</td>
 </tr>
 <tr>
 <td><code>table_ref</code></td>
 <td>string</td>
-<td>One of <code>table</code>, <code>table_ref</code></td>
+<td>One of <code>table_ref</code>, <code>table</code></td>
 <td>-</td>
 <td>Path to a JSON file that holds the lookup table as an object of string values, e.g. <code>{"value-a": "target-a"}</code>. Read once when the stage is created; an unreadable file or invalid JSON is rejected. Exactly one of <code>table</code> and <code>table_ref</code> has to be set</td>
 </tr>
 </tbody>
 </table>
+<!-- /reference -->
+
 <p>The target attribute is always set on the record itself, whatever <code>level</code> the source attribute is read from. A source value that is not a string cannot have a table entry and receives the default value.</p>
 <p><strong>Example:</strong> translate a <code>team</code> attribute into a <code>team.id</code> attribute:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span>

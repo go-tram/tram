@@ -236,6 +236,8 @@
       
         
       
+        
+      
     
     
     
@@ -500,6 +502,8 @@
       
         
       
+        
+      
     
     
     
@@ -557,6 +561,33 @@
     
   
   Getting Started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guide/kubernetes-quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Try TRAM in Kubernetes
 
     
   </span>
@@ -1391,6 +1422,8 @@
       
         
       
+        
+      
     
     
     
@@ -1511,6 +1544,33 @@
     
   
   Debug
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sinks/no-op/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  No-op
 
     
   </span>
@@ -1672,6 +1732,8 @@
       
         
       
+        
+      
     
     
     
@@ -1792,6 +1854,33 @@
     
   
   Storage for Buffers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../deployment/kubernetes/ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Web UI
 
     
   </span>
@@ -2523,6 +2612,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3087,6 +3184,114 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0020-manager-web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0020: A Web UI in the Manager That Acts as Its User
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0021-ui-proxies-the-kubernetes-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0021: The UI Reads and Writes Through a Proxied Kubernetes API
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0022-oauth2-proxy-signs-in-to-the-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0022: An oauth2-proxy Signs Users In to the UI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0023-component-reference-from-go/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0023: The Go Specs Are the Source of the Component Reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3178,6 +3383,7 @@
 <h1 id="broker-source">Broker Source<a class="headerlink" href="#broker-source" title="Permanent link">&para;</a></h1>
 <p>Receives OTLP data from a message broker chosen by <code>driver</code> (driver options under <code>nats:</code>, <code>kafka:</code>, <code>amqp:</code>). Every message is one serialized OTLP <code>LogsData</code>, <code>MetricsData</code> or <code>TracesData</code> — the plain body the <a href="../../sinks/broker/">Broker Sink</a> writes, so any producer can feed the source. The broker is set up outside TRAM; the source creates or updates only its consumer.</p>
 <p><strong>Type:</strong> <code>broker</code></p>
+<!-- reference: source/broker -->
 <p><strong>Configuration:</strong></p>
 <table>
 <thead>
@@ -3216,32 +3422,214 @@
 <td>object</td>
 <td>No</td>
 <td>-</td>
-<td>Reads the partition of a key from data a Broker Sink spread over partitions: <code>count</code> (1-1024) as in the sink, and the required <code>key</code>. <code>{partition}</code> in the driver's options is replaced by the key's partition</td>
-</tr>
-<tr>
-<td><code>nats</code></td>
-<td>object</td>
-<td>With <code>driver: nats</code></td>
-<td>-</td>
-<td>Options of the NATS driver, see below</td>
-</tr>
-<tr>
-<td><code>kafka</code></td>
-<td>object</td>
-<td>With <code>driver: kafka</code></td>
-<td>-</td>
-<td>Options of the Kafka driver, see below</td>
+<td>Reads the partition of a key from data a Broker Sink spread over partitions, see its fields below</td>
 </tr>
 <tr>
 <td><code>amqp</code></td>
 <td>object</td>
 <td>With <code>driver: amqp</code></td>
 <td>-</td>
-<td>Options of the AMQP driver, see below</td>
+<td>Options of the <code>amqp</code> driver, see below</td>
+</tr>
+<tr>
+<td><code>kafka</code></td>
+<td>object</td>
+<td>With <code>driver: kafka</code></td>
+<td>-</td>
+<td>Options of the <code>kafka</code> driver, see below</td>
+</tr>
+<tr>
+<td><code>nats</code></td>
+<td>object</td>
+<td>With <code>driver: nats</code></td>
+<td>-</td>
+<td>Options of the <code>nats</code> driver, see below</td>
 </tr>
 </tbody>
 </table>
-<p><strong>NATS driver options (<code>nats</code>):</strong></p>
+<p><strong>Fields of <code>partition</code>:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>count</code></td>
+<td>int</td>
+<td>Yes</td>
+<td>-</td>
+<td>Number of partitions, from 1 to 1024, as in the Broker Sink that wrote the data</td>
+</tr>
+<tr>
+<td><code>key</code></td>
+<td>string</td>
+<td>Yes</td>
+<td>-</td>
+<td>The key whose partition the source reads, e.g. a tenant. <code>{partition}</code> in the options of the driver is replaced by its partition</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Options of the <code>amqp</code> driver:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>url</code></td>
+<td>string</td>
+<td>Yes</td>
+<td>-</td>
+<td>Broker URL, <code>amqp://host:5672</code> or <code>amqps://host:5671</code></td>
+</tr>
+<tr>
+<td><code>username</code></td>
+<td>string</td>
+<td>With <code>password</code></td>
+<td>-</td>
+<td>User name for SASL PLAIN, together with <code>password</code>; without both, the connection uses SASL ANONYMOUS. In a <code>Stream</code> resource, take it from a secret with <code>valueFrom.secretKeyRef</code></td>
+</tr>
+<tr>
+<td><code>password</code></td>
+<td>string</td>
+<td>With <code>username</code></td>
+<td>-</td>
+<td>Password for SASL PLAIN, together with <code>username</code>. In a <code>Stream</code> resource, take it from a secret with <code>valueFrom.secretKeyRef</code></td>
+</tr>
+<tr>
+<td><code>insecure_skip_verify</code></td>
+<td>bool</td>
+<td>No</td>
+<td><code>false</code></td>
+<td>Skip the verification of the broker's certificate with <code>amqps</code>, for tests only</td>
+</tr>
+<tr>
+<td><code>address</code></td>
+<td>string</td>
+<td>Yes</td>
+<td>-</td>
+<td>Address to read, e.g. a queue. Its form depends on the broker: a queue name on ActiveMQ Artemis and Solace, <code>/queues/&lt;name&gt;</code> on RabbitMQ 4</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Options of the <code>kafka</code> driver:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>brokers</code></td>
+<td>[]string</td>
+<td>Yes</td>
+<td>-</td>
+<td>Seed brokers, <code>host:port</code></td>
+</tr>
+<tr>
+<td><code>tls</code></td>
+<td>object</td>
+<td>No</td>
+<td>-</td>
+<td>Connect with TLS and the system's certificate authorities; <code>insecure_skip_verify: true</code> skips the verification, for tests only</td>
+</tr>
+<tr>
+<td><code>sasl</code></td>
+<td>object</td>
+<td>No</td>
+<td>-</td>
+<td>Authenticate with SASL, see its fields below</td>
+</tr>
+<tr>
+<td><code>topic</code></td>
+<td>string</td>
+<td>Yes</td>
+<td>-</td>
+<td>Topic to read, from all its partitions</td>
+</tr>
+<tr>
+<td><code>group</code></td>
+<td>string</td>
+<td>Yes</td>
+<td>-</td>
+<td>Consumer group. Sources that share it split the partitions; the group's committed offsets are where a source continues</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Fields of <code>tls</code>:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>insecure_skip_verify</code></td>
+<td>bool</td>
+<td>No</td>
+<td>-</td>
+<td>Skip the verification of the broker's certificate, for tests only</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Fields of <code>sasl</code>:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mechanism</code></td>
+<td>string</td>
+<td>Yes</td>
+<td>-</td>
+<td>The SASL mechanism: <code>plain</code>, <code>scram-sha-256</code> or <code>scram-sha-512</code></td>
+</tr>
+<tr>
+<td><code>username</code></td>
+<td>string</td>
+<td>Yes</td>
+<td>-</td>
+<td>User name. In a <code>Stream</code> resource, take it from a secret with <code>valueFrom.secretKeyRef</code></td>
+</tr>
+<tr>
+<td><code>password</code></td>
+<td>string</td>
+<td>Yes</td>
+<td>-</td>
+<td>Password. In a <code>Stream</code> resource, take it from a secret with <code>valueFrom.secretKeyRef</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Options of the <code>nats</code> driver:</strong></p>
 <table>
 <thead>
 <tr>
@@ -3283,97 +3671,8 @@
 </tr>
 </tbody>
 </table>
-<p><strong>Kafka driver options (<code>kafka</code>):</strong></p>
-<table>
-<thead>
-<tr>
-<th>Field</th>
-<th>Type</th>
-<th>Required</th>
-<th>Default</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>brokers</code></td>
-<td>array[string]</td>
-<td>Yes</td>
-<td>-</td>
-<td>Seed brokers, <code>host:port</code></td>
-</tr>
-<tr>
-<td><code>topic</code></td>
-<td>string</td>
-<td>Yes</td>
-<td>-</td>
-<td>Topic to read, from all its partitions</td>
-</tr>
-<tr>
-<td><code>group</code></td>
-<td>string</td>
-<td>Yes</td>
-<td>-</td>
-<td>Consumer group. Sources that share it split the partitions; the group's committed offsets are where a source continues</td>
-</tr>
-<tr>
-<td><code>tls</code></td>
-<td>object</td>
-<td>No</td>
-<td>-</td>
-<td>Connect with TLS and the system's certificate authorities; <code>insecure_skip_verify: true</code> skips the verification, for tests only</td>
-</tr>
-<tr>
-<td><code>sasl</code></td>
-<td>object</td>
-<td>No</td>
-<td>-</td>
-<td>Authenticate: <code>mechanism</code> (<code>plain</code>, <code>scram-sha-256</code> or <code>scram-sha-512</code>), <code>username</code>, <code>password</code>. In a <code>Stream</code> resource, take them from a secret with <code>valueFrom.secretKeyRef</code></td>
-</tr>
-</tbody>
-</table>
-<p><strong>AMQP 1.0 driver options (<code>amqp</code>):</strong></p>
-<table>
-<thead>
-<tr>
-<th>Field</th>
-<th>Type</th>
-<th>Required</th>
-<th>Default</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>url</code></td>
-<td>string</td>
-<td>Yes</td>
-<td>-</td>
-<td>Broker URL, <code>amqp://host:5672</code> or <code>amqps://host:5671</code></td>
-</tr>
-<tr>
-<td><code>address</code></td>
-<td>string</td>
-<td>Yes</td>
-<td>-</td>
-<td>Address to read, e.g. a queue. Its form depends on the broker: a queue name on ActiveMQ Artemis and Solace, <code>/queues/&lt;name&gt;</code> on RabbitMQ 4</td>
-</tr>
-<tr>
-<td><code>username</code>, <code>password</code></td>
-<td>string</td>
-<td>No</td>
-<td>-</td>
-<td>Authenticate with SASL PLAIN; without them the connection uses SASL ANONYMOUS. In a <code>Stream</code> resource, take them from a secret with <code>valueFrom.secretKeyRef</code></td>
-</tr>
-<tr>
-<td><code>insecure_skip_verify</code></td>
-<td>bool</td>
-<td>No</td>
-<td><code>false</code></td>
-<td>Skip the verification of the broker's certificate with <code>amqps</code>, for tests only</td>
-</tr>
-</tbody>
-</table>
+<!-- /reference -->
+
 <details class="note">
 <summary>Solace with the AMQP driver</summary>
 <p>Solace PubSub+ brokers speak AMQP 1.0, so they are used through <code>driver: amqp</code>; TRAM has no Solace driver of its own, because Solace's Go API needs cgo and TRAM's image is a static binary.</p>

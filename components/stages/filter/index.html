@@ -236,6 +236,8 @@
       
         
       
+        
+      
     
     
     
@@ -500,6 +502,8 @@
       
         
       
+        
+      
     
     
     
@@ -557,6 +561,33 @@
     
   
   Getting Started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guide/kubernetes-quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Try TRAM in Kubernetes
 
     
   </span>
@@ -1391,6 +1422,8 @@
       
         
       
+        
+      
     
     
     
@@ -1511,6 +1544,33 @@
     
   
   Debug
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sinks/no-op/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  No-op
 
     
   </span>
@@ -1672,6 +1732,8 @@
       
         
       
+        
+      
     
     
     
@@ -1792,6 +1854,33 @@
     
   
   Storage for Buffers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../deployment/kubernetes/ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Web UI
 
     
   </span>
@@ -2523,6 +2612,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3087,6 +3184,114 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0020-manager-web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0020: A Web UI in the Manager That Acts as Its User
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0021-ui-proxies-the-kubernetes-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0021: The UI Reads and Writes Through a Proxied Kubernetes API
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0022-oauth2-proxy-signs-in-to-the-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0022: An oauth2-proxy Signs Users In to the UI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0023-component-reference-from-go/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0023: The Go Specs Are the Source of the Component Reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3178,6 +3383,7 @@
 <h1 id="filter-stage">Filter Stage<a class="headerlink" href="#filter-stage" title="Permanent link">&para;</a></h1>
 <p>Keeps only the records that match the rules of the driver chosen by <code>driver</code>, decided per log record, metric data point and span. The driver's options are under the driver's name, e.g. <code>cel:</code>. To accept or reject whole events instead, use the <a href="../validation/">Validation Stage</a>.</p>
 <p><strong>Type:</strong> <code>filter</code></p>
+<!-- reference: stage/filter -->
 <p><strong>Configuration:</strong></p>
 <table>
 <thead>
@@ -3202,11 +3408,11 @@
 <td>object</td>
 <td>With <code>driver: cel</code></td>
 <td>-</td>
-<td>Options of the CEL driver, see below</td>
+<td>Options of the <code>cel</code> driver, see below</td>
 </tr>
 </tbody>
 </table>
-<p><strong>CEL driver options:</strong></p>
+<p><strong>Options of the <code>cel</code> driver:</strong></p>
 <table>
 <thead>
 <tr>
@@ -3228,19 +3434,21 @@
 <tr>
 <td><code>metrics</code></td>
 <td>string</td>
-<td>One of <code>logs</code>, <code>metrics</code>, <code>traces</code></td>
+<td>One of <code>metrics</code>, <code>logs</code>, <code>traces</code></td>
 <td>-</td>
 <td>CEL expression evaluated per metric data point. Must return a boolean</td>
 </tr>
 <tr>
 <td><code>traces</code></td>
 <td>string</td>
-<td>One of <code>logs</code>, <code>metrics</code>, <code>traces</code></td>
+<td>One of <code>traces</code>, <code>logs</code>, <code>metrics</code></td>
 <td>-</td>
 <td>CEL expression evaluated per span. Must return a boolean</td>
 </tr>
 </tbody>
 </table>
+<!-- /reference -->
+
 <p>Signal types without an expression are passed on unfiltered. Use <code>"false"</code> to remove a signal type completely.</p>
 <p><strong>CEL Expression Context:</strong></p>
 <table>

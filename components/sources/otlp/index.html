@@ -236,6 +236,8 @@
       
         
       
+        
+      
     
     
     
@@ -500,6 +502,8 @@
       
         
       
+        
+      
     
     
     
@@ -557,6 +561,33 @@
     
   
   Getting Started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guide/kubernetes-quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Try TRAM in Kubernetes
 
     
   </span>
@@ -1391,6 +1422,8 @@
       
         
       
+        
+      
     
     
     
@@ -1511,6 +1544,33 @@
     
   
   Debug
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../sinks/no-op/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  No-op
 
     
   </span>
@@ -1672,6 +1732,8 @@
       
         
       
+        
+      
     
     
     
@@ -1792,6 +1854,33 @@
     
   
   Storage for Buffers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../deployment/kubernetes/ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Web UI
 
     
   </span>
@@ -2523,6 +2612,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3087,6 +3184,114 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0020-manager-web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0020: A Web UI in the Manager That Acts as Its User
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0021-ui-proxies-the-kubernetes-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0021: The UI Reads and Writes Through a Proxied Kubernetes API
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0022-oauth2-proxy-signs-in-to-the-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0022: An oauth2-proxy Signs Users In to the UI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0023-component-reference-from-go/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0023: The Go Specs Are the Source of the Component Reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3178,6 +3383,7 @@
 <h1 id="otlp-source">OTLP Source<a class="headerlink" href="#otlp-source" title="Permanent link">&para;</a></h1>
 <p>Receives OpenTelemetry Protocol data over HTTP (OTLP/HTTP), over gRPC (OTLP/gRPC), or both. Set <code>http_port</code>, <code>grpc_port</code> or both; a stream that uses both gets the data of either protocol.</p>
 <p><strong>Type:</strong> <code>otlp</code></p>
+<!-- reference: source/otlp -->
 <p><strong>Configuration:</strong></p>
 <table>
 <thead>
@@ -3193,14 +3399,14 @@
 <tr>
 <td><code>http_port</code></td>
 <td>int</td>
-<td>One of the two</td>
+<td>One of <code>http_port</code>, <code>grpc_port</code></td>
 <td>-</td>
 <td>Port for OTLP/HTTP, on all network interfaces; usually <code>4318</code></td>
 </tr>
 <tr>
 <td><code>grpc_port</code></td>
 <td>int</td>
-<td>One of the two</td>
+<td>One of <code>grpc_port</code>, <code>http_port</code></td>
 <td>-</td>
 <td>Port for OTLP/gRPC, on all network interfaces; usually <code>4317</code>. Must differ from <code>http_port</code></td>
 </tr>
@@ -3208,19 +3414,19 @@
 <td><code>delivery_timeout</code></td>
 <td>string</td>
 <td>No</td>
-<td><code>"8s"</code></td>
+<td><code>8s</code></td>
 <td>Maximum time to pass a request on to the stages and sinks, as a Go duration. A request that takes longer is cancelled and answered with <code>503</code>, which clients retry</td>
 </tr>
 <tr>
 <td><code>retry_after</code></td>
 <td>string</td>
 <td>No</td>
-<td><code>"5s"</code></td>
+<td><code>5s</code></td>
 <td>How long clients should wait before retrying a <code>503</code>, as a Go duration. Sent as the <code>Retry-After</code> header in whole seconds, rounded up</td>
 </tr>
 <tr>
 <td><code>header_attributes</code></td>
-<td>object</td>
+<td>map of string</td>
 <td>No</td>
 <td>-</td>
 <td>Request headers to copy into resource attributes, as header name → attribute key, e.g. <code>{"X-Tram-Router": "tram.router.id"}</code>. Over gRPC, the metadata of the same name. See below</td>
@@ -3229,11 +3435,13 @@
 <td><code>max_request_bytes</code></td>
 <td>int</td>
 <td>No</td>
-<td><code>20971520</code> (20 MiB)</td>
+<td><code>20971520 (20 MiB)</code></td>
 <td>Largest request accepted, in bytes, from 1024 to 1073741824 (1 GiB). Applies to the body as sent and after decompression; larger requests are refused with <code>413</code> (<code>ResourceExhausted</code> over gRPC) before they are decoded. See below</td>
 </tr>
 </tbody>
 </table>
+<!-- /reference -->
+
 <p><strong>Example:</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"otlp-receiver"</span><span class="p">,</span>

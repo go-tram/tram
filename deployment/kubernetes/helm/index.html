@@ -236,6 +236,8 @@
       
         
       
+        
+      
     
     
     
@@ -500,6 +502,8 @@
       
         
       
+        
+      
     
     
     
@@ -557,6 +561,33 @@
     
   
   Getting Started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guide/kubernetes-quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Try TRAM in Kubernetes
 
     
   </span>
@@ -1326,6 +1357,8 @@
       
         
       
+        
+      
     
     
     
@@ -1446,6 +1479,33 @@
     
   
   Debug
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../components/sinks/no-op/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  No-op
 
     
   </span>
@@ -1604,6 +1664,8 @@
       
         
           
+        
+      
         
       
         
@@ -1786,6 +1848,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#web-ui" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Web UI
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#values" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1847,6 +1920,33 @@
     
   
   Storage for Buffers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Web UI
 
     
   </span>
@@ -2578,6 +2678,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3142,6 +3250,114 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0020-manager-web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0020: A Web UI in the Manager That Acts as Its User
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0021-ui-proxies-the-kubernetes-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0021: The UI Reads and Writes Through a Proxied Kubernetes API
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0022-oauth2-proxy-signs-in-to-the-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0022: An oauth2-proxy Signs Users In to the UI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0023-component-reference-from-go/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0023: The Go Specs Are the Source of the Component Reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3248,6 +3464,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Uninstall
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#web-ui" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Web UI
       </span>
     </span>
   </a>
@@ -3371,6 +3598,20 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>kubectl<span class="w"> </span>delete<span class="w"> </span>engines<span class="w"> </span>--all<span class="w"> </span>-A
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>kubectl<span class="w"> </span>delete<span class="w"> </span>crd<span class="w"> </span>engines.io.tram.core<span class="w"> </span>streams.io.tram.core
 </code></pre></div>
+<h2 id="web-ui">Web UI<a class="headerlink" href="#web-ui" title="Permanent link">&para;</a></h2>
+<p>With <code>ui.enabled</code>, every replica of the manager serves a web UI: the Engines with their pods, volumes, drain jobs and events; the Streams with their pipeline, status, YAML editor with validation and diff, test cases and a live tap. Changes go to the Engine and Stream resources only, never to the instances directly.</p>
+<p>With <code>ui.auth: proxy</code>, the default, an <a href="https://oauth2-proxy.github.io/oauth2-proxy/">oauth2-proxy</a> sidecar signs users in at your OIDC provider and passes them on to the UI, which listens on the pod's loopback address only and sends every request to the Kubernetes API as them, through impersonation: the cluster's RBAC decides what each user sees and changes, not the manager's role. Grant users the verbs they need on <code>engines</code> and <code>streams</code> of <code>io.tram.core</code>; tapping a stream and showing its records per second need <code>create</code> on <code>pods/portforward</code> in its namespace, as <code>kubectl tram tap</code> does. The chart binds a ClusterRole that lets the manager's service account impersonate users and groups. The names must match what the API server knows, so set the claims and prefixes like the API server's OIDC flags. oauth2-proxy keeps the session and refreshes its tokens; register <code>https://&lt;host&gt;/oauth2/callback</code> at the provider. <code>ui.auth: oidc</code> is the old name of <code>proxy</code> and works the same; the manager no longer signs users in itself (<a href="../../../development/decisions/0022-oauth2-proxy-signs-in-to-the-ui/">ADR 0022</a>).</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>helm<span class="w"> </span>upgrade<span class="w"> </span>--install<span class="w"> </span>tram<span class="w"> </span>oci://ghcr.io/go-tram/charts/tram<span class="w"> </span>--namespace<span class="w"> </span>tram-system<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span>--set<span class="w"> </span>ui.enabled<span class="o">=</span><span class="nb">true</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span>--set<span class="w"> </span>ui.oidc.issuerURL<span class="o">=</span>https://idp.example.com<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span>--set<span class="w"> </span>ui.oidc.clientID<span class="o">=</span>tram<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span>--set<span class="w"> </span>ui.clientSecret<span class="o">=</span>...<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">  </span>--set<span class="w"> </span>ui.oidc.redirectURL<span class="o">=</span>https://tram.example.com/oauth2/callback<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">  </span>--set<span class="w"> </span>ui.ingress.enabled<span class="o">=</span><span class="nb">true</span><span class="w"> </span>--set<span class="w"> </span>ui.ingress.host<span class="o">=</span>tram.example.com
+</code></pre></div>
+<p>Without an OIDC provider, <code>ui.auth: none</code> keeps the UI on the pods' loopback address and acts as the manager's service account, which then gets what the UI needs on top of its role: changing Engines and Streams, reading events, secrets and config maps, and port-forwarding to the Engines' pods. Anyone who may port-forward to the manager's pods can use it, so keep it to development clusters:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>kubectl<span class="w"> </span>-n<span class="w"> </span>tram-system<span class="w"> </span>port-forward<span class="w"> </span>deploy/tram<span class="w"> </span><span class="m">8443</span>
+</code></pre></div>
 <h2 id="values">Values<a class="headerlink" href="#values" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3445,6 +3686,96 @@
 <td><code>manager.extraEnv</code></td>
 <td><code>[]</code></td>
 <td>Environment variables of the manager's container</td>
+</tr>
+<tr>
+<td><code>ui.enabled</code></td>
+<td><code>false</code></td>
+<td>Serve the web UI on every replica, see <a href="#web-ui">Web UI</a></td>
+</tr>
+<tr>
+<td><code>ui.port</code></td>
+<td><code>8443</code></td>
+<td>Port of the UI in the manager's pods</td>
+</tr>
+<tr>
+<td><code>ui.auth</code></td>
+<td><code>proxy</code></td>
+<td><code>proxy</code>: an oauth2-proxy sidecar signs users in and the UI impersonates them; <code>none</code>: the UI uses the manager's credentials, reached with <code>kubectl port-forward</code>. The UI listens on <code>127.0.0.1</code> either way; <code>oidc</code> is the old name of <code>proxy</code></td>
+</tr>
+<tr>
+<td><code>ui.oidc.issuerURL</code>, <code>ui.oidc.clientID</code>, <code>ui.oidc.redirectURL</code></td>
+<td><code>""</code></td>
+<td>The OIDC provider, the UI's client and its callback, e.g. <code>https://tram.example.com/oauth2/callback</code>; required with <code>proxy</code></td>
+</tr>
+<tr>
+<td><code>ui.oidc.scopes</code></td>
+<td><code>[]</code></td>
+<td>Scopes; default <code>openid</code>, <code>email</code>, <code>profile</code>, <code>groups</code></td>
+</tr>
+<tr>
+<td><code>ui.oidc.usernameClaim</code>, <code>ui.oidc.groupsClaim</code></td>
+<td><code>email</code>, <code>groups</code></td>
+<td>Claims of the token that become the impersonated user and groups</td>
+</tr>
+<tr>
+<td><code>ui.oidc.usernamePrefix</code>, <code>ui.oidc.groupsPrefix</code></td>
+<td><code>""</code></td>
+<td>Prefixes of users and groups; match the API server's <code>--oidc-username-prefix</code> and <code>--oidc-groups-prefix</code></td>
+</tr>
+<tr>
+<td><code>ui.existingSecret</code></td>
+<td><code>""</code></td>
+<td>Secret with the keys <code>client-secret</code> and <code>cookie-secret</code> (16, 24 or 32 bytes); without one, the chart creates it</td>
+</tr>
+<tr>
+<td><code>ui.clientSecret</code></td>
+<td><code>""</code></td>
+<td>OIDC client secret for the secret the chart creates; the cookie secret is generated and kept across upgrades</td>
+</tr>
+<tr>
+<td><code>ui.sessionTTL</code></td>
+<td><code>8h</code></td>
+<td>How long a sign-in lasts; oauth2-proxy refreshes the tokens meanwhile</td>
+</tr>
+<tr>
+<td><code>ui.oauth2Proxy.image.repository</code>, <code>.tag</code>, <code>.pullPolicy</code></td>
+<td><code>quay.io/oauth2-proxy/oauth2-proxy</code>, <code>v7.15.6</code>, <code>IfNotPresent</code></td>
+<td>Image of the oauth2-proxy sidecar</td>
+</tr>
+<tr>
+<td><code>ui.oauth2Proxy.port</code></td>
+<td><code>4180</code></td>
+<td>Port of oauth2-proxy; the UI's service points to it</td>
+</tr>
+<tr>
+<td><code>ui.oauth2Proxy.cookieRefresh</code></td>
+<td><code>1h</code></td>
+<td>How often oauth2-proxy refreshes the tokens of a session</td>
+</tr>
+<tr>
+<td><code>ui.oauth2Proxy.emailDomains</code></td>
+<td><code>["*"]</code></td>
+<td>E-mail domains that may sign in; <code>*</code> leaves it to the provider and RBAC</td>
+</tr>
+<tr>
+<td><code>ui.oauth2Proxy.trustedProxyIPs</code></td>
+<td><code>[]</code></td>
+<td>CIDRs of the reverse proxies in front, e.g. the ingress controller's, whose <code>X-Forwarded-*</code> headers oauth2-proxy trusts; empty trusts all</td>
+</tr>
+<tr>
+<td><code>ui.oauth2Proxy.extraArgs</code>, <code>ui.oauth2Proxy.resources</code></td>
+<td><code>[]</code>, small</td>
+<td>More arguments and the resources of the sidecar</td>
+</tr>
+<tr>
+<td><code>ui.service.type</code>, <code>ui.service.port</code>, <code>ui.service.annotations</code></td>
+<td><code>ClusterIP</code>, <code>80</code>, <code>{}</code></td>
+<td>The UI's service</td>
+</tr>
+<tr>
+<td><code>ui.ingress.enabled</code>, <code>ui.ingress.className</code>, <code>ui.ingress.host</code>, <code>ui.ingress.tls</code>, <code>ui.ingress.annotations</code></td>
+<td>off</td>
+<td>An Ingress for the UI; serve it over HTTPS</td>
 </tr>
 <tr>
 <td><code>serviceAccount.create</code></td>

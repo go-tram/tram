@@ -236,6 +236,8 @@
       
         
       
+        
+      
     
     
     
@@ -500,6 +502,8 @@
       
         
       
+        
+      
     
     
     
@@ -557,6 +561,33 @@
     
   
   Getting Started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guide/kubernetes-quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Try TRAM in Kubernetes
 
     
   </span>
@@ -1326,6 +1357,8 @@
       
         
       
+        
+      
     
     
     
@@ -1446,6 +1479,33 @@
     
   
   Debug
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../components/sinks/no-op/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  No-op
 
     
   </span>
@@ -1604,6 +1664,8 @@
       
         
           
+        
+      
         
       
         
@@ -1803,6 +1865,33 @@
     
   
   Storage for Buffers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Web UI
 
     
   </span>
@@ -2534,6 +2623,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3098,6 +3195,114 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0020-manager-web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0020: A Web UI in the Manager That Acts as Its User
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0021-ui-proxies-the-kubernetes-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0021: The UI Reads and Writes Through a Proxied Kubernetes API
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0022-oauth2-proxy-signs-in-to-the-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0022: An oauth2-proxy Signs Users In to the UI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0023-component-reference-from-go/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0023: The Go Specs Are the Source of the Component Reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3285,6 +3490,7 @@
 <p><code>tram manager</code> runs no streams. It runs one Deployment or StatefulSet per <code>Engine</code>, and it labels every <code>Stream</code> <code>engine.tram.io/&lt;name&gt;</code> (with an empty value) for each engine its <code>spec.engineRefs</code> name; the instances of an engine select the key, e.g. <code>kubectl get streams -l engine.tram.io/engine-1</code>. Run it once per cluster, or as several replicas, of which one at a time works:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>./tram<span class="w"> </span>manager<span class="w"> </span>--engine-image<span class="w"> </span>registry.example.com/tram:1.14.0
 </code></pre></div>
+<p>With <code>--ui-address</code>, every replica of the manager also serves a <a href="../ui/">web UI</a> for Engines and Streams.</p>
 <h2 id="rbac">RBAC<a class="headerlink" href="#rbac" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3308,6 +3514,7 @@
 </tbody>
 </table>
 <p>Both <code>ClusterRole</code>s have to exist. With another <code>--engine-cluster-role</code>, grant the manager <code>bind</code> on that role instead.</p>
+<p>The <a href="../ui/">web UI</a> needs more: with OIDC, the manager impersonates the signed-in users, so it needs <code>impersonate</code> on <code>users</code> and <code>groups</code>, cluster-wide; without sign-in, it acts as itself and needs what a user of the UI needs. The Helm chart creates these roles with <code>ui.enabled</code>.</p>
 
 
 

@@ -19,6 +19,9 @@
         <loc>https://gotram.dev/components/sinks/debug/</loc>
       </url>
       <url>
+        <loc>https://gotram.dev/components/sinks/no-op/</loc>
+      </url>
+      <url>
         <loc>https://gotram.dev/components/sinks/otlp/</loc>
       </url>
       <url>
@@ -94,6 +97,9 @@
         <loc>https://gotram.dev/deployment/kubernetes/streams/</loc>
       </url>
       <url>
+        <loc>https://gotram.dev/deployment/kubernetes/ui/</loc>
+      </url>
+      <url>
         <loc>https://gotram.dev/development/contributing/</loc>
       </url>
       <url>
@@ -157,6 +163,18 @@
         <loc>https://gotram.dev/development/decisions/0019-tap-running-streams/</loc>
       </url>
       <url>
+        <loc>https://gotram.dev/development/decisions/0020-manager-web-ui/</loc>
+      </url>
+      <url>
+        <loc>https://gotram.dev/development/decisions/0021-ui-proxies-the-kubernetes-api/</loc>
+      </url>
+      <url>
+        <loc>https://gotram.dev/development/decisions/0022-oauth2-proxy-signs-in-to-the-ui/</loc>
+      </url>
+      <url>
+        <loc>https://gotram.dev/development/decisions/0023-component-reference-from-go/</loc>
+      </url>
+      <url>
         <loc>https://gotram.dev/development/releases/</loc>
       </url>
       <url>
@@ -164,6 +182,9 @@
       </url>
       <url>
         <loc>https://gotram.dev/guide/getting-started/</loc>
+      </url>
+      <url>
+        <loc>https://gotram.dev/guide/kubernetes-quickstart/</loc>
       </url>
       <url>
         <loc>https://gotram.dev/guide/security/</loc>

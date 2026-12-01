@@ -236,6 +236,8 @@
       
         
       
+        
+      
     
     
     
@@ -500,6 +502,8 @@
       
         
       
+        
+      
     
     
     
@@ -557,6 +561,33 @@
     
   
   Getting Started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guide/kubernetes-quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Try TRAM in Kubernetes
 
     
   </span>
@@ -1326,6 +1357,8 @@
       
         
       
+        
+      
     
     
     
@@ -1446,6 +1479,33 @@
     
   
   Debug
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../components/sinks/no-op/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  No-op
 
     
   </span>
@@ -1607,6 +1667,8 @@
       
         
       
+        
+      
     
     
     
@@ -1727,6 +1789,33 @@
     
   
   Storage for Buffers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../deployment/kubernetes/ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Web UI
 
     
   </span>
@@ -3187,6 +3276,14 @@
       
         
       
+        
+      
+        
+      
+        
+      
+        
+      
     
     
     
@@ -3739,6 +3836,114 @@
     
   
   0019: Tap Running Streams in the Core, Outside Their Spec
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../decisions/0020-manager-web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0020: A Web UI in the Manager That Acts as Its User
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../decisions/0021-ui-proxies-the-kubernetes-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0021: The UI Reads and Writes Through a Proxied Kubernetes API
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../decisions/0022-oauth2-proxy-signs-in-to-the-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0022: An oauth2-proxy Signs Users In to the UI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../decisions/0023-component-reference-from-go/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0023: The Go Specs Are the Source of the Component Reference
 
     
   </span>
@@ -4513,6 +4718,7 @@
 <li>Go 1.26+</li>
 <li><a href="https://taskfile.dev">Task</a>, recommended, to run the common commands (see <a href="#tasks">Tasks</a>)</li>
 <li>Docker or Podman, optional, for the container image, a local NATS server and the tests and benchmarks that use Testcontainers</li>
+<li>Node.js 24+ with corepack (or pnpm), only to build the web UI of <code>tram manager</code> (<code>task ui:build</code>). Without it, <code>go build</code> works and embeds no frontend; the UI then says how to build it</li>
 </ul>
 <p>Only needed to regenerate code (<code>task generate</code>), installed with <code>task tools</code>:</p>
 <ul>
@@ -4555,8 +4761,8 @@
 <td>Lint, unit and end-to-end tests: what a change should pass</td>
 </tr>
 <tr>
-<td><code>task ci</code> / <code>task ci:lint</code> / <code>task ci:test</code> / <code>task ci:containers</code> / <code>task ci:envtest</code></td>
-<td>What the CI workflows run: the pinned golangci-lint and govulncheck (<code>ci:lint</code>), unit and end-to-end tests without the broker packages (<code>ci:test</code>), the broker tests against containers (<code>ci:containers</code>), and the operator tests against a real API server (<code>ci:envtest</code>)</td>
+<td><code>task ci</code> / <code>task ci:lint</code> / <code>task ci:test</code> / <code>task ci:containers</code> / <code>task ci:envtest</code> / <code>task ci:ui</code></td>
+<td>What the CI workflows run: the pinned golangci-lint and govulncheck (<code>ci:lint</code>), unit and end-to-end tests without the broker packages (<code>ci:test</code>), the broker tests against containers (<code>ci:containers</code>), the operator, manager and web UI tests against a real API server (<code>ci:envtest</code>), and type-checking and building the web UI (<code>ci:ui</code>)</td>
 </tr>
 <tr>
 <td><code>task vuln</code></td>
@@ -4612,7 +4818,11 @@
 </tr>
 <tr>
 <td><code>task image:build</code> / <code>task image:run</code></td>
-<td>Build the container image <code>tram:dev</code>, or run it with the APIs on localhost</td>
+<td>Build the container image <code>tram:dev</code>, with the web UI, or run it with the APIs on localhost</td>
+</tr>
+<tr>
+<td><code>task ui:build</code> / <code>task ui:dev</code></td>
+<td>Build the web UI of <code>tram manager</code> into the binary (build tram afterwards), or serve it with hot reload against <code>tram manager --ui-address=127.0.0.1:8443 --ui-auth=none</code></td>
 </tr>
 <tr>
 <td><code>task nats:up</code> / <code>task nats:down</code></td>
@@ -4673,7 +4883,7 @@
 <a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a>│   │   ├── broker/                   # Broker driver contract, drivers (nats/, kafka/, amqp/), conformance tests
 <a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>│   │   ├── configsync/               # File sync (--enable-file-sync)
 <a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a>│   │   ├── driver/                   # Resolves the `driver` of a component spec and splits off its options
-<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a>│   │   ├── k8scrd/                   # Kubernetes operator (--enable-k8s-operator)
+<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a>│   │   ├── k8scrd/                   # Kubernetes operator (--enable-k8s-operator), `tram manager` and its web UI (internal/ui/)
 <a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a>│   │   ├── source/                   # Sources, base/ and factory.go
 <a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a>│   │   ├── stage/                    # Stages, base/ and factory.go; filter/ and validation/ with their drivers (cel/)
 <a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a>│   │   └── sink/                     # Sinks, base/ and factory.go
@@ -4684,13 +4894,14 @@
 <a id="__codelineno-5-20" name="__codelineno-5-20" href="#__codelineno-5-20"></a>│   ├── scenario/                     # End-to-end pipeline benchmarks
 <a id="__codelineno-5-21" name="__codelineno-5-21" href="#__codelineno-5-21"></a>│   └── testutil/                     # Test helpers: OTLP payloads (otlpgen), broker containers (natstest, kafkatest, amqptest), tcpproxy
 <a id="__codelineno-5-22" name="__codelineno-5-22" href="#__codelineno-5-22"></a>├── pkg/gen/go/tram/v1/               # Generated protobuf, gRPC and gateway code
-<a id="__codelineno-5-23" name="__codelineno-5-23" href="#__codelineno-5-23"></a>├── examples/                            # Example configurations: config/, k8s/, nats/
-<a id="__codelineno-5-24" name="__codelineno-5-24" href="#__codelineno-5-24"></a>├── tools/benchreport/                # Generates BENCHMARK.md
-<a id="__codelineno-5-25" name="__codelineno-5-25" href="#__codelineno-5-25"></a>├── docs/adr/                         # Architecture Decision Records
-<a id="__codelineno-5-26" name="__codelineno-5-26" href="#__codelineno-5-26"></a>├── docs/assets/                      # Images used in the documentation
-<a id="__codelineno-5-27" name="__codelineno-5-27" href="#__codelineno-5-27"></a>├── buf.yaml, buf.gen.yaml, buf.lock  # Protobuf generation
-<a id="__codelineno-5-28" name="__codelineno-5-28" href="#__codelineno-5-28"></a>├── generate.go                       # Entry point for go generate
-<a id="__codelineno-5-29" name="__codelineno-5-29" href="#__codelineno-5-29"></a>└── README.md
+<a id="__codelineno-5-23" name="__codelineno-5-23" href="#__codelineno-5-23"></a>├── web/                              # Frontend of the manager's web UI (Vue, Vite); its own go.mod keeps node_modules out of the Go module
+<a id="__codelineno-5-24" name="__codelineno-5-24" href="#__codelineno-5-24"></a>├── examples/                            # Example configurations: config/, k8s/, nats/
+<a id="__codelineno-5-25" name="__codelineno-5-25" href="#__codelineno-5-25"></a>├── tools/benchreport/                # Generates BENCHMARK.md
+<a id="__codelineno-5-26" name="__codelineno-5-26" href="#__codelineno-5-26"></a>├── docs/adr/                         # Architecture Decision Records
+<a id="__codelineno-5-27" name="__codelineno-5-27" href="#__codelineno-5-27"></a>├── docs/assets/                      # Images used in the documentation
+<a id="__codelineno-5-28" name="__codelineno-5-28" href="#__codelineno-5-28"></a>├── buf.yaml, buf.gen.yaml, buf.lock  # Protobuf generation
+<a id="__codelineno-5-29" name="__codelineno-5-29" href="#__codelineno-5-29"></a>├── generate.go                       # Entry point for go generate
+<a id="__codelineno-5-30" name="__codelineno-5-30" href="#__codelineno-5-30"></a>└── README.md
 </code></pre></div>
 <h2 id="adding-new-components">Adding New Components<a class="headerlink" href="#adding-new-components" title="Permanent link">&para;</a></h2>
 <p>TRAM is designed to be easily extensible. Each component is a package in <code>internal/adapters/{source|stage|sink}/&lt;name&gt;/</code> that embeds the matching base type and is registered in the factory next to it.</p>
