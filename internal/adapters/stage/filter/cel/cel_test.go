@@ -382,3 +382,20 @@ func TestHistogramDataPoints(t *testing.T) {
 	require.Len(t, out.events, 1)
 	assert.Equal(t, 2, out.events[0].RecordCount())
 }
+
+// The filter has the functions every CEL expression in TRAM has.
+func TestSharedFunctions(t *testing.T) {
+	t.Parallel()
+	for _, expression := range []string{
+		"attr(record.attributes, 'customer').upperAscii() == 'A'",
+		"record.attributes.get_attr('customer') == 'a'",
+	} {
+		t.Run(expression, func(t *testing.T) {
+			t.Parallel()
+			f, out := newFilter(t, map[string]any{"logs": expression})
+			require.NoError(t, f.Notify(t.Context(), customerLogs("a", "b")))
+			require.Len(t, out.events, 1)
+			assert.Equal(t, []string{"a"}, customers(out.events[0]))
+		})
+	}
+}

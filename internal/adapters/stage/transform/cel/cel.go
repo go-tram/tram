@@ -16,8 +16,6 @@ import (
 	"cel.dev/cel-go/cel"
 	"cel.dev/cel-go/common/types"
 	"cel.dev/cel-go/common/types/ref"
-	"cel.dev/cel-go/common/types/traits"
-	"cel.dev/cel-go/ext"
 	"cel.dev/cel-go/interpreter"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
@@ -26,6 +24,7 @@ import (
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/go-tram/tram/internal/adapters/celenv"
 	"github.com/go-tram/tram/internal/adapters/stage/transform/statements"
 	"github.com/go-tram/tram/internal/core/domain"
 )
@@ -69,12 +68,11 @@ type Statement struct {
 }
 
 var (
-	ErrNoStatements       = errors.New("cel needs statements for at least one of logs, metrics and traces")
-	ErrInvalidStatement   = errors.New("invalid statement")
-	ErrEnvironment        = errors.New("failed to initialize the CEL environment")
-	errValueNotSupported  = errors.New("unsupported value type")
-	errConditionNotABool  = errors.New("condition did not return a bool")
-	errUnsupportedOperand = errors.New("attr needs a list of attributes")
+	ErrNoStatements      = errors.New("cel needs statements for at least one of logs, metrics and traces")
+	ErrInvalidStatement  = errors.New("invalid statement")
+	ErrEnvironment       = errors.New("failed to initialize the CEL environment")
+	errValueNotSupported = errors.New("unsupported value type")
+	errConditionNotABool = errors.New("condition did not return a bool")
 )
 
 type Driver struct{}
@@ -91,53 +89,25 @@ func (Driver) Compile(opts map[string]any) (statements.Program, error) {
 	if len(spec.Logs)+len(spec.Metrics)+len(spec.Traces) == 0 {
 		return nil, ErrNoStatements
 	}
-	base, err := baseEnv()
+	base, err := celenv.New()
 	if err != nil {
 		return nil, errors.Join(ErrEnvironment, err)
 	}
 	p := &program{}
 	if p.logs, err = compileSignal(base, domain.SignalLogs, spec.Logs,
-		cel.Variable("record", cel.ObjectType("opentelemetry.proto.logs.v1.LogRecord"))); err != nil {
+		cel.Variable("record", cel.ObjectType(celenv.LogRecordType))); err != nil {
 		return nil, err
 	}
 	if p.metrics, err = compileSignal(base, domain.SignalMetrics, spec.Metrics,
-		cel.Variable("metric", cel.ObjectType("opentelemetry.proto.metrics.v1.Metric")),
+		cel.Variable("metric", cel.ObjectType(celenv.MetricType)),
 		cel.Variable("datapoint", cel.DynType)); err != nil {
 		return nil, err
 	}
 	if p.traces, err = compileSignal(base, domain.SignalTraces, spec.Traces,
-		cel.Variable("span", cel.ObjectType("opentelemetry.proto.trace.v1.Span"))); err != nil {
+		cel.Variable("span", cel.ObjectType(celenv.SpanType))); err != nil {
 		return nil, err
 	}
 	return p, nil
-}
-
-// baseEnv knows the OTLP types and the attr function, without variables.
-func baseEnv() (*cel.Env, error) {
-	// The registry converts the attribute values attr cannot turn into a CEL
-	// scalar, arrays and key-value lists, into CEL objects.
-	registry, err := types.NewRegistry(&commonpb.AnyValue{})
-	if err != nil {
-		return nil, err
-	}
-	return cel.NewEnv(
-		cel.TypeDescs(
-			commonpb.File_opentelemetry_proto_common_v1_common_proto,
-			resourcepb.File_opentelemetry_proto_resource_v1_resource_proto,
-			logspb.File_opentelemetry_proto_logs_v1_logs_proto,
-			metricspb.File_opentelemetry_proto_metrics_v1_metrics_proto,
-			tracepb.File_opentelemetry_proto_trace_v1_trace_proto,
-		),
-		// String functions such as split, replace, lowerAscii and substring.
-		ext.Strings(),
-		// attr(attributes, 'key') is the value of key in attributes, or null.
-		// The attributes are dyn, so the attributes of a data point, whose
-		// type depends on the metric, work like those of records and spans.
-		cel.Function("attr",
-			cel.Overload("attr_dyn_string", []*cel.Type{cel.DynType, cel.StringType}, cel.DynType,
-				cel.BinaryBinding(func(list, key ref.Val) ref.Val { return attr(registry, list, key) })),
-		),
-	)
 }
 
 // compileSignal compiles the statements of one signal; the entry variables
@@ -155,8 +125,8 @@ func compileSignal(
 		statements.ContextEntry: nil, statements.ContextScope: nil, statements.ContextResource: nil,
 	}
 	var err error
-	resourceVar := cel.Variable("resource", cel.ObjectType("opentelemetry.proto.resource.v1.Resource"))
-	scopeVar := cel.Variable("scope", cel.ObjectType("opentelemetry.proto.common.v1.InstrumentationScope"))
+	resourceVar := cel.Variable("resource", cel.ObjectType(celenv.ResourceType))
+	scopeVar := cel.Variable("scope", cel.ObjectType(celenv.ScopeType))
 	if envs[statements.ContextResource], err = base.Extend(resourceVar); err != nil {
 		return nil, errors.Join(ErrEnvironment, err)
 	}
@@ -334,10 +304,18 @@ var _ interpreter.Activation = (*activation)(nil)
 
 func (a *activation) ResolveName(name string) (any, bool) {
 	switch name {
+	// A missing resource or scope is an empty message, as in the other CEL
+	// expressions, so expressions can read their fields without checks.
 	case "resource":
-		return a.resource, a.resource != nil
+		if a.resource == nil {
+			return &resourcepb.Resource{}, true
+		}
+		return a.resource, true
 	case "scope":
-		return a.scope, a.scope != nil
+		if a.scope == nil {
+			return &commonpb.InstrumentationScope{}, true
+		}
+		return a.scope, true
 	case "record":
 		return a.record, a.record != nil
 	case "metric":
@@ -430,39 +408,4 @@ func anyValue(v ref.Val) (*commonpb.AnyValue, error) {
 	default:
 		return nil, fmt.Errorf("%w: %s", errValueNotSupported, v.Type())
 	}
-}
-
-// attr returns the value of key in a list of attributes as a CEL value: a
-// string, bool, int, double or bytes, the AnyValue for arrays and key-value
-// lists, and null if the key is missing.
-func attr(registry *types.Registry, list, key ref.Val) ref.Val {
-	lister, ok := list.(traits.Lister)
-	if !ok {
-		return types.NewErr("%s", errUnsupportedOperand.Error())
-	}
-	want, ok := key.(types.String)
-	if !ok {
-		return types.NewErr("attr needs a string key")
-	}
-	for it := lister.Iterator(); it.HasNext() == types.True; {
-		kv, isKV := it.Next().Value().(*commonpb.KeyValue)
-		if !isKV || kv.GetKey() != string(want) {
-			continue
-		}
-		switch v := kv.GetValue().GetValue().(type) {
-		case *commonpb.AnyValue_StringValue:
-			return types.String(v.StringValue)
-		case *commonpb.AnyValue_BoolValue:
-			return types.Bool(v.BoolValue)
-		case *commonpb.AnyValue_IntValue:
-			return types.Int(v.IntValue)
-		case *commonpb.AnyValue_DoubleValue:
-			return types.Double(v.DoubleValue)
-		case *commonpb.AnyValue_BytesValue:
-			return types.Bytes(v.BytesValue)
-		default:
-			return registry.NativeToValue(kv.GetValue())
-		}
-	}
-	return types.NullValue
 }

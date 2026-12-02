@@ -73,6 +73,33 @@ spec:
 
 Switching the technology changes `driver` and its options; what the component does stays the same. Options of a driver other than the one `driver` names are refused, so a spec cannot name one driver and configure another.
 
+## 🧮 CEL Expressions
+
+The filter, validation and transform stages and the routing expressions of the OTLP and broker sinks are written in [CEL](https://cel.dev). Every one of them has the same functions and reads the data as OTLP protobuf messages, with the field names of the OTLP definitions, e.g. `record.severity_text`, `record.attributes`, `span.name`, `resource.attributes`.
+
+**Functions**, besides standard CEL:
+
+| Function | Returns | Example |
+|----------|---------|---------|
+| `attr(attributes, 'key')` | the value of the attribute as what it is: a string, bool, int, double or bytes; arrays and key-value lists as their OTLP `AnyValue`; `null` if it is missing | `attr(record.attributes, 'http.status_code') >= 500` |
+| `attributes.get_attr('key')` | the string value of the attribute; `""` if it is missing or no string | `'logs.' + resource.attributes.get_attr('service.name')` |
+| [string functions](https://github.com/cel-expr/cel-go/blob/master/ext/README.md#strings) | e.g. `lowerAscii`, `upperAscii`, `split`, `replace`, `substring`, `trim`, `indexOf` | `attr(resource.attributes, 'env').lowerAscii() == 'prod'` |
+
+`attr` is the general one: it keeps the type and tells a missing attribute (`null`) from an empty one. `get_attr` suits routing expressions, which build a string anyway.
+
+**Variables** depend on what an expression looks at:
+
+| Component | Evaluated | `logs` | `metrics` | `traces` |
+|-----------|-----------|--------|-----------|----------|
+| [Filter](#filter-stage), [Transform](#transform-stage) | per record, data point or span | `resource`, `scope`, `record` | `resource`, `scope`, `metric`, `datapoint` | `resource`, `scope`, `span` |
+| [OTLP sink](#routing-by-url), [Broker sink](#broker-sink) | per record, data point or span | as the filter, and `logs` | as the filter, and `metrics` | as the filter, and `traces` |
+| [Validation](#validation-stage) | once per event | `logs` (LogsData) | `metrics` (MetricsData) | `traces` (TracesData) |
+
+- `resource` and `scope` are empty messages when the payload has none, so their fields can be read without checks
+- `datapoint`'s type depends on the metric's type; a metric without data points has none, and an expression that reads it fails
+- Transform statements on `resource.attributes[...]` see only `resource`, those on `scope.attributes[...]` only `resource` and `scope`, see [Transform Stage](#transform-stage)
+- The broker sink's destination has `partition` (int) as well when it partitions
+
 ---
 
 ## 📡 Sources
@@ -462,7 +489,7 @@ Signal types without an expression are passed on unfiltered. Use `"false"` to re
 | `metrics` | `resource`, `scope`, `metric` (Metric), `datapoint` (the data point; its type depends on the metric type) |
 | `traces` | `resource`, `scope`, `span` (Span) |
 
-`resource` and `scope` are empty messages when the payload has none, so their fields can be accessed without checks. Field names follow the OTLP protobuf definitions, e.g. `record.severity_text`, `span.name`, `datapoint.attributes`.
+`resource` and `scope` are empty messages when the payload has none, so their fields can be accessed without checks. Field names follow the OTLP protobuf definitions, e.g. `record.severity_text`, `span.name`, `datapoint.attributes`. The functions are [those of every CEL expression](#-cel-expressions), e.g. `attr(record.attributes, 'customer') == 'acme'`.
 
 **Example:** split logs by customer into two branches:
 
@@ -555,7 +582,7 @@ Checks each incoming event as a whole — one OTLP request, one broker message, 
 <!-- /reference -->
 
 **CEL Expression Context:**
-- Each expression receives the complete payload of its signal type: `logs` (LogsData), `metrics` (MetricsData), or `traces` (TracesData)
+- Each expression receives the complete payload of its signal type: `logs` (LogsData), `metrics` (MetricsData), or `traces` (TracesData), and has the [functions of every CEL expression](#-cel-expressions)
 - An event can contain several signal types, e.g. after a batch stage. Each type present is checked with its own expression
 - Use the full protobuf structure, e.g. `logs.resource_logs.all(...)`, and write the expression as a condition that every accepted delivery has to fulfil
 
@@ -1160,7 +1187,7 @@ flowchart LR
 
 Within a signal, the resource statements run first, then the scope statements, then the entry statements, each group in the order of the list. Keys go in single or double quotes.
 
-**Functions:** besides standard CEL, expressions have the [string functions](https://github.com/cel-expr/cel-go/blob/master/ext/README.md#strings) of CEL, e.g. `split`, `replace`, `lowerAscii`, `substring`, `trim`, and `attr(attributes, 'key')`, which returns the value of an attribute: a string, bool, int, double or bytes, or `null` if it is missing. Arrays and key-value lists are returned as their OTLP `AnyValue`.
+**Target paths are no CEL:** `set`, `delete`, `rename` and `truncate` name the attribute a statement changes with one of the three paths above; CEL has no assignment, so the target cannot be an expression. Only `value` and `when` are CEL, with the [functions every CEL expression has](#-cel-expressions), e.g. `attr`, `get_attr`, `split` and `lowerAscii`. `attr` returns `null` for a missing attribute.
 
 **Example:** derive the environment from the namespace, drop a secret, follow the semantic conventions and keep notes short:
 
@@ -1371,7 +1398,7 @@ With `url_expression`, the sink sends each log record, metric data point and spa
 
 Its fields are above, under `url_expression`.
 
-- The expressions have the same variables and `get_attr` function as the destination expressions of the [Broker Sink](#broker-sink), e.g. `record`, `resource` and `datapoint`. Metrics are split per data point the same way
+- The expressions have the same variables and [functions](#-cel-expressions) as the destination expressions of the [Broker Sink](#broker-sink), e.g. `record`, `resource` and `datapoint`. Metrics are split per data point the same way
 - A URL is the base URL like `url`; the sink appends `/v1/logs`, `/v1/metrics` or `/v1/traces`. It must be `http` or `https` and have a host. An expression that fails, does not return a string, or returns another URL rejects the event. `get_attr` returns `""` for a missing attribute, which is not a valid URL
 - Signals without an expression are sent to `url`. Without `url`, they are not sent
 - `headers`, `timeout` and `insecure` apply to every destination
@@ -1499,7 +1526,7 @@ With partitioning, the expressions also have `partition` (int), the partition of
 - `resource` and `scope` are empty messages when the payload has none. Field names follow the OTLP protobuf definitions, e.g. `record.severity_text`, `datapoint.attributes`
 - Metrics are routed per data point: a metric whose data points resolve to different destinations is split into one metric per destination, each with the metric's name, description, unit, metadata and type-specific fields. A metric whose data points all resolve to the same destination is sent as it is
 - A metric without data points is evaluated once without `datapoint`; an expression that reads it fails for that metric and rejects the event
-- The custom function `get_attr(key)` on an attribute list returns the string value of an attribute, or `""` if it is missing, e.g. `resource.attributes.get_attr('service.name')`
+- `get_attr(key)` on an attribute list returns the string value of an attribute, or `""` if it is missing, e.g. `resource.attributes.get_attr('service.name')`; `attr`, the string functions and the rest of the [functions of every CEL expression](#-cel-expressions) work as well, e.g. `'logs.' + attr(resource.attributes, 'tenant').lowerAscii()`
 
 **Example:**
 

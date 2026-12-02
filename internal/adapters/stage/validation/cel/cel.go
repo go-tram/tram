@@ -14,12 +14,11 @@ import (
 
 	"cel.dev/cel-go/cel"
 	"github.com/go-playground/validator/v10"
-	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
-	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 
+	"github.com/go-tram/tram/internal/adapters/celenv"
 	validationrules "github.com/go-tram/tram/internal/adapters/stage/validation/rules"
 	"github.com/go-tram/tram/internal/core/domain"
 )
@@ -59,15 +58,7 @@ func (d *Driver) Compile(opts map[string]any) (validationrules.Rules, error) {
 		return nil, err
 	}
 
-	env, err := cel.NewEnv(
-		cel.TypeDescs(
-			commonpb.File_opentelemetry_proto_common_v1_common_proto,
-			resourcepb.File_opentelemetry_proto_resource_v1_resource_proto,
-			logspb.File_opentelemetry_proto_logs_v1_logs_proto,
-			metricspb.File_opentelemetry_proto_metrics_v1_metrics_proto,
-			tracepb.File_opentelemetry_proto_trace_v1_trace_proto,
-		),
-	)
+	env, err := celenv.New()
 	if err != nil {
 		return nil, errors.Join(ErrEnvironmentInitialization, err)
 	}

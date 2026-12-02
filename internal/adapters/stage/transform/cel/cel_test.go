@@ -199,3 +199,22 @@ func TestOnErrorEndsTheContext(t *testing.T) {
 	assert.Equal(t, st.Drop, action)
 	assert.Nil(t, value(record.GetAttributes(), "b"), "statements after a drop do not run")
 }
+
+// Transform has the functions every CEL expression in TRAM has, and, like
+// them, reads a missing resource or scope as an empty one.
+func TestSharedFunctionsAndMissingResource(t *testing.T) {
+	t.Parallel()
+	record := &logspb.LogRecord{Attributes: []*commonpb.KeyValue{{Key: "service", Value: str("Shop")}}}
+
+	failures := runEntry(t, nil, record,
+		statement(map[string]any{"set": "attributes['copy']", "value": "record.attributes.get_attr('service')"}),
+		statement(map[string]any{
+			"set":   "attributes['no.resource']",
+			"value": "size(resource.attributes) == 0",
+		}),
+	)
+
+	require.Empty(t, failures)
+	assert.Equal(t, "Shop", value(record.GetAttributes(), "copy").GetStringValue())
+	assert.True(t, value(record.GetAttributes(), "no.resource").GetBoolValue())
+}
