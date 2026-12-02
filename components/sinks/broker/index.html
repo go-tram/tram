@@ -3593,6 +3593,13 @@
 <td><code>only the limit the broker announces per address</code></td>
 <td>Largest message sent; a larger one rejects the event</td>
 </tr>
+<tr>
+<td><code>anonymous_relay</code></td>
+<td>bool</td>
+<td>No</td>
+<td><code>false</code></td>
+<td>Send every message on one anonymous sender link</td>
+</tr>
 </tbody>
 </table>
 <p><strong>Options of the <code>kafka</code> driver:</strong></p>
@@ -3774,7 +3781,7 @@
 <li><strong>NATS:</strong> each sink has its own connection. A lost connection is retried every 2 seconds, with up to 1 second of jitter, for as long as the sink runs. While disconnected, publishing fails at once instead of being buffered, so the OTLP source answers with <code>503</code> and clients retry until NATS is back</li>
 <li><strong>Kafka:</strong> destinations are topics, which may contain letters, digits, <code>.</code>, <code>_</code> and <code>-</code>, at most 249 characters. A topic that does not exist fails the send after a few metadata retries (<code>503</code> at the OTLP source); TRAM creates no topics. Messages have no key, so Kafka spreads them over the topic's partitions; with partitioning, put the partition into the topic name</li>
 <li><strong>Kafka:</strong> <code>max_pending</code> bounds the records buffered and in flight; a record not acknowledged within 10 seconds, retries included, fails the event</li>
-<li><strong>AMQP:</strong> destinations are addresses, in the broker's form; the sink refuses only empty addresses and whitespace and leaves the rest to the broker. Each address gets its own sender link on one connection. Up to <code>max_pending</code> messages are sent at once, each waiting for the broker's disposition for up to 10 seconds. A lost connection is opened again on the next message, so the OTLP source answers <code>503</code> until the broker is back</li>
+<li><strong>AMQP:</strong> destinations are addresses, in the broker's form; the sink refuses only empty addresses and whitespace and leaves the rest to the broker. By default each address gets its own sender link on one connection. With <code>anonymous_relay: true</code>, every message goes over a single anonymous sender link with the destination in its <code>to</code> property (for dynamic topics on brokers that support the AMQP 1.0 ANONYMOUS-RELAY extension). Up to <code>max_pending</code> messages are sent at once, each waiting for the broker's disposition for up to 10 seconds. A lost connection is opened again on the next message, so the OTLP source answers <code>503</code> until the broker is back</li>
 </ul>
 </details>
 <h2 id="broker-partitioning">Broker Partitioning<a class="headerlink" href="#broker-partitioning" title="Permanent link">&para;</a></h2>

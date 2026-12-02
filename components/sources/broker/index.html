@@ -3679,7 +3679,7 @@
 <ul>
 <li>Enable the AMQP service of the message VPN. Solace gives each message VPN its own AMQP port, plain text and TLS (<code>amqps://</code>); use that port in <code>url</code></li>
 <li><code>username</code> and <code>password</code> are a client username of the message VPN; it needs permission to publish to the destinations of a sink and to consume from the queue of a source</li>
-<li>A source's <code>address</code> is the name of a queue, set up outside TRAM with consume permission for the client username. A retried message is returned as a failed delivery, so the queue's maximum redelivery count and its dead message queue apply. A sink's destinations are queue names, or topics in Solace's AMQP address syntax</li>
+<li>A source's <code>address</code> is the name of a queue, set up outside TRAM with consume permission for the client username. A retried message is returned as a failed delivery, so the queue's maximum redelivery count and its dead message queue apply. A sink's destinations are queue names, or topics in Solace's AMQP address syntax (e.g. <code>topic://...</code>). When publishing to many dynamic topics, set <code>anonymous_relay: true</code> so the sink uses one anonymous sender link instead of attaching a link per topic.</li>
 <li>This combination is not covered by TRAM's automated tests: the Solace container needs a user ID that rootless Podman with the default subordinate ID range cannot map. The AMQP driver is tested against ActiveMQ Artemis; verify against your Solace version before relying on it</li>
 </ul>
 </details>
