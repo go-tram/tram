@@ -7,6 +7,7 @@ package ui_test
 
 import (
 	"bufio"
+	"compress/gzip"
 	"io"
 	"log/slog"
 	"net/http"
@@ -33,6 +34,8 @@ type capturedRequest struct {
 	impersonated map[string]string
 	contentType  string
 	body         string
+	// acceptEncoding is the Accept-Encoding the API server was asked with.
+	acceptEncoding string
 }
 
 // fakeAPI stands in for the API server: it answers apiBody and records what
@@ -43,6 +46,9 @@ type fakeAPI struct {
 	apiBody  string
 	// serve answers the request; without it, apiBody is the answer.
 	serve func(w http.ResponseWriter)
+	// compress answers with gzip when asked to, as the API server does with
+	// large answers.
+	compress bool
 }
 
 func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -54,6 +60,8 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		impersonated: impersonated(r.Header),
 		contentType:  r.Header.Get("Content-Type"),
 		body:         string(data),
+
+		acceptEncoding: r.Header.Get("Accept-Encoding"),
 	})
 	f.mu.Unlock()
 	if f.serve != nil {
@@ -61,6 +69,14 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if f.compress && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		w.Header().Set("Content-Encoding", "gzip")
+		w.WriteHeader(http.StatusOK)
+		zw := gzip.NewWriter(w)
+		_, _ = zw.Write([]byte(f.apiBody))
+		_ = zw.Close()
+		return
+	}
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(f.apiBody))
 }
@@ -236,4 +252,70 @@ func TestProxyStreamsWatchEventsAsTheyArrive(t *testing.T) {
 	line, err = lines.ReadString('\n')
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"type":"MODIFIED"}`, strings.TrimSpace(line))
+}
+
+// A browser that accepts gzip gets the API server's compressed answer as it
+// is; one that does not gets it unpacked.
+func TestProxyPassesCompressedAnswers(t *testing.T) {
+	t.Parallel()
+	const body = `{"kind":"StreamList","items":[]}`
+	cases := []struct {
+		name           string
+		acceptEncoding string
+		compressed     bool
+	}{
+		{name: "gzip", acceptEncoding: "gzip, deflate, br", compressed: true},
+		{name: "gzip with a weight", acceptEncoding: "br;q=1.0, gzip;q=0.8", compressed: true},
+		{name: "gzip refused", acceptEncoding: "gzip;q=0", compressed: false},
+		{name: "no gzip", acceptEncoding: "br", compressed: false},
+		{name: "nothing", acceptEncoding: "", compressed: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := &fakeAPI{apiBody: body, compress: true}
+			s := proxyServer(t, f)
+
+			req := asUser(httptest.NewRequest(http.MethodGet, "/api/namespaces/default/streams", nil), "ada", "ops")
+			req.Header.Set(ui.CSRFHeader, "1")
+			if tc.acceptEncoding != "" {
+				req.Header.Set("Accept-Encoding", tc.acceptEncoding)
+			}
+			rec := httptest.NewRecorder()
+			s.ServeHTTP(rec, req)
+
+			require.Equal(t, http.StatusOK, rec.Code)
+			assert.Contains(t, rec.Header().Values("Vary"), "Accept-Encoding")
+			if !tc.compressed {
+				assert.Empty(t, rec.Header().Get("Content-Encoding"))
+				assert.JSONEq(t, body, rec.Body.String())
+				return
+			}
+			assert.Equal(t, "gzip", rec.Header().Get("Content-Encoding"))
+			assert.Equal(t, "gzip", f.last().acceptEncoding)
+			zr, err := gzip.NewReader(rec.Body)
+			require.NoError(t, err)
+			unpacked, err := io.ReadAll(zr)
+			require.NoError(t, err)
+			assert.JSONEq(t, body, string(unpacked), "the body stays the API server's")
+		})
+	}
+}
+
+// A watch stays uncompressed, so every event reaches the browser as it is
+// sent.
+func TestProxyDoesNotCompressWatches(t *testing.T) {
+	t.Parallel()
+	f := &fakeAPI{apiBody: `{"type":"ADDED","object":{}}`, compress: true}
+	s := proxyServer(t, f)
+
+	req := asUser(httptest.NewRequest(http.MethodGet, "/api/namespaces/default/streams?watch=true", nil), "ada", "ops")
+	req.Header.Set(ui.CSRFHeader, "1")
+	req.Header.Set("Accept-Encoding", "gzip")
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Empty(t, rec.Header().Get("Content-Encoding"))
+	assert.JSONEq(t, f.apiBody, rec.Body.String())
 }

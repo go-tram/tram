@@ -113,14 +113,8 @@ func (s *Server) proxy(res proxiedResource) http.HandlerFunc {
 			writeError(w, http.StatusInternalServerError, err)
 			return
 		}
-		out.Header.Set("Accept", "application/json")
-		switch r.Method {
-		case http.MethodPost, http.MethodPut:
-			out.Header.Set("Content-Type", "application/json")
-		case http.MethodPatch:
-			// The only patch the UI sends: a merge patch ([0020]).
-			out.Header.Set("Content-Type", "application/merge-patch+json")
-		}
+		passGzip := verb != verbWatch && acceptsGzip(r.Header)
+		setRequestHeaders(out, r.Method, passGzip)
 		//nolint:gosec // The URL is the manager's API server with the
 		// allowlist's fixed paths; the values of the route are escaped.
 		resp, err := httpClient.Do(out)
@@ -129,9 +123,7 @@ func (s *Server) proxy(res proxiedResource) http.HandlerFunc {
 			return
 		}
 		defer func() { _ = resp.Body.Close() }()
-		if ct := resp.Header.Get("Content-Type"); ct != "" {
-			w.Header().Set("Content-Type", ct)
-		}
+		setResponseHeaders(w.Header(), resp.Header, verb, passGzip)
 		w.WriteHeader(resp.StatusCode)
 		if verb == verbWatch {
 			// A watch is a stream that goes on; flush every event so the
@@ -141,6 +133,57 @@ func (s *Server) proxy(res proxiedResource) http.HandlerFunc {
 		}
 		_, _ = io.Copy(w, resp.Body)
 	}
+}
+
+// setRequestHeaders sets the headers of the request to the API server; none
+// comes from the browser's request.
+//
+// The API server compresses large answers when asked to. With passGzip, the
+// proxy asks for gzip itself and passes the compressed bytes on, as they are,
+// to a browser that accepts gzip: the body stays the API server's, only
+// smaller on the wire. A watch stays uncompressed, so every event reaches the
+// browser as it is sent. Without passGzip, the HTTP client asks for gzip and
+// unpacks the answer.
+func setRequestHeaders(out *http.Request, method string, passGzip bool) {
+	out.Header.Set("Accept", "application/json")
+	if passGzip {
+		out.Header.Set("Accept-Encoding", "gzip")
+	}
+	switch method {
+	case http.MethodPost, http.MethodPut:
+		out.Header.Set("Content-Type", "application/json")
+	case http.MethodPatch:
+		// The only patch the UI sends: a merge patch ([0020]).
+		out.Header.Set("Content-Type", "application/merge-patch+json")
+	}
+}
+
+// setResponseHeaders sets the headers of the answer to the browser from the
+// API server's: its content type and, with passGzip, its encoding.
+func setResponseHeaders(to, from http.Header, verb string, passGzip bool) {
+	if ct := from.Get("Content-Type"); ct != "" {
+		to.Set("Content-Type", ct)
+	}
+	if verb != verbWatch {
+		to.Add("Vary", "Accept-Encoding")
+	}
+	if ce := from.Get("Content-Encoding"); passGzip && ce != "" {
+		to.Set("Content-Encoding", ce)
+	}
+}
+
+// acceptsGzip tells whether the request's Accept-Encoding allows gzip.
+func acceptsGzip(h http.Header) bool {
+	for _, value := range h.Values("Accept-Encoding") {
+		for part := range strings.SplitSeq(value, ",") {
+			coding, params, _ := strings.Cut(strings.TrimSpace(part), ";")
+			if strings.EqualFold(strings.TrimSpace(coding), "gzip") &&
+				strings.ReplaceAll(strings.TrimSpace(params), " ", "") != "q=0" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // verbOf is the Kubernetes verb the request stands for: the method of the

@@ -27,6 +27,19 @@ const versions = new Map<string, string>()
 // the interval fallback.
 const watchless = new Set<string>()
 
+// Events wait for the next frame and are applied to their list together:
+// one pass over the list for all of them instead of a copy of the list per
+// event, which made a burst of events, e.g. every Stream of a restarted
+// Engine changing its status, cost the square of the list's length. Of
+// several events of one object, the last counts.
+interface Batch {
+  client: QueryClient
+  queryKey: unknown[]
+  events: Map<string, WatchEvent<Watched>>
+}
+const batches = new Map<string, Batch>()
+let frame = 0
+
 // listKey is the string under which the watch module knows a list.
 export const listKey = (list: 'engines' | 'streams', ns: string) => JSON.stringify([list, ns])
 
@@ -73,11 +86,13 @@ async function startListWatch<T extends Watched>(
       while ((end = buffer.indexOf('\n')) >= 0) {
         const line = buffer.slice(0, end).trim()
         buffer = buffer.slice(end + 1)
-        if (line) applyEvent<T>(client, queryKey, JSON.parse(line) as WatchEvent<T>)
+        if (line) queueEvent(client, skey, queryKey, JSON.parse(line) as WatchEvent<T>)
       }
     }
     // The API server ends watches after a while; read the list again, which
-    // watches on from where that read ends.
+    // watches on from where that read ends. Waiting events go first, so none
+    // lands on the newer list.
+    applyBatch(skey)
     await client.invalidateQueries({ queryKey })
   } catch (e) {
     if ((e as { name?: string }).name === 'AbortError') return
@@ -87,21 +102,45 @@ async function startListWatch<T extends Watched>(
   }
 }
 
-function applyEvent<T extends Watched>(client: QueryClient, queryKey: unknown[], event: WatchEvent<T>) {
+function queueEvent<T extends Watched>(client: QueryClient, skey: string, queryKey: unknown[], event: WatchEvent<T>) {
+  if (event.type !== 'ADDED' && event.type !== 'MODIFIED' && event.type !== 'DELETED') return
   const object = withoutManagedFields(event.object)
-  const seen = id(object)
-  client.setQueryData<T[]>(queryKey, (items) => {
+  let batch = batches.get(skey)
+  if (!batch) batches.set(skey, (batch = { client, queryKey, events: new Map() }))
+  batch.events.set(id(object), { type: event.type, object })
+  // A hidden tab draws no frames; its events wait, at most one per object,
+  // until it shows again.
+  if (!frame) frame = requestAnimationFrame(applyBatches)
+}
+
+function applyBatches() {
+  frame = 0
+  for (const skey of [...batches.keys()]) applyBatch(skey)
+}
+
+// applyBatch applies the waiting events of a list in one pass: changed
+// objects in their place, deleted ones left out, new ones at the end.
+function applyBatch(skey: string) {
+  const batch = batches.get(skey)
+  if (!batch) return
+  batches.delete(skey)
+  batch.client.setQueryData<Watched[]>(batch.queryKey, (items) => {
     if (!items) return items
-    const known = items.some((i) => id(i) === seen)
-    switch (event.type) {
-      case 'ADDED':
-      case 'MODIFIED':
-        return known ? items.map((i) => (id(i) === seen ? object : i)) : [...items, object]
-      case 'DELETED':
-        return items.filter((i) => id(i) !== seen)
-      default:
-        return items
+    const events = new Map(batch.events)
+    const next: Watched[] = []
+    for (const item of items) {
+      const event = events.get(id(item))
+      if (!event) {
+        next.push(item)
+        continue
+      }
+      events.delete(id(item))
+      if (event.type !== 'DELETED') next.push(event.object)
     }
+    for (const event of events.values()) {
+      if (event.type !== 'DELETED') next.push(event.object)
+    }
+    return next
   })
 }
 
