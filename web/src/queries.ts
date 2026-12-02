@@ -268,10 +268,13 @@ export function useRefresh() {
 // refetching would read every Stream of the namespace again, and the Streams
 // of an Engine only come with its next poll. The Engines are read again, as
 // the change may move their status; the watch and the polls bring the
-// Stream's own status.
+// Stream's own status. A read still running, e.g. the poll of an Engine's
+// Streams, is cancelled first: it began before the write and would put the
+// old Stream back.
 export function useStreamWritten() {
   const client = useQueryClient()
-  return (written: Stream) => {
+  return async (written: Stream) => {
+    await Promise.all(['streams', 'engine-streams', 'stream'].map((key) => client.cancelQueries({ queryKey: [key] })))
     const stream = withoutManagedFields(written)
     const swap = (items: Stream[]) => items.map((s) => (s.metadata.uid === stream.metadata.uid ? stream : s))
     client.setQueriesData<Stream[]>({ queryKey: ['streams'] }, (items) => items && swap(items))

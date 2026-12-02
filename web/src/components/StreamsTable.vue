@@ -24,7 +24,7 @@ const written = useStreamWritten()
 
 async function setSuspended(s: Stream, suspended: boolean) {
   try {
-    written(await api.patch<Stream>(resourcePath('streams', s.metadata.namespace, s.metadata.name), { spec: { suspended } }))
+    await written(await api.patch<Stream>(resourcePath('streams', s.metadata.namespace, s.metadata.name), { spec: { suspended } }))
     message.success(`${s.metadata.name} ${suspended ? 'suspended' : 'resumed'}`)
   } catch (e) {
     message.error(errorText(e))
