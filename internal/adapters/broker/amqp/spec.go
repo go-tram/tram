@@ -28,6 +28,8 @@ type PublisherSpec struct {
 
 	// Largest message sent; a larger one rejects the event.
 	MaxMessageBytes int `json:"max_message_bytes,omitempty" validate:"omitempty,min=1" default:"only the limit the broker announces per address"`
+	// Send every message on one anonymous sender link.
+	AnonymousRelay bool `json:"anonymous_relay,omitempty" default:"false"`
 }
 
 // SubscriberSpec are the options of a broker source with driver amqp. The

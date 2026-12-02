@@ -2883,6 +2883,13 @@
           "required": "No",
           "default": "only the limit the broker announces per address",
           "description": "Largest message sent; a larger one rejects the event"
+        },
+        {
+          "name": "anonymous_relay",
+          "type": "bool",
+          "required": "No",
+          "default": "false",
+          "description": "Send every message on one anonymous sender link"
         }
       ],
       "kafka": [
@@ -3055,6 +3062,13 @@
             "required": "No",
             "default": "only the limit the broker announces per address",
             "description": "Largest message sent; a larger one rejects the event"
+          },
+          {
+            "name": "anonymous_relay",
+            "type": "bool",
+            "required": "No",
+            "default": "false",
+            "description": "Send every message on one anonymous sender link"
           }
         ]
       },
@@ -3297,6 +3311,11 @@
               "type": "integer",
               "minimum": 1,
               "description": "Largest message sent; a larger one rejects the event."
+            },
+            "anonymous_relay": {
+              "type": "boolean",
+              "description": "Send every message on one anonymous sender link.",
+              "default": false
             }
           },
           "additionalProperties": false,
