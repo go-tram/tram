@@ -114,21 +114,21 @@ const podColumns: DataTableColumns<PodInfo> = [
   { title: 'Age', key: 'started', width: 70, render: (p) => age(p.started) },
 ]
 const volumeColumns: DataTableColumns<VolumeInfo> = [
-  { title: 'Volume claim', key: 'name', render: (v) => h('span', { class: 'mono' }, v.name) },
+  { title: 'Volume claim', key: 'name', ellipsis: { tooltip: true }, render: (v) => h('span', { class: 'mono' }, v.name) },
   { title: 'Phase', key: 'phase' },
   { title: 'Capacity', key: 'capacity' },
-  { title: 'Storage class', key: 'storageClass' },
+  { title: 'Storage class', key: 'storageClass', ellipsis: { tooltip: true } },
 ]
 const jobColumns: DataTableColumns<JobInfo> = [
-  { title: 'Drain job', key: 'name', render: (j) => h('span', { class: 'mono' }, j.name) },
+  { title: 'Drain job', key: 'name', ellipsis: { tooltip: true }, render: (j) => h('span', { class: 'mono' }, j.name) },
   {
     title: 'State', key: 'state',
     render: (j) => h(NTag, { size: 'small', type: j.succeeded ? 'success' : j.failed ? 'error' : 'info' }, {
       default: () => (j.succeeded ? 'Completed' : j.active ? 'Draining' : j.failed ? 'Failed' : 'Pending'),
     }),
   },
-  { title: 'Started', key: 'started', render: (j) => time(j.started) },
-  { title: 'Completed', key: 'completed', render: (j) => time(j.completed) },
+  { title: 'Started', key: 'started', ellipsis: { tooltip: true }, render: (j) => time(j.started) },
+  { title: 'Completed', key: 'completed', ellipsis: { tooltip: true }, render: (j) => time(j.completed) },
 ]
 // Storage: adding it moves the instances to a StatefulSet with a volume each;
 // removing it waits until no Stream writes to a buffer, then drains the
@@ -291,17 +291,23 @@ function onSaved(obj: Record<string, any>) {
               </NFormItem>
             </NForm>
           </NCard>
-          <NCard size="small" title="Volumes">
-            <NText depth="3" style="display: block; margin-bottom: 8px">
-              Volumes of the instances hold buffer queues. A volume without an instance is drained by a job before it is deleted.
-            </NText>
-            <NAlert v-if="detail.volumes.error" type="warning" :title="detail.volumes.error" />
-            <PagedTable :page-size="5" :columns="volumeColumns" :data="detail.volumes.items" size="small" :bordered="false" />
-          </NCard>
-          <NCard size="small" title="Drain jobs">
-            <NAlert v-if="detail.jobs.error" type="warning" :title="detail.jobs.error" />
-            <PagedTable :page-size="5" :columns="jobColumns" :data="detail.jobs.items" size="small" :bordered="false" />
-          </NCard>
+          <!-- Side by side, so both tables fit the window with the card above. -->
+          <div class="storage-tables">
+            <NCard size="small" title="Volumes">
+              <NText depth="3" style="display: block; margin-bottom: 8px">
+                Volumes of the instances hold buffer queues. A volume without an instance is drained by a job before it is deleted.
+              </NText>
+              <NAlert v-if="detail.volumes.error" type="warning" :title="detail.volumes.error" />
+              <PagedTable :page-size="5" :columns="volumeColumns" :data="detail.volumes.items" size="small" :bordered="false" />
+            </NCard>
+            <NCard size="small" title="Drain jobs">
+              <NText depth="3" style="display: block; margin-bottom: 8px">
+                Jobs deliver what a volume without an instance holds through the Streams that read its buffers.
+              </NText>
+              <NAlert v-if="detail.jobs.error" type="warning" :title="detail.jobs.error" />
+              <PagedTable :page-size="5" :columns="jobColumns" :data="detail.jobs.items" size="small" :bordered="false" />
+            </NCard>
+          </div>
         </NSpace>
       </NTabPane>
       <NTabPane name="streams" :tab="`Streams (${detail.streams.items.length})`">
@@ -317,3 +323,7 @@ function onSaved(obj: Record<string, any>) {
     </NTabs>
   </NSpin>
 </template>
+
+<style scoped>
+.storage-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; align-items: stretch; }
+</style>
