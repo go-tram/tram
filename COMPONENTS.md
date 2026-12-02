@@ -293,7 +293,7 @@ Receives OTLP data from a message broker chosen by `driver` (driver options unde
 
     - Enable the AMQP service of the message VPN. Solace gives each message VPN its own AMQP port, plain text and TLS (`amqps://`); use that port in `url`
     - `username` and `password` are a client username of the message VPN; it needs permission to publish to the destinations of a sink and to consume from the queue of a source
-    - A source's `address` is the name of a queue, set up outside TRAM with consume permission for the client username. A retried message is returned as a failed delivery, so the queue's maximum redelivery count and its dead message queue apply. A sink's destinations are queue names, or topics in Solace's AMQP address syntax
+    - A source's `address` is the name of a queue, set up outside TRAM with consume permission for the client username. A retried message is returned as a failed delivery, so the queue's maximum redelivery count and its dead message queue apply. A sink's destinations are queue names, or topics in Solace's AMQP address syntax (e.g. `topic://...`). When publishing to many dynamic topics, set `anonymous_relay: true` so the sink uses one anonymous sender link instead of attaching a link per topic.
     - This combination is not covered by TRAM's automated tests: the Solace container needs a user ID that rootless Podman with the default subordinate ID range cannot map. The AMQP driver is tested against ActiveMQ Artemis; verify against your Solace version before relying on it
 
 **Example:**
@@ -1453,6 +1453,7 @@ Sends OTLP data to a message broker chosen by `driver` (driver options under `na
 | `password` | string | With `username` | - | Password for SASL PLAIN, together with `username`. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef` |
 | `insecure_skip_verify` | bool | No | `false` | Skip the verification of the broker's certificate with `amqps`, for tests only |
 | `max_message_bytes` | int | No | `only the limit the broker announces per address` | Largest message sent; a larger one rejects the event |
+| `anonymous_relay` | bool | No | `false` | Send every message on one anonymous sender link |
 
 **Options of the `kafka` driver:**
 
@@ -1529,7 +1530,7 @@ With partitioning, the expressions also have `partition` (int), the partition of
     - **NATS:** each sink has its own connection. A lost connection is retried every 2 seconds, with up to 1 second of jitter, for as long as the sink runs. While disconnected, publishing fails at once instead of being buffered, so the OTLP source answers with `503` and clients retry until NATS is back
     - **Kafka:** destinations are topics, which may contain letters, digits, `.`, `_` and `-`, at most 249 characters. A topic that does not exist fails the send after a few metadata retries (`503` at the OTLP source); TRAM creates no topics. Messages have no key, so Kafka spreads them over the topic's partitions; with partitioning, put the partition into the topic name
     - **Kafka:** `max_pending` bounds the records buffered and in flight; a record not acknowledged within 10 seconds, retries included, fails the event
-    - **AMQP:** destinations are addresses, in the broker's form; the sink refuses only empty addresses and whitespace and leaves the rest to the broker. Each address gets its own sender link on one connection. Up to `max_pending` messages are sent at once, each waiting for the broker's disposition for up to 10 seconds. A lost connection is opened again on the next message, so the OTLP source answers `503` until the broker is back
+    - **AMQP:** destinations are addresses, in the broker's form; the sink refuses only empty addresses and whitespace and leaves the rest to the broker. By default each address gets its own sender link on one connection. With `anonymous_relay: true`, every message goes over a single anonymous sender link with the destination in its `to` property (for dynamic topics on brokers that support the AMQP 1.0 ANONYMOUS-RELAY extension). Up to `max_pending` messages are sent at once, each waiting for the broker's disposition for up to 10 seconds. A lost connection is opened again on the next message, so the OTLP source answers `503` until the broker is back
 
 #### Broker Partitioning
 

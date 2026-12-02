@@ -53,6 +53,83 @@ func TestConformance(t *testing.T) {
 	})
 }
 
+func TestConformanceAnonymousRelay(t *testing.T) {
+	t.Parallel()
+	b := amqptest.Start(t)
+
+	var n atomic.Int64
+	brokertest.Run(t, brokertest.Harness{
+		Driver: newDriver(),
+		Setup: func(t *testing.T) brokertest.Setup {
+			t.Helper()
+			address := fmt.Sprintf("relay.%d", n.Add(1))
+			b.CreateQueue(t, address)
+			return brokertest.Setup{
+				Destination: address,
+				Publisher: map[string]any{
+					"url":               b.URL,
+					"max_message_bytes": float64(64 << 10),
+					"anonymous_relay":   true,
+				},
+				Subscriber: map[string]any{"url": b.URL, "address": address},
+			}
+		},
+		InvalidDestinations: []string{"", "a b", "a\tb", "a\nb"},
+	})
+}
+
+func TestAnonymousRelayRoutesToMultipleDestinations(t *testing.T) {
+	t.Parallel()
+	b := amqptest.Start(t)
+
+	addresses := []string{"relay.multi.a", "relay.multi.b", "relay.multi.c"}
+	for _, addr := range addresses {
+		b.CreateQueue(t, addr)
+	}
+
+	d := newDriver()
+	discard := slog.New(slog.DiscardHandler)
+	pub, err := d.NewPublisher(
+		map[string]any{"url": b.URL, "anonymous_relay": true},
+		broker.PublisherConfig{Name: "relay-multi", MaxPending: 8},
+		discard,
+	)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = pub.Close() })
+
+	subs := make(map[string]broker.Subscriber, len(addresses))
+	for _, addr := range addresses {
+		sub, subErr := d.NewSubscriber(
+			map[string]any{"url": b.URL, "address": addr},
+			broker.SubscriberConfig{Name: "sub-" + addr, Capacity: 1},
+			discard,
+		)
+		require.NoError(t, subErr)
+		require.NoError(t, sub.Open(t.Context()))
+		t.Cleanup(func() { _ = sub.Close() })
+		subs[addr] = sub
+	}
+
+	acks := make([]broker.Ack, 0, len(addresses))
+	for _, addr := range addresses {
+		ack, pubErr := pub.Publish(t.Context(), broker.Message{Destination: addr, Body: []byte("for-" + addr)})
+		require.NoError(t, pubErr)
+		acks = append(acks, ack)
+	}
+	for _, ack := range acks {
+		require.NoError(t, ack.Wait(t.Context()))
+	}
+
+	for _, addr := range addresses {
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		delivery, nextErr := subs[addr].Next(ctx)
+		cancel()
+		require.NoError(t, nextErr)
+		assert.Equal(t, "for-"+addr, string(delivery.Body()))
+		require.NoError(t, delivery.Ack())
+	}
+}
+
 func TestOptionsAreValidated(t *testing.T) {
 	t.Parallel()
 
@@ -76,6 +153,11 @@ func TestOptionsAreValidated(t *testing.T) {
 				broker.PublisherConfig{Name: "p", MaxPending: 1}, discard)
 			return err
 		}},
+		{"publisher with non-bool anonymous_relay", func() error {
+			_, err := d.NewPublisher(map[string]any{"url": unreachableURL, "anonymous_relay": "yes"},
+				broker.PublisherConfig{Name: "p", MaxPending: 1}, discard)
+			return err
+		}},
 		{"subscriber without address", func() error {
 			_, err := d.NewSubscriber(map[string]any{"url": unreachableURL},
 				broker.SubscriberConfig{Name: "s", Capacity: 1}, discard)
@@ -94,52 +176,71 @@ func TestOptionsAreValidated(t *testing.T) {
 // subscriber work again after the broker was unreachable.
 func TestReconnectsAfterAnOutage(t *testing.T) {
 	t.Parallel()
+
+	modes := []struct {
+		name           string
+		anonymousRelay bool
+	}{
+		{"per-address", false},
+		{"anonymous-relay", true},
+	}
+
 	b := amqptest.Start(t)
-	b.CreateQueue(t, "outage")
-	p := tcpproxy.New(t, strings.TrimPrefix(b.URL, "amqp://"))
-	url := "amqp://" + p.Addr()
-	discard := slog.New(slog.DiscardHandler)
-	d := newDriver()
+	for _, mode := range modes {
+		t.Run(mode.name, func(t *testing.T) {
+			t.Parallel()
+			queue := "outage." + mode.name
+			b.CreateQueue(t, queue)
+			p := tcpproxy.New(t, strings.TrimPrefix(b.URL, "amqp://"))
+			url := "amqp://" + p.Addr()
+			discard := slog.New(slog.DiscardHandler)
+			d := newDriver()
 
-	pub, err := d.NewPublisher(map[string]any{"url": url}, broker.PublisherConfig{Name: "p", MaxPending: 4}, discard)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = pub.Close() })
-	sub, err := d.NewSubscriber(map[string]any{"url": url, "address": "outage"},
-		broker.SubscriberConfig{Name: "s", Capacity: 1}, discard)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sub.Close() })
-	require.NoError(t, sub.Open(t.Context()))
+			pub, err := d.NewPublisher(
+				map[string]any{"url": url, "anonymous_relay": mode.anonymousRelay},
+				broker.PublisherConfig{Name: "p-" + mode.name, MaxPending: 4},
+				discard,
+			)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = pub.Close() })
+			sub, err := d.NewSubscriber(map[string]any{"url": url, "address": queue},
+				broker.SubscriberConfig{Name: "s-" + mode.name, Capacity: 1}, discard)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = sub.Close() })
+			require.NoError(t, sub.Open(t.Context()))
 
-	publish := func(body string) error {
-		ack, publishErr := pub.Publish(t.Context(), broker.Message{Destination: "outage", Body: []byte(body)})
-		if publishErr != nil {
-			return publishErr
-		}
-		return ack.Wait(t.Context())
-	}
-	receive := func() string {
-		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
-		defer cancel()
-		delivery, nextErr := sub.Next(ctx)
-		require.NoError(t, nextErr)
-		require.NoError(t, delivery.Ack())
-		return string(delivery.Body())
-	}
+			publish := func(body string) error {
+				ack, publishErr := pub.Publish(t.Context(), broker.Message{Destination: queue, Body: []byte(body)})
+				if publishErr != nil {
+					return publishErr
+				}
+				return ack.Wait(t.Context())
+			}
+			receive := func() string {
+				ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+				defer cancel()
+				delivery, nextErr := sub.Next(ctx)
+				require.NoError(t, nextErr)
+				require.NoError(t, delivery.Ack())
+				return string(delivery.Body())
+			}
 
-	require.NoError(t, publish("before"))
-	assert.Equal(t, "before", receive())
+			require.NoError(t, publish("before"))
+			assert.Equal(t, "before", receive())
 
-	p.Cut()
-	require.Eventually(t, func() bool { return publish("lost") != nil }, 10*time.Second, 50*time.Millisecond,
-		"publishing fails while the broker is unreachable")
+			p.Cut()
+			require.Eventually(t, func() bool { return publish("lost") != nil }, 10*time.Second, 50*time.Millisecond,
+				"publishing fails while the broker is unreachable")
 
-	p.Restore()
-	require.Eventually(t, func() bool { return publish("after") == nil }, 20*time.Second, 100*time.Millisecond,
-		"the publisher connects again")
-	// Delivery is at least once: the ack of "before" may not have reached the
-	// broker before the cut, and "lost" may have been stored although its
-	// publish failed, so both can arrive again before "after".
-	for body := receive(); body != "after"; body = receive() {
-		require.Contains(t, []string{"before", "lost"}, body, "the subscriber connects again")
+			p.Restore()
+			require.Eventually(t, func() bool { return publish("after") == nil }, 20*time.Second, 100*time.Millisecond,
+				"the publisher connects again")
+			// Delivery is at least once: the ack of "before" may not have reached the
+			// broker before the cut, and "lost" may have been stored although its
+			// publish failed, so both can arrive again before "after".
+			for body := receive(); body != "after"; body = receive() {
+				require.Contains(t, []string{"before", "lost"}, body, "the subscriber connects again")
+			}
+		})
 	}
 }

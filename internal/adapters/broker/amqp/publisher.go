@@ -28,14 +28,16 @@ const (
 	closeTimeout = 10 * time.Second
 )
 
-// publisher sends each message on the sender link of its address. A send
-// waits for the broker's disposition, so the window runs sends concurrently:
-// up to MaxPending at once, and Publish waits for a free slot.
+// publisher sends each message on the sender link of its address, or on one
+// anonymous relay link when anonymousRelay is set. A send waits for the
+// broker's disposition, so the window runs sends concurrently: up to
+// MaxPending at once, and Publish waits for a free slot.
 type publisher struct {
-	session  *session
-	maxBytes int
-	slots    chan struct{}
-	wg       sync.WaitGroup
+	session        *session
+	maxBytes       int
+	anonymousRelay bool
+	slots          chan struct{}
+	wg             sync.WaitGroup
 
 	mu      sync.Mutex
 	senders map[string]sender
@@ -49,16 +51,17 @@ type sender struct {
 
 func newPublisher(spec *PublisherSpec, cfg broker.PublisherConfig, logger *slog.Logger) *publisher {
 	return &publisher{
-		session:  newSession(spec.ConnectionSpec, cfg.Name, logger),
-		maxBytes: spec.MaxMessageBytes,
-		slots:    make(chan struct{}, cfg.MaxPending),
-		senders:  map[string]sender{},
+		session:        newSession(spec.ConnectionSpec, cfg.Name, logger),
+		maxBytes:       spec.MaxMessageBytes,
+		anonymousRelay: spec.AnonymousRelay,
+		slots:          make(chan struct{}, cfg.MaxPending),
+		senders:        map[string]sender{},
 	}
 }
 
 // CheckDestination refuses only what no broker accepts: address formats
 // differ between brokers, and the broker refuses the rest when the link is
-// attached.
+// attached or the message is settled.
 func (p *publisher) CheckDestination(address string) error {
 	if address == "" {
 		return fmt.Errorf("%w: empty address", broker.ErrInvalidDestination)
@@ -83,7 +86,8 @@ func (p *publisher) Publish(ctx context.Context, m broker.Message) (broker.Ack, 
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
-	s, err := p.sender(ctx, m.Destination)
+	target := p.linkTarget(m.Destination)
+	s, err := p.sender(ctx, target)
 	if err != nil {
 		<-p.slots
 		return nil, err
@@ -99,42 +103,65 @@ func (p *publisher) Publish(ctx context.Context, m broker.Message) (broker.Ack, 
 		defer func() { <-p.slots }()
 		sendCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sendTimeout)
 		defer cancel()
-		sendErr := s.link.Send(sendCtx, amqp.NewMessage(m.Body), nil)
+		sendErr := s.link.Send(sendCtx, p.message(m), nil)
 		if sendErr != nil {
-			p.drop(m.Destination, s, sendErr)
+			p.drop(target, s, sendErr)
 		}
 		done <- sendErr
 	})
 	return ack(done), nil
 }
 
-// sender returns the sender link of address, attaching one if there is none
-// for the current session.
-func (p *publisher) sender(ctx context.Context, address string) (sender, error) {
+// linkTarget returns the AMQP link target address: empty for the shared
+// anonymous relay link, or destination when attaching one link per address.
+func (p *publisher) linkTarget(destination string) string {
+	if p.anonymousRelay {
+		return ""
+	}
+	return destination
+}
+
+// message builds the AMQP message for m, setting the `to` property when
+// publishing through an anonymous relay link.
+func (p *publisher) message(m broker.Message) *amqp.Message {
+	msg := amqp.NewMessage(m.Body)
+	if p.anonymousRelay {
+		dest := m.Destination
+		msg.Properties = &amqp.MessageProperties{To: &dest}
+	}
+	return msg
+}
+
+// sender returns the sender link of target, attaching one if there is none for
+// the current session. An empty target attaches an anonymous relay link.
+func (p *publisher) sender(ctx context.Context, target string) (sender, error) {
 	sess, generation, err := p.session.get(ctx)
 	if err != nil {
 		return sender{}, err
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if s, ok := p.senders[address]; ok && s.generation == generation {
+	if s, ok := p.senders[target]; ok && s.generation == generation {
 		return s, nil
 	}
 	attachCtx, cancel := context.WithTimeout(ctx, connectTimeout)
 	defer cancel()
-	link, err := sess.NewSender(attachCtx, address, nil)
+	link, err := sess.NewSender(attachCtx, target, nil)
 	if err != nil {
 		p.session.fail(generation, err)
-		return sender{}, fmt.Errorf("failed to attach to address %s: %w", address, err)
+		if target == "" {
+			return sender{}, fmt.Errorf("failed to attach anonymous relay sender: %w", err)
+		}
+		return sender{}, fmt.Errorf("failed to attach to address %s: %w", target, err)
 	}
 	s := sender{link: link, generation: generation}
-	p.senders[address] = s
+	p.senders[target] = s
 	return s, nil
 }
 
-// drop forgets the link of address after a failed send, so the next message
+// drop forgets the link of target after a failed send, so the next message
 // attaches a new one, and the session if the failure ended it.
-func (p *publisher) drop(address string, s sender, err error) {
+func (p *publisher) drop(target string, s sender, err error) {
 	p.session.fail(s.generation, err)
 	var linkErr *amqp.LinkError
 	if !errors.As(err, &linkErr) && !broken(err) {
@@ -142,8 +169,8 @@ func (p *publisher) drop(address string, s sender, err error) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if current, ok := p.senders[address]; ok && current.link == s.link {
-		delete(p.senders, address)
+	if current, ok := p.senders[target]; ok && current.link == s.link {
+		delete(p.senders, target)
 	}
 }
 
