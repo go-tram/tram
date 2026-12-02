@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, h, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { NAlert, NCard, NButton, NDataTable, NInput, NTag, type DataTableColumns } from 'naive-ui'
+import { NAlert, NCard, NButton, NInput, NTag, type DataTableColumns } from 'naive-ui'
 import PageHeader from '../components/PageHeader.vue'
+import PagedTable from '../components/PagedTable.vue'
 import ConditionTags from '../components/ConditionTags.vue'
 import { errorText } from '../api'
 import { useEngines, useEnginePods } from '../queries'
@@ -75,7 +76,7 @@ const shown = computed(() => engines.value.filter((e) => !search.value || e.meta
   </PageHeader>
   <NAlert v-if="error" type="error" :title="error" class="block" />
   <NCard size="small">
-    <NDataTable
+    <PagedTable
       :columns="columns" :data="shown" :loading="loading" :bordered="false"
       :row-key="(e: Engine) => e.metadata.namespace + '/' + e.metadata.name"
     />

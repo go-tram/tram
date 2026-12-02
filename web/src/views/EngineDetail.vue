@@ -1,20 +1,21 @@
 <script setup lang="ts">
 import { computed, h, ref, watch } from 'vue'
 import { useQueryClient } from '@tanstack/vue-query'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
-  NAlert, NButton, NCard, NDataTable, NDescriptions, NDescriptionsItem, NForm, NFormItem, NInput, NInputNumber,
+  NAlert, NButton, NCard, NDescriptions, NDescriptionsItem, NForm, NFormItem, NInput, NInputNumber,
   NSelect, NSpace, NSpin, NTabPane, NTabs, NTag, NText, useDialog, useMessage, type DataTableColumns,
 } from 'naive-ui'
 import ConditionTags from '../components/ConditionTags.vue'
 import EventsTable from '../components/EventsTable.vue'
+import PagedTable from '../components/PagedTable.vue'
+import StreamsTable from '../components/StreamsTable.vue'
 import PageHeader from '../components/PageHeader.vue'
 import ResourceEditor from '../components/ResourceEditor.vue'
 import { api, errorText, resourcePath } from '../api'
 import { age, time } from '../format'
-import { streamProblems } from '../resources'
 import { useEngineDetail, useRefresh, useStorageClasses } from '../queries'
-import type { Engine, JobInfo, PodInfo, Stream, VolumeInfo } from '../types'
+import type { Engine, JobInfo, PodInfo, VolumeInfo } from '../types'
 
 const props = defineProps<{ ns: string; name: string }>()
 const router = useRouter()
@@ -129,19 +130,6 @@ const jobColumns: DataTableColumns<JobInfo> = [
   { title: 'Started', key: 'started', render: (j) => time(j.started) },
   { title: 'Completed', key: 'completed', render: (j) => time(j.completed) },
 ]
-const streamColumns: DataTableColumns<Stream> = [
-  { title: 'Stream', key: 'name', render: (s) => h(RouterLink, { to: `/streams/${s.metadata.namespace}/${s.metadata.name}` }, { default: () => h('b', s.metadata.name) }) },
-  { title: 'Source', key: 'source', render: (s) => s.spec.source.type },
-  {
-    title: 'Status', key: 'status',
-    render: (s) => {
-      if (s.spec.suspended) return h(NTag, { size: 'small' }, { default: () => 'suspended' })
-      const p = streamProblems(s)
-      return h(NTag, { size: 'small', type: p.length ? 'error' : 'success' }, { default: () => p.join(', ') || 'mounted' })
-    },
-  },
-]
-
 // Storage: adding it moves the instances to a StatefulSet with a volume each;
 // removing it waits until no Stream writes to a buffer, then drains the
 // volumes through the Streams that read them.
@@ -257,7 +245,7 @@ function onSaved(obj: Record<string, any>) {
       </NTabPane>
       <NTabPane name="pods" :tab="`Pods (${detail.pods.items.length})`">
         <NAlert v-if="detail.pods.error" type="warning" :title="detail.pods.error" />
-        <NDataTable :columns="podColumns" :data="detail.pods.items" size="small" :bordered="false" />
+        <PagedTable :columns="podColumns" :data="detail.pods.items" size="small" :bordered="false" />
       </NTabPane>
       <NTabPane name="storage" tab="Storage">
         <NSpace vertical size="large">
@@ -308,17 +296,17 @@ function onSaved(obj: Record<string, any>) {
               Volumes of the instances hold buffer queues. A volume without an instance is drained by a job before it is deleted.
             </NText>
             <NAlert v-if="detail.volumes.error" type="warning" :title="detail.volumes.error" />
-            <NDataTable :columns="volumeColumns" :data="detail.volumes.items" size="small" :bordered="false" />
+            <PagedTable :page-size="5" :columns="volumeColumns" :data="detail.volumes.items" size="small" :bordered="false" />
           </NCard>
           <NCard size="small" title="Drain jobs">
             <NAlert v-if="detail.jobs.error" type="warning" :title="detail.jobs.error" />
-            <NDataTable :columns="jobColumns" :data="detail.jobs.items" size="small" :bordered="false" />
+            <PagedTable :page-size="5" :columns="jobColumns" :data="detail.jobs.items" size="small" :bordered="false" />
           </NCard>
         </NSpace>
       </NTabPane>
       <NTabPane name="streams" :tab="`Streams (${detail.streams.items.length})`">
         <NAlert v-if="detail.streams.error" type="warning" :title="detail.streams.error" />
-        <NDataTable :columns="streamColumns" :data="detail.streams.items" size="small" :bordered="false" />
+        <StreamsTable :streams="detail.streams.items" />
       </NTabPane>
       <NTabPane name="events" tab="Events">
         <EventsTable :events="detail.events" />

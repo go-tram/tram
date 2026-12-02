@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { h } from 'vue'
-import { NAlert, NDataTable, NTag, type DataTableColumns } from 'naive-ui'
+import { NAlert, NTag, type DataTableColumns } from 'naive-ui'
+import PagedTable from './PagedTable.vue'
 import { age } from '../format'
 import type { EventInfo, Part } from '../types'
 
@@ -16,5 +17,5 @@ const columns: DataTableColumns<EventInfo> = [
 
 <template>
   <NAlert v-if="events.error" type="warning" :title="'Events: ' + events.error" />
-  <NDataTable v-else :columns="columns" :data="events.items" size="small" :bordered="false" />
+  <PagedTable v-else :columns="columns" :data="events.items" size="small" :bordered="false" />
 </template>
