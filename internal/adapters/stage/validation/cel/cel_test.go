@@ -471,3 +471,37 @@ func TestCELValidatorDropDoesNotMutateEvent(t *testing.T) {
 	assert.Same(t, logs, event.Logs)
 	assert.Same(t, metrics, event.Metrics)
 }
+
+// Validation has the functions every CEL expression in TRAM has.
+func TestCELValidatorSharedFunctions(t *testing.T) {
+	t.Parallel()
+	event := func() *domain.Event {
+		return &domain.Event{Logs: &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{
+			Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{{
+				Key:   "service.name",
+				Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: "Shop"}},
+			}}},
+		}}}}
+	}
+	cases := []struct {
+		expression string
+		valid      bool
+	}{
+		{"logs.resource_logs.all(r, attr(r.resource.attributes, 'service.name').lowerAscii() == 'shop')", true},
+		{"logs.resource_logs.all(r, r.resource.attributes.get_attr('service.name') == 'Shop')", true},
+		{"logs.resource_logs.all(r, attr(r.resource.attributes, 'missing') != null)", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.expression, func(t *testing.T) {
+			t.Parallel()
+			stage, err := newStage("", map[string]any{"logs": tc.expression, "on_mismatch": "reject"})
+			require.NoError(t, err)
+			err = stage.Notify(t.Context(), event())
+			if tc.valid {
+				assert.NoError(t, err)
+			} else {
+				assert.Error(t, err)
+			}
+		})
+	}
+}

@@ -11,14 +11,12 @@ package celentry
 import (
 	"errors"
 	"fmt"
-	"reflect"
 
 	"cel.dev/cel-go/cel"
-	"cel.dev/cel-go/common/types"
-	"cel.dev/cel-go/common/types/ref"
 	"cel.dev/cel-go/interpreter"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/go-tram/tram/internal/adapters/celenv"
 	"github.com/go-tram/tram/internal/core/domain"
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
@@ -43,8 +41,6 @@ const (
 
 	resourceType = "opentelemetry.proto.resource.v1.Resource"
 	scopeType    = "opentelemetry.proto.common.v1.InstrumentationScope"
-
-	getAttrArguments = 2
 )
 
 var (
@@ -70,28 +66,7 @@ type Programs struct {
 // Compile compiles each expression with the variables of its entries. extra
 // declares further variables, which callers set per entry with Vars.Set.
 func Compile(e Expressions, extra ...cel.EnvOption) (Programs, error) {
-	getAttrFunc := cel.Function("get_attr",
-		cel.MemberOverload("attributes_get_attr",
-			[]*cel.Type{
-				cel.ListType(cel.ObjectType("opentelemetry.proto.common.v1.KeyValue")),
-				cel.StringType,
-			},
-			cel.StringType,
-			cel.FunctionBinding(getAttr),
-		),
-	)
-
-	opts := append([]cel.EnvOption{
-		cel.TypeDescs(
-			commonpb.File_opentelemetry_proto_common_v1_common_proto,
-			resourcepb.File_opentelemetry_proto_resource_v1_resource_proto,
-			logspb.File_opentelemetry_proto_logs_v1_logs_proto,
-			metricspb.File_opentelemetry_proto_metrics_v1_metrics_proto,
-			tracespb.File_opentelemetry_proto_trace_v1_trace_proto,
-		),
-		getAttrFunc,
-	}, extra...)
-	baseEnv, err := cel.NewEnv(opts...)
+	baseEnv, err := celenv.New(extra...)
 	if err != nil {
 		return Programs{}, errors.Join(ErrEnvironment, err)
 	}
@@ -155,34 +130,6 @@ func compile(celEnv *cel.Env, expression string, opts ...cel.EnvOption) (cel.Pro
 		return nil, fmt.Errorf("failed to build CEL program: %w", err)
 	}
 	return celProgram, nil
-}
-
-func getAttr(args ...ref.Val) ref.Val {
-	if len(args) != getAttrArguments {
-		return types.NewErr("get_attr expects exactly 2 arguments")
-	}
-
-	goList, err := args[0].ConvertToNative(reflect.TypeFor[[]*commonpb.KeyValue]())
-	if err != nil {
-		return types.NewErr("failed to convert attributes to Go slice: %v", err)
-	}
-
-	list, ok := goList.([]*commonpb.KeyValue)
-	if !ok {
-		return types.NewErr("attributes is not of type []*KeyValue")
-	}
-
-	searchKey, ok := args[1].Value().(string)
-	if !ok {
-		return types.NewErr("invalid key type")
-	}
-
-	for _, kv := range list {
-		if kv.GetKey() == searchKey {
-			return types.String(kv.GetValue().GetStringValue())
-		}
-	}
-	return types.String("")
 }
 
 // String evaluates program, which must return a string.

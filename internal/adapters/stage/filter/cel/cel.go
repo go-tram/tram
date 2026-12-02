@@ -21,6 +21,7 @@ import (
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/go-tram/tram/internal/adapters/celenv"
 	filterrules "github.com/go-tram/tram/internal/adapters/stage/filter/rules"
 	"github.com/go-tram/tram/internal/core/domain"
 )
@@ -56,14 +57,7 @@ func (d *Driver) Compile(opts map[string]any) (filterrules.Rules, error) {
 		return nil, err
 	}
 
-	env, err := cel.NewEnv(
-		cel.TypeDescs(
-			commonpb.File_opentelemetry_proto_common_v1_common_proto,
-			resourcepb.File_opentelemetry_proto_resource_v1_resource_proto,
-			logspb.File_opentelemetry_proto_logs_v1_logs_proto,
-			metricspb.File_opentelemetry_proto_metrics_v1_metrics_proto,
-			tracepb.File_opentelemetry_proto_trace_v1_trace_proto,
-		),
+	env, err := celenv.New(
 		cel.Variable("resource", cel.ObjectType("opentelemetry.proto.resource.v1.Resource")),
 		cel.Variable("scope", cel.ObjectType("opentelemetry.proto.common.v1.InstrumentationScope")),
 	)
