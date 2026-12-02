@@ -89,6 +89,9 @@ export const byEngine = (engine: string) => encodeURIComponent(`${engineLabel}=$
 export const streamsOf = (engine: string) => encodeURIComponent(engineStreamLabel(engine))
 // drainsOf selects the drain Jobs of an Engine.
 export const drainsOf = (engine: string) => encodeURIComponent(`${drainLabel}=${engine}`)
+// ofAnEngine selects the pods of every Engine at once: the engines page
+// reads them for the version of each Engine's instances.
+export const ofAnEngine = encodeURIComponent(engineLabel)
 
 // about selects the events about an object of kind.
 export const about = (kind: string, name: string) =>

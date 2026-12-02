@@ -7,7 +7,7 @@ import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { QueryClient, keepPreviousData, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { api, ApiError, errorText, resourcePath, type Kind } from './api'
 import {
-  about, byEngine, drainsOf, eventRows, fetched, jobRow, type Job, type K8sEvent, type List, type Namespace,
+  about, byEngine, drainsOf, eventRows, fetched, jobRow, ofAnEngine, type Job, type K8sEvent, type List, type Namespace,
   type PersistentVolumeClaim, type Pod, podRow, type StorageClass, streamsOf, volumeRow, withoutManagedFields,
 } from './k8s'
 import { listKey, pollInterval, rememberVersion, useListWatch } from './watch'
@@ -99,6 +99,27 @@ export function useEngines(ns: MaybeRefOrGetter<string>) {
     },
     refetchInterval: pollInterval,
     placeholderData: keepPreviousData,
+  })
+}
+
+// useEnginePods reads the pods of the Engines of the list, for the version of
+// the instances each Engine runs. A user who may not read pods — only their
+// Engines, say — sees no version.
+export function useEnginePods(ns: MaybeRefOrGetter<string>) {
+  return useQuery({
+    queryKey: computed(() => ['engine-pods', toValue(ns)]),
+    queryFn: async (): Promise<List<Pod>> => {
+      const path = toValue(ns)
+        ? `/api/namespaces/${encodeURIComponent(toValue(ns))}/pods?labelSelector=${ofAnEngine}`
+        : `/api/pods?labelSelector=${ofAnEngine}`
+      try {
+        return await api.get<List<Pod>>(path)
+      } catch (e) {
+        if (e instanceof ApiError && e.forbidden) return { items: [] }
+        throw e
+      }
+    },
+    refetchInterval: pollInterval,
   })
 }
 

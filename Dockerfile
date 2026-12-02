@@ -10,6 +10,9 @@ ARG NODE_VERSION=24
 # The manager's web UI, which the binary embeds. It is the same for every
 # platform, so it is built once on the build machine's.
 FROM --platform=$BUILDPLATFORM docker.io/library/node:${NODE_VERSION}-alpine AS ui
+# The version the image names, which the UI's build bakes into its bundle;
+# a build without one, e.g. task web:build, shows "dev".
+ARG TRAM_VERSION=dev
 WORKDIR /src/web
 COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
 RUN corepack pnpm install --frozen-lockfile

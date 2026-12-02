@@ -5,18 +5,33 @@ import { NAlert, NCard, NButton, NDataTable, NInput, NTag, type DataTableColumns
 import PageHeader from '../components/PageHeader.vue'
 import ConditionTags from '../components/ConditionTags.vue'
 import { errorText } from '../api'
-import { useEngines } from '../queries'
+import { useEngines, useEnginePods } from '../queries'
 import { age } from '../format'
+import { tagOf } from '../version'
+import { engineLabel } from '../k8s'
 import { state } from '../state'
 import type { Engine } from '../types'
 
 const router = useRouter()
 const search = ref('')
 const query = useEngines(() => state.namespace)
+const podsQuery = useEnginePods(() => state.namespace)
 const engines = computed<Engine[]>(() => query.data.value ?? [])
 const loading = computed(() => query.isFetching.value)
 const error = computed(() => (query.error.value ? errorText(query.error.value) : ''))
 const load = () => query.refetch()
+
+// The version of an Engine's instances: the image of the first of its pods,
+// as the version the table's column shows.
+const versionOf = computed(() => {
+  const images = new Map<string, string>()
+  for (const pod of podsQuery.data.value?.items ?? []) {
+    const engine = pod.metadata.labels?.[engineLabel]
+    const image = pod.spec.containers[0]?.image
+    if (engine && image) images.set(`${pod.metadata.namespace}/${engine}`, image)
+  }
+  return images
+})
 
 const columns = computed<DataTableColumns<Engine>>(() => [
   {
@@ -32,6 +47,13 @@ const columns = computed<DataTableColumns<Engine>>(() => [
     },
   },
   { title: 'Workload', key: 'workload', width: 110, render: (e) => e.status?.workload ?? '–' },
+  {
+    title: 'Version', key: 'version', width: 110,
+    render: (e) => {
+      const image = versionOf.value.get(`${e.metadata.namespace}/${e.metadata.name}`)
+      return image ? h('span', { class: 'mono', title: image }, tagOf(image)) : '–'
+    },
+  },
   { title: 'Streams', key: 'streams', width: 90, render: (e) => e.status?.streams ?? 0 },
   { title: 'Storage', key: 'storage', width: 100, render: (e) => e.spec.storage?.size ?? '–' },
   {

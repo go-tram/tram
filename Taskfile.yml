@@ -447,9 +447,9 @@ tasks:
   # --- Container image -----------------------------------------------------
 
   image:build:
-    desc: Build the container image (IMAGE=name, default tram:dev)
+    desc: Build the container image (IMAGE=name, default tram:dev; TRAM_VERSION, the version its UI shows, defaults to dev)
     cmds:
-      - '{{.CONTAINER_TOOL}} build -t {{.IMAGE}} .'
+      - '{{.CONTAINER_TOOL}} build --build-arg TRAM_VERSION={{.TRAM_VERSION | default "dev"}} -t {{.IMAGE}} .'
 
   image:run:
     desc: Run the container image with the HTTP and gRPC APIs on localhost:8080 and localhost:50051

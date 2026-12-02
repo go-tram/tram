@@ -61,7 +61,7 @@ tasks:
     status:
       - test -n "$TRAM_VERSION"
     cmds:
-      - '{{.CONTAINER_TOOL}} build -t {{.REGISTRY}}/tram:{{.BUILD_TAG}} {{.REPO}}'
+      - '{{.CONTAINER_TOOL}} build --build-arg TRAM_VERSION={{.BUILD_TAG}} -t {{.REGISTRY}}/tram:{{.BUILD_TAG}} {{.REPO}}'
       - '{{.CONTAINER_TOOL}} push {{if eq .CONTAINER_TOOL "podman"}}--tls-verify=false {{end}}{{.REGISTRY}}/tram:{{.BUILD_TAG}}'
 
   manager:

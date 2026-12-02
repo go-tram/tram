@@ -6,6 +6,7 @@ import {
   NMenu, NSelect, NSpace, NButton, NIcon, NText, NTooltip, NGlobalStyle, darkTheme, type MenuOption,
 } from 'naive-ui'
 import { themeOverrides } from './theme'
+import { managerVersion } from './version'
 import { GridOutline, ServerOutline, GitNetworkOutline, ExtensionPuzzleOutline, MoonOutline, SunnyOutline, LogOutOutline } from '@vicons/ionicons5'
 import { useNamespaces, useSession } from './queries'
 import { state } from './state'
@@ -93,6 +94,9 @@ const overrides = computed(() => themeOverrides(state.dark))
               :collapsed-width="64"
               :collapsed-icon-size="22"
             />
+            <!-- The trigger that folds the sidebar sits at its bottom right;
+                 the version of the manager's image sits at its bottom left. -->
+            <div v-if="!state.collapsed" class="version">{{ managerVersion }}</div>
           </NLayoutSider>
           <NLayout>
             <NLayoutHeader bordered class="header">
@@ -140,6 +144,7 @@ body { margin: 0; }
 .brand.collapsed { padding: 16px 0 14px; }
 .brand.collapsed img { width: 32px; }
 .brand span { color: #fdd100; font-size: 13px; letter-spacing: 0.32em; text-transform: uppercase; opacity: 0.85; padding-left: 0.32em; }
+.version { position: absolute; bottom: 26px; left: 22px; color: rgba(255, 255, 255, 0.45); font-size: 12px; }
 /* A yellow stripe under the header, like the bumper of the tram and the docs. */
 .header { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; border-bottom: 3px solid #fdd100 !important; }
 /* The content stacks below the sidebar as a whole, so its drawers stay

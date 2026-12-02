@@ -162,6 +162,22 @@ func TestTheAllowlistAllowsWhatItRegisters(t *testing.T) {
 	assert.False(t, ui.ProxyAllows("deployments", "list"), "no resource outside the allowlist passes")
 }
 
+func TestProxyListsPodsOfEveryNamespace(t *testing.T) {
+	t.Parallel()
+	f := &fakeAPI{apiBody: `{"kind":"PodList","items":[]}`}
+	s := proxyServer(t, f)
+
+	// The engines page reads the pods of all Engines at once, for the
+	// version of each Engine's instances.
+	rec := proxied(t, s, http.MethodGet, "/api/pods?labelSelector=tram.io%2Fengine", "")
+	assert.Equal(t, http.StatusOK, rec.Code)
+	assert.JSONEq(t, f.apiBody, rec.Body.String())
+
+	sent := f.last()
+	assert.Equal(t, "/api/v1/pods?labelSelector=tram.io%2Fengine", sent.path,
+		"a pods list without a namespace reads the whole collection")
+}
+
 func TestProxyRefusesWhatTheAllowlistDoesNotAllow(t *testing.T) {
 	t.Parallel()
 	f := &fakeAPI{}

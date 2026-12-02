@@ -69,6 +69,9 @@ func (s *Server) routes() http.Handler {
 	api.HandleFunc("GET /api/storageclasses", s.proxy(proxied["storageclasses"]))
 	api.HandleFunc("GET /api/engines", s.proxy(proxied["engines"]))
 	api.HandleFunc("GET /api/streams", s.proxy(proxied["streams"]))
+	// The engines page names the version of each Engine's instances, from
+	// the image of their pods, in all namespaces at once.
+	api.HandleFunc("GET /api/pods", s.proxy(proxied["pods"]))
 	for _, res := range []proxiedResource{proxied["engines"], proxied["streams"]} {
 		api.HandleFunc("GET /api/namespaces/{ns}/"+res.gvr.Resource, s.proxy(res))
 		api.HandleFunc("POST /api/namespaces/{ns}/"+res.gvr.Resource, s.proxy(res))
