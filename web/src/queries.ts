@@ -262,3 +262,22 @@ export function useRefresh() {
   return () => Promise.all(['engines', 'streams', 'engine', 'stream'].map((key) =>
     client.invalidateQueries({ queryKey: [key] })))
 }
+
+// useStreamWritten puts a Stream the API server answered a write with into
+// every list and detail that holds it, so the views show the change at once:
+// refetching would read every Stream of the namespace again, and the Streams
+// of an Engine only come with its next poll. The Engines are read again, as
+// the change may move their status; the watch and the polls bring the
+// Stream's own status.
+export function useStreamWritten() {
+  const client = useQueryClient()
+  return (written: Stream) => {
+    const stream = withoutManagedFields(written)
+    const swap = (items: Stream[]) => items.map((s) => (s.metadata.uid === stream.metadata.uid ? stream : s))
+    client.setQueriesData<Stream[]>({ queryKey: ['streams'] }, (items) => items && swap(items))
+    client.setQueriesData<Part<Stream>>({ queryKey: ['engine-streams'] }, (part) => part && { ...part, items: swap(part.items) })
+    client.setQueryData<Stream>(['stream', stream.metadata.namespace, stream.metadata.name], (s) => s && stream)
+    void client.invalidateQueries({ queryKey: ['engines'] })
+    void client.invalidateQueries({ queryKey: ['engine'] })
+  }
+}

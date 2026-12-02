@@ -6,7 +6,7 @@ import PagedTable from './PagedTable.vue'
 import StreamMetricsGraph from './StreamMetricsGraph.vue'
 import { api, errorText, resourcePath } from '../api'
 import { streamProblems } from '../resources'
-import { useRefresh } from '../queries'
+import { useStreamWritten } from '../queries'
 import { age } from '../format'
 import type { Stream } from '../types'
 
@@ -20,12 +20,11 @@ const props = defineProps<{
 }>()
 
 const message = useMessage()
-const refresh = useRefresh()
+const written = useStreamWritten()
 
 async function setSuspended(s: Stream, suspended: boolean) {
   try {
-    await api.patch<Stream>(resourcePath('streams', s.metadata.namespace, s.metadata.name), { spec: { suspended } })
-    await refresh()
+    written(await api.patch<Stream>(resourcePath('streams', s.metadata.namespace, s.metadata.name), { spec: { suspended } }))
     message.success(`${s.metadata.name} ${suspended ? 'suspended' : 'resumed'}`)
   } catch (e) {
     message.error(errorText(e))
