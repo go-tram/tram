@@ -27,7 +27,7 @@
       
       
       <link rel="icon" href="../../../assets/TRAM.svg">
-      <meta name="generator" content="zensical-0.1.4">
+      <meta name="generator" content="zensical-0.1.5">
     
     
       
@@ -3566,7 +3566,7 @@
     onerror -- drop --&gt; dropped["entry, scope or resource removed"]
     onerror -- reject --&gt; rejected["event rejected, 422"]</code></pre>
 <p>Within a signal, the resource statements run first, then the scope statements, then the entry statements, each group in the order of the list. Keys go in single or double quotes.</p>
-<p><strong>Functions:</strong> besides standard CEL, expressions have the <a href="https://github.com/cel-expr/cel-go/blob/master/ext/README.md#strings">string functions</a> of CEL, e.g. <code>split</code>, <code>replace</code>, <code>lowerAscii</code>, <code>substring</code>, <code>trim</code>, and <code>attr(attributes, 'key')</code>, which returns the value of an attribute: a string, bool, int, double or bytes, or <code>null</code> if it is missing. Arrays and key-value lists are returned as their OTLP <code>AnyValue</code>.</p>
+<p><strong>Target paths are no CEL:</strong> <code>set</code>, <code>delete</code>, <code>rename</code> and <code>truncate</code> name the attribute a statement changes with one of the three paths above; CEL has no assignment, so the target cannot be an expression. Only <code>value</code> and <code>when</code> are CEL, with the <a href="../../#cel-expressions">functions every CEL expression has</a>, e.g. <code>attr</code>, <code>get_attr</code>, <code>split</code> and <code>lowerAscii</code>. <code>attr</code> returns <code>null</code> for a missing attribute.</p>
 <p><strong>Example:</strong> derive the environment from the namespace, drop a secret, follow the semantic conventions and keep notes short:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"normalize"</span><span class="p">,</span>

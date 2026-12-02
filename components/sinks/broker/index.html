@@ -27,7 +27,7 @@
       
       
       <link rel="icon" href="../../../assets/TRAM.svg">
-      <meta name="generator" content="zensical-0.1.4">
+      <meta name="generator" content="zensical-0.1.5">
     
     
       
@@ -3752,7 +3752,7 @@
 <li><code>resource</code> and <code>scope</code> are empty messages when the payload has none. Field names follow the OTLP protobuf definitions, e.g. <code>record.severity_text</code>, <code>datapoint.attributes</code></li>
 <li>Metrics are routed per data point: a metric whose data points resolve to different destinations is split into one metric per destination, each with the metric's name, description, unit, metadata and type-specific fields. A metric whose data points all resolve to the same destination is sent as it is</li>
 <li>A metric without data points is evaluated once without <code>datapoint</code>; an expression that reads it fails for that metric and rejects the event</li>
-<li>The custom function <code>get_attr(key)</code> on an attribute list returns the string value of an attribute, or <code>""</code> if it is missing, e.g. <code>resource.attributes.get_attr('service.name')</code></li>
+<li><code>get_attr(key)</code> on an attribute list returns the string value of an attribute, or <code>""</code> if it is missing, e.g. <code>resource.attributes.get_attr('service.name')</code>; <code>attr</code>, the string functions and the rest of the <a href="../../#cel-expressions">functions of every CEL expression</a> work as well, e.g. <code>'logs.' + attr(resource.attributes, 'tenant').lowerAscii()</code></li>
 </ul>
 <p><strong>Example:</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span>

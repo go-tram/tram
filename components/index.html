@@ -27,7 +27,7 @@
       
       
       <link rel="icon" href="../assets/TRAM.svg">
-      <meta name="generator" content="zensical-0.1.4">
+      <meta name="generator" content="zensical-0.1.5">
     
     
       
@@ -3333,6 +3333,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#cel-expressions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        CEL Expressions
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3606,6 +3617,77 @@
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="nt">logs</span><span class="p">:</span><span class="w"> </span><span class="s">"'logs.'</span><span class="nv"> </span><span class="s">+</span><span class="nv"> </span><span class="s">resource.attributes.get_attr('service.name')"</span>
 </code></pre></div>
 <p>Switching the technology changes <code>driver</code> and its options; what the component does stays the same. Options of a driver other than the one <code>driver</code> names are refused, so a spec cannot name one driver and configure another.</p>
+<h2 id="cel-expressions">CEL Expressions<a class="headerlink" href="#cel-expressions" title="Permanent link">&para;</a></h2>
+<p>The filter, validation and transform stages and the routing expressions of the OTLP and broker sinks are written in <a href="https://cel.dev">CEL</a>. Every one of them has the same functions and reads the data as OTLP protobuf messages, with the field names of the OTLP definitions, e.g. <code>record.severity_text</code>, <code>record.attributes</code>, <code>span.name</code>, <code>resource.attributes</code>.</p>
+<p><strong>Functions</strong>, besides standard CEL:</p>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Returns</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>attr(attributes, 'key')</code></td>
+<td>the value of the attribute as what it is: a string, bool, int, double or bytes; arrays and key-value lists as their OTLP <code>AnyValue</code>; <code>null</code> if it is missing</td>
+<td><code>attr(record.attributes, 'http.status_code') &gt;= 500</code></td>
+</tr>
+<tr>
+<td><code>attributes.get_attr('key')</code></td>
+<td>the string value of the attribute; <code>""</code> if it is missing or no string</td>
+<td><code>'logs.' + resource.attributes.get_attr('service.name')</code></td>
+</tr>
+<tr>
+<td><a href="https://github.com/cel-expr/cel-go/blob/master/ext/README.md#strings">string functions</a></td>
+<td>e.g. <code>lowerAscii</code>, <code>upperAscii</code>, <code>split</code>, <code>replace</code>, <code>substring</code>, <code>trim</code>, <code>indexOf</code></td>
+<td><code>attr(resource.attributes, 'env').lowerAscii() == 'prod'</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>attr</code> is the general one: it keeps the type and tells a missing attribute (<code>null</code>) from an empty one. <code>get_attr</code> suits routing expressions, which build a string anyway.</p>
+<p><strong>Variables</strong> depend on what an expression looks at:</p>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Evaluated</th>
+<th><code>logs</code></th>
+<th><code>metrics</code></th>
+<th><code>traces</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="stages/filter/">Filter</a>, <a href="stages/transform/">Transform</a></td>
+<td>per record, data point or span</td>
+<td><code>resource</code>, <code>scope</code>, <code>record</code></td>
+<td><code>resource</code>, <code>scope</code>, <code>metric</code>, <code>datapoint</code></td>
+<td><code>resource</code>, <code>scope</code>, <code>span</code></td>
+</tr>
+<tr>
+<td><a href="sinks/otlp/#routing-by-url">OTLP sink</a>, <a href="sinks/broker/">Broker sink</a></td>
+<td>per record, data point or span</td>
+<td>as the filter, and <code>logs</code></td>
+<td>as the filter, and <code>metrics</code></td>
+<td>as the filter, and <code>traces</code></td>
+</tr>
+<tr>
+<td><a href="stages/validation/">Validation</a></td>
+<td>once per event</td>
+<td><code>logs</code> (LogsData)</td>
+<td><code>metrics</code> (MetricsData)</td>
+<td><code>traces</code> (TracesData)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><code>resource</code> and <code>scope</code> are empty messages when the payload has none, so their fields can be read without checks</li>
+<li><code>datapoint</code>'s type depends on the metric's type; a metric without data points has none, and an expression that reads it fails</li>
+<li>Transform statements on <code>resource.attributes[...]</code> see only <code>resource</code>, those on <code>scope.attributes[...]</code> only <code>resource</code> and <code>scope</code>, see <a href="stages/transform/">Transform Stage</a></li>
+<li>The broker sink's destination has <code>partition</code> (int) as well when it partitions</li>
+</ul>
 
 
 

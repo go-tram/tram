@@ -27,7 +27,7 @@
       
       
       <link rel="icon" href="../../../assets/TRAM.svg">
-      <meta name="generator" content="zensical-0.1.4">
+      <meta name="generator" content="zensical-0.1.5">
     
     
       
@@ -3457,7 +3457,7 @@
 <!-- /reference -->
 
 <p><strong>CEL Expression Context:</strong>
-- Each expression receives the complete payload of its signal type: <code>logs</code> (LogsData), <code>metrics</code> (MetricsData), or <code>traces</code> (TracesData)
+- Each expression receives the complete payload of its signal type: <code>logs</code> (LogsData), <code>metrics</code> (MetricsData), or <code>traces</code> (TracesData), and has the <a href="../../#cel-expressions">functions of every CEL expression</a>
 - An event can contain several signal types, e.g. after a batch stage. Each type present is checked with its own expression
 - Use the full protobuf structure, e.g. <code>logs.resource_logs.all(...)</code>, and write the expression as a condition that every accepted delivery has to fulfil</p>
 <p><strong>On Mismatch Behavior:</strong>

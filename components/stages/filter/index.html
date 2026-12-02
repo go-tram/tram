@@ -27,7 +27,7 @@
       
       
       <link rel="icon" href="../../../assets/TRAM.svg">
-      <meta name="generator" content="zensical-0.1.4">
+      <meta name="generator" content="zensical-0.1.5">
     
     
       
@@ -3473,7 +3473,7 @@
 </tr>
 </tbody>
 </table>
-<p><code>resource</code> and <code>scope</code> are empty messages when the payload has none, so their fields can be accessed without checks. Field names follow the OTLP protobuf definitions, e.g. <code>record.severity_text</code>, <code>span.name</code>, <code>datapoint.attributes</code>.</p>
+<p><code>resource</code> and <code>scope</code> are empty messages when the payload has none, so their fields can be accessed without checks. Field names follow the OTLP protobuf definitions, e.g. <code>record.severity_text</code>, <code>span.name</code>, <code>datapoint.attributes</code>. The functions are <a href="../../#cel-expressions">those of every CEL expression</a>, e.g. <code>attr(record.attributes, 'customer') == 'acme'</code>.</p>
 <p><strong>Example:</strong> split logs by customer into two branches:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">"stages"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="p">{</span>

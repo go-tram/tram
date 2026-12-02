@@ -27,7 +27,7 @@
       
       
       <link rel="icon" href="../../../assets/TRAM.svg">
-      <meta name="generator" content="zensical-0.1.4">
+      <meta name="generator" content="zensical-0.1.5">
     
     
       
@@ -3544,7 +3544,7 @@
 <p>With <code>url_expression</code>, the sink sends each log record, metric data point and span to the URL its expression returns, e.g. to a tenant's own endpoint. It groups the entries by URL and sends one request per URL and signal type.</p>
 <p>Its fields are above, under <code>url_expression</code>.</p>
 <ul>
-<li>The expressions have the same variables and <code>get_attr</code> function as the destination expressions of the <a href="../broker/">Broker Sink</a>, e.g. <code>record</code>, <code>resource</code> and <code>datapoint</code>. Metrics are split per data point the same way</li>
+<li>The expressions have the same variables and <a href="../../#cel-expressions">functions</a> as the destination expressions of the <a href="../broker/">Broker Sink</a>, e.g. <code>record</code>, <code>resource</code> and <code>datapoint</code>. Metrics are split per data point the same way</li>
 <li>A URL is the base URL like <code>url</code>; the sink appends <code>/v1/logs</code>, <code>/v1/metrics</code> or <code>/v1/traces</code>. It must be <code>http</code> or <code>https</code> and have a host. An expression that fails, does not return a string, or returns another URL rejects the event. <code>get_attr</code> returns <code>""</code> for a missing attribute, which is not a valid URL</li>
 <li>Signals without an expression are sent to <code>url</code>. Without <code>url</code>, they are not sent</li>
 <li><code>headers</code>, <code>timeout</code> and <code>insecure</code> apply to every destination</li>
