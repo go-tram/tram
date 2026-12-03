@@ -18,10 +18,6 @@ export interface TapMessage {
   event: TapEvent
 }
 
-export function kindOf(e: TapEvent) {
-  return (e.kind ?? '').replace('COMPONENT_KIND_', '').toLowerCase() || 'source'
-}
-
 export function value(v: any): string {
   if (!v) return ''
   if ('stringValue' in v) return v.stringValue

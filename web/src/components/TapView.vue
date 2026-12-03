@@ -6,7 +6,7 @@ import {
 } from 'naive-ui'
 import { InformationCircleOutline } from '@vicons/ionicons5'
 import type { Stream } from '../types'
-import { field, fieldLabels, fieldsOf, items, kindOf, lines, podField, signalOf, summary, validField, type TapEvent, type TapMessage } from '../tap'
+import { field, fieldLabels, fieldsOf, items, lines, podField, signalOf, summary, validField, type TapEvent, type TapMessage } from '../tap'
 
 const props = defineProps<{ stream: Stream; component?: string }>()
 
@@ -56,15 +56,13 @@ function setFields(v: string[]) {
 }
 const labels = computed(() => fieldLabels(fields.value))
 
-// The columns of the table: time, kind, component, summary, sink result, the
-// chosen fields and the sink error, which takes the rest.
-const fixedWidth = 85 + 70 + 130 + 85 + 115 + 36
+// The columns of the table: time, summary, sink result, the chosen fields and
+// the sink error, which takes the rest. The drawer names the tapped component.
+const fixedWidth = 85 + 85 + 115 + 36
 const fieldWidth = (f: string) => (f === 'record.body' ? 420 : 180)
 const columns = computed<DataTableColumns<TapMessage>>(() => [
   { type: 'expand', renderExpand: details },
   { title: 'time', key: 'time', width: 85, render: (m) => (m.event.time ? new Date(m.event.time).toLocaleTimeString() : '') },
-  { title: 'kind', key: 'kind', width: 70, render: (m) => h(NTag, { size: 'tiny', bordered: false }, () => kindOf(m.event)) },
-  { title: 'component', key: 'component', width: 130, ellipsis: { tooltip: true }, render: (m) => h('b', m.event.component) },
   { title: 'events', key: 'events', width: 85, render: (m) => summary(m.event) },
   {
     title: 'sink', key: 'sink', width: 115,

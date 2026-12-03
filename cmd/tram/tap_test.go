@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
+	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -177,4 +178,86 @@ func TestTapRejectsUnknownOutput(t *testing.T) {
 
 	_, _, err := runTapCmd(t, "my-stream", "-o", "yaml")
 	require.ErrorContains(t, err, "invalid --output")
+}
+
+func TestTapFields(t *testing.T) {
+	t.Parallel()
+
+	resp := logsResponse("otlp", v1.ComponentKind_COMPONENT_KIND_SOURCE, "disk full")
+	logs := resp.GetLogs().GetResourceLogs()[0]
+	logs.Resource = &resourcepb.Resource{Attributes: []*commonpb.KeyValue{{
+		Key: "service.name", Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: "api"}},
+	}}}
+	record := logs.GetScopeLogs()[0].GetLogRecords()[0]
+	record.SeverityNumber = logspb.SeverityNumber_SEVERITY_NUMBER_ERROR
+	record.TraceId = []byte{0x0a, 0xff}
+	addr := serveTaps(t, &fakeTapServer{responses: []*v1.TapStreamResponse{resp}})
+
+	out, _, err := runTapCmd(
+		t,
+		"my-stream",
+		"--admin-endpoint",
+		addr,
+		"--limit",
+		"1",
+		"--fields",
+		`record.severity_number,record.body,record.trace_id`,
+		"--fields",
+		`record.attributes["code"],resource.attributes["service.name"],record.attributes["missing"],span.name`,
+	)
+	require.NoError(t, err)
+
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	require.Len(t, lines, 2, out)
+	assert.Equal(t, `    severity_number=ERROR body="disk full" trace_id=0aff code=42 service.name=api`, lines[1])
+}
+
+func TestTapFieldsKeepUsualLine(t *testing.T) {
+	t.Parallel()
+
+	addr := serveTaps(t, &fakeTapServer{responses: []*v1.TapStreamResponse{
+		logsResponse("otlp", v1.ComponentKind_COMPONENT_KIND_SOURCE, "hello"),
+	}})
+
+	out, _, err := runTapCmd(t, "my-stream", "--admin-endpoint", addr, "--limit", "1", "--fields", "span.name")
+	require.NoError(t, err)
+	assert.Contains(t, out, "\n    ERROR hello code=42\n")
+}
+
+func TestTapFieldLabels(t *testing.T) {
+	t.Parallel()
+
+	fields, err := parseTapFields([]string{
+		`record.attributes["service.name"],resource.attributes["service.name"],scope.name,record.body,pod`,
+	})
+	require.NoError(t, err)
+	labels := make([]string, len(fields))
+	for i, f := range fields {
+		labels[i] = f.label
+	}
+	assert.Equal(t, []string{"record.service.name", "resource.service.name", "scope.name", "body", "pod"}, labels)
+}
+
+func TestTapRejectsInvalidFields(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]string{
+		"body":                   "is no field",
+		"record.nope":            "record has no field nope",
+		"record.attributes":      `needs a key`,
+		`record.body["x"]`:       "has no keys",
+		"span.events":            "is a list",
+		`a,record.attributes["x`: "is no field",
+	}
+	for fields, want := range cases {
+		t.Run(fields, func(t *testing.T) {
+			t.Parallel()
+
+			_, _, err := runTapCmd(t, "my-stream", "--fields", fields)
+			require.ErrorContains(t, err, want)
+		})
+	}
+
+	_, _, err := runTapCmd(t, "my-stream", "-o", "json", "--fields", "record.body")
+	require.ErrorContains(t, err, "--output text only")
 }
