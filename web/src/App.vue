@@ -6,10 +6,15 @@ import {
   NMenu, NSelect, NSpace, NButton, NIcon, NText, NTooltip, NGlobalStyle, darkTheme, type MenuOption,
 } from 'naive-ui'
 import { themeOverrides } from './theme'
+import hljs from 'highlight.js/lib/core'
+import json from 'highlight.js/lib/languages/json'
 import { managerVersion } from './version'
 import { GridOutline, ServerOutline, GitNetworkOutline, ExtensionPuzzleOutline, MoonOutline, SunnyOutline, LogOutOutline } from '@vicons/ionicons5'
 import { useNamespaces, useSession } from './queries'
 import { state } from './state'
+
+// NCode highlights only languages registered here.
+hljs.registerLanguage('json', json)
 
 const route = useRoute()
 const sessionQuery = useSession()
@@ -64,7 +69,7 @@ const overrides = computed(() => themeOverrides(state.dark))
 </script>
 
 <template>
-  <NConfigProvider :theme="theme" :theme-overrides="overrides">
+  <NConfigProvider :theme="theme" :theme-overrides="overrides" :hljs="hljs">
     <NGlobalStyle />
     <NMessageProvider>
       <NDialogProvider>

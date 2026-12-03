@@ -230,6 +230,9 @@ importers:
       codemirror-json-schema:
         specifier: ^0.8.1
         version: 0.8.1(@codemirror/language@6.13.1)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(@lezer/common@1.5.7)
+      highlight.js:
+        specifier: ^11.12.0
+        version: 11.12.0
       naive-ui:
         specifier: ^2.45.3
         version: 2.45.3(vue@3.5.46(typescript@5.9.3))
