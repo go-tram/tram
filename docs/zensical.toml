@@ -69,6 +69,7 @@ nav = [
           { "Buffer" = "components/sinks/buffer.md" },
           { "Debug" = "components/sinks/debug.md" },
           { "No-op" = "components/sinks/no-op.md" },
+          { "Object Storage" = "components/sinks/object-storage.md" },
           { "OTLP" = "components/sinks/otlp.md" },
       ] },
   ] },

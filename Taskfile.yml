@@ -207,9 +207,10 @@ tasks:
       - task: test:e2e
 
   ci:
-    desc: Run what the CI workflows run, ci:lint, ci:test, ci:containers, ci:envtest, ci:chart and ci:ui, one after the other
+    desc: Run what the CI workflows run, ci:lint, ci:test, ci:containers, ci:envtest, ci:chart, ci:ui and ci:docs, one after the other
     cmds:
       - task: ci:ui
+      - task: ci:docs
       - task: ci:lint
       - task: ci:test
       - task: ci:containers
@@ -225,6 +226,23 @@ tasks:
       - corepack pnpm run gen
       - git diff --exit-code -- src/gen
       - corepack pnpm build
+
+  ci:docs:
+    desc: Run the CI docs job - generate the pages and build the documentation site strictly, as the Pages workflow does after a merge
+    summary: |
+      Installs docs/requirements.txt into a virtual environment under .task/,
+      then runs docs/generate.py, which fails for a page missing from the nav
+      of docs/zensical.toml, and zensical build --strict, which fails for a
+      broken link. Needs Python 3.11 or newer and the full git history with
+      the tags (git fetch --unshallow --tags) for the Releases page.
+    vars:
+      VENV: .task/docs-venv
+    cmds:
+      - python3 -m venv {{.VENV}}
+      - '{{.VENV}}/bin/pip install --quiet --disable-pip-version-check -r docs/requirements.txt'
+      # generate.py runs git-cliff from the virtual environment.
+      - 'PATH="$PWD/{{.VENV}}/bin:$PATH" {{.VENV}}/bin/python docs/generate.py'
+      - '{{.VENV}}/bin/zensical build --strict -f docs/zensical.toml'
 
   ci:lint:
     desc: Run the CI lint job - install the pinned golangci-lint, then task lint and task vuln

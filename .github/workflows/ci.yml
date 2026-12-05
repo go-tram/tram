@@ -1,8 +1,9 @@
 # Validates pull requests and pushes to main with golangci-lint and govulncheck
 # (`task ci:lint`), unit and end-to-end tests (`task ci:test`), the broker
 # tests against containers (`task ci:containers`), the operator tests against
-# a real API server (`task ci:envtest`) and the Helm chart (`task ci:chart`),
-# as parallel jobs.
+# a real API server (`task ci:envtest`), the Helm chart (`task ci:chart`), the
+# web UI (`task ci:ui`) and the documentation site (`task ci:docs`), as
+# parallel jobs.
 #
 # Each job keeps its own cache of Go modules and builds (and, for lint, of
 # golangci-lint's results), so it only restores what it needs. Pushes to main
@@ -30,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [lint, test, containers, envtest, chart, ui]
+        target: [lint, test, containers, envtest, chart, ui, docs]
     env:
       TASK_VERSION: v3.54.0
     steps:
@@ -38,6 +39,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The Releases page of the docs needs the full history with the tags.
+          fetch-depth: ${{ matrix.target == 'docs' && '0' || '1' }}
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
