@@ -7,6 +7,7 @@ package celentry_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -46,4 +47,30 @@ func TestSharedFunctions(t *testing.T) {
 			assert.Equal(t, want, got)
 		})
 	}
+}
+
+func TestTimefmt(t *testing.T) {
+	t.Parallel()
+
+	captured := time.Date(2026, time.November, 22, 23, 30, 0, 0, time.FixedZone("west", -2*60*60))
+	record := &logspb.LogRecord{TimeUnixNano: 1743645660000000000}
+	cases := map[string]string{
+		`timefmt("%Y/%m/%d/%H")`: "2026/11/23/01",
+		`timefmt(timestamp("2025-04-03T02:01:00Z"), "%Y-%m-%d %H:%M")`: "2025-04-03 02:01",
+		`timefmt(record.time_unix_nano, "%Y-%m-%dT%H:%M:%S")`:          "2025-04-03T02:01:00",
+	}
+	for expression, want := range cases {
+		t.Run(expression, func(t *testing.T) {
+			t.Parallel()
+			programs, err := celentry.Compile(celentry.Expressions{Logs: expression})
+			require.NoError(t, err)
+			key := celentry.LogKey(programs.Logs, celentry.String, celentry.WithCapturedAt(captured))
+			got, err := key(&logspb.ResourceLogs{}, &logspb.ScopeLogs{}, record)
+			require.NoError(t, err)
+			assert.Equal(t, want, got)
+		})
+	}
+
+	_, err := celentry.Compile(celentry.Expressions{Logs: `timefmt("not a timestamp", "%Y")`})
+	require.ErrorIs(t, err, celentry.ErrInvalidLogsExpression)
 }

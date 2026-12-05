@@ -37,6 +37,26 @@
     },
     "debug": {},
     "noop": {},
+    "object_storage": {
+      "drivers": {
+        "s3": {
+          "bucket": "telemetry",
+          "endpoint": "https://s3.example.com"
+        }
+      },
+      "spec": {
+        "compression": "gzip",
+        "driver": "s3",
+        "filename_append_uuid": true,
+        "object_key": {
+          "logs": "'logs/' + timefmt('%Y/%m/%d') + '/'"
+        },
+        "s3": {
+          "bucket": "telemetry",
+          "endpoint": "https://s3.example.com"
+        }
+      }
+    },
     "otlp": {
       "spec": {
         "url": "http://otel-collector:4318"

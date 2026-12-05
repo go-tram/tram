@@ -485,7 +485,7 @@ func defaultValue(t reflect.Type, d string) any {
 }
 
 // The markers around the generated tables of a component in COMPONENTS.md.
-var markerRe = regexp.MustCompile(`(?s)(<!-- reference: ([a-z]+)/([a-z_]+) -->\n)(?:.*?\n)??(<!-- /reference -->)`)
+var markerRe = regexp.MustCompile(`(?s)(<!-- reference: ([a-z]+)/([a-z0-9_]+) -->\n)(?:.*?\n)??(<!-- /reference -->)`)
 
 // UpdateMarkdown writes the tables of refs between the markers of
 // COMPONENTS.md, markdown. Every component needs its markers.

@@ -2,7 +2,7 @@
 
 This directory contains Kubernetes YAML configurations for deploying TRAM streams in Kubernetes environments. Each example has a corresponding JSON configuration in the `../config/` directory with the same base filename.
 
-Every example runs on the Engine `demo` from [`examples/engine.yaml`](examples/engine.yaml): its `spec.engineRefs` names it. The OTLP examples listen on ports of their own, 4318 to 4327, which the Engine declares, so all examples can run on it at once.
+Every example runs on the Engine `demo` from [`examples/engine.yaml`](examples/engine.yaml): its `spec.engineRefs` names it. The OTLP examples listen on their own ports, which the Engine declares, so all examples can run on it at once.
 
 ## Quick Start
 
@@ -147,6 +147,10 @@ These examples demonstrate using the OTLP sink in TRAM for various use cases.
 - **JSON version**: [../config/otlp_multi_sink.json](../config/otlp_multi_sink.json)
 
 ### Integration Examples
+
+#### [`otlp_s3.yaml`](examples/otlp_s3.yaml)
+
+Receives OTLP/HTTP on port 4333 and archives gzip-compressed protobuf objects in SeaweedFS. Deploy SeaweedFS and the Stream in the same namespace. [S3 Kubernetes setup](../s3/README.md#kubernetes)
 
 #### [`otlp_nats_bridge.yaml`](examples/otlp_nats_bridge.yaml)
 **Purpose**: Bridges NATS JetStream to OTLP HTTP
