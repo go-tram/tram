@@ -1496,6 +1496,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#oversize" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Oversize
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#performance" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3401,6 +3412,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#oversize" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Oversize
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#performance" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3474,6 +3496,20 @@
 <td>No</td>
 <td>-</td>
 <td>Spreads records over partitions, see Partitioning</td>
+</tr>
+<tr>
+<td><code>oversize</code></td>
+<td>string</td>
+<td>No</td>
+<td><code>reject</code></td>
+<td>What the sink does with a message larger than the limit: <code>reject</code> the event, or <code>split</code> its records over messages that fit, see Oversize</td>
+</tr>
+<tr>
+<td><code>max_payload_bytes</code></td>
+<td>int</td>
+<td>No</td>
+<td><code>the broker's limit</code></td>
+<td>Largest message body the sink sends, in bytes. The broker's own limit, e.g. NATS <code>max_payload</code>, applies too, so this can only lower it</td>
 </tr>
 <tr>
 <td><code>amqp</code></td>
@@ -3821,6 +3857,25 @@
 <li>An expression for the key that fails or does not return a string rejects the event. A missing attribute gives the key <code>""</code>, which is a valid key like any other</li>
 <li>Changing <code>count</code> moves keys to other partitions. Data already stored stays where it is, so changing it is a migration</li>
 </ul>
+<h2 id="oversize">Oversize<a class="headerlink" href="#oversize" title="Permanent link">&para;</a></h2>
+<p>The broker refuses a message larger than its limit, e.g. NATS <code>max_payload</code> (1 MB by default), and would refuse it again. By default (<code>oversize: reject</code>), the sink rejects the event. With <code>oversize: split</code>, it splits the records of such a message (log records, spans or data points) over messages to the same destination that fit, each with copies of the resource and scope of its records, in their order:</p>
+<ul>
+<li><strong>The limit</strong> is the broker's, or <code>max_payload_bytes</code> if that is lower. Without <code>split</code>, <code>max_payload_bytes</code> rejects larger events, too, before anything of them is sent</li>
+<li><strong>A single record</strong> larger than the limit rejects the event</li>
+<li><strong>Delivery stays at least once:</strong> the messages of an event are sent one after another; if one fails, those already published stay, and the retry of the event sends them again</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p">{</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"to-nats"</span><span class="p">,</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"broker"</span><span class="p">,</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">"spec"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="nt">"driver"</span><span class="p">:</span><span class="w"> </span><span class="s2">"nats"</span><span class="p">,</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="nt">"nats"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"nats://nats:4222"</span><span class="w"> </span><span class="p">},</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="nt">"destination"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"logs"</span><span class="p">:</span><span class="w"> </span><span class="s2">"'logs.' + resource.attributes.get_attr('service.name')"</span><span class="w"> </span><span class="p">},</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="nt">"oversize"</span><span class="p">:</span><span class="w"> </span><span class="s2">"split"</span><span class="p">,</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="nt">"max_payload_bytes"</span><span class="p">:</span><span class="w"> </span><span class="mi">524288</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="p">}</span>
+</code></pre></div>
 <h2 id="performance">Performance<a class="headerlink" href="#performance" title="Permanent link">&para;</a></h2>
 <p>Every message waits for the broker's acknowledgement, which dominates small events; put a batch stage before the sink, so fewer, larger messages are published. The drivers differ most there; in the benchmarks, a single Kafka publish waits much longer than one to NATS or AMQP, so with Kafka a batch stage or many concurrent callers matter even more. Up to about ten destinations per event change the cost per record little; with hundreds, e.g. when a stream routes a batch to many tenants, messages get small and the cost per record grows several times, up to a message per record. Batch per destination where possible, or route to fewer, coarser destinations first.</p>
 <!-- BEGIN benchreport:component:broker-sink -->

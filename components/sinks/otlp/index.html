@@ -1631,6 +1631,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#oversize" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Oversize
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#performance" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3401,6 +3412,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#oversize" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Oversize
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#performance" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3481,6 +3503,20 @@
 <td>No</td>
 <td><code>false</code></td>
 <td>Allow connections to servers with invalid TLS certificates</td>
+</tr>
+<tr>
+<td><code>oversize</code></td>
+<td>string</td>
+<td>No</td>
+<td><code>reject</code></td>
+<td>What the sink does with a request larger than the limit: <code>reject</code> the event, or <code>split</code> its entries over requests that fit, see Oversize. With <code>split</code>, a <code>413</code> answer splits the request too</td>
+</tr>
+<tr>
+<td><code>max_payload_bytes</code></td>
+<td>int</td>
+<td>No</td>
+<td>-</td>
+<td>Largest request body the sink sends, in bytes, e.g. the receiver's <code>max_request_bytes</code>. Without it, only a <code>413</code> answer tells the limit</td>
 </tr>
 </tbody>
 </table>
@@ -3590,6 +3626,24 @@
 <a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span><span class="p">}</span>
 <a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">  </span><span class="p">}</span>
 <a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="p">}</span>
+</code></pre></div>
+<h2 id="oversize">Oversize<a class="headerlink" href="#oversize" title="Permanent link">&para;</a></h2>
+<p>A request larger than the receiver accepts is refused with <code>413</code>, and the same request would be refused again. By default (<code>oversize: reject</code>), the sink rejects the event. With <code>oversize: split</code>, it splits the event's entries (log records, spans or data points) over requests that fit, each with copies of the resource and scope of its entries, in their order:</p>
+<ul>
+<li><strong><code>max_payload_bytes</code></strong> set: a body larger than it is split before it is sent. Set it to what the receiver accepts, e.g. the <code>max_request_bytes</code> of a TRAM <a href="../../sources/otlp/">OTLP Source</a>. Without <code>split</code>, a larger body rejects the event without sending it</li>
+<li><strong>A <code>413</code> answer</strong> splits the request in halves, which are sent one after another and split again as needed, also without <code>max_payload_bytes</code>. That costs the refused request, so set <code>max_payload_bytes</code> if the limit is known</li>
+<li><strong>A single entry</strong> larger than the limit, or refused on its own, rejects the event</li>
+<li><strong>Delivery stays at least once:</strong> if a part fails after others were taken, the event fails and its retry sends those again</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="p">{</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"to-collector"</span><span class="p">,</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"otlp"</span><span class="p">,</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">  </span><span class="nt">"spec"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="nt">"url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://collector:4318"</span><span class="p">,</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="nt">"oversize"</span><span class="p">:</span><span class="w"> </span><span class="s2">"split"</span><span class="p">,</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="nt">"max_payload_bytes"</span><span class="p">:</span><span class="w"> </span><span class="mi">4194304</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="p">}</span>
 </code></pre></div>
 <h2 id="performance">Performance<a class="headerlink" href="#performance" title="Permanent link">&para;</a></h2>
 <p>Every request waits for the destination's answer, which dominates small events; put a batch stage before the sink, so fewer, larger requests are sent. The numbers measure TRAM's side, against a local server that does no work.</p>
