@@ -9,6 +9,7 @@ import (
 	"time"
 
 	appsv1 "k8s.io/api/apps/v1"
+	batchv1 "k8s.io/api/batch/v1"
 	appsv1ac "k8s.io/client-go/applyconfigurations/apps/v1"
 	autoscalingv2ac "k8s.io/client-go/applyconfigurations/autoscaling/v2"
 	corev1ac "k8s.io/client-go/applyconfigurations/core/v1"
@@ -53,3 +54,30 @@ func OwnsReplicas(deployment *appsv1.Deployment, manager string) bool {
 func ClaimOrdinal(engine, claim string) (int, bool) { return claimOrdinal(engine, claim) }
 
 func MaxBufferAge(streams []tramv1.Stream) time.Duration { return maxBufferAge(streams) }
+
+type (
+	VolumeStep = volumeStep
+	DrainStep  = drainStep
+)
+
+const (
+	VolumeKeep    = volumeKeep
+	VolumeReturn  = volumeReturn
+	VolumeDiscard = volumeDiscard
+	VolumeDrain   = volumeDrain
+
+	DrainWaitForInstance = drainWaitForInstance
+	DrainStart           = drainStart
+	DrainDone            = drainDone
+	DrainExpired         = drainExpired
+	DrainFailed          = drainFailed
+	DrainRunning         = drainRunning
+)
+
+func VolumeStepFor(deleting, owned, discard bool, job *batchv1.Job) VolumeStep {
+	return volumeStepFor(deleting, owned, discard, job)
+}
+
+func DrainStepFor(instanceGone bool, job *batchv1.Job, age, deadline time.Duration) DrainStep {
+	return drainStepFor(instanceGone, job, age, deadline)
+}
