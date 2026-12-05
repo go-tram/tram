@@ -15,6 +15,7 @@ import (
 	"github.com/go-tram/tram/internal/adapters/sink/buffer"
 	"github.com/go-tram/tram/internal/adapters/sink/debug"
 	"github.com/go-tram/tram/internal/adapters/sink/noop"
+	"github.com/go-tram/tram/internal/adapters/sink/objectstorage"
 	"github.com/go-tram/tram/internal/adapters/sink/otlp"
 	"github.com/go-tram/tram/internal/core/domain"
 )
@@ -61,6 +62,8 @@ func (f *Factory) New(spec domain.SinkSpec, _ string) (domain.Sink, error) {
 		return debug.New(spec, f.validator, f.logger)
 	case otlp.Type:
 		return otlp.New(spec, f.validator, f.logger)
+	case objectstorage.Type:
+		return objectstorage.New(spec, f.validator, f.logger)
 	default:
 		return nil, fmt.Errorf("%w: %q", domain.ErrInvalidSinkType, spec.Type)
 	}

@@ -44,6 +44,8 @@ spec:
       port: 4331
     - name: tenant-grpc
       port: 4332
+    - name: otlp-s3
+      port: 4333
   runtime:
     logLevel: info
   # Uncomment to give every instance a volume for buffer queues, so
