@@ -60,6 +60,10 @@ func TestMetricsFollowTheNamingContract(t *testing.T) {
 	var names []string
 	streams := map[string]bool{}
 	for _, sm := range rm.ScopeMetrics {
+		// The Docker client used by parallel container tests records its own HTTP metrics.
+		if sm.Scope.Name == "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp" {
+			continue
+		}
 		for _, m := range sm.Metrics {
 			assert.Regexpf(t, `^tram\.(node|source|stage|sink)(\.[a-z0-9_]+)+$`,
 				m.Name, "%s: metric names follow the schema tram.<kind>[.<type>].<metric>", m.Name)

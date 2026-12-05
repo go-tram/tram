@@ -11,6 +11,7 @@ package celentry
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"cel.dev/cel-go/cel"
 	"cel.dev/cel-go/interpreter"
@@ -38,6 +39,7 @@ const (
 	metricVariable    = "metric"
 	dataPointVariable = "datapoint"
 	spanVariable      = "span"
+	nowVariable       = "__tram_now"
 
 	resourceType = "opentelemetry.proto.resource.v1.Resource"
 	scopeType    = "opentelemetry.proto.common.v1.InstrumentationScope"
@@ -66,7 +68,7 @@ type Programs struct {
 // Compile compiles each expression with the variables of its entries. extra
 // declares further variables, which callers set per entry with Vars.Set.
 func Compile(e Expressions, extra ...cel.EnvOption) (Programs, error) {
-	baseEnv, err := celenv.New(extra...)
+	baseEnv, err := celenv.New(append(timeFormattingOptions(), extra...)...)
 	if err != nil {
 		return Programs{}, errors.Join(ErrEnvironment, err)
 	}
@@ -153,8 +155,8 @@ type Resolve func(program cel.Program, vars *Vars) (string, error)
 // payload is built once per scope.
 
 //nolint:dupl // Same shape as SpanKey, for another signal.
-func LogKey(program cel.Program, resolve Resolve) domain.LogKey {
-	vars := &Vars{name: logsVariable}
+func LogKey(program cel.Program, resolve Resolve, options ...Option) domain.LogKey {
+	vars := newVars(logsVariable, options)
 	var resourceIn *logspb.ResourceLogs
 	var scopeIn *logspb.ScopeLogs
 	current := make([]*logspb.LogRecord, 1)
@@ -175,8 +177,8 @@ func LogKey(program cel.Program, resolve Resolve) domain.LogKey {
 }
 
 //nolint:dupl // Same shape as LogKey, for another signal.
-func SpanKey(program cel.Program, resolve Resolve) domain.SpanKey {
-	vars := &Vars{name: tracesVariable}
+func SpanKey(program cel.Program, resolve Resolve, options ...Option) domain.SpanKey {
+	vars := newVars(tracesVariable, options)
 	var resourceIn *tracespb.ResourceSpans
 	var scopeIn *tracespb.ScopeSpans
 	current := make([]*tracespb.Span, 1)
@@ -197,8 +199,8 @@ func SpanKey(program cel.Program, resolve Resolve) domain.SpanKey {
 }
 
 // MetricKey resolves per data point. The payload holds the whole metric.
-func MetricKey(program cel.Program, resolve Resolve) domain.MetricKey {
-	vars := &Vars{name: metricsVariable}
+func MetricKey(program cel.Program, resolve Resolve, options ...Option) domain.MetricKey {
+	vars := newVars(metricsVariable, options)
 	var resourceIn *metricspb.ResourceMetrics
 	var scopeIn *metricspb.ScopeMetrics
 	current := make([]*metricspb.Metric, 1)
@@ -238,12 +240,21 @@ type Vars struct {
 	metric    any
 	dataPoint proto.Message
 	span      any
+	now       time.Time
 
 	extraName  string
 	extraValue any
 
 	emptyResource *resourcepb.Resource
 	emptyScope    *commonpb.InstrumentationScope
+}
+
+func newVars(name string, options []Option) *Vars {
+	vars := &Vars{name: name, now: time.Now().UTC()}
+	for _, option := range options {
+		option(vars)
+	}
+	return vars
 }
 
 // Set sets a variable declared through the extra options of Compile. Vars hold
@@ -288,6 +299,8 @@ func (v *Vars) ResolveName(name string) (any, bool) {
 		return v.dataPoint, v.dataPoint != nil
 	case spanVariable:
 		return v.span, true
+	case nowVariable:
+		return v.now, true
 	}
 	if name == v.extraName && name != "" {
 		return v.extraValue, true
