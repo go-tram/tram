@@ -189,7 +189,7 @@ Receives OpenTelemetry Protocol data over HTTP (OTLP/HTTP), over gRPC (OTLP/gRPC
 
 The header decides the attribute alone: a value the client put into the attribute itself is replaced, and removed when the header is missing or empty. A header with several values is refused (`422`, `InvalidArgument` over gRPC), since it is unclear which one the proxy meant, e.g. when it appended its value to a header the client sent instead of replacing it. The header is only as trustworthy as the way to TRAM: let only the proxy reach the source's port, e.g. with a network policy, and have it replace the header rather than add to it.
 
-**Request size:** `max_request_bytes` keeps requests below what the stream can pass on. A [Broker Sink](#broker-sink) rejects an event with a message larger than the broker accepts (NATS: `max_payload`, 1 MB by default), but only after it has sent the event's other messages, and a [Buffer Sink](#buffer-sink) rejects an event larger than its `max_bytes`. Refusing such requests at the source answers the client with `413` before anything is decoded or sent, so nothing is delivered in part. The limit counts the request's encoding, protobuf or JSON; JSON is larger than the protobuf a sink sends, so without a [Batch Stage](#batch-stage) in between, every message a sink builds from the request stays below it. A batch stage merges requests, so keep its `max_bytes` below the limit downstream as well:
+**Request size:** `max_request_bytes` keeps requests below what the stream can pass on. A [Broker Sink](#broker-sink) rejects an event with a message larger than the broker accepts (NATS: `max_payload`, 1 MB by default), but only after it has sent the event's other messages (with `oversize: split`, it splits such a message instead, see Oversize under the Broker Sink), and a [Buffer Sink](#buffer-sink) rejects an event larger than its `max_bytes`. Refusing such requests at the source answers the client with `413` before anything is decoded or sent, so nothing is delivered in part. The limit counts the request's encoding, protobuf or JSON; JSON is larger than the protobuf a sink sends, so without a [Batch Stage](#batch-stage) in between, every message a sink builds from the request stays below it. A batch stage merges requests, so keep its `max_bytes` below the limit downstream as well:
 
 ```json
 {
@@ -1328,6 +1328,8 @@ Sends OpenTelemetry Protocol data via HTTP to an OTLP-compatible endpoint. Sends
 | `headers` | map of string | No | - | HTTP headers to send with each request |
 | `timeout` | string | No | `10s` | HTTP request timeout as a Go duration (e.g., `"5s"`, `"30s"`) |
 | `insecure` | bool | No | `false` | Allow connections to servers with invalid TLS certificates |
+| `oversize` | string | No | `reject` | What the sink does with a request larger than the limit: `reject` the event, or `split` its entries over requests that fit, see Oversize. With `split`, a `413` answer splits the request too |
+| `max_payload_bytes` | int | No | - | Largest request body the sink sends, in bytes, e.g. the receiver's `max_request_bytes`. Without it, only a `413` answer tells the limit |
 
 **Fields of `url_expression`:**
 
@@ -1416,6 +1418,27 @@ Its fields are above, under `url_expression`.
     "url_expression": {
       "logs": "'https://' + record.attributes.get_attr('tenant.id') + '.otlp.example.com'"
     }
+  }
+}
+```
+
+#### Oversize
+
+A request larger than the receiver accepts is refused with `413`, and the same request would be refused again. By default (`oversize: reject`), the sink rejects the event. With `oversize: split`, it splits the event's entries (log records, spans or data points) over requests that fit, each with copies of the resource and scope of its entries, in their order:
+
+- **`max_payload_bytes`** set: a body larger than it is split before it is sent. Set it to what the receiver accepts, e.g. the `max_request_bytes` of a TRAM [OTLP Source](#otlp-source). Without `split`, a larger body rejects the event without sending it
+- **A `413` answer** splits the request in halves, which are sent one after another and split again as needed, also without `max_payload_bytes`. That costs the refused request, so set `max_payload_bytes` if the limit is known
+- **A single entry** larger than the limit, or refused on its own, rejects the event
+- **Delivery stays at least once:** if a part fails after others were taken, the event fails and its retry sends those again
+
+```json
+{
+  "name": "to-collector",
+  "type": "otlp",
+  "spec": {
+    "url": "http://collector:4318",
+    "oversize": "split",
+    "max_payload_bytes": 4194304
   }
 }
 ```
@@ -1529,6 +1552,8 @@ Sends OTLP data to a message broker chosen by `driver` (driver options under `na
 | `destination` | object | Yes | - | CEL expressions per signal (`logs`, `metrics`, `traces`, at least one) that return the destination of each record, e.g. the NATS subject. Signals without an expression are not sent |
 | `max_pending` | int | No | `256` | How many messages the sink sends before it waits for their acknowledgements. The broker has to store them as they arrive |
 | `partition` | object | No | - | Spreads records over partitions, see Partitioning |
+| `oversize` | string | No | `reject` | What the sink does with a message larger than the limit: `reject` the event, or `split` its records over messages that fit, see Oversize |
+| `max_payload_bytes` | int | No | `the broker's limit` | Largest message body the sink sends, in bytes. The broker's own limit, e.g. NATS `max_payload`, applies too, so this can only lower it |
 | `amqp` | object | With `driver: amqp` | - | Options of the `amqp` driver, see below |
 | `kafka` | object | With `driver: kafka` | - | Options of the `kafka` driver, see below |
 | `nats` | object | With `driver: nats` | - | Options of the `nats` driver, see below |
@@ -1647,6 +1672,28 @@ Its fields are above, under `partition`.
 - The partition of a key is its 32-bit FNV-1a hash modulo `count`, the same as the former NATS sink's. It never changes, so consumers can compute which partition holds a key; the [Broker Source](#broker-source) does so with its `partition` field
 - An expression for the key that fails or does not return a string rejects the event. A missing attribute gives the key `""`, which is a valid key like any other
 - Changing `count` moves keys to other partitions. Data already stored stays where it is, so changing it is a migration
+
+#### Oversize
+
+The broker refuses a message larger than its limit, e.g. NATS `max_payload` (1 MB by default), and would refuse it again. By default (`oversize: reject`), the sink rejects the event. With `oversize: split`, it splits the records of such a message (log records, spans or data points) over messages to the same destination that fit, each with copies of the resource and scope of its records, in their order:
+
+- **The limit** is the broker's, or `max_payload_bytes` if that is lower. Without `split`, `max_payload_bytes` rejects larger events, too, before anything of them is sent
+- **A single record** larger than the limit rejects the event
+- **Delivery stays at least once:** the messages of an event are sent one after another; if one fails, those already published stay, and the retry of the event sends them again
+
+```json
+{
+  "name": "to-nats",
+  "type": "broker",
+  "spec": {
+    "driver": "nats",
+    "nats": { "url": "nats://nats:4222" },
+    "destination": { "logs": "'logs.' + resource.attributes.get_attr('service.name')" },
+    "oversize": "split",
+    "max_payload_bytes": 524288
+  }
+}
+```
 
 #### Performance
 

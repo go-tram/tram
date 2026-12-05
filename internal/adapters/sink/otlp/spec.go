@@ -20,6 +20,14 @@ type Spec struct {
 
 	// Allow connections to servers with invalid TLS certificates.
 	Insecure bool `json:"insecure,omitempty" default:"false"`
+
+	// What the sink does with a request larger than the limit: `reject` the event,
+	// or `split` its entries over requests that fit, see Oversize. With `split`, a
+	// `413` answer splits the request too.
+	Oversize string `json:"oversize,omitempty" validate:"omitempty,oneof=reject split" default:"reject"`
+	// Largest request body the sink sends, in bytes, e.g. the receiver's
+	// `max_request_bytes`. Without it, only a `413` answer tells the limit.
+	MaxPayloadBytes int `json:"max_payload_bytes,omitempty" validate:"omitempty,min=1024"`
 }
 
 type URLExpressionSpec struct {

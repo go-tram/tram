@@ -21,6 +21,13 @@ type Spec struct {
 
 	// Spreads records over partitions, see Partitioning.
 	Partition *PartitionSpec `json:"partition,omitempty"`
+
+	// What the sink does with a message larger than the limit: `reject` the event,
+	// or `split` its records over messages that fit, see Oversize.
+	Oversize string `json:"oversize,omitempty" validate:"omitempty,oneof=reject split" default:"reject"`
+	// Largest message body the sink sends, in bytes. The broker's own limit, e.g.
+	// NATS `max_payload`, applies too, so this can only lower it.
+	MaxPayloadBytes int `json:"max_payload_bytes,omitempty" validate:"omitempty,min=1024" default:"the broker's limit"`
 }
 
 // DestinationSpec holds a CEL expression per signal; signals without one are

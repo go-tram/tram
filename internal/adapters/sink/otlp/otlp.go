@@ -60,7 +60,12 @@ type request struct {
 	url    string
 	signal domain.Signal
 	data   []byte
+	// event holds the entries of data, to split it on a 413 answer.
+	event *domain.Event
 }
+
+// errPayloadTooLarge is the reason of a 413 answer.
+var errPayloadTooLarge = errors.New("payload too large")
 
 func New(sink domain.SinkSpec, validator *validator.Validate, logger *slog.Logger) (*OTLP, error) {
 	baseSink, err := base.New[Spec](sink.Name, sink.From, sink.Spec, validator)
@@ -150,13 +155,22 @@ func (o *OTLP) Notify(ctx context.Context, event *domain.Event) error {
 
 func (o *OTLP) requests(event *domain.Event) ([]request, error) {
 	if o.Spec().URLExpression == nil {
-		payloads, err := event.MarshalOTLPPayloads()
-		if err != nil {
-			return nil, fmt.Errorf("failed to marshal event: %w", err)
+		var requests []request
+		for _, e := range []*domain.Event{
+			signalEvent(event.Logs != nil, &domain.Event{Logs: event.Logs}),
+			signalEvent(event.Metrics != nil, &domain.Event{Metrics: event.Metrics}),
+			signalEvent(event.Traces != nil, &domain.Event{Traces: event.Traces}),
+		} {
+			if e == nil {
+				continue
+			}
+			var err error
+			if requests, err = o.appendRequest(requests, o.Spec().URL, e); err != nil {
+				return nil, err
+			}
 		}
-		requests := make([]request, len(payloads))
-		for i, p := range payloads {
-			requests[i] = request{url: o.Spec().URL, signal: p.Signal, data: p.Data}
+		if len(requests) == 0 {
+			return nil, errors.New("failed to marshal event: no OTLP data type set in event (logs, metrics, or traces)")
 		}
 		return requests, nil
 	}
@@ -164,31 +178,52 @@ func (o *OTLP) requests(event *domain.Event) ([]request, error) {
 	var requests []request
 	var err error
 	if event.Logs != nil {
-		requests, err = appendRequests(requests, o.urls.Logs, o.Spec().URL, &domain.Event{Logs: event.Logs},
+		requests, err = appendRequests(
+			requests,
+			o.appendRequest,
+			o.urls.Logs,
+			o.Spec().URL,
+			&domain.Event{Logs: event.Logs},
 			func(key domain.LogKey) ([]domain.Part[*logspb.LogsData], error) {
 				return domain.PartitionLogs(event.Logs, key)
-			}, celentry.LogKey,
-			func(d *logspb.LogsData) *domain.Event { return &domain.Event{Logs: d} })
+			},
+			celentry.LogKey,
+			func(d *logspb.LogsData) *domain.Event { return &domain.Event{Logs: d} },
+		)
 		if err != nil {
 			return nil, fmt.Errorf("logs: %w", err)
 		}
 	}
 	if event.Metrics != nil {
-		requests, err = appendRequests(requests, o.urls.Metrics, o.Spec().URL, &domain.Event{Metrics: event.Metrics},
+		requests, err = appendRequests(
+			requests,
+			o.appendRequest,
+			o.urls.Metrics,
+			o.Spec().URL,
+			&domain.Event{Metrics: event.Metrics},
 			func(key domain.MetricKey) ([]domain.Part[*metricspb.MetricsData], error) {
 				return domain.PartitionMetrics(event.Metrics, key)
-			}, celentry.MetricKey,
-			func(d *metricspb.MetricsData) *domain.Event { return &domain.Event{Metrics: d} })
+			},
+			celentry.MetricKey,
+			func(d *metricspb.MetricsData) *domain.Event { return &domain.Event{Metrics: d} },
+		)
 		if err != nil {
 			return nil, fmt.Errorf("metrics: %w", err)
 		}
 	}
 	if event.Traces != nil {
-		requests, err = appendRequests(requests, o.urls.Traces, o.Spec().URL, &domain.Event{Traces: event.Traces},
+		requests, err = appendRequests(
+			requests,
+			o.appendRequest,
+			o.urls.Traces,
+			o.Spec().URL,
+			&domain.Event{Traces: event.Traces},
 			func(key domain.SpanKey) ([]domain.Part[*tracepb.TracesData], error) {
 				return domain.PartitionSpans(event.Traces, key)
-			}, celentry.SpanKey,
-			func(d *tracepb.TracesData) *domain.Event { return &domain.Event{Traces: d} })
+			},
+			celentry.SpanKey,
+			func(d *tracepb.TracesData) *domain.Event { return &domain.Event{Traces: d} },
+		)
 		if err != nil {
 			return nil, fmt.Errorf("traces: %w", err)
 		}
@@ -201,6 +236,7 @@ func (o *OTLP) requests(event *domain.Event) ([]request, error) {
 // signal with neither is not sent.
 func appendRequests[K any, D any](
 	requests []request,
+	appendRequest func([]request, string, *domain.Event) ([]request, error),
 	program cel.Program,
 	fallback string,
 	whole *domain.Event,
@@ -228,12 +264,44 @@ func appendRequests[K any, D any](
 	return requests, nil
 }
 
-func appendRequest(requests []request, url string, event *domain.Event) ([]request, error) {
+// signalEvent returns event if set, nil otherwise.
+func signalEvent(set bool, event *domain.Event) *domain.Event {
+	if !set {
+		return nil
+	}
+	return event
+}
+
+// appendRequest appends the request of an event of one signal to url. With
+// max_payload_bytes, a larger body is split over several requests with
+// `oversize: split`, and rejects the event otherwise.
+func (o *OTLP) appendRequest(requests []request, url string, event *domain.Event) ([]request, error) {
 	signal, data, err := event.MarshalOTLPData()
 	if err != nil {
 		return nil, fmt.Errorf("failed to marshal event: %w", err)
 	}
-	return append(requests, request{url: url, signal: signal, data: data}), nil
+	limit := o.Spec().MaxPayloadBytes
+	if limit == 0 || len(data) <= limit {
+		return append(requests, request{url: url, signal: signal, data: data, event: event}), nil
+	}
+	if o.Spec().Oversize != domain.OversizeSplit {
+		return nil, fmt.Errorf("%w: %s request of %d bytes is larger than max_payload_bytes %d",
+			domain.ErrEventRejected, signal, len(data), limit)
+	}
+	first, second, ok := domain.HalveEvent(event)
+	if !ok {
+		return nil, fmt.Errorf(
+			"%w: %w: %d bytes, limit %d",
+			domain.ErrEventRejected,
+			domain.ErrEntryTooLarge,
+			len(data),
+			limit,
+		)
+	}
+	if requests, err = o.appendRequest(requests, url, first); err != nil {
+		return nil, err
+	}
+	return o.appendRequest(requests, url, second)
 }
 
 // urlOf resolves the URL of an entry and checks it once per event.
@@ -307,7 +375,33 @@ func (o *OTLP) sendAll(ctx context.Context, requests []request) error {
 	return errors.Join(rejected...)
 }
 
+// send posts a request. With `oversize: split`, a 413 answer splits it in
+// halves, which are sent one after another and split again as needed; a
+// single entry the receiver refuses rejects the event.
 func (o *OTLP) send(ctx context.Context, r request) error {
+	err := o.post(ctx, r)
+	if !errors.Is(err, errPayloadTooLarge) || o.Spec().Oversize != domain.OversizeSplit {
+		return err
+	}
+	first, second, ok := domain.HalveEvent(r.event)
+	if !ok {
+		return err
+	}
+	o.logger.DebugContext(ctx, "Splitting a request the OTLP server refused as too large",
+		slog.String("sink", o.Name()), slog.String("signal", string(r.signal)), slog.Int("bytes", len(r.data)))
+	for _, half := range []*domain.Event{first, second} {
+		_, data, marshalErr := half.MarshalOTLPData()
+		if marshalErr != nil {
+			return fmt.Errorf("failed to marshal event: %w", marshalErr)
+		}
+		if err = o.send(ctx, request{url: r.url, signal: r.signal, data: data, event: half}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (o *OTLP) post(ctx context.Context, r request) error {
 	signal, data := r.signal, r.data
 	endpoint := strings.TrimRight(r.url, "/") + o.getEndpointPath(signal)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(data))
@@ -330,6 +424,9 @@ func (o *OTLP) send(ctx context.Context, r request) error {
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodyBytes))
 		err = fmt.Errorf("OTLP server %s returned status %d: %s", req.URL.Redacted(), resp.StatusCode, string(body))
+		if resp.StatusCode == http.StatusRequestEntityTooLarge {
+			return fmt.Errorf("%w: %w: %w", domain.ErrEventRejected, errPayloadTooLarge, err)
+		}
 		if permanent(resp.StatusCode) {
 			// The same data gets the same answer again, so it is rejected
 			// instead of retried, e.g. by a broker source having it redelivered.
