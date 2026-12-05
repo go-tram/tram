@@ -6,6 +6,7 @@
 package k8scrd_test
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"log/slog"
@@ -270,9 +271,42 @@ func (c *syncCore) mostAtOnce() int {
 	return c.most
 }
 
+// testLogger collects the logs of a manager or operator and prints them if
+// the test fails. It writes to a buffer, not to t: controller-runtime keeps
+// the logger of the first manager of the process, which logs on after its
+// test has ended.
+func testLogger(t *testing.T) *slog.Logger {
+	t.Helper()
+	out := &syncBuffer{}
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Logf("logs of the manager:\n%s", out.String())
+		}
+	})
+	return slog.New(slog.NewTextHandler(out, nil))
+}
+
+// syncBuffer is a buffer the goroutines of a manager can write to at once.
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
 func runOperator(t *testing.T, core *syncCore, opts k8scrd.Options) {
 	t.Helper()
-	op, err := k8scrd.New(core, k8scrd.WithoutNameValidation(opts), slog.New(slog.DiscardHandler))
+	op, err := k8scrd.New(core, k8scrd.WithoutNameValidation(opts), testLogger(t))
 	require.NoError(t, err)
 
 	ctx, cancel := context.WithCancel(context.Background())
