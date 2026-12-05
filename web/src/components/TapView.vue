@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onBeforeUnmount, ref } from 'vue'
+import { computed, h, onBeforeUnmount, ref, shallowRef, triggerRef } from 'vue'
 import {
   NAlert, NButton, NCode, NDataTable, NEmpty, NIcon, NInput, NInputNumber, NSelect, NSpace, NTag, NText, NTooltip,
   type DataTableColumns,
@@ -108,19 +108,18 @@ const rowProps = (m: TapMessage) => ({
 
 // The fields seen in events so far, offered in the field select. Capped so a
 // stream with ever new attribute keys cannot grow it without end.
-const seen = new Set<string>([podField, ...Object.values(fieldDefaults).flat()])
-const seenVersion = ref(0)
+const seen = shallowRef(new Set<string>([podField, ...Object.values(fieldDefaults).flat()]))
 function discover(e: TapEvent) {
   let added = false
   for (const f of fieldsOf(e)) {
-    if (seen.size >= 500) break
-    if (!seen.has(f)) { seen.add(f); added = true }
+    if (seen.value.size >= 500) break
+    if (!seen.value.has(f)) { seen.value.add(f); added = true }
   }
-  if (added) seenVersion.value++
+  // The set changes in place; triggerRef updates the options.
+  if (added) triggerRef(seen)
 }
 const fieldOptions = computed(() => {
-  void seenVersion.value
-  return [...new Set([...fields.value, ...seen])].sort().map((f) => ({ label: f, value: f }))
+  return [...new Set([...fields.value, ...seen.value])].sort().map((f) => ({ label: f, value: f }))
 })
 
 // cell is a field of the first record, metric or span of an event;

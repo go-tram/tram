@@ -84,11 +84,12 @@ async function save() {
 }
 // Create asks first when the checks found problems or no Engine runs it.
 function create() {
-  const warn = ed.check.value && !ed.check.value.valid
-    ? 'TRAM or Kubernetes found problems, see the checks. The Stream may not run. Create it anyway?'
-    : !d.value.suspended && !d.value.engines.length
-      ? 'The Stream names no Engine, so no Engine runs it. Create it anyway?'
-      : ''
+  let warn = ''
+  if (ed.check.value && !ed.check.value.valid) {
+    warn = 'TRAM or Kubernetes found problems, see the checks. The Stream may not run. Create it anyway?'
+  } else if (!d.value.suspended && !d.value.engines.length) {
+    warn = 'The Stream names no Engine, so no Engine runs it. Create it anyway?'
+  }
   if (!warn) return save()
   dialog.warning({ title: 'Create', content: warn, positiveText: 'Create', negativeText: 'Cancel', onPositiveClick: save })
 }

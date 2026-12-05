@@ -64,7 +64,7 @@ task nats:up
 |------|--------------|
 | `task build` / `task run` | Build the binary, or run the server (`task run -- --enable-file-sync`) |
 | `task check` | Lint, unit and end-to-end tests: what a change should pass |
-| `task ci` / `task ci:lint` / `task ci:test` / `task ci:containers` / `task ci:envtest` / `task ci:ui` | What the CI workflows run: the pinned golangci-lint and govulncheck (`ci:lint`), unit and end-to-end tests without the broker packages (`ci:test`), the broker tests against containers (`ci:containers`), the operator, manager and web UI tests against a real API server (`ci:envtest`), and type-checking and building the web UI (`ci:ui`) |
+| `task ci` / `task ci:lint` / `task ci:test` / `task ci:containers` / `task ci:envtest` / `task ci:ui` / `task ci:docs` | What the CI workflows run: the pinned golangci-lint and govulncheck (`ci:lint`), unit and end-to-end tests without the broker packages (`ci:test`), the broker tests against containers (`ci:containers`), the operator, manager and web UI tests against a real API server (`ci:envtest`), linting, type-checking and building the web UI (`ci:ui`), and building the documentation site (`ci:docs`) |
 | `task vuln` | Checks the code and its dependencies for known vulnerabilities with govulncheck; fails only on vulnerable code that TRAM calls |
 | `task test:all` | `task check` plus the container and operator (envtest) tests; fails instead of skipping if Podman/Docker or setup-envtest is missing |
 | `task test` | All tests; tests that need containers are skipped without Docker or Podman |
@@ -79,7 +79,7 @@ task nats:up
 | `task bench:compare` | Compare two benchmark outputs with benchstat |
 | `task bench:report` | Run all benchmarks and regenerate [BENCHMARK.md](BENCHMARK.md) |
 | `task image:build` / `task image:run` | Build the container image `tram:dev`, with the web UI, or run it with the APIs on localhost |
-| `task ui:build` / `task ui:dev` | Build the web UI of `tram manager` into the binary (build tram afterwards), or serve it with hot reload against `tram manager --ui-address=127.0.0.1:8443 --ui-auth=none` |
+| `task ui:build` / `task ui:dev` / `task ui:lint` | Build the web UI of `tram manager` into the binary (build tram afterwards), serve it with hot reload against `tram manager --ui-address=127.0.0.1:8443 --ui-auth=none`, or lint it with ESLint, including the cognitive complexity of functions |
 | `task nats:up` / `task nats:down` | Start or stop a local NATS server with JetStream |
 | `task k8s:crd` | Install the Stream CRD into the current Kubernetes context |
 | `task tools` | Install the code generators, golangci-lint, benchstat and setup-envtest |

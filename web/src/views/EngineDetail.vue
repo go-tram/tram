@@ -99,13 +99,23 @@ function remove() {
     })
 }
 
+type Tag = { type: 'success' | 'warning' | 'error' | 'info'; text: string }
+function podStatus(p: PodInfo): Tag {
+  if (p.deleting) return { type: 'warning', text: 'Terminating' }
+  if (p.ready) return { type: 'success', text: p.reason || 'Ready' }
+  return { type: 'error', text: p.reason || p.phase }
+}
+function jobState(j: JobInfo): Tag {
+  if (j.succeeded) return { type: 'success', text: 'Completed' }
+  if (j.active) return { type: j.failed ? 'error' : 'info', text: 'Draining' }
+  if (j.failed) return { type: 'error', text: 'Failed' }
+  return { type: 'info', text: 'Pending' }
+}
 const podColumns: DataTableColumns<PodInfo> = [
   { title: 'Pod', key: 'name', render: (p) => h('span', { class: 'mono' }, p.name) },
   {
     title: 'Status', key: 'phase',
-    render: (p) => h(NTag, { size: 'small', type: p.deleting ? 'warning' : p.ready ? 'success' : 'error' }, {
-      default: () => (p.deleting ? 'Terminating' : p.reason || (p.ready ? 'Ready' : p.phase)),
-    }),
+    render: (p) => h(NTag, { size: 'small', type: podStatus(p).type }, { default: () => podStatus(p).text }),
   },
   { title: 'Restarts', key: 'restarts', width: 90 },
   { title: 'Node', key: 'node' },
@@ -123,9 +133,7 @@ const jobColumns: DataTableColumns<JobInfo> = [
   { title: 'Drain job', key: 'name', ellipsis: { tooltip: true }, render: (j) => h('span', { class: 'mono' }, j.name) },
   {
     title: 'State', key: 'state',
-    render: (j) => h(NTag, { size: 'small', type: j.succeeded ? 'success' : j.failed ? 'error' : 'info' }, {
-      default: () => (j.succeeded ? 'Completed' : j.active ? 'Draining' : j.failed ? 'Failed' : 'Pending'),
-    }),
+    render: (j) => h(NTag, { size: 'small', type: jobState(j).type }, { default: () => jobState(j).text }),
   },
   { title: 'Started', key: 'started', ellipsis: { tooltip: true }, render: (j) => time(j.started) },
   { title: 'Completed', key: 'completed', ellipsis: { tooltip: true }, render: (j) => time(j.completed) },

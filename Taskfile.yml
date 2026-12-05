@@ -97,6 +97,13 @@ tasks:
     cmds:
       - pnpm build
 
+  ui:lint:
+    desc: Lint the manager's web UI with ESLint (eslint.config.js), including the cognitive complexity of functions
+    deps: [ui:install]
+    dir: web
+    cmds:
+      - pnpm lint
+
   ui:dev:
     desc: Serve the web UI with hot reload; it talks to `tram manager --ui-address=127.0.0.1:8443 --ui-auth=none`
     deps: [ui:install]
@@ -218,13 +225,14 @@ tasks:
       - task: ci:chart
 
   ci:ui:
-    desc: Run the CI ui job - check the generated types of the CRDs, type-check and build the manager's web UI with the pnpm of web/package.json
+    desc: Run the CI ui job - check the generated types of the CRDs, lint, type-check and build the manager's web UI with the pnpm of web/package.json
     dir: web
     cmds:
       - corepack pnpm install --frozen-lockfile
       # The types of the CRDs are generated and committed; fail if stale.
       - corepack pnpm run gen
       - git diff --exit-code -- src/gen
+      - corepack pnpm lint
       - corepack pnpm build
 
   ci:docs:
