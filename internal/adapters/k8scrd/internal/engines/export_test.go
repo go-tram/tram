@@ -58,6 +58,8 @@ func MaxBufferAge(streams []tramv1.Stream) time.Duration { return maxBufferAge(s
 
 func DrainJobOf(engine *tramv1alpha1.Engine, image string, ordinal int, scheme *runtime.Scheme) (*batchv1.Job, error) {
 	return drainJobOf(engine, image, ordinal, scheme)
+}
+
 type (
 	VolumeStep = volumeStep
 	DrainStep  = drainStep
