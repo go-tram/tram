@@ -29,6 +29,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/controller"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
@@ -345,6 +346,12 @@ func (r *EngineReconciler) patchStatus(ctx context.Context, before, engine *tram
 	return nil
 }
 
+// MaxConcurrentReconciles bounds how many Engines, or Streams of the
+// stream-engines controller, the manager reconciles at once, so many changing
+// at the same time do not wait for each other; the work queue never
+// reconciles one of them twice at once.
+const MaxConcurrentReconciles = 8
+
 // SetupWithManager reconciles an Engine when its spec changes, when one of its
 // resources changes, e.g. the Deployment's status or a resource deleted by
 // hand, and when a Stream joins or leaves it.
@@ -366,6 +373,7 @@ func (r *EngineReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Owns(&autoscalingv2.HorizontalPodAutoscaler{}).
 		Owns(&policyv1.PodDisruptionBudget{}).
 		Watches(&tramv1.Stream{}, streamEngines()).
+		WithOptions(controller.Options{MaxConcurrentReconciles: MaxConcurrentReconciles}).
 		Named("engine").
 		Complete(r)
 }
