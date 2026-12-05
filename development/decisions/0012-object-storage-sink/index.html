@@ -1359,6 +1359,8 @@
       
         
       
+        
+      
     
     
     
@@ -1506,6 +1508,33 @@
     
   
   No-op
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../components/sinks/object-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Object Storage
 
     
   </span>
@@ -2998,6 +3027,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#built" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Built
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#open" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3405,6 +3445,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#built" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Built
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#open" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3448,25 +3499,30 @@
 
 <h1 id="0012-object-storage-sink-with-s3-as-its-first-driver">0012: Object Storage Sink With S3 as Its First Driver<a class="headerlink" href="#0012-object-storage-sink-with-s3-as-its-first-driver" title="Permanent link">&para;</a></h1>
 <ul>
-<li><strong>Status:</strong> Accepted, not built</li>
-<li><strong>Date:</strong> 2026-11-22</li>
+<li><strong>Status:</strong> Accepted, partly built</li>
+<li><strong>Date:</strong> 2026-11-22, updated 2026-12-04</li>
 </ul>
 <h2 id="context">Context<a class="headerlink" href="#context" title="Permanent link">&para;</a></h2>
 <p>Data should be archived in object storage, e.g. for long retention or analysis. Most providers speak the S3 API (AWS, STACKIT, MinIO, Ceph, R2); the format of the objects is a choice of its own (OTLP protobuf or JSON, Parquet, plain log bodies).</p>
 <h2 id="decision">Decision<a class="headerlink" href="#decision" title="Permanent link">&para;</a></h2>
 <ul>
-<li>A sink <code>type: object_storage</code>, with the storage API as its driver (<a href="../0004-components-as-concept-and-driver/">0004</a>): <code>s3</code> first, then <code>file</code> for local directories and tests; others only on demand. The driver interface stays small: put an object with metadata, its size limit, checking a key, closing</li>
+<li>A sink <code>type: object_storage</code>, with the storage API as its driver (<a href="../0004-components-as-concept-and-driver/">0004</a>): <code>s3</code> first, then <code>file</code> for local directories and tests; others only on demand. The driver interface stays small: check a key, put an object with its content type and encoding, close. A size limit joins it once the sink splits or rejects oversized objects</li>
 <li>The format is a separate field, <code>format</code>, with its options under its own name (<code>otlp_proto</code>, <code>otlp_json</code>, <code>parquet</code>, <code>body</code>). Encoders live in their own package, so other sinks can use them</li>
-<li>The sink, not the driver, collects events into objects by size and age, builds keys from a template, encodes and compresses, and acknowledges after the upload (at-least-once, <a href="../0006-at-least-once-delivery/">0006</a>)</li>
+<li>Keys come from a CEL expression per signal, like the destinations of the broker sink, with <code>timefmt</code> for time partitions. Records of one event with the same signal and key prefix become one object. By default a UUIDv7 ends every object name, so no upload overwrites another</li>
+<li>The sink, not the driver, builds keys, encodes and compresses, and acknowledges after the upload (at-least-once, <a href="../0006-at-least-once-delivery/">0006</a>). It uploads the objects of an event concurrently. An object the store refuses for good, e.g. for its key, rejects the event; any other failure retries it</li>
 <li>Order: <code>s3</code> with <code>otlp_proto</code>, then Parquet for logs and traces, then metrics</li>
 </ul>
+<h2 id="built">Built<a class="headerlink" href="#built" title="Permanent link">&para;</a></h2>
+<p><code>object_storage</code> with the <code>s3</code> driver and OTLP protobuf. <code>format</code> is not built yet; adding it later with the default <code>otlp_proto</code> changes no existing spec.</p>
 <h2 id="open">Open<a class="headerlink" href="#open" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Whether the sink collects into objects itself or relies on a batch stage before it; the sink collecting itself is preferred</li>
+<li><strong>Object size:</strong> the sink writes one object per event and key prefix. Larger objects, which columnar formats like Parquet need, come from a <code>batch</code> stage before the sink. Whether the sink should also collect events into objects by size and age is open; it would have to block callers until the upload like the batch stage does, so it is only worth building if the batch stage is not enough</li>
 </ul>
 <h2 id="alternatives">Alternatives<a class="headerlink" href="#alternatives" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Format as the driver:</strong> turned down, since <code>driver</code> means the technology talked to everywhere else, and format and storage vary independently</li>
+<li><strong>A sink per storage API, e.g. <code>type: s3</code>:</strong> the first implementation did this. Turned down before its release, since a second storage API or <code>format</code> would have needed a breaking change (<a href="../0013-value-map-driver/">0013</a>)</li>
+<li><strong>Key templates such as <code>{signal}/{yyyy}/{uuid}</code>:</strong> turned down for CEL expressions, which can also use attributes and match the other sinks</li>
 </ul>
 
 

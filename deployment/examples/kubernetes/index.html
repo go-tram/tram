@@ -1359,6 +1359,8 @@
       
         
       
+        
+      
     
     
     
@@ -1506,6 +1508,33 @@
     
   
   No-op
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../components/sinks/object-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Object Storage
 
     
   </span>
@@ -2276,6 +2305,17 @@
   
     <nav class="md-nav" aria-label="Integration Examples">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#otlp_s3yaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>otlp_s3.yaml</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#otlp_nats_bridgeyaml" class="md-nav__link">
@@ -4268,6 +4308,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#otlp_s3yaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>otlp_s3.yaml</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#otlp_nats_bridgeyaml" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -4704,7 +4755,7 @@
 
 <h1 id="kubernetes-examples">Kubernetes Examples<a class="headerlink" href="#kubernetes-examples" title="Permanent link">&para;</a></h1>
 <p>This directory contains Kubernetes YAML configurations for deploying TRAM streams in Kubernetes environments. Each example has a corresponding JSON configuration in the <code>../config/</code> directory with the same base filename.</p>
-<p>Every example runs on the Engine <code>demo</code> from <a href="https://github.com/go-tram/tram/blob/main/examples/k8s/examples/engine.yaml"><code>examples/engine.yaml</code></a>: its <code>spec.engineRefs</code> names it. The OTLP examples listen on ports of their own, 4318 to 4327, which the Engine declares, so all examples can run on it at once.</p>
+<p>Every example runs on the Engine <code>demo</code> from <a href="https://github.com/go-tram/tram/blob/main/examples/k8s/examples/engine.yaml"><code>examples/engine.yaml</code></a>: its <code>spec.engineRefs</code> names it. The OTLP examples listen on their own ports, which the Engine declares, so all examples can run on it at once.</p>
 <h2 id="quick-start">Quick Start<a class="headerlink" href="#quick-start" title="Permanent link">&para;</a></h2>
 <p>For a local cluster to try them in, set one up with <a href="../../../guide/kubernetes-quickstart/">the quickstart</a>: kind, the manager with the web UI, and an Engine.</p>
 <h3 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h3>
@@ -4821,6 +4872,8 @@
 - Sends all data to another endpoint
 - <strong>JSON version</strong>: <a href="https://github.com/go-tram/tram/blob/main/examples/config/otlp_multi_sink.json">../config/otlp_multi_sink.json</a></p>
 <h3 id="integration-examples">Integration Examples<a class="headerlink" href="#integration-examples" title="Permanent link">&para;</a></h3>
+<h4 id="otlp_s3yaml"><a href="https://github.com/go-tram/tram/blob/main/examples/k8s/examples/otlp_s3.yaml"><code>otlp_s3.yaml</code></a><a class="headerlink" href="#otlp_s3yaml" title="Permanent link">&para;</a></h4>
+<p>Receives OTLP/HTTP on port 4333 and archives gzip-compressed protobuf objects in SeaweedFS. Deploy SeaweedFS and the Stream in the same namespace. <a href="https://github.com/go-tram/tram/blob/main/examples/s3/README.md#kubernetes">S3 Kubernetes setup</a></p>
 <h4 id="otlp_nats_bridgeyaml"><a href="https://github.com/go-tram/tram/blob/main/examples/k8s/examples/otlp_nats_bridge.yaml"><code>otlp_nats_bridge.yaml</code></a><a class="headerlink" href="#otlp_nats_bridgeyaml" title="Permanent link">&para;</a></h4>
 <p><strong>Purpose</strong>: Bridges NATS JetStream to OTLP HTTP
 - Consumes OTLP logs from NATS JetStream with the broker source

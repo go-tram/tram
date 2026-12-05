@@ -22,6 +22,9 @@
         <loc>https://gotram.dev/components/sinks/no-op/</loc>
       </url>
       <url>
+        <loc>https://gotram.dev/components/sinks/object-storage/</loc>
+      </url>
+      <url>
         <loc>https://gotram.dev/components/sinks/otlp/</loc>
       </url>
       <url>
