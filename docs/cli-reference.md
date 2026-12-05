@@ -492,6 +492,14 @@ of the data. The CLI forwards a port to each pod, as kubectl port-forward
 does, follows scaling and rollouts, and shows the pod of every event.
 --rate and --limit count for all pods together.
 
+--fields replaces the line of each log record, metric or span of the text
+output with the fields it names, as label=value pairs. Fields are named like
+the variables of CEL expressions: record.body, record.severity_text,
+record.attributes["http.route"], resource.attributes["service.name"],
+scope.name, span.name, span.status, metric.name, and pod for the pod an
+event came from. An item none of the fields applies to, e.g. a span for
+only record fields, keeps its usual line.
+
 ```
 tram tap <stream> [flags]
 ```
@@ -504,6 +512,7 @@ tram tap <stream> [flags]
   tram tap my-stream --output json --limit 100 > events.ndjson
   tram tap logs --kube -n observability      # the Stream resource logs
   tram tap my-stream --engine telemetry -n observability
+  tram tap my-stream --fields 'record.severity_text,record.body,resource.attributes["service.name"]'
 ```
 
 **Flags**
@@ -522,6 +531,7 @@ tram tap <stream> [flags]
       --context string                          The name of the kubeconfig context to use
       --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
       --engine string                           Kubernetes: talk to the pods of this Engine
+      --fields stringArray                      Fields to show for each log record, metric or span, separated by commas, e.g. record.body,record.attributes["http.route"],pod
   -h, --help[=true|false]                       help for tap
       --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
       --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)

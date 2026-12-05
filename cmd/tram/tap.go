@@ -34,6 +34,9 @@ type tapOptions struct {
 	rate      float64
 	output    string
 	limit     int
+	// fields are the values of --fields; parsed holds them parsed.
+	fields []string
+	parsed []tapField
 }
 
 func newTapCmd(plugin bool) *cobra.Command {
@@ -60,16 +63,32 @@ Engines the stream's Stream resource names, from the kubeconfig's current contex
 --selector name the pods instead. Every pod runs the stream with its share
 of the data. The CLI forwards a port to each pod, as kubectl port-forward
 does, follows scaling and rollouts, and shows the pod of every event.
---rate and --limit count for all pods together.`,
+--rate and --limit count for all pods together.
+
+--fields replaces the line of each log record, metric or span of the text
+output with the fields it names, as label=value pairs. Fields are named like
+the variables of CEL expressions: record.body, record.severity_text,
+record.attributes["http.route"], resource.attributes["service.name"],
+scope.name, span.name, span.status, metric.name, and pod for the pod an
+event came from. An item none of the fields applies to, e.g. a span for
+only record fields, keeps its usual line.`,
 		Example: `  tram tap my-stream
   tram tap my-stream --component loki --rate 10
   tram tap my-stream --output json --limit 100 > events.ndjson
   tram tap logs --kube -n observability      # the Stream resource logs
-  tram tap my-stream --engine telemetry -n observability`,
+  tram tap my-stream --engine telemetry -n observability
+  tram tap my-stream --fields 'record.severity_text,record.body,resource.attributes["service.name"]'`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if opts.output != outputText && opts.output != outputJSON {
 				return fmt.Errorf("invalid --output %q: use %s or %s", opts.output, outputText, outputJSON)
+			}
+			if len(opts.fields) > 0 && opts.output != outputText {
+				return errors.New("--fields works with --output text only")
+			}
+			var err error
+			if opts.parsed, err = parseTapFields(opts.fields); err != nil {
+				return err
 			}
 			t, err := target.resolve()
 			if err != nil {
@@ -94,6 +113,12 @@ does, follows scaling and rollouts, and shows the pod of every event.
 	flags.Float64Var(&opts.rate, "rate", 0, "Most events per second to show; more are dropped (default no limit)")
 	flags.StringVarP(&opts.output, "output", "o", outputText, "Output: text, or json with one event per line")
 	flags.IntVar(&opts.limit, "limit", 0, "Stop after this many events (default no limit)")
+	flags.StringArrayVar(
+		&opts.fields,
+		"fields",
+		nil,
+		`Fields to show for each log record, metric or span, separated by commas, e.g. record.body,record.attributes["http.route"],pod`,
+	)
 	return cmd
 }
 
@@ -131,7 +156,7 @@ func (o *tapOutput) write(pod string, resp *v1.TapStreamResponse) error {
 	if o.opts.output == outputJSON {
 		err = writeJSON(o.out, pod, resp)
 	} else {
-		err = writeText(o.out, pod, resp)
+		err = writeText(o.out, pod, resp, o.opts.parsed)
 	}
 	o.shown++
 	if o.opts.limit > 0 && o.shown >= o.opts.limit {
@@ -241,8 +266,8 @@ func writeJSON(out io.Writer, pod string, resp *v1.TapStreamResponse) error {
 }
 
 // writeText writes a line about the event, with its pod for a pod, then a
-// line per log record, metric or span.
-func writeText(out io.Writer, pod string, resp *v1.TapStreamResponse) error {
+// line per log record, metric or span: the fields if any are given.
+func writeText(out io.Writer, pod string, resp *v1.TapStreamResponse, fields []tapField) error {
 	var b strings.Builder
 	kind := strings.ToLower(strings.TrimPrefix(resp.GetKind().String(), "COMPONENT_KIND_"))
 	b.WriteString(resp.GetTime().AsTime().Local().Format("15:04:05.000"))
@@ -261,43 +286,74 @@ func writeText(out io.Writer, pod string, resp *v1.TapStreamResponse) error {
 		}
 	}
 	b.WriteByte('\n')
-	writeLogs(&b, resp.GetLogs())
-	writeMetrics(&b, resp.GetMetrics())
-	writeSpans(&b, resp.GetTraces())
+	items := itemWriter{b: &b, fields: fields, pod: pod}
+	writeLogs(items, resp.GetLogs())
+	writeMetrics(items, resp.GetMetrics())
+	writeSpans(items, resp.GetTraces())
 	_, err := io.WriteString(out, b.String())
 	return err
 }
 
-func writeLogs(b *strings.Builder, logs *logspb.LogsData) {
+// itemWriter writes the line of a log record, metric or span: the fields if
+// any apply to it, its usual line otherwise.
+type itemWriter struct {
+	b      *strings.Builder
+	fields []tapField
+	pod    string
+}
+
+func (w itemWriter) write(it tapItem, usual func() string) {
+	if len(w.fields) > 0 {
+		if line, ok := tapLine(w.fields, w.pod, it); ok {
+			fmt.Fprintf(w.b, "    %s\n", line)
+			return
+		}
+	}
+	fmt.Fprintf(w.b, "    %s\n", usual())
+}
+
+func writeLogs(w itemWriter, logs *logspb.LogsData) {
 	for _, resource := range logs.GetResourceLogs() {
 		for _, scope := range resource.GetScopeLogs() {
 			for _, record := range scope.GetLogRecords() {
-				severity := record.GetSeverityText()
-				if severity == "" {
-					severity = "-"
-				}
-				fmt.Fprintf(b, "    %-5s %s%s\n",
-					severity, value(record.GetBody()), attributes(record.GetAttributes()))
+				it := tapItem{root: rootRecord, item: record.ProtoReflect(),
+					resource: resource.GetResource().ProtoReflect(), scope: scope.GetScope().ProtoReflect()}
+				w.write(it, func() string {
+					severity := record.GetSeverityText()
+					if severity == "" {
+						severity = "-"
+					}
+					return fmt.Sprintf(
+						"%-5s %s%s",
+						severity,
+						value(record.GetBody()),
+						attributes(record.GetAttributes()),
+					)
+				})
 			}
 		}
 	}
 }
 
-func writeMetrics(b *strings.Builder, metrics *metricspb.MetricsData) {
+func writeMetrics(w itemWriter, metrics *metricspb.MetricsData) {
 	for _, resource := range metrics.GetResourceMetrics() {
 		for _, scope := range resource.GetScopeMetrics() {
 			for _, metric := range scope.GetMetrics() {
-				fmt.Fprintf(b, "    %s\n", metric.GetName())
+				it := tapItem{root: rootMetric, item: metric.ProtoReflect(),
+					resource: resource.GetResource().ProtoReflect(), scope: scope.GetScope().ProtoReflect()}
+				w.write(it, metric.GetName)
 			}
 		}
 	}
 }
 
-func writeSpans(b *strings.Builder, traces *tracepb.TracesData) {
+func writeSpans(w itemWriter, traces *tracepb.TracesData) {
 	for _, resource := range traces.GetResourceSpans() {
 		for _, scope := range resource.GetScopeSpans() {
 			for _, span := range scope.GetSpans() {
-				fmt.Fprintf(b, "    %s%s\n", span.GetName(), attributes(span.GetAttributes()))
+				it := tapItem{root: rootSpan, item: span.ProtoReflect(),
+					resource: resource.GetResource().ProtoReflect(), scope: scope.GetScope().ProtoReflect()}
+				w.write(it, func() string { return span.GetName() + attributes(span.GetAttributes()) })
 			}
 		}
 	}

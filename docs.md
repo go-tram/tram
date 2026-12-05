@@ -597,6 +597,7 @@ tram tap my-stream                                # every component
 tram tap my-stream --component loki --rate 10     # one component, at most 10 events per second
 tram tap my-stream -o json --limit 100 > events.ndjson
 tram tap logs --kube -n observability                    # every pod that runs it
+tram tap my-stream --fields 'record.body,resource.attributes["service.name"]'  # chosen fields per record
 ```
 
 ```
@@ -611,6 +612,7 @@ tram tap logs --kube -n observability                    # every pod that runs i
 
 - **What it shows**: a copy of each event at the source and every stage, as they passed it on, and at every sink, as it received it, with whether the sink took it, its error otherwise, and how long it took. `--component` taps one of them
 - **It never changes or slows down the stream**: the tap is not part of the stream's spec, so no stream is rebuilt and no configuration source sees a change. Events the tap cannot take in time, or beyond `--rate`, are dropped and reported on stderr (`dropped 12 events`), never held
+- **Chosen fields**: `--fields` shows the named fields of each log record, metric or span as `label=value` pairs instead of the usual line, e.g. `body="disk full" service.name=api`. Fields are named like the variables of [CEL expressions](COMPONENTS.md#-cel-expressions): `record.body`, `record.severity_text`, `record.attributes["http.route"]`, `resource.attributes["service.name"]`, `scope.name`, `span.name`, `span.status`, `metric.name`, and `pod` for the pod an event came from. The tap view of the manager's web UI offers the same fields as columns
 - **It follows the stream**: the tap keeps running when the stream is updated or restarts, and ends when the stream is deleted or the tapped component is removed
 - **It taps every pod**: with several replicas, e.g. of an Engine, every pod runs every stream and gets its share of the data. With `--kube`, `--engine` or `--selector`, `tram tap` taps all pods, shows the pod of every event (`"pod"` in JSON), and follows scaling and rollouts; `--rate` and `--limit` count for all of them together. A tap through `kubectl port-forward deploy/...` sees only the pod the forward picked
 - **Where it connects**: the [admin API](#admin-api) of the server over gRPC, see [Where the CLI Connects](#where-the-cli-connects). `-o json` writes one `TapStreamResponse` per line, in the JSON mapping of Protobuf: like OTLP/JSON, but with trace and span IDs in base64 instead of hex
