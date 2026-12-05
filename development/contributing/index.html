@@ -4790,8 +4790,8 @@
 <td>Lint, unit and end-to-end tests: what a change should pass</td>
 </tr>
 <tr>
-<td><code>task ci</code> / <code>task ci:lint</code> / <code>task ci:test</code> / <code>task ci:containers</code> / <code>task ci:envtest</code> / <code>task ci:ui</code></td>
-<td>What the CI workflows run: the pinned golangci-lint and govulncheck (<code>ci:lint</code>), unit and end-to-end tests without the broker packages (<code>ci:test</code>), the broker tests against containers (<code>ci:containers</code>), the operator, manager and web UI tests against a real API server (<code>ci:envtest</code>), and type-checking and building the web UI (<code>ci:ui</code>)</td>
+<td><code>task ci</code> / <code>task ci:lint</code> / <code>task ci:test</code> / <code>task ci:containers</code> / <code>task ci:envtest</code> / <code>task ci:ui</code> / <code>task ci:docs</code></td>
+<td>What the CI workflows run: the pinned golangci-lint and govulncheck (<code>ci:lint</code>), unit and end-to-end tests without the broker packages (<code>ci:test</code>), the broker tests against containers (<code>ci:containers</code>), the operator, manager and web UI tests against a real API server (<code>ci:envtest</code>), linting, type-checking and building the web UI (<code>ci:ui</code>), and building the documentation site (<code>ci:docs</code>)</td>
 </tr>
 <tr>
 <td><code>task vuln</code></td>
@@ -4850,8 +4850,8 @@
 <td>Build the container image <code>tram:dev</code>, with the web UI, or run it with the APIs on localhost</td>
 </tr>
 <tr>
-<td><code>task ui:build</code> / <code>task ui:dev</code></td>
-<td>Build the web UI of <code>tram manager</code> into the binary (build tram afterwards), or serve it with hot reload against <code>tram manager --ui-address=127.0.0.1:8443 --ui-auth=none</code></td>
+<td><code>task ui:build</code> / <code>task ui:dev</code> / <code>task ui:lint</code></td>
+<td>Build the web UI of <code>tram manager</code> into the binary (build tram afterwards), serve it with hot reload against <code>tram manager --ui-address=127.0.0.1:8443 --ui-auth=none</code>, or lint it with ESLint, including the cognitive complexity of functions</td>
 </tr>
 <tr>
 <td><code>task nats:up</code> / <code>task nats:down</code></td>
