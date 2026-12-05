@@ -16,10 +16,12 @@ import (
 	brokerdrivers "github.com/go-tram/tram/internal/adapters/broker/drivers"
 	bufferdrivers "github.com/go-tram/tram/internal/adapters/buffer/drivers"
 	cryptodrivers "github.com/go-tram/tram/internal/adapters/crypto/drivers"
+	objectstoragedrivers "github.com/go-tram/tram/internal/adapters/objectstorage/drivers"
 	sinkbroker "github.com/go-tram/tram/internal/adapters/sink/broker"
 	sinkbuffer "github.com/go-tram/tram/internal/adapters/sink/buffer"
 	"github.com/go-tram/tram/internal/adapters/sink/debug"
 	sinknoop "github.com/go-tram/tram/internal/adapters/sink/noop"
+	sinkobjectstorage "github.com/go-tram/tram/internal/adapters/sink/objectstorage"
 	sinkotlp "github.com/go-tram/tram/internal/adapters/sink/otlp"
 	sourcebroker "github.com/go-tram/tram/internal/adapters/source/broker"
 	sourcebuffer "github.com/go-tram/tram/internal/adapters/source/buffer"
@@ -107,6 +109,13 @@ func Components() []Component {
 		{domain.KindStage, delay.Type, "Holds every event back for a fixed duration", delay.Spec{}, nil},
 		{domain.KindStage, stagenoop.Type, "Passes events on unchanged", stagenoop.Spec{}, nil},
 		{domain.KindSink, sinkotlp.Type, "Sends OTLP over HTTP to an OTLP endpoint", sinkotlp.Spec{}, nil},
+		{
+			domain.KindSink,
+			sinkobjectstorage.Type,
+			"Writes OTLP signal groups as objects to object storage such as S3",
+			sinkobjectstorage.Spec{},
+			objectstoragedrivers.Specs(),
+		},
 		{
 			domain.KindSink, sinkbroker.Type, "Sends OTLP data to a message broker",
 			sinkbroker.Spec{}, brokerdrivers.PublisherSpecs(),

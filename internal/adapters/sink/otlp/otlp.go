@@ -205,7 +205,7 @@ func appendRequests[K any, D any](
 	fallback string,
 	whole *domain.Event,
 	partition func(K) ([]domain.Part[D], error),
-	key func(cel.Program, celentry.Resolve) K,
+	key func(cel.Program, celentry.Resolve, ...celentry.Option) K,
 	event func(D) *domain.Event,
 ) ([]request, error) {
 	if program == nil {

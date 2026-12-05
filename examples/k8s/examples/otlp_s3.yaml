@@ -1,0 +1,32 @@
+apiVersion: io.tram.core/v1
+kind: Stream
+metadata:
+  name: otlp-s3
+spec:
+  engineRefs:
+    - name: demo
+  source:
+    type: otlp
+    name: otlp_source
+    spec:
+      http_port: 4333
+  sinks:
+    - type: object_storage
+      name: s3_archive
+      from: otlp_source
+      spec:
+        driver: s3
+        s3:
+          endpoint: http://seaweedfs:8333
+          bucket: otlp
+          region: eu-central-1
+          force_path_style: true
+          credentials:
+            access_key_id: admin
+            secret_access_key: admin123
+        object_key:
+          logs: '"logs/" + resource.attributes.get_attr("service.name") + "/" + timefmt("%Y/%m/%d") + "/"'
+          metrics: '"metrics/" + timefmt("%Y/%m/%d") + "/"'
+          traces: '"traces/" + timefmt("%Y/%m/%d") + "/"'
+        filename_append_uuid: true
+        compression: gzip

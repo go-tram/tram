@@ -22,6 +22,10 @@ These examples demonstrate using the OTLP sink in TRAM for various use cases.
 - No processing stages
 - **Kubernetes version**: [../k8s/examples/otlp_basic.yaml](../k8s/examples/otlp_basic.yaml)
 
+#### [`otlp_s3.json`](otlp_s3.json)
+Archives OTLP logs, metrics and traces as gzip-compressed protobuf in S3. [Standalone setup](../s3/README.md#standalone-tram)
+- **Kubernetes version**: [../k8s/examples/otlp_s3.yaml](../k8s/examples/otlp_s3.yaml)
+
 #### [`otlp_tenant_routing.json`](otlp_tenant_routing.json)
 **Purpose**: Route the data of several tenants by a header an ingress per tenant sets.
 - Copies the header `X-Tram-Router` into the resource attribute `tram.router.id` with `header_attributes`, over HTTP (4331) and gRPC (4332); a value the client sent there itself is replaced

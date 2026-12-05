@@ -49,3 +49,10 @@ setup/
 /web/node_modules/
 /internal/adapters/k8scrd/internal/ui/dist/*
 !/internal/adapters/k8scrd/internal/ui/dist/.gitkeep
+
+.idea
+.vscode
+*.swp
+*.swo
+*~
+*.iml
