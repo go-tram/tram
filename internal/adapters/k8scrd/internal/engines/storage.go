@@ -655,6 +655,7 @@ func drainJobOf(
 							"--data-dir=" + drainMountPath,
 						},
 						Resources: resources,
+						Env:       goMemLimit(resources),
 						VolumeMounts: []corev1.VolumeMount{
 							{Name: volumeName, MountPath: drainMountPath},
 							{Name: tmpVolumeName, MountPath: tmpMountPath},

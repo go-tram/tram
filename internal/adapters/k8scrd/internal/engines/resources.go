@@ -383,6 +383,24 @@ func writableVolumes(spec *corev1ac.PodSpecApplyConfiguration) {
 	}
 }
 
+// memoryLimitShare is the share of a container's memory limit that the Go
+// runtime keeps its memory below, by GOMEMLIMIT. The rest is for memory the
+// runtime does not count, e.g. of SQLite and the stacks of threads.
+const memoryLimitShare = 0.9
+
+// goMemLimit returns the environment that tells the Go runtime the memory
+// limit of the container, so it collects garbage harder before the container
+// is killed for running out of memory: GOMEMLIMIT at memoryLimitShare of the
+// limit, in bytes. Without a memory limit, it returns nothing.
+func goMemLimit(resources corev1.ResourceRequirements) []corev1.EnvVar {
+	limit, ok := resources.Limits[corev1.ResourceMemory]
+	if !ok || limit.IsZero() {
+		return nil
+	}
+	bytes := int64(float64(limit.Value()) * memoryLimitShare)
+	return []corev1.EnvVar{{Name: "GOMEMLIMIT", Value: strconv.FormatInt(bytes, 10)}}
+}
+
 func containerOf(
 	engine *tramv1alpha1.Engine,
 	image string,
@@ -414,6 +432,9 @@ func containerOf(
 		container.WithVolumeMounts(corev1ac.VolumeMount().WithName(volumeName).WithMountPath(mountPath(storage)))
 	}
 	container.WithVolumeMounts(corev1ac.VolumeMount().WithName(tmpVolumeName).WithMountPath(tmpMountPath))
+	for _, env := range goMemLimit(engine.Spec.Resources) {
+		container.WithEnv(corev1ac.EnvVar().WithName(env.Name).WithValue(env.Value))
+	}
 	resources, err := convert[corev1ac.ResourceRequirementsApplyConfiguration](engine.Spec.Resources)
 	if err != nil {
 		return nil, err

@@ -9,6 +9,8 @@ import (
 	"time"
 
 	appsv1 "k8s.io/api/apps/v1"
+	batchv1 "k8s.io/api/batch/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	appsv1ac "k8s.io/client-go/applyconfigurations/apps/v1"
 	autoscalingv2ac "k8s.io/client-go/applyconfigurations/autoscaling/v2"
 	corev1ac "k8s.io/client-go/applyconfigurations/core/v1"
@@ -53,3 +55,7 @@ func OwnsReplicas(deployment *appsv1.Deployment, manager string) bool {
 func ClaimOrdinal(engine, claim string) (int, bool) { return claimOrdinal(engine, claim) }
 
 func MaxBufferAge(streams []tramv1.Stream) time.Duration { return maxBufferAge(streams) }
+
+func DrainJobOf(engine *tramv1alpha1.Engine, image string, ordinal int, scheme *runtime.Scheme) (*batchv1.Job, error) {
+	return drainJobOf(engine, image, ordinal, scheme)
+}
