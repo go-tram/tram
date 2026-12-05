@@ -10,14 +10,17 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
@@ -525,5 +528,116 @@ func TestNewRejectsNonPositiveTimeout(t *testing.T) {
 			Spec: map[string]any{"url": testEndpoint, "timeout": timeout},
 		}, validator.New(), slog.New(slog.DiscardHandler))
 		require.ErrorContains(t, err, "not positive", timeout)
+	}
+}
+
+// logServer records the log records of every request it takes. It answers 413
+// to a body larger than refuseAbove, if that is set.
+type logServer struct {
+	mu          sync.Mutex
+	refuseAbove int
+	bodies      []int
+	records     int
+}
+
+func (s *logServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	body, _ := io.ReadAll(r.Body)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.refuseAbove > 0 && len(body) > s.refuseAbove {
+		w.WriteHeader(http.StatusRequestEntityTooLarge)
+		return
+	}
+	var logs logspb.LogsData
+	if err := proto.Unmarshal(body, &logs); err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	s.bodies = append(s.bodies, len(body))
+	s.records += (&domain.Event{Logs: &logs}).RecordCount()
+}
+
+// bigLogs returns n log records of about 2 KB each, in one resource.
+func bigLogs(n int) *logspb.LogsData {
+	records := make([]*logspb.LogRecord, n)
+	for i := range records {
+		records[i] = &logspb.LogRecord{Body: &commonpb.AnyValue{
+			Value: &commonpb.AnyValue_StringValue{StringValue: strings.Repeat("x", 2000)},
+		}}
+	}
+	return &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{
+		ScopeLogs: []*logspb.ScopeLogs{{LogRecords: records}},
+	}}}
+}
+
+func newOversizeSink(t *testing.T, url string, extra map[string]any) *otlp.OTLP {
+	t.Helper()
+	spec := map[string]any{"url": url}
+	maps.Copy(spec, extra)
+	s, err := otlp.New(domain.SinkSpec{Name: "out", From: testSource, Spec: spec},
+		validator.New(validator.WithRequiredStructEnabled()), slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
+	return s
+}
+
+func TestNotifySplitsOversizeRequests(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		spec        map[string]any
+		refuseAbove int
+	}{
+		{name: "by max_payload_bytes", spec: map[string]any{"oversize": "split", "max_payload_bytes": float64(5000)}},
+		{name: "on a 413 answer", spec: map[string]any{"oversize": "split"}, refuseAbove: 5000},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			received := &logServer{refuseAbove: tt.refuseAbove}
+			server := httptest.NewServer(received)
+			defer server.Close()
+
+			s := newOversizeSink(t, server.URL, tt.spec)
+			require.NoError(t, s.Notify(t.Context(), &domain.Event{Logs: bigLogs(10)}))
+
+			received.mu.Lock()
+			defer received.mu.Unlock()
+			assert.Equal(t, 10, received.records, "every record arrives once")
+			assert.Greater(t, len(received.bodies), 1)
+			for _, n := range received.bodies {
+				assert.LessOrEqual(t, n, 5000)
+			}
+		})
+	}
+}
+
+func TestNotifyRejectsOversizeRequests(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		spec        map[string]any
+		refuseAbove int
+	}{
+		{name: "above max_payload_bytes without split", spec: map[string]any{"max_payload_bytes": float64(5000)}},
+		{name: "413 without split", refuseAbove: 5000},
+		{
+			name: "a single record above max_payload_bytes",
+			spec: map[string]any{"oversize": "split", "max_payload_bytes": float64(1024)},
+		},
+		{name: "a single record the server refuses", spec: map[string]any{"oversize": "split"}, refuseAbove: 1024},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			received := &logServer{refuseAbove: tt.refuseAbove}
+			server := httptest.NewServer(received)
+			defer server.Close()
+
+			s := newOversizeSink(t, server.URL, tt.spec)
+			err := s.Notify(t.Context(), &domain.Event{Logs: bigLogs(10)})
+			require.ErrorIs(t, err, domain.ErrEventRejected, "the same event would fail again")
+		})
 	}
 }

@@ -10,7 +10,11 @@ import (
 	"log/slog"
 	"maps"
 	"sort"
+	"strings"
 	"testing"
+
+	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
+	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/stretchr/testify/assert"
@@ -218,6 +222,90 @@ func TestNotifyRejectsOrFails(t *testing.T) {
 				require.NotErrorIs(t, err, domain.ErrEventRejected, "the source may retry")
 			}
 			assert.Empty(t, m.Published())
+		})
+	}
+}
+
+// recordsOf counts the log records in published messages, and checks that
+// every message is at most limit bytes.
+func recordsOf(t *testing.T, published []contract.Message, limit int) int {
+	t.Helper()
+	n := 0
+	for _, msg := range published {
+		assert.LessOrEqual(t, len(msg.Body), limit)
+		var logs logspb.LogsData
+		require.NoError(t, proto.Unmarshal(msg.Body, &logs))
+		n += (&domain.Event{Logs: &logs}).RecordCount()
+	}
+	return n
+}
+
+func TestNotifySplitsOversizeMessages(t *testing.T) {
+	t.Parallel()
+
+	logs := otlpgen.Logs(otlpgen.Shape{Records: 40, Resources: 2, Teams: 1, Attributes: 4})
+	whole, err := proto.Marshal(logs)
+	require.NoError(t, err)
+	limit := len(whole) / 3
+
+	tests := []struct {
+		name    string
+		maxSize int
+		spec    map[string]any
+	}{
+		{name: "by the broker's limit", maxSize: limit, spec: memorySpec(map[string]any{"oversize": "split"})},
+		{name: "by max_payload_bytes", spec: memorySpec(map[string]any{
+			"oversize": "split", "max_payload_bytes": float64(limit),
+		})},
+		{name: "by max_payload_bytes below the broker's limit", maxSize: 2 * limit, spec: memorySpec(map[string]any{
+			"oversize": "split", "max_payload_bytes": float64(limit),
+		})},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			m := brokertest.NewMemory(tt.maxSize)
+			s, sinkErr := newSink(t, m, tt.spec)
+			require.NoError(t, sinkErr)
+
+			require.NoError(t, s.Notify(t.Context(), &domain.Event{Logs: logs}))
+			published := m.Published()
+			assert.Greater(t, len(published), 1)
+			assert.Equal(t, 40, recordsOf(t, published, limit), "every record is sent once")
+		})
+	}
+}
+
+func TestNotifyRejectsOversizeMessages(t *testing.T) {
+	t.Parallel()
+
+	// Ten records of about 2 KB each.
+	logs := otlpgen.Logs(otlpgen.Shape{Records: 10, Resources: 1, Teams: 1, Attributes: 1})
+	for _, record := range logs.GetResourceLogs()[0].GetScopeLogs()[0].GetLogRecords() {
+		record.Body = &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: strings.Repeat("x", 2000)}}
+	}
+
+	tests := []struct {
+		name string
+		spec map[string]any
+	}{
+		{name: "above max_payload_bytes without split", spec: memorySpec(map[string]any{
+			"max_payload_bytes": float64(4096),
+		})},
+		{name: "a single record above the limit", spec: memorySpec(map[string]any{
+			"oversize": "split", "max_payload_bytes": float64(1024),
+		})},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			m := brokertest.NewMemory(0)
+			s, err := newSink(t, m, tt.spec)
+			require.NoError(t, err)
+
+			err = s.Notify(t.Context(), &domain.Event{Logs: logs})
+			require.ErrorIs(t, err, domain.ErrEventRejected, "the same event would fail again")
+			assert.Empty(t, m.Published(), "nothing is sent before the event is split")
 		})
 	}
 }

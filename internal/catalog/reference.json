@@ -2653,6 +2653,19 @@
         "required": "No",
         "default": "false",
         "description": "Allow connections to servers with invalid TLS certificates"
+      },
+      {
+        "name": "oversize",
+        "type": "string",
+        "required": "No",
+        "default": "reject",
+        "description": "What the sink does with a request larger than the limit: `reject` the event, or `split` its entries over requests that fit, see Oversize. With `split`, a `413` answer splits the request too"
+      },
+      {
+        "name": "max_payload_bytes",
+        "type": "int",
+        "required": "No",
+        "description": "Largest request body the sink sends, in bytes, e.g. the receiver's `max_request_bytes`. Without it, only a `413` answer tells the limit"
       }
     ],
     "tables": [
@@ -2689,6 +2702,19 @@
             "required": "No",
             "default": "false",
             "description": "Allow connections to servers with invalid TLS certificates"
+          },
+          {
+            "name": "oversize",
+            "type": "string",
+            "required": "No",
+            "default": "reject",
+            "description": "What the sink does with a request larger than the limit: `reject` the event, or `split` its entries over requests that fit, see Oversize. With `split`, a `413` answer splits the request too"
+          },
+          {
+            "name": "max_payload_bytes",
+            "type": "int",
+            "required": "No",
+            "description": "Largest request body the sink sends, in bytes, e.g. the receiver's `max_request_bytes`. Without it, only a `413` answer tells the limit"
           }
         ]
       },
@@ -2795,6 +2821,20 @@
           "type": "boolean",
           "description": "Allow connections to servers with invalid TLS certificates.",
           "default": false
+        },
+        "oversize": {
+          "type": "string",
+          "enum": [
+            "reject",
+            "split"
+          ],
+          "description": "What the sink does with a request larger than the limit: `reject` the event,\nor `split` its entries over requests that fit, see Oversize. With `split`, a\n`413` answer splits the request too.",
+          "default": "reject"
+        },
+        "max_payload_bytes": {
+          "type": "integer",
+          "minimum": 1024,
+          "description": "Largest request body the sink sends, in bytes, e.g. the receiver's\n`max_request_bytes`. Without it, only a `413` answer tells the limit."
         }
       },
       "additionalProperties": false,
@@ -3208,6 +3248,20 @@
         "description": "Spreads records over partitions, see Partitioning"
       },
       {
+        "name": "oversize",
+        "type": "string",
+        "required": "No",
+        "default": "reject",
+        "description": "What the sink does with a message larger than the limit: `reject` the event, or `split` its records over messages that fit, see Oversize"
+      },
+      {
+        "name": "max_payload_bytes",
+        "type": "int",
+        "required": "No",
+        "default": "the broker's limit",
+        "description": "Largest message body the sink sends, in bytes. The broker's own limit, e.g. NATS `max_payload`, applies too, so this can only lower it"
+      },
+      {
         "name": "amqp",
         "type": "object",
         "required": "With `driver: amqp`",
@@ -3331,6 +3385,20 @@
             "type": "object",
             "required": "No",
             "description": "Spreads records over partitions, see Partitioning"
+          },
+          {
+            "name": "oversize",
+            "type": "string",
+            "required": "No",
+            "default": "reject",
+            "description": "What the sink does with a message larger than the limit: `reject` the event, or `split` its records over messages that fit, see Oversize"
+          },
+          {
+            "name": "max_payload_bytes",
+            "type": "int",
+            "required": "No",
+            "default": "the broker's limit",
+            "description": "Largest message body the sink sends, in bytes. The broker's own limit, e.g. NATS `max_payload`, applies too, so this can only lower it"
           },
           {
             "name": "amqp",
@@ -3662,6 +3730,20 @@
             "count"
           ],
           "description": "Spreads records over partitions, see Partitioning."
+        },
+        "oversize": {
+          "type": "string",
+          "enum": [
+            "reject",
+            "split"
+          ],
+          "description": "What the sink does with a message larger than the limit: `reject` the event,\nor `split` its records over messages that fit, see Oversize.",
+          "default": "reject"
+        },
+        "max_payload_bytes": {
+          "type": "integer",
+          "minimum": 1024,
+          "description": "Largest message body the sink sends, in bytes. The broker's own limit, e.g.\nNATS `max_payload`, applies too, so this can only lower it."
         },
         "amqp": {
           "$id": "https://github.com/go-tram/tram/internal/adapters/broker/amqp/publisher-spec",
