@@ -66,7 +66,8 @@ async function startListWatch<T extends Watched>(
   watches.set(skey, controller)
   const version = versions.get(skey)
   try {
-    const resp = await fetch(`${path}?watch=true${version ? `&resourceVersion=${version}` : ''}`,
+    const query = version ? `watch=true&resourceVersion=${version}` : 'watch=true'
+    const resp = await fetch(`${path}?${query}`,
       { signal: controller.signal, credentials: 'same-origin' })
     if (resp.status === 403) {
       // RBAC lets this user list but not watch; read on an interval.
@@ -106,7 +107,10 @@ function queueEvent<T extends Watched>(client: QueryClient, skey: string, queryK
   if (event.type !== 'ADDED' && event.type !== 'MODIFIED' && event.type !== 'DELETED') return
   const object = withoutManagedFields(event.object)
   let batch = batches.get(skey)
-  if (!batch) batches.set(skey, (batch = { client, queryKey, events: new Map() }))
+  if (!batch) {
+    batch = { client, queryKey, events: new Map() }
+    batches.set(skey, batch)
+  }
   batch.events.set(id(object), { type: event.type, object })
   // A hidden tab draws no frames; its events wait, at most one per object,
   // until it shows again.

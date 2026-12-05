@@ -32,7 +32,9 @@ function short(text: string) {
 }
 function required(f: FieldDoc) {
   const r = (f.required ?? '').toLowerCase()
-  return r === 'yes' ? 'required' : r.startsWith('with') ? f.required!.replace(/`/g, '').toLowerCase() : 'optional'
+  if (r === 'yes') return 'required'
+  if (r.startsWith('with')) return f.required!.replace(/`/g, '').toLowerCase()
+  return 'optional'
 }
 
 // skeleton is YAML with every field, its default or an empty value, and a

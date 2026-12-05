@@ -17,7 +17,9 @@ const vars = useThemeVars()
 
 const accent = computed(() => {
   const kind = props.data.kind
-  return kind === 'source' ? vars.value.infoColor : kind === 'sink' ? vars.value.successColor : vars.value.primaryColor
+  if (kind === 'source') return vars.value.infoColor
+  if (kind === 'sink') return vars.value.successColor
+  return vars.value.primaryColor
 })
 const isSelected = computed(() => ctx.selected.value === props.id)
 const mark = computed(() => ctx.marks.value?.[props.id])
