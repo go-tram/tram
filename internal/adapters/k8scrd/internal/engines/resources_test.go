@@ -18,6 +18,7 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
 	tramv1alpha1 "github.com/go-tram/tram/internal/adapters/k8scrd/api/v1alpha1"
@@ -289,4 +290,45 @@ func TestOwnsReplicas(t *testing.T) {
 
 	deployment.ManagedFields[1].FieldsV1 = metav1.NewFieldsV1(`{"f:spec":{"f:replicas":{},"f:template":{}}}`)
 	assert.True(t, engines.OwnsReplicas(deployment, engines.FieldOwner))
+}
+
+// The Go runtime of an Engine's instances and drain Jobs keeps its memory
+// below 90% of the container's memory limit.
+func TestGoMemLimitFollowsTheMemoryLimit(t *testing.T) {
+	t.Parallel()
+
+	scheme := runtime.NewScheme()
+	require.NoError(t, tramv1alpha1.AddToScheme(scheme))
+	memoryLimit := func(quantity string) corev1.ResourceList {
+		limits := make(corev1.ResourceList)
+		limits[corev1.ResourceMemory] = resource.MustParse(quantity)
+		return limits
+	}
+	gomemlimit := func(env []corev1.EnvVar) string {
+		for _, e := range env {
+			if e.Name == "GOMEMLIMIT" {
+				return e.Value
+			}
+		}
+		return ""
+	}
+
+	e := testEngine()
+	pod := typed[appsv1.Deployment](t, build(t, e, new(int32(1))).Deployment()).Spec.Template
+	assert.Empty(t, gomemlimit(pod.Spec.Containers[0].Env), "no limit, no GOMEMLIMIT")
+
+	e.Spec.Resources.Limits = memoryLimit("1Gi")
+	pod = typed[appsv1.Deployment](t, build(t, e, new(int32(1))).Deployment()).Spec.Template
+	assert.Equal(t, "966367641", gomemlimit(pod.Spec.Containers[0].Env))
+
+	e.Spec.Storage = &tramv1alpha1.StorageSpec{Size: resource.MustParse("1Gi")}
+	job, err := engines.DrainJobOf(e, "tram:default", 0, scheme)
+	require.NoError(t, err)
+	assert.Equal(t, "966367641", gomemlimit(job.Spec.Template.Spec.Containers[0].Env),
+		"the drain Job has the instances' limit by default")
+
+	e.Spec.Storage.DrainResources = &corev1.ResourceRequirements{Limits: memoryLimit("100Mi")}
+	job, err = engines.DrainJobOf(e, "tram:default", 0, scheme)
+	require.NoError(t, err)
+	assert.Equal(t, "94371840", gomemlimit(job.Spec.Template.Spec.Containers[0].Env))
 }

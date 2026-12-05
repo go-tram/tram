@@ -55,7 +55,7 @@ spec:
   imagePullPolicy: IfNotPresent
   resources:
     requests: { cpu: "4", memory: 8Gi }
-    limits: { memory: 12Gi }
+    limits: { memory: 12Gi }        # sets GOMEMLIMIT to 90% of it
   autoscaling:                      # optional
     enabled: true                   # default false
     minReplicas: 3                  # required while enabled
@@ -108,6 +108,8 @@ spec:
     - name: telemetry-hub-mapper
   source: ...
 ```
+
+With a memory limit in `resources.limits.memory`, or in `storage.drainResources` for the drain Jobs, the manager sets `GOMEMLIMIT` of the `tram` container to 90% of it. The Go runtime then collects garbage harder as it nears the limit, instead of the container being killed for running out of memory; the remaining 10% are for memory the runtime does not count, e.g. of SQLite. Adding or changing the limit rolls the instances out, as any change of the pod template does.
 
 The `tram` container of the instances, and of the drain Jobs, runs as non-root with a read-only root file system, without privilege escalation or capabilities, and with the `RuntimeDefault` seccomp profile; these settings cannot be changed. Temporary files, e.g. those of SQLite, go to an empty directory mounted at `/tmp`. `podTemplate.spec.securityContext` sets the pod-level context, e.g. another `fsGroup`.
 
