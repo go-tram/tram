@@ -4076,6 +4076,13 @@ Engines the stream's Stream resource names, from the kubeconfig's current contex
 of the data. The CLI forwards a port to each pod, as kubectl port-forward
 does, follows scaling and rollouts, and shows the pod of every event.
 --rate and --limit count for all pods together.</p>
+<p>--fields replaces the line of each log record, metric or span of the text
+output with the fields it names, as label=value pairs. Fields are named like
+the variables of CEL expressions: record.body, record.severity_text,
+record.attributes["http.route"], resource.attributes["service.name"],
+scope.name, span.name, span.status, metric.name, and pod for the pod an
+event came from. An item none of the fields applies to, e.g. a span for
+only record fields, keeps its usual line.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a>tram tap &lt;stream&gt; [flags]
 </code></pre></div>
 <p><strong>Examples</strong></p>
@@ -4084,6 +4091,7 @@ does, follows scaling and rollouts, and shows the pod of every event.
 <a id="__codelineno-35-3" name="__codelineno-35-3" href="#__codelineno-35-3"></a>  tram tap my-stream --output json --limit 100 &gt; events.ndjson
 <a id="__codelineno-35-4" name="__codelineno-35-4" href="#__codelineno-35-4"></a>  tram tap logs --kube -n observability      # the Stream resource logs
 <a id="__codelineno-35-5" name="__codelineno-35-5" href="#__codelineno-35-5"></a>  tram tap my-stream --engine telemetry -n observability
+<a id="__codelineno-35-6" name="__codelineno-35-6" href="#__codelineno-35-6"></a>  tram tap my-stream --fields 'record.severity_text,record.body,resource.attributes["service.name"]'
 </code></pre></div>
 <p><strong>Flags</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a>      --admin-endpoint string                   Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
@@ -4099,23 +4107,24 @@ does, follows scaling and rollouts, and shows the pod of every event.
 <a id="__codelineno-36-11" name="__codelineno-36-11" href="#__codelineno-36-11"></a>      --context string                          The name of the kubeconfig context to use
 <a id="__codelineno-36-12" name="__codelineno-36-12" href="#__codelineno-36-12"></a>      --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
 <a id="__codelineno-36-13" name="__codelineno-36-13" href="#__codelineno-36-13"></a>      --engine string                           Kubernetes: talk to the pods of this Engine
-<a id="__codelineno-36-14" name="__codelineno-36-14" href="#__codelineno-36-14"></a>  -h, --help[=true|false]                       help for tap
-<a id="__codelineno-36-15" name="__codelineno-36-15" href="#__codelineno-36-15"></a>      --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
-<a id="__codelineno-36-16" name="__codelineno-36-16" href="#__codelineno-36-16"></a>      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
-<a id="__codelineno-36-17" name="__codelineno-36-17" href="#__codelineno-36-17"></a>      --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
-<a id="__codelineno-36-18" name="__codelineno-36-18" href="#__codelineno-36-18"></a>      --limit int                               Stop after this many events (default no limit)
-<a id="__codelineno-36-19" name="__codelineno-36-19" href="#__codelineno-36-19"></a>  -n, --namespace string                        If present, the namespace scope for this CLI request
-<a id="__codelineno-36-20" name="__codelineno-36-20" href="#__codelineno-36-20"></a>  -o, --output string                           Output: text, or json with one event per line (default "text")
-<a id="__codelineno-36-21" name="__codelineno-36-21" href="#__codelineno-36-21"></a>      --password string                         Password for basic authentication to the API server
-<a id="__codelineno-36-22" name="__codelineno-36-22" href="#__codelineno-36-22"></a>      --proxy-url string                        If provided, this URL will be used to connect via proxy
-<a id="__codelineno-36-23" name="__codelineno-36-23" href="#__codelineno-36-23"></a>      --rate float                              Most events per second to show; more are dropped (default no limit)
-<a id="__codelineno-36-24" name="__codelineno-36-24" href="#__codelineno-36-24"></a>      --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
-<a id="__codelineno-36-25" name="__codelineno-36-25" href="#__codelineno-36-25"></a>  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
-<a id="__codelineno-36-26" name="__codelineno-36-26" href="#__codelineno-36-26"></a>      --server string                           The address and port of the Kubernetes API server
-<a id="__codelineno-36-27" name="__codelineno-36-27" href="#__codelineno-36-27"></a>      --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
-<a id="__codelineno-36-28" name="__codelineno-36-28" href="#__codelineno-36-28"></a>      --token string                            Bearer token for authentication to the API server
-<a id="__codelineno-36-29" name="__codelineno-36-29" href="#__codelineno-36-29"></a>      --user string                             The name of the kubeconfig user to use
-<a id="__codelineno-36-30" name="__codelineno-36-30" href="#__codelineno-36-30"></a>      --username string                         Username for basic authentication to the API server
+<a id="__codelineno-36-14" name="__codelineno-36-14" href="#__codelineno-36-14"></a>      --fields stringArray                      Fields to show for each log record, metric or span, separated by commas, e.g. record.body,record.attributes["http.route"],pod
+<a id="__codelineno-36-15" name="__codelineno-36-15" href="#__codelineno-36-15"></a>  -h, --help[=true|false]                       help for tap
+<a id="__codelineno-36-16" name="__codelineno-36-16" href="#__codelineno-36-16"></a>      --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
+<a id="__codelineno-36-17" name="__codelineno-36-17" href="#__codelineno-36-17"></a>      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
+<a id="__codelineno-36-18" name="__codelineno-36-18" href="#__codelineno-36-18"></a>      --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
+<a id="__codelineno-36-19" name="__codelineno-36-19" href="#__codelineno-36-19"></a>      --limit int                               Stop after this many events (default no limit)
+<a id="__codelineno-36-20" name="__codelineno-36-20" href="#__codelineno-36-20"></a>  -n, --namespace string                        If present, the namespace scope for this CLI request
+<a id="__codelineno-36-21" name="__codelineno-36-21" href="#__codelineno-36-21"></a>  -o, --output string                           Output: text, or json with one event per line (default "text")
+<a id="__codelineno-36-22" name="__codelineno-36-22" href="#__codelineno-36-22"></a>      --password string                         Password for basic authentication to the API server
+<a id="__codelineno-36-23" name="__codelineno-36-23" href="#__codelineno-36-23"></a>      --proxy-url string                        If provided, this URL will be used to connect via proxy
+<a id="__codelineno-36-24" name="__codelineno-36-24" href="#__codelineno-36-24"></a>      --rate float                              Most events per second to show; more are dropped (default no limit)
+<a id="__codelineno-36-25" name="__codelineno-36-25" href="#__codelineno-36-25"></a>      --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
+<a id="__codelineno-36-26" name="__codelineno-36-26" href="#__codelineno-36-26"></a>  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
+<a id="__codelineno-36-27" name="__codelineno-36-27" href="#__codelineno-36-27"></a>      --server string                           The address and port of the Kubernetes API server
+<a id="__codelineno-36-28" name="__codelineno-36-28" href="#__codelineno-36-28"></a>      --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
+<a id="__codelineno-36-29" name="__codelineno-36-29" href="#__codelineno-36-29"></a>      --token string                            Bearer token for authentication to the API server
+<a id="__codelineno-36-30" name="__codelineno-36-30" href="#__codelineno-36-30"></a>      --user string                             The name of the kubeconfig user to use
+<a id="__codelineno-36-31" name="__codelineno-36-31" href="#__codelineno-36-31"></a>      --username string                         Username for basic authentication to the API server
 </code></pre></div>
 <p><strong>Inherited flags</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a>      --log-level string   Log level: debug, info, warn or error (default "info")
