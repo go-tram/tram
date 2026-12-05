@@ -344,9 +344,81 @@ type drainPass struct {
 	result   drainResult
 }
 
-// drainVolume takes the next step for one volume: hand it back to its
-// instance, discard it, start its drain Job, or delete it once drained or
-// expired.
+// volumeStep is what happens to a volume: an instance keeps it, or it is
+// handed back to its instance, discarded or drained.
+type volumeStep int
+
+const (
+	// volumeKeep: an instance runs with the volume.
+	volumeKeep volumeStep = iota
+	// volumeReturn: scaled up again, the instance continues with its volume,
+	// so its unfinished drain Job goes.
+	volumeReturn
+	// volumeDiscard: the Engine asks to delete it without draining.
+	volumeDiscard
+	// volumeDrain: no instance runs with it; drainStepFor tells the step.
+	volumeDrain
+)
+
+// volumeStepFor decides what happens to a volume. owned is whether an
+// instance runs with it, discard whether the Engine asks to discard buffers,
+// and job its drain Job, nil if it has none.
+func volumeStepFor(deleting, owned, discard bool, job *batchv1.Job) volumeStep {
+	switch {
+	case !deleting && owned && job != nil && !jobFinished(job):
+		return volumeReturn
+	case !deleting && owned:
+		return volumeKeep
+	case discard:
+		return volumeDiscard
+	default:
+		return volumeDrain
+	}
+}
+
+// drainStep is the next step of draining a volume.
+type drainStep int
+
+const (
+	// drainWaitForInstance: the instance has not stopped, so no Job can
+	// mount the volume yet.
+	drainWaitForInstance drainStep = iota
+	// drainStart: create the drain Job.
+	drainStart
+	// drainDone: the Job delivered what the volume held; delete it.
+	drainDone
+	// drainExpired: the Job did not finish before the buffer files expired;
+	// delete the volume, nothing on it counts anymore.
+	drainExpired
+	// drainFailed: the Job failed; wait until the deadline.
+	drainFailed
+	// drainRunning: wait for the Job.
+	drainRunning
+)
+
+// drainStepFor decides the next step of draining a volume: instanceGone is
+// whether its instance has stopped, job its drain Job, nil if it has none,
+// age the Job's age and deadline when the volume's buffer files expire.
+func drainStepFor(instanceGone bool, job *batchv1.Job, age, deadline time.Duration) drainStep {
+	switch {
+	case !instanceGone:
+		return drainWaitForInstance
+	case job == nil:
+		return drainStart
+	case jobCondition(job, batchv1.JobComplete):
+		return drainDone
+	case age >= deadline:
+		return drainExpired
+	case jobCondition(job, batchv1.JobFailed):
+		return drainFailed
+	default:
+		return drainRunning
+	}
+}
+
+// drainVolume takes the next step for one volume, as volumeStepFor and
+// drainStepFor decide: hand it back to its instance, discard it, start its
+// drain Job, or delete it once drained or expired.
 func (r *EngineReconciler) drainVolume(
 	ctx context.Context,
 	pass *drainPass,
@@ -356,39 +428,43 @@ func (r *EngineReconciler) drainVolume(
 	ordinal, _ := claimOrdinal(engine.Name, claim.Name)
 	job := pass.state.drainJobFor(ordinal, claim)
 
-	if !pass.deleting && pass.state.ownsVolume(engine, ordinal) {
-		if job != nil && !jobFinished(job) {
-			// Scaled up again: the instance continues with its volume.
-			return r.deleteJob(ctx, job)
-		}
+	switch volumeStepFor(pass.deleting, pass.state.ownsVolume(engine, ordinal), pass.discard, job) {
+	case volumeKeep:
 		return nil
-	}
-	if pass.discard {
+	case volumeReturn:
+		return r.deleteJob(ctx, job)
+	case volumeDiscard:
 		pass.log.Info("Discarding volume as the Engine asks", "claim", claim.Name)
 		r.event(engine, corev1.EventTypeWarning, "VolumeDiscarded", "DeleteVolume",
 			"Deleted volume %s without draining it, as the Engine's %s annotation asks",
 			claim.Name, tramv1alpha1.DiscardBuffersAnnotation)
 		return r.deleteClaim(ctx, claim)
+	case volumeDrain:
 	}
 
 	pass.result.draining++
 	gone, err := r.instanceGone(ctx, engine, ordinal)
-	if err != nil || !gone {
+	if err != nil {
 		pass.result.requeueAfter(waitForPod)
 		return err
 	}
-	if job == nil {
-		return r.createDrainJob(ctx, engine, ordinal, claim)
+	var age time.Duration
+	if job != nil {
+		age = time.Since(job.CreationTimestamp.Time)
 	}
-	age := time.Since(job.CreationTimestamp.Time)
-	switch {
-	case jobCondition(job, batchv1.JobComplete):
+	switch drainStepFor(gone, job, age, pass.deadline) {
+	case drainWaitForInstance:
+		pass.result.requeueAfter(waitForPod)
+		return nil
+	case drainStart:
+		return r.createDrainJob(ctx, engine, ordinal, claim)
+	case drainDone:
 		pass.log.Info("Volume drained", "claim", claim.Name, "job", job.Name)
 		r.event(engine, corev1.EventTypeNormal, "VolumeDrained", "DeleteVolume",
 			"Volume %s is drained; its Job %s is kept for %s with its logs", claim.Name, job.Name, drainJobTTL)
 		pass.result.draining--
 		return r.deleteClaim(ctx, claim)
-	case age >= pass.deadline:
+	case drainExpired:
 		pass.log.Info("Deleting volume whose buffer files have expired without being drained",
 			"claim", claim.Name, "job", job.Name, "deadline", pass.deadline)
 		r.event(engine, corev1.EventTypeWarning, "VolumeExpired", "DeleteVolume",
@@ -396,8 +472,9 @@ func (r *EngineReconciler) drainVolume(
 			claim.Name, job.Name, pass.deadline)
 		pass.result.draining--
 		return r.deleteClaim(ctx, claim)
-	case jobCondition(job, batchv1.JobFailed):
+	case drainFailed:
 		pass.result.failed++
+	case drainRunning:
 	}
 	pass.result.requeueAfter(pass.deadline - age)
 	return nil

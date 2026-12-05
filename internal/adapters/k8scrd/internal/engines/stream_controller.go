@@ -23,6 +23,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/controller"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
@@ -192,6 +193,7 @@ func (r *StreamReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		))).
 		Watches(&tramv1alpha1.Engine{}, handler.EnqueueRequestsFromMapFunc(r.streamsOf),
 			builder.WithPredicates(engineLifecycle())).
+		WithOptions(controller.Options{MaxConcurrentReconciles: MaxConcurrentReconciles}).
 		Named("stream-engines").
 		Complete(r)
 }

@@ -8,7 +8,6 @@ package k8scrd_test
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"os"
 	"strings"
 	"testing"
@@ -88,7 +87,7 @@ func (c *cluster) requireLabels(t *testing.T, namespace, name string, want map[s
 
 func runManager(t *testing.T, opts k8scrd.ManagerOptions) {
 	t.Helper()
-	m, err := k8scrd.NewManager(k8scrd.ManagerWithoutNameValidation(opts), slog.New(slog.DiscardHandler))
+	m, err := k8scrd.NewManager(k8scrd.ManagerWithoutNameValidation(opts), testLogger(t))
 	require.NoError(t, err)
 
 	ctx, cancel := context.WithCancel(context.Background())
