@@ -43,17 +43,19 @@ export interface Item {
 }
 
 export function items(e: TapEvent): Item[] {
-  const out: Item[] = []
-  for (const r of e.logs?.resourceLogs ?? [])
-    for (const s of r.scopeLogs ?? [])
-      for (const l of s.logRecords ?? []) out.push({ root: 'record', item: l, resource: r.resource, scope: s.scope })
-  for (const r of e.metrics?.resourceMetrics ?? [])
-    for (const s of r.scopeMetrics ?? [])
-      for (const m of s.metrics ?? []) out.push({ root: 'metric', item: m, resource: r.resource, scope: s.scope })
-  for (const r of e.traces?.resourceSpans ?? [])
-    for (const s of r.scopeSpans ?? [])
-      for (const sp of s.spans ?? []) out.push({ root: 'span', item: sp, resource: r.resource, scope: s.scope })
-  return out
+  return [
+    ...collect('record', e.logs?.resourceLogs, 'scopeLogs', 'logRecords'),
+    ...collect('metric', e.metrics?.resourceMetrics, 'scopeMetrics', 'metrics'),
+    ...collect('span', e.traces?.resourceSpans, 'scopeSpans', 'spans'),
+  ]
+}
+
+// collect walks the resources, their scopes and the items of the scopes, the
+// same for every signal but for the names of the lists.
+function collect(root: Item['root'], resources: any[] | undefined, scopes: string, list: string): Item[] {
+  return (resources ?? []).flatMap((r) =>
+    (r[scopes] ?? []).flatMap((s: any) =>
+      (s[list] ?? []).map((item: any) => ({ root, item, resource: r.resource, scope: s.scope }))))
 }
 
 // lines lists the log records, metrics or spans of an event.

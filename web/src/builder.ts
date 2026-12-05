@@ -97,6 +97,13 @@ export function problems(d: Draft): string[] {
   if (!d.sinks.length) out.push('A stream needs at least one sink')
   const read = new Set(nodes(d).filter((n) => n.kind !== 'source').map((n) => n.from || sourceName(d)))
   for (const s of d.stages) if (!read.has(s.name)) out.push(`Nothing reads from the stage ${s.name}: add a sink after it or remove it`)
+  return [...out, ...nodeProblems(d)]
+}
+
+// nodeProblems are the problems of the source, stages and sinks: missing or
+// repeated names and specs that do not parse.
+function nodeProblems(d: Draft): string[] {
+  const out: string[] = []
   const seen = new Set<string>()
   for (const n of nodes(d)) {
     if (!n.name) out.push(`A ${n.kind} has no name`)

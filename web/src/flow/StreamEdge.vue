@@ -29,7 +29,10 @@ const pending = computed(() => ctx.marks.value?.[props.source] === 'new' || ctx.
 const metrics = computed(() => !!ctx.rates.value && !pending.value)
 const flowing = computed(() => (perSecond.value ?? 0) > 0)
 // With metrics, every edge has a label; a dash: no counter yet or none.
-const label = computed(() => (metrics.value ? (perSecond.value === undefined ? '–' : `${rate(perSecond.value)}/s`) : undefined))
+const label = computed(() => {
+  if (!metrics.value) return undefined
+  return perSecond.value === undefined ? '–' : `${rate(perSecond.value)}/s`
+})
 </script>
 
 <template>
