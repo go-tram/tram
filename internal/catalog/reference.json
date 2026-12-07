@@ -3913,6 +3913,13 @@
         "description": "Size of the stored payloads at which the sink refuses further events with an error sources retry (`503` for OTLP clients)"
       },
       {
+        "name": "overflow",
+        "type": "string",
+        "required": "No",
+        "default": "reject",
+        "description": "What the sink does while the queue holds `max_bytes`: `reject` new events with an error sources retry, or `drop_oldest` entries to store them, see Overflow"
+      },
+      {
         "name": "sqlite",
         "type": "object",
         "required": "With `driver: sqlite`",
@@ -3954,6 +3961,13 @@
             "required": "No",
             "default": "1073741824 (1 GiB)",
             "description": "Size of the stored payloads at which the sink refuses further events with an error sources retry (`503` for OTLP clients)"
+          },
+          {
+            "name": "overflow",
+            "type": "string",
+            "required": "No",
+            "default": "reject",
+            "description": "What the sink does while the queue holds `max_bytes`: `reject` new events with an error sources retry, or `drop_oldest` entries to store them, see Overflow"
           },
           {
             "name": "sqlite",
@@ -4013,6 +4027,15 @@
           "minimum": 1,
           "description": "Size of the stored payloads at which the sink refuses further events with an\nerror sources retry (`503` for OTLP clients).",
           "default": 1073741824
+        },
+        "overflow": {
+          "type": "string",
+          "enum": [
+            "reject",
+            "drop_oldest"
+          ],
+          "description": "What the sink does while the queue holds `max_bytes`: `reject` new events\nwith an error sources retry, or `drop_oldest` entries to store them, see\nOverflow.",
+          "default": "reject"
         },
         "sqlite": {
           "$id": "https://github.com/go-tram/tram/internal/adapters/buffer/sqlite/spec",

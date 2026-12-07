@@ -29,6 +29,7 @@ import (
 // fakeDriver serves an in-memory publisher that records the messages.
 type fakeDriver struct {
 	publisher *fakePublisher
+	cfg       buffer.PublisherConfig
 	err       error
 }
 
@@ -40,6 +41,7 @@ func (d *fakeDriver) NewPublisher(
 	if d.err != nil {
 		return nil, d.err
 	}
+	d.cfg = cfg
 	d.publisher = &fakePublisher{queue: cfg.Queue, maxBytes: cfg.MaxBytes, maxAge: cfg.MaxAge}
 	return d.publisher, nil
 }
@@ -131,6 +133,7 @@ func TestSpecValidation(t *testing.T) {
 		{name: "invalid max_age", spec: specOf(map[string]any{"max_age": "soon"}), wantErr: sinkbuffer.ErrInvalidSpec},
 		{name: "negative max_age", spec: specOf(map[string]any{"max_age": "-1h"}), wantErr: sinkbuffer.ErrInvalidSpec},
 		{name: "zero max_bytes", spec: specOf(map[string]any{"max_bytes": float64(0)})},
+		{name: "unknown overflow", spec: specOf(map[string]any{"overflow": "drop_newest"})},
 		{name: "valid with defaults", spec: specOf(nil)},
 	}
 
@@ -146,12 +149,36 @@ func TestSpecValidation(t *testing.T) {
 			case tc.name == "missing driver":
 				require.Error(t, err)
 				assert.Contains(t, err.Error(), "driver")
-			case tc.name == "missing queue" || tc.name == "driver options under another name":
+			case tc.name == "missing queue" || tc.name == "driver options under another name" ||
+				tc.name == "unknown overflow":
 				require.Error(t, err)
 			default:
 				require.NoError(t, err)
 				require.NoError(t, s.Stop())
 			}
+		})
+	}
+}
+
+// overflow tells the driver whether a full queue drops its oldest entries;
+// it refuses new events by default.
+func TestOverflowReachesDriver(t *testing.T) {
+	t.Parallel()
+	for overflow, want := range map[string]bool{"": false, "reject": false, "drop_oldest": true} {
+		t.Run("overflow "+overflow, func(t *testing.T) {
+			t.Parallel()
+			drv := &fakeDriver{}
+			extra := map[string]any{}
+			if overflow != "" {
+				extra["overflow"] = overflow
+			}
+			s, err := newSinkForTest(
+				domain.SinkSpec{Name: "buf", From: "in", Spec: specOf(extra)},
+				driver.Set[buffer.Driver]{"fake": drv},
+			)
+			require.NoError(t, err)
+			defer s.Stop()
+			assert.Equal(t, want, drv.cfg.DropOldest)
 		})
 	}
 }

@@ -149,6 +149,105 @@ func TestMaxBytes(t *testing.T) {
 	require.ErrorIs(t, err, buffer.ErrFull)
 }
 
+// publishAll stores the messages in queue q and waits until they are durable.
+func publishAll(t *testing.T, p broker.Publisher, bodies ...string) {
+	t.Helper()
+	for _, b := range bodies {
+		ack, err := p.Publish(t.Context(), broker.Message{Destination: "q", Body: []byte(b), Signal: "logs"})
+		require.NoError(t, err, "publish %s", b)
+		require.NoError(t, ack.Wait(t.Context()))
+	}
+}
+
+// readAll reads and acknowledges what queue q holds, in order of arrival.
+func readAll(t *testing.T, s broker.Subscriber) []string {
+	t.Helper()
+	var got []string
+	for {
+		ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+		d, err := s.Next(ctx)
+		cancel()
+		if err != nil {
+			return got
+		}
+		got = append(got, string(d.Body()))
+		require.NoError(t, d.Ack())
+	}
+}
+
+// With DropOldest, a full queue drops its oldest entries to store a new
+// message instead of refusing it.
+func TestDropOldest(t *testing.T) {
+	t.Parallel()
+	drv := sqlite.New(validator.New(), t.TempDir())
+	p, err := drv.NewPublisher(map[string]any{}, buffer.PublisherConfig{
+		Name: "p", MaxPending: 4,
+		Queue: "q", MaxBytes: 12, DropOldest: true,
+	}, testLogger())
+	require.NoError(t, err)
+	defer p.Close()
+
+	// 4 bytes each: the fourth message needs the room of the first.
+	publishAll(t, p, "aaaa", "bbbb", "cccc", "dddd")
+	// A message of the queue's whole size drops everything before it.
+	publishAll(t, p, "eeeeeeeeeeee")
+
+	s, err := drv.NewSubscriber(map[string]any{}, buffer.SubscriberConfig{
+		Name: "s", Capacity: 1,
+		Queue: "q",
+	}, testLogger())
+	require.NoError(t, err)
+	defer s.Close()
+	require.NoError(t, s.Open(t.Context()))
+	assert.Equal(t, []string{"eeeeeeeeeeee"}, readAll(t, s))
+
+	publishAll(t, p, "ffff", "gggg", "hhhh", "iiii")
+	assert.Equal(t, []string{"gggg", "hhhh", "iiii"}, readAll(t, s))
+}
+
+// Entries being delivered are never dropped: a full queue drops the oldest of
+// the others, and refuses the message with buffer.ErrFull if they do not make
+// room.
+func TestDropOldestKeepsEntriesBeingDelivered(t *testing.T) {
+	t.Parallel()
+	drv := sqlite.New(validator.New(), t.TempDir())
+	p, err := drv.NewPublisher(map[string]any{}, buffer.PublisherConfig{
+		Name: "p", MaxPending: 4,
+		Queue: "q", MaxBytes: 8, DropOldest: true,
+	}, testLogger())
+	require.NoError(t, err)
+	defer p.Close()
+	publishAll(t, p, "aaaa", "bbbb")
+
+	s, err := drv.NewSubscriber(map[string]any{}, buffer.SubscriberConfig{
+		Name: "s", Capacity: 2,
+		Queue: "q",
+	}, testLogger())
+	require.NoError(t, err)
+	defer s.Close()
+	require.NoError(t, s.Open(t.Context()))
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	first, err := s.Next(ctx)
+	require.NoError(t, err)
+	require.Equal(t, "aaaa", string(first.Body()))
+
+	// "aaaa" is being delivered, so "bbbb" makes room.
+	publishAll(t, p, "cccc")
+	second, err := s.Next(ctx)
+	require.NoError(t, err)
+	require.Equal(t, "cccc", string(second.Body()))
+
+	// Both remaining entries are being delivered: nothing can be dropped.
+	_, err = p.Publish(t.Context(), broker.Message{Destination: "q", Body: []byte("dddd"), Signal: "logs"})
+	require.ErrorIs(t, err, buffer.ErrFull)
+
+	require.NoError(t, first.Ack())
+	require.NoError(t, second.Ack())
+	publishAll(t, p, "dddd")
+	assert.Equal(t, []string{"dddd"}, readAll(t, s))
+}
+
 // The queue file is shared within the process: a subscriber reads what a
 // publisher of the same process wrote, and the file is closed once both are
 // gone.

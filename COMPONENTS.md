@@ -1734,6 +1734,7 @@ Stores every event durably in a queue on the instance's disk, from which a [Buff
 | `max_pending` | int | No | `256` | Events handed to the queue but not yet synced; the sink waits beyond it |
 | `max_age` | string | No | `24h` | How long an event waits for its delivery at most, as a Go duration. It is kept with the queue, so its readers and drains know it |
 | `max_bytes` | int | No | `1073741824 (1 GiB)` | Size of the stored payloads at which the sink refuses further events with an error sources retry (`503` for OTLP clients) |
+| `overflow` | string | No | `reject` | What the sink does while the queue holds `max_bytes`: `reject` new events with an error sources retry, or `drop_oldest` entries to store them, see Overflow |
 | `sqlite` | object | With `driver: sqlite` | - | Options of the `sqlite` driver, see below |
 <!-- /reference -->
 
@@ -1760,6 +1761,31 @@ Stores every event durably in a queue on the instance's disk, from which a [Buff
     - An event larger than `max_bytes` by itself is rejected (`422` for OTLP clients), since it can never fit
     - Without a data directory (`tram server --data-dir`), the stream fails to build
     - Metrics of the queue are not recorded yet; a queue that holds events but has no Buffer Source in the instance is logged every 10 minutes
+
+#### Overflow
+
+A queue that holds `max_bytes` cannot take another event. By default (`overflow: reject`), the sink refuses it with an error sources retry: the OTLP source answers `503`, a Broker Source has the message redelivered, so the backlog moves to the client or the broker. With `overflow: drop_oldest`, the sink drops the oldest entries of the queue to store the event and answers as usual, so a destination that is down costs the oldest data of this queue instead of slowing down the sources:
+
+- **What is dropped:** the entries that arrived first, at least as much as the event needs and at least 1/64 of `max_bytes` at a time, so a queue that stays full drops in steps instead of for every event. Each drop is logged as a warning with the number of entries and bytes
+- **Entries being delivered are kept.** If the others do not make room, e.g. because they are all being delivered, or still being written, the sink refuses the event as with `reject`
+- **It drops before `max_age`:** data a queue stores is otherwise only removed by its delivery or by `max_age`. Choose `drop_oldest` for data that may be lost, e.g. metrics or traces, and give data that must not be lost a queue of its own that rejects
+- `max_age` still applies: entries older than it are removed every minute, whether the queue is full or not
+
+```json
+{
+  "name": "metrics-outbox",
+  "type": "buffer",
+  "from": "metrics",
+  "spec": {
+    "driver": "sqlite",
+    "sqlite": {},
+    "queue": "metrics",
+    "max_age": "10m",
+    "max_bytes": 268435456,
+    "overflow": "drop_oldest"
+  }
+}
+```
 
 #### Performance
 
@@ -1836,7 +1862,7 @@ sequenceDiagram
 - **The queue is local.** A Buffer Source reads only the queue of its own instance. Run both streams on the same instance, on Kubernetes on the same Engine; every instance then has a queue of its own
 - **Data directory.** Queues live in `tram server --data-dir`, which has to be on a volume that outlives the process. Without it, streams with a buffer sink or source fail to build. On Kubernetes, an [Engine with storage](internal/adapters/k8scrd/README.md#storage-for-buffers) gives every instance a volume and sets it
 - **One process per queue.** A queue file is locked by the instance that uses it; another process cannot open it
-- **Retention.** The writing sink sets `max_age`, which the queue keeps. Deleting or suspending the reading stream discards nothing: the events wait until a reader comes back or they expire, like messages of a broker without a consumer
+- **Retention.** The writing sink sets `max_age`, which the queue keeps. Deleting or suspending the reading stream discards nothing: the events wait until a reader comes back or they expire, like messages of a broker without a consumer. A full queue refuses events, unless its sink drops the oldest entries with `overflow: drop_oldest`, see [Overflow](#overflow)
 - **Draining a buffer.** [Suspend](#suspended-streams) the writing stream and keep the reading one running until the queue is empty. On Kubernetes, the volumes of instances that go are drained by Jobs through the reading streams, also suspended ones; to remove an Engine's storage, suspend the writing streams first, see [Removing storage](internal/adapters/k8scrd/README.md#removing-storage)
 - **Throughput.** Every commit is synced to disk, so the latency of the volume limits the throughput. Size the volume above `max_bytes`, which counts the payloads only, for the write-ahead log and space not yet returned to the file system
 

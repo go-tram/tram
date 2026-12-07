@@ -269,6 +269,82 @@ func (s *store) deleteExpired(ctx context.Context, cutoff time.Time, ids string)
 	return count, total, rows.Err()
 }
 
+// dropPage is how many entries dropOldest reads at a time.
+const dropPage = 256
+
+// dropOldest removes the oldest entries, except those in exclude, until their
+// payloads add up to need bytes or none are left, and returns how many it
+// removed and their size. It reads the entries in pages by their ID, the
+// order of arrival, so it never scans more of the table than it removes.
+func (s *store) dropOldest(ctx context.Context, need int64, exclude []int64) (int, int64, error) {
+	ids, err := idList(exclude)
+	if err != nil {
+		return 0, 0, err
+	}
+	var victims []int64
+	var total int64
+	after := int64(0)
+	for total < need {
+		page, more, pageErr := s.oldestPage(ctx, after, ids)
+		if pageErr != nil {
+			return 0, 0, pageErr
+		}
+		for _, e := range page {
+			if total >= need {
+				break
+			}
+			victims = append(victims, e.id)
+			total += e.size
+			after = e.id
+		}
+		if !more {
+			break
+		}
+	}
+	if len(victims) == 0 {
+		return 0, 0, nil
+	}
+	list, err := idList(victims)
+	if err != nil {
+		return 0, 0, err
+	}
+	if _, err = s.db.ExecContext(ctx,
+		"DELETE FROM entries WHERE id IN (SELECT value FROM json_each(?))", list); err != nil {
+		return 0, 0, err
+	}
+	return len(victims), total, nil
+}
+
+// sizedID is the ID and payload size of an entry.
+type sizedID struct {
+	id   int64
+	size int64
+}
+
+// oldestPage returns up to dropPage entries with an ID above after, except
+// those in exclude, oldest first, and whether a full page was read.
+func (s *store) oldestPage(ctx context.Context, after int64, exclude string) ([]sizedID, bool, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT id, size FROM entries
+		WHERE id > ? AND id NOT IN (SELECT value FROM json_each(?))
+		ORDER BY id
+		LIMIT ?`, after, exclude, dropPage)
+	if err != nil {
+		return nil, false, err
+	}
+	defer rows.Close()
+
+	page := make([]sizedID, 0, dropPage)
+	for rows.Next() {
+		var e sizedID
+		if err = rows.Scan(&e.id, &e.size); err != nil {
+			return nil, false, err
+		}
+		page = append(page, e)
+	}
+	return page, len(page) == dropPage, rows.Err()
+}
+
 func (s *store) stats(ctx context.Context) (stats, error) {
 	var st stats
 	var oldest, newest sql.NullInt64

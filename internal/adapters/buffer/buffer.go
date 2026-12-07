@@ -43,6 +43,9 @@ type PublisherConfig struct {
 	MaxAge time.Duration
 	// MaxBytes limits the size of the stored payloads.
 	MaxBytes int64
+	// DropOldest makes a full queue drop its oldest entries to take a new
+	// message, instead of refusing it with ErrFull.
+	DropOldest bool
 }
 
 // SubscriberConfig is what the buffer source tells a driver about a

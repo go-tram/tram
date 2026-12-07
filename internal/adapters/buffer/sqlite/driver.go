@@ -106,10 +106,11 @@ func (d *Driver) NewPublisher(
 		}
 	}
 	return &publisher{
-		drv:      d,
-		maxBytes: cfg.MaxBytes,
-		logger:   logger,
-		paths:    map[string]int{path: 1},
+		drv:        d,
+		maxBytes:   cfg.MaxBytes,
+		dropOldest: cfg.DropOldest,
+		logger:     logger,
+		paths:      map[string]int{path: 1},
 	}, nil
 }
 
