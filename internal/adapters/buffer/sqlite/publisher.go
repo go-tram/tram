@@ -20,7 +20,10 @@ import (
 type publisher struct {
 	drv      *Driver
 	maxBytes int64
-	logger   *slog.Logger
+	// dropOldest makes a full queue drop its oldest entries instead of
+	// refusing the message.
+	dropOldest bool
+	logger     *slog.Logger
 
 	mu sync.Mutex
 	// paths counts the queue references this publisher holds, one per open:
@@ -51,7 +54,8 @@ func (p *publisher) MaxMessageSize() int {
 // Publish stores the message in the queue its destination names and returns
 // an ack that reports once it is durable. It fails with
 // broker.ErrMessageTooLarge above max_bytes and with buffer.ErrFull while
-// the queue holds max_bytes; Publish blocks while the write window is full.
+// the queue holds max_bytes, unless it drops the oldest entries to make
+// room; Publish blocks while the write window is full.
 func (p *publisher) Publish(ctx context.Context, m broker.Message) (broker.Ack, error) {
 	if p.maxBytes > 0 && int64(len(m.Body)) > p.maxBytes {
 		return nil, fmt.Errorf("%w: message of %d bytes is larger than max_bytes %d of queue %s",
@@ -66,7 +70,13 @@ func (p *publisher) Publish(ctx context.Context, m broker.Message) (broker.Ack, 
 		return nil, err
 	}
 	size := int64(len(m.Body))
-	w, err := q.enqueue(ctx, []entry{{signal: m.Signal, payload: m.Body, createdAt: q.now()}}, size, p.maxBytes)
+	w, err := q.enqueue(
+		ctx,
+		[]entry{{signal: m.Signal, payload: m.Body, createdAt: q.now()}},
+		size,
+		p.maxBytes,
+		p.dropOldest,
+	)
 	if err != nil {
 		queues.release(path)
 		if errors.Is(err, buffer.ErrFull) {

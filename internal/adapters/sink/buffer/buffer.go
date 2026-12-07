@@ -33,6 +33,12 @@ const (
 	defaultMaxPending = 256
 	defaultMaxAge     = 24 * time.Hour
 	defaultMaxBytes   = 1 << 30
+
+	// OverflowReject refuses events while the queue is full.
+	OverflowReject = "reject"
+	// OverflowDropOldest drops the oldest entries of a full queue to store new
+	// events.
+	OverflowDropOldest = "drop_oldest"
 )
 
 // ErrInvalidSpec is the reason of a buffer spec that cannot be parsed.
@@ -54,6 +60,10 @@ type Spec struct {
 	// Size of the stored payloads at which the sink refuses further events with an
 	// error sources retry (`503` for OTLP clients).
 	MaxBytes int64 `json:"max_bytes,omitempty" validate:"omitempty,min=1" default:"1073741824 (1 GiB)"`
+	// What the sink does while the queue holds `max_bytes`: `reject` new events
+	// with an error sources retry, or `drop_oldest` entries to store them, see
+	// Overflow.
+	Overflow string `json:"overflow,omitempty" validate:"omitempty,oneof=reject drop_oldest" default:"reject"`
 }
 
 // Sink stores events in a queue.
@@ -111,9 +121,10 @@ func newSink(
 	logger = logger.With(slog.String("sink", sink.Name))
 	publisher, err := drv.NewPublisher(opts, buffer.PublisherConfig{
 		Name: "sink " + sink.Name, MaxPending: maxPending,
-		Queue:    spec.Queue,
-		MaxAge:   maxAge,
-		MaxBytes: maxBytes,
+		Queue:      spec.Queue,
+		MaxAge:     maxAge,
+		MaxBytes:   maxBytes,
+		DropOldest: spec.Overflow == OverflowDropOldest,
 	}, logger)
 	if err != nil {
 		return nil, err
@@ -123,7 +134,8 @@ func newSink(
 
 // Notify stores the event, one message per signal, and returns once every
 // message is durable. An event that can never fit is rejected; a full queue
-// is a temporary error, which sources retry.
+// is a temporary error, which sources retry, unless the sink drops the oldest
+// entries to make room.
 func (s *Sink) Notify(ctx context.Context, event *domain.Event) error {
 	payloads, err := event.MarshalOTLPPayloads()
 	if err != nil {

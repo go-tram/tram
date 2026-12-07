@@ -138,15 +138,24 @@ type queue struct {
 // reader logs it.
 const unreadWarnInterval = 10 * time.Minute
 
+// dropStep is the share of max_bytes a full queue frees at least when it drops
+// its oldest entries, so a queue that stays full drops once per that much
+// data instead of once per message.
+const dropStep = 64
+
 // enqueue adds the entries to the queue's size and hands them to the writer,
 // blocking while the write window is full. With maxBytes above zero it fails
-// with buffer.ErrFull while the queue would hold more than that. The caller
-// reports the write through the returned write's done channel.
-func (q *queue) enqueue(ctx context.Context, entries []entry, size, maxBytes int64) (*write, error) {
+// with buffer.ErrFull while the queue would hold more than that, unless
+// dropOldest lets it drop its oldest entries to make room. The caller reports
+// the write through the returned write's done channel.
+func (q *queue) enqueue(ctx context.Context, entries []entry, size, maxBytes int64, dropOldest bool) (*write, error) {
 	q.mu.Lock()
 	if q.closed {
 		q.mu.Unlock()
 		return nil, errors.New("queue closed")
+	}
+	if maxBytes > 0 && q.size+size > maxBytes && dropOldest {
+		q.dropOldestLocked(ctx, max(q.size+size-maxBytes, maxBytes/dropStep))
 	}
 	if maxBytes > 0 && q.size+size > maxBytes {
 		held := q.size
@@ -302,6 +311,28 @@ func (q *queue) expire() {
 		slog.Int("entries", n),
 		slog.Int64("bytes", size),
 		slog.Duration("max_age", maxAge),
+	)
+}
+
+// dropOldestLocked removes the oldest entries that are not being delivered,
+// at least need bytes of payload if there are, and logs what it removed.
+// Entries still waiting for their commit are not in the store yet, so it may
+// free less; the caller checks the size again. Called with q.mu held, like
+// lease, so no entry is leased while it is chosen.
+func (q *queue) dropOldestLocked(ctx context.Context, need int64) {
+	n, size, err := q.store.dropOldest(ctx, need, q.excludeLocked())
+	if err != nil {
+		q.logger.ErrorContext(ctx, "Could not drop the oldest entries of a full queue", slog.Any("error", err))
+		return
+	}
+	if n == 0 {
+		return
+	}
+	q.size -= size
+	q.logger.WarnContext(ctx, "Dropped the oldest entries of a full queue",
+		slog.String("file", q.path),
+		slog.Int("entries", n),
+		slog.Int64("bytes", size),
 	)
 }
 
