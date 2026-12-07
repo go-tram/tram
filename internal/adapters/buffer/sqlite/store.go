@@ -227,30 +227,55 @@ func (s *store) retry(ctx context.Context, id int64, next time.Time) error {
 	return err
 }
 
+// expirePage is how many entries expire removes in one statement, and
+// vacuumStep how many free pages it gives back to the file system in one.
+// The store has a single connection: between the steps it is free for
+// appends and deliveries, so removing a large backlog holds up writes for
+// one step at a time instead of the whole run.
+const (
+	expirePage = 256
+	vacuumStep = 1024
+)
+
 // expire removes the entries created before cutoff, except those in exclude,
 // returns how many it removed and the size of their payloads, and gives the
-// freed pages back to the file system.
+// freed pages back to the file system. Both happen in steps, see expirePage.
+// On an error it still returns what it removed before.
 func (s *store) expire(ctx context.Context, cutoff time.Time, exclude []int64) (int, int64, error) {
 	ids, err := idList(exclude)
 	if err != nil {
 		return 0, 0, err
 	}
-	count, size, err := s.deleteExpired(ctx, cutoff, ids)
-	if err != nil {
-		return 0, 0, err
+	var count int
+	var total int64
+	for {
+		n, size, pageErr := s.expirePage(ctx, cutoff, ids)
+		count += n
+		total += size
+		if pageErr != nil {
+			return count, total, pageErr
+		}
+		if n < expirePage {
+			break
+		}
 	}
 	// Also frees what deliveries removed since the last run.
-	if _, err = s.db.ExecContext(ctx, "PRAGMA incremental_vacuum"); err != nil {
-		return count, size, fmt.Errorf("vacuum: %w", err)
+	if err = s.vacuum(ctx); err != nil {
+		return count, total, fmt.Errorf("vacuum: %w", err)
 	}
-	return count, size, nil
+	return count, total, nil
 }
 
-func (s *store) deleteExpired(ctx context.Context, cutoff time.Time, ids string) (int, int64, error) {
+// expirePage removes up to expirePage of the entries created before cutoff,
+// except those in ids, oldest first.
+func (s *store) expirePage(ctx context.Context, cutoff time.Time, ids string) (int, int64, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		DELETE FROM entries
-		WHERE created_at < ? AND id NOT IN (SELECT value FROM json_each(?))
-		RETURNING size`, cutoff.UnixMilli(), ids)
+		DELETE FROM entries WHERE id IN (
+			SELECT id FROM entries
+			WHERE created_at < ? AND id NOT IN (SELECT value FROM json_each(?))
+			ORDER BY created_at, id
+			LIMIT ?)
+		RETURNING size`, cutoff.UnixMilli(), ids, expirePage)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -267,6 +292,31 @@ func (s *store) deleteExpired(ctx context.Context, cutoff time.Time, ids string)
 		total += size
 	}
 	return count, total, rows.Err()
+}
+
+// vacuum gives the free pages back to the file system, vacuumStep at a time.
+// It stops once a step frees nothing, e.g. in a file without incremental
+// auto_vacuum.
+func (s *store) vacuum(ctx context.Context) error {
+	free, err := s.freePages(ctx)
+	for err == nil && free > 0 {
+		if _, err = s.db.ExecContext(ctx, fmt.Sprintf("PRAGMA incremental_vacuum(%d)", vacuumStep)); err != nil {
+			return err
+		}
+		var left int64
+		if left, err = s.freePages(ctx); err == nil && left >= free {
+			return nil
+		}
+		free = left
+	}
+	return err
+}
+
+// freePages returns how many pages of the file are unused.
+func (s *store) freePages(ctx context.Context) (int64, error) {
+	var free int64
+	err := s.db.QueryRowContext(ctx, "PRAGMA freelist_count").Scan(&free)
+	return free, err
 }
 
 // dropPage is how many entries dropOldest reads at a time.

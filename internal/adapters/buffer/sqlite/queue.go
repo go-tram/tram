@@ -294,11 +294,11 @@ func (q *queue) expire() {
 	n, size, err := q.store.expire(ctx, q.now().Add(-maxAge), q.exclude())
 	if err != nil {
 		q.logger.Error("Could not remove expired entries", slog.Any("error", err))
-		return
 	}
 	if n == 0 {
 		return
 	}
+	// Removed is removed, also if a later step failed.
 	q.mu.Lock()
 	q.size -= size
 	q.mu.Unlock()
