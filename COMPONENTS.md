@@ -246,7 +246,7 @@ Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `79dd4fb`, 2026-11-23; 
 
 ### Broker Source
 
-Receives OTLP data from a message broker chosen by `driver` (driver options under `nats:`, `kafka:`, `amqp:`). Every message is one serialized OTLP `LogsData`, `MetricsData` or `TracesData` — the plain body the [Broker Sink](#broker-sink) writes, so any producer can feed the source. The broker is set up outside TRAM; the source creates or updates only its consumer.
+Receives OTLP data from a message broker chosen by `driver` (driver options under `nats:`, `kafka:`, `amqp:`). Every message is one serialized OTLP `LogsData`, `MetricsData` or `TracesData` — the body the [Broker Sink](#broker-sink) writes, so any producer can feed the source. Bodies compressed with gzip or zstd, e.g. by a sink with [`compression`](#broker-compression), are decompressed first. The broker is set up outside TRAM; the source creates or updates only its consumer.
 
 **Type:** `broker`
 
@@ -345,6 +345,7 @@ Receives OTLP data from a message broker chosen by `driver` (driver options unde
 ??? note "Behavior"
 
     - A message that is not valid OTLP data of `signal` is rejected and not redelivered. Protobuf does not name its type, so data of another signal may decode without error; keep one signal per subject
+    - A body starting with the magic bytes of gzip (`1f 8b`) or zstd (`28 b5 2f fd`) is decompressed before it is decoded; one that does not decompress, or would unpack to more than 256 MiB, is rejected like other invalid data
     - Each message becomes one event. A message is acknowledged once all sinks have accepted it. If passing it on fails, it is redelivered after 5 seconds; data rejected by a stage or sink is rejected for good
     - Delivery is at-least-once, and messages are not processed in order unless `workers` is 1
     - Up to `workers` messages are processed at the same time. The driver buffers only as many messages as there are workers, so no message waits long for a worker while its acknowledgement deadline runs
@@ -1539,7 +1540,7 @@ If `s3.credentials` is omitted, the driver reads `AWS_ACCESS_KEY_ID`, `AWS_SECRE
 
 ### Broker Sink
 
-Sends OTLP data to a message broker chosen by `driver` (driver options under `nats:`, `kafka:`, `amqp:`). A CEL expression per signal computes each record's destination; the records of one signal and destination become one message. The broker is set up outside TRAM: the sink creates no streams, topics or queues.
+Sends OTLP data to a message broker chosen by `driver` (driver options under `nats:`, `kafka:`, `amqp:`). A CEL expression per signal computes each record's destination; the records of one signal and destination become one message, optionally compressed (see [Compression](#broker-compression)). The broker is set up outside TRAM: the sink creates no streams, topics or queues.
 
 **Type:** `broker`
 
@@ -1554,6 +1555,7 @@ Sends OTLP data to a message broker chosen by `driver` (driver options under `na
 | `partition` | object | No | - | Spreads records over partitions, see Partitioning |
 | `oversize` | string | No | `reject` | What the sink does with a message larger than the limit: `reject` the event, or `split` its records over messages that fit, see Oversize |
 | `max_payload_bytes` | int | No | `the broker's limit` | Largest message body the sink sends, in bytes. The broker's own limit, e.g. NATS `max_payload`, applies too, so this can only lower it |
+| `compression` | string | No | `none` | Compresses every message body: `none`, `gzip` or `zstd`, see Compression. Sources read compressed and plain bodies alike, so it needs no setting there |
 | `amqp` | object | With `driver: amqp` | - | Options of the `amqp` driver, see below |
 | `kafka` | object | With `driver: kafka` | - | Options of the `kafka` driver, see below |
 | `nats` | object | With `driver: nats` | - | Options of the `nats` driver, see below |
@@ -1691,6 +1693,30 @@ The broker refuses a message larger than its limit, e.g. NATS `max_payload` (1 M
     "destination": { "logs": "'logs.' + resource.attributes.get_attr('service.name')" },
     "oversize": "split",
     "max_payload_bytes": 524288
+  }
+}
+```
+
+#### Broker Compression
+
+With `compression: zstd` or `compression: gzip`, the sink compresses every message body before it sends it. The broker stores and transfers less, which matters when it writes everything to disk: in a load test with Solace, persistent writes of ~1 GB/s at 3,000 OTLP requests/s were what limited the throughput, and a quarter of the data raised the limit by more than a third.
+
+- **Readers need no setting.** The body carries no header or property naming the compression: the [Broker Source](#broker-source) recognizes gzip and zstd by their magic bytes and decompresses them, and reads plain bodies as before. An OTLP protobuf body never starts with these bytes. So sinks can switch to compression while their readers run, as long as the readers run a TRAM version that decompresses
+- **Other consumers** have to decompress themselves: the body is a gzip stream or a zstd frame of the OTLP protobuf
+- **Both use their fastest level.** OTLP data with repeated attribute keys and values compresses several times already there; zstd costs less CPU than gzip for about the same size, so prefer it
+- **The limit applies to the compressed body.** `max_payload_bytes`, the broker's limit and `oversize: split` measure what is sent, so a message that would be too large uncompressed may fit
+- **Kafka** can compress batches itself (producer option); compressing in the sink as well gains little there
+- The CPU of the sink grows with the data it compresses; scale the Engine if it is the bottleneck
+
+```json
+{
+  "name": "to-solace",
+  "type": "broker",
+  "spec": {
+    "driver": "amqp",
+    "amqp": { "url": "amqp://solace:5672", "anonymous_relay": true },
+    "destination": { "logs": "'topic://logs/' + resource.attributes.get_attr('tenant')" },
+    "compression": "zstd"
   }
 }
 ```

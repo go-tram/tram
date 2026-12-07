@@ -23,6 +23,7 @@ import (
 
 	contract "github.com/go-tram/tram/internal/adapters/broker"
 	"github.com/go-tram/tram/internal/adapters/broker/brokertest"
+	"github.com/go-tram/tram/internal/adapters/broker/compression"
 	"github.com/go-tram/tram/internal/adapters/broker/partition"
 	"github.com/go-tram/tram/internal/adapters/driver"
 	"github.com/go-tram/tram/internal/adapters/sink/broker"
@@ -69,6 +70,7 @@ func TestNewRejectsInvalidSpecs(t *testing.T) {
 		{name: "no destination", spec: memorySpec(map[string]any{"destination": map[string]any{}})},
 		{name: "invalid CEL", spec: memorySpec(map[string]any{"destination": map[string]any{"logs": "'out' +"}})},
 		{name: "negative max_pending", spec: memorySpec(map[string]any{"max_pending": float64(-1)})},
+		{name: "unknown compression", spec: memorySpec(map[string]any{"compression": "lz4"})},
 		{name: "partition without key of a sent signal", spec: memorySpec(map[string]any{
 			"partition": map[string]any{"count": float64(4)},
 		})},
@@ -306,6 +308,75 @@ func TestNotifyRejectsOversizeMessages(t *testing.T) {
 			err = s.Notify(t.Context(), &domain.Event{Logs: logs})
 			require.ErrorIs(t, err, domain.ErrEventRejected, "the same event would fail again")
 			assert.Empty(t, m.Published(), "nothing is sent before the event is split")
+		})
+	}
+}
+
+// largeLogs returns records records of about 2 KB each that compress well.
+func largeLogs(records int) *logspb.LogsData {
+	logs := otlpgen.Logs(otlpgen.Shape{Records: records, Resources: 1, Teams: 1, Attributes: 1})
+	for _, record := range logs.GetResourceLogs()[0].GetScopeLogs()[0].GetLogRecords() {
+		record.Body = &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: strings.Repeat("x", 2000)}}
+	}
+	return logs
+}
+
+// With compression, every body is compressed and holds the same records as
+// without; plain OTLP stays the default.
+func TestNotifyCompresses(t *testing.T) {
+	t.Parallel()
+
+	logs := largeLogs(10)
+	plain, err := proto.Marshal(logs)
+	require.NoError(t, err)
+
+	for _, method := range []string{compression.Gzip, compression.Zstd} {
+		t.Run(method, func(t *testing.T) {
+			t.Parallel()
+			m := brokertest.NewMemory(0)
+			s, sinkErr := newSink(t, m, memorySpec(map[string]any{"compression": method}))
+			require.NoError(t, sinkErr)
+			require.NoError(t, s.Notify(t.Context(), &domain.Event{Logs: logs}))
+
+			published := m.Published()
+			require.Len(t, published, 1)
+			body := published[0].Body
+			assert.Less(t, len(body), len(plain)/4)
+			_, plainErr := domain.UnmarshalOTLPData(domain.SignalLogs, body)
+			require.Error(t, plainErr, "the body is not plain OTLP")
+
+			unpacked, unpackErr := compression.Decompress(body)
+			require.NoError(t, unpackErr)
+			event, decodeErr := domain.UnmarshalOTLPData(domain.SignalLogs, unpacked)
+			require.NoError(t, decodeErr)
+			assert.Equal(t, 10, event.RecordCount())
+		})
+	}
+}
+
+// The limit applies to the compressed body: a message above it uncompressed
+// is sent whole, without split.
+func TestNotifyLimitsTheCompressedBody(t *testing.T) {
+	t.Parallel()
+
+	logs := largeLogs(10)
+	plain, err := proto.Marshal(logs)
+	require.NoError(t, err)
+	limit := 4096
+	require.Greater(t, len(plain), limit)
+
+	for _, oversize := range []string{"reject", "split"} {
+		t.Run(oversize, func(t *testing.T) {
+			t.Parallel()
+			m := brokertest.NewMemory(0)
+			s, sinkErr := newSink(t, m, memorySpec(map[string]any{
+				"compression": compression.Zstd, "oversize": oversize, "max_payload_bytes": float64(limit),
+			}))
+			require.NoError(t, sinkErr)
+			require.NoError(t, s.Notify(t.Context(), &domain.Event{Logs: logs}))
+			published := m.Published()
+			require.Len(t, published, 1)
+			assert.LessOrEqual(t, len(published[0].Body), limit)
 		})
 	}
 }

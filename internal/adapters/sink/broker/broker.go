@@ -6,7 +6,7 @@
 // Package broker is the broker sink: it sends OTLP data to a message broker
 // through the driver its spec names. Each record goes to the destination its
 // CEL expression returns; the records of one signal and destination become
-// one message with a plain OTLP body.
+// one message with an OTLP protobuf body, compressed with `compression`.
 package broker
 
 import (
@@ -18,6 +18,7 @@ import (
 	"github.com/go-playground/validator/v10"
 
 	contract "github.com/go-tram/tram/internal/adapters/broker"
+	"github.com/go-tram/tram/internal/adapters/broker/compression"
 	"github.com/go-tram/tram/internal/adapters/broker/drivers"
 	"github.com/go-tram/tram/internal/adapters/driver"
 	"github.com/go-tram/tram/internal/adapters/sink/base"
@@ -39,6 +40,9 @@ type Sink struct {
 	destinations programs
 	// Nil without partitioning.
 	partitions *partitions
+
+	// Returns the body as it is without compression.
+	compress func([]byte) ([]byte, error)
 
 	publisher contract.Publisher
 	logger    *slog.Logger
@@ -68,6 +72,10 @@ func newSink(
 	if err != nil {
 		return nil, err
 	}
+	compress, err := compression.Compressor(b.Spec().Compression)
+	if err != nil {
+		return nil, err
+	}
 	logger = logger.With(slog.String("sink", sink.Name))
 	publisher, err := drv.NewPublisher(opts, contract.PublisherConfig{
 		Name:       "sink " + sink.Name,
@@ -76,7 +84,10 @@ func newSink(
 	if err != nil {
 		return nil, err
 	}
-	return &Sink{Sink: b, destinations: destinations, partitions: parts, publisher: publisher, logger: logger}, nil
+	return &Sink{
+		Sink: b, destinations: destinations, partitions: parts, compress: compress,
+		publisher: publisher, logger: logger,
+	}, nil
 }
 
 // Check validates sink like New, without connecting to the broker.
@@ -161,35 +172,45 @@ func (s *Sink) send(ctx context.Context, messages []message) error {
 }
 
 // encode returns the body of a message, or with `oversize: split` the bodies
-// of the messages its records are split over, each within the limit. A body
-// over the limit fails with ErrMessageTooLarge, which rejects the event.
+// of the messages its records are split over, each within the limit. The
+// limit applies to the body as sent, compressed if the sink compresses. A
+// body over the limit fails with ErrMessageTooLarge, which rejects the event.
 func (s *Sink) encode(ctx context.Context, m message) ([][]byte, error) {
 	limit := s.limit()
 	if s.Spec().Oversize != domain.OversizeSplit || limit == 0 {
-		_, body, err := m.event.MarshalOTLPData()
+		body, err := s.body(m.event)
 		if err != nil {
-			return nil, fmt.Errorf("failed to marshal event: %w", err)
+			return nil, err
 		}
 		if limit > 0 && len(body) > limit {
 			return nil, fmt.Errorf("%w: %d bytes, limit %d", contract.ErrMessageTooLarge, len(body), limit)
 		}
 		return [][]byte{body}, nil
 	}
-	bodies, err := domain.EncodeToFit(m.event, limit, func(e *domain.Event) ([]byte, error) {
-		_, body, err := e.MarshalOTLPData()
-		return body, err
-	})
+	bodies, err := domain.EncodeToFit(m.event, limit, s.body)
 	if errors.Is(err, domain.ErrEntryTooLarge) {
 		return nil, fmt.Errorf("%w: %w", contract.ErrMessageTooLarge, err)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("failed to marshal event: %w", err)
+		return nil, err
 	}
 	if len(bodies) > 1 {
 		s.logger.DebugContext(ctx, "Split a message larger than the limit",
 			slog.String("destination", m.destination), slog.Int("messages", len(bodies)), slog.Int("limit", limit))
 	}
 	return bodies, nil
+}
+
+// body encodes event as OTLP protobuf and compresses it if the sink does.
+func (s *Sink) body(event *domain.Event) ([]byte, error) {
+	_, body, err := event.MarshalOTLPData()
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal event: %w", err)
+	}
+	if body, err = s.compress(body); err != nil {
+		return nil, fmt.Errorf("failed to compress event: %w", err)
+	}
+	return body, nil
 }
 
 // limit is the largest body the sink sends: the smaller of max_payload_bytes

@@ -7,7 +7,8 @@
 // or a buffer: it hands messages to a number of workers, passes them on as
 // events and ends every delivery: acknowledged once delivered, rejected if
 // the data is invalid or a node below rejects it for good, and retried after
-// a delay otherwise.
+// a delay otherwise. Bodies compressed by a broker sink are decompressed
+// first, see package compression.
 package consume
 
 import (
@@ -19,6 +20,7 @@ import (
 	"time"
 
 	contract "github.com/go-tram/tram/internal/adapters/broker"
+	"github.com/go-tram/tram/internal/adapters/broker/compression"
 	"github.com/go-tram/tram/internal/core/domain"
 )
 
@@ -120,7 +122,10 @@ func (c *Consumer) handle(ctx context.Context, d contract.Delivery) {
 	signal, err := c.signalOf(d)
 	var event *domain.Event
 	if err == nil {
-		event, err = domain.UnmarshalOTLPData(signal, d.Body())
+		var body []byte
+		if body, err = compression.Decompress(d.Body()); err == nil {
+			event, err = domain.UnmarshalOTLPData(signal, body)
+		}
 	}
 	if err != nil {
 		logger.WarnContext(ctx, "Rejected message that is not valid OTLP data",

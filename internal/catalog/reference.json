@@ -3262,6 +3262,13 @@
         "description": "Largest message body the sink sends, in bytes. The broker's own limit, e.g. NATS `max_payload`, applies too, so this can only lower it"
       },
       {
+        "name": "compression",
+        "type": "string",
+        "required": "No",
+        "default": "none",
+        "description": "Compresses every message body: `none`, `gzip` or `zstd`, see Compression. Sources read compressed and plain bodies alike, so it needs no setting there"
+      },
+      {
         "name": "amqp",
         "type": "object",
         "required": "With `driver: amqp`",
@@ -3399,6 +3406,13 @@
             "required": "No",
             "default": "the broker's limit",
             "description": "Largest message body the sink sends, in bytes. The broker's own limit, e.g. NATS `max_payload`, applies too, so this can only lower it"
+          },
+          {
+            "name": "compression",
+            "type": "string",
+            "required": "No",
+            "default": "none",
+            "description": "Compresses every message body: `none`, `gzip` or `zstd`, see Compression. Sources read compressed and plain bodies alike, so it needs no setting there"
           },
           {
             "name": "amqp",
@@ -3744,6 +3758,16 @@
           "type": "integer",
           "minimum": 1024,
           "description": "Largest message body the sink sends, in bytes. The broker's own limit, e.g.\nNATS `max_payload`, applies too, so this can only lower it."
+        },
+        "compression": {
+          "type": "string",
+          "enum": [
+            "none",
+            "gzip",
+            "zstd"
+          ],
+          "description": "Compresses every message body: `none`, `gzip` or `zstd`, see Compression.\nSources read compressed and plain bodies alike, so it needs no setting there.",
+          "default": "none"
         },
         "amqp": {
           "$id": "https://github.com/go-tram/tram/internal/adapters/broker/amqp/publisher-spec",

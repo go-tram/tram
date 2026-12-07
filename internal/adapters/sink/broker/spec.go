@@ -28,6 +28,9 @@ type Spec struct {
 	// Largest message body the sink sends, in bytes. The broker's own limit, e.g.
 	// NATS `max_payload`, applies too, so this can only lower it.
 	MaxPayloadBytes int `json:"max_payload_bytes,omitempty" validate:"omitempty,min=1024" default:"the broker's limit"`
+	// Compresses every message body: `none`, `gzip` or `zstd`, see Compression.
+	// Sources read compressed and plain bodies alike, so it needs no setting there.
+	Compression string `json:"compression,omitempty" validate:"omitempty,oneof=none gzip zstd" default:"none"`
 }
 
 // DestinationSpec holds a CEL expression per signal; signals without one are

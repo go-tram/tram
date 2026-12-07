@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/go-tram/tram/internal/adapters/broker"
+	"github.com/go-tram/tram/internal/adapters/broker/compression"
 	"github.com/go-tram/tram/internal/adapters/broker/consume"
 	"github.com/go-tram/tram/internal/core/domain"
 	"github.com/go-tram/tram/internal/testutil/otlpgen"
@@ -246,4 +247,53 @@ func logsBody(t *testing.T) []byte {
 	_, data, err := event.MarshalOTLPData()
 	require.NoError(t, err)
 	return data
+}
+
+// A body a broker sink compressed is decompressed before it is decoded, with
+// either method; a broken one is rejected like other invalid data.
+func TestConsumerDecompresses(t *testing.T) {
+	t.Parallel()
+
+	for _, method := range []string{compression.Gzip, compression.Zstd} {
+		t.Run(method, func(t *testing.T) {
+			t.Parallel()
+			sub := &fakeSubscriber{ch: make(chan broker.Delivery, 1)}
+			var got *domain.Event
+			var mu sync.Mutex
+			runConsumer(t, sub, func(_ context.Context, e *domain.Event) error {
+				mu.Lock()
+				defer mu.Unlock()
+				got = e
+				return nil
+			})
+
+			compress, err := compression.Compressor(method)
+			require.NoError(t, err)
+			body, err := compress(logsBody(t))
+			require.NoError(t, err)
+			d := &fakeDelivery{body: string(body), signal: "logs"}
+			sub.ch <- d
+
+			require.Eventually(t, func() bool {
+				acked, rejected, _ := d.state()
+				return acked && !rejected
+			}, 5*time.Second, time.Millisecond)
+			mu.Lock()
+			defer mu.Unlock()
+			require.NotNil(t, got)
+			assert.NotNil(t, got.Logs)
+		})
+	}
+
+	t.Run("broken", func(t *testing.T) {
+		t.Parallel()
+		sub := &fakeSubscriber{ch: make(chan broker.Delivery, 1)}
+		runConsumer(t, sub, func(context.Context, *domain.Event) error { return nil })
+		d := &fakeDelivery{body: string([]byte{0x28, 0xb5, 0x2f, 0xfd, 0x00}), signal: "logs"}
+		sub.ch <- d
+		require.Eventually(t, func() bool {
+			_, rejected, retried := d.state()
+			return rejected && retried == 0
+		}, 5*time.Second, time.Millisecond)
+	})
 }
