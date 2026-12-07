@@ -36,6 +36,7 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/go-tram/tram/internal/adapters/compression"
 	"github.com/go-tram/tram/internal/adapters/source/otlp"
 	"github.com/go-tram/tram/internal/core/domain"
 )
@@ -165,6 +166,23 @@ func TestGRPCAcceptsGzip(t *testing.T) {
 	events := rec.received()
 	require.Len(t, events, 1)
 	assert.Equal(t, "gzip", events[0].Request.Encoding)
+	assert.Less(t, events[0].Request.WireBytes, events[0].Request.DecodedBytes)
+}
+
+func TestGRPCAcceptsZstd(t *testing.T) {
+	t.Parallel()
+	rec := &syncRecorder{}
+	conn := grpcSource(t, rec, nil)
+	// The client side needs the codec too; the source registers it for its server.
+	compression.RegisterGRPC()
+
+	_, err := collogspb.NewLogsServiceClient(conn).Export(t.Context(),
+		logsRequest(strings.Repeat("compressible ", 1000)), grpc.UseCompressor(compression.Zstd))
+	require.NoError(t, err)
+
+	events := rec.received()
+	require.Len(t, events, 1)
+	assert.Equal(t, "zstd", events[0].Request.Encoding)
 	assert.Less(t, events[0].Request.WireBytes, events[0].Request.DecodedBytes)
 }
 

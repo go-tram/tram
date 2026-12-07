@@ -2666,6 +2666,13 @@
         "type": "int",
         "required": "No",
         "description": "Largest request body the sink sends, in bytes, e.g. the receiver's `max_request_bytes`. Without it, only a `413` answer tells the limit"
+      },
+      {
+        "name": "compression",
+        "type": "string",
+        "required": "No",
+        "default": "none",
+        "description": "Compresses every request body: `none`, `gzip` or `zstd`, sent as its `Content-Encoding`, see Compression. `max_payload_bytes` counts the compressed size"
       }
     ],
     "tables": [
@@ -2715,6 +2722,13 @@
             "type": "int",
             "required": "No",
             "description": "Largest request body the sink sends, in bytes, e.g. the receiver's `max_request_bytes`. Without it, only a `413` answer tells the limit"
+          },
+          {
+            "name": "compression",
+            "type": "string",
+            "required": "No",
+            "default": "none",
+            "description": "Compresses every request body: `none`, `gzip` or `zstd`, sent as its `Content-Encoding`, see Compression. `max_payload_bytes` counts the compressed size"
           }
         ]
       },
@@ -2835,6 +2849,16 @@
           "type": "integer",
           "minimum": 1024,
           "description": "Largest request body the sink sends, in bytes, e.g. the receiver's\n`max_request_bytes`. Without it, only a `413` answer tells the limit."
+        },
+        "compression": {
+          "type": "string",
+          "enum": [
+            "none",
+            "gzip",
+            "zstd"
+          ],
+          "description": "Compresses every request body: `none`, `gzip` or `zstd`, sent as its\n`Content-Encoding`, see Compression. `max_payload_bytes` counts the compressed\nsize.",
+          "default": "none"
         }
       },
       "additionalProperties": false,
@@ -2884,7 +2908,7 @@
         "type": "string",
         "required": "No",
         "default": "none",
-        "description": "Payload compression, either none or gzip"
+        "description": "Compresses every object: `none`, `gzip` or `zstd`. Adds `.gz` or `.zst` to the name and sets the object's content encoding"
       },
       {
         "name": "s3",
@@ -2969,7 +2993,7 @@
             "type": "string",
             "required": "No",
             "default": "none",
-            "description": "Payload compression, either none or gzip"
+            "description": "Compresses every object: `none`, `gzip` or `zstd`. Adds `.gz` or `.zst` to the name and sets the object's content encoding"
           },
           {
             "name": "s3",
@@ -3150,9 +3174,10 @@
           "type": "string",
           "enum": [
             "none",
-            "gzip"
+            "gzip",
+            "zstd"
           ],
-          "description": "Payload compression, either none or gzip.",
+          "description": "Compresses every object: `none`, `gzip` or `zstd`. Adds `.gz` or `.zst` to the\nname and sets the object's content encoding.",
           "default": "none"
         },
         "s3": {
@@ -3944,6 +3969,13 @@
         "description": "What the sink does while the queue holds `max_bytes`: `reject` new events with an error sources retry, or `drop_oldest` entries to store them, see Overflow"
       },
       {
+        "name": "compression",
+        "type": "string",
+        "required": "No",
+        "default": "none",
+        "description": "Compresses every stored payload: `none`, `gzip` or `zstd`, see Compression. `max_bytes` counts the compressed size. The Buffer Source reads compressed and plain payloads alike"
+      },
+      {
         "name": "sqlite",
         "type": "object",
         "required": "With `driver: sqlite`",
@@ -3992,6 +4024,13 @@
             "required": "No",
             "default": "reject",
             "description": "What the sink does while the queue holds `max_bytes`: `reject` new events with an error sources retry, or `drop_oldest` entries to store them, see Overflow"
+          },
+          {
+            "name": "compression",
+            "type": "string",
+            "required": "No",
+            "default": "none",
+            "description": "Compresses every stored payload: `none`, `gzip` or `zstd`, see Compression. `max_bytes` counts the compressed size. The Buffer Source reads compressed and plain payloads alike"
           },
           {
             "name": "sqlite",
@@ -4060,6 +4099,16 @@
           ],
           "description": "What the sink does while the queue holds `max_bytes`: `reject` new events\nwith an error sources retry, or `drop_oldest` entries to store them, see\nOverflow.",
           "default": "reject"
+        },
+        "compression": {
+          "type": "string",
+          "enum": [
+            "none",
+            "gzip",
+            "zstd"
+          ],
+          "description": "Compresses every stored payload: `none`, `gzip` or `zstd`, see Compression.\n`max_bytes` counts the compressed size. The Buffer Source reads compressed and\nplain payloads alike.",
+          "default": "none"
         },
         "sqlite": {
           "$id": "https://github.com/go-tram/tram/internal/adapters/buffer/sqlite/spec",

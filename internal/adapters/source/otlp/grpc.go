@@ -29,6 +29,7 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/durationpb"
 
+	"github.com/go-tram/tram/internal/adapters/compression"
 	"github.com/go-tram/tram/internal/core/domain"
 )
 
@@ -37,6 +38,8 @@ import (
 // the only code OTLP clients retry; InvalidArgument where it answers 422; and
 // ResourceExhausted for messages larger than max_request_bytes.
 func newGRPCServer(o *OTLP) *grpc.Server {
+	// Clients may compress with zstd as well as gzip.
+	compression.RegisterGRPC()
 	server := grpc.NewServer(
 		grpc.MaxRecvMsgSize(o.maxRequestBytes),
 		grpc.StatsHandler(sizeHandler{}),

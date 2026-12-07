@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/go-tram/tram/internal/adapters/broker/compression"
+	"github.com/go-tram/tram/internal/adapters/compression"
 )
 
 // An OTLP body: field 1 (resource_logs), length-delimited, repeated

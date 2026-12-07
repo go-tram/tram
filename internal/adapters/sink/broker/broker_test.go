@@ -23,8 +23,8 @@ import (
 
 	contract "github.com/go-tram/tram/internal/adapters/broker"
 	"github.com/go-tram/tram/internal/adapters/broker/brokertest"
-	"github.com/go-tram/tram/internal/adapters/broker/compression"
 	"github.com/go-tram/tram/internal/adapters/broker/partition"
+	"github.com/go-tram/tram/internal/adapters/compression"
 	"github.com/go-tram/tram/internal/adapters/driver"
 	"github.com/go-tram/tram/internal/adapters/sink/broker"
 	"github.com/go-tram/tram/internal/core/domain"

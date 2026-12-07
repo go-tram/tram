@@ -215,14 +215,14 @@ The header decides the attribute alone: a value the client put into the attribut
 ??? note "Behavior"
 
     - Accepts `POST` requests on `/v1/logs`, `/v1/metrics` and `/v1/traces` with a protobuf (`application/x-protobuf`) or JSON (`application/json`) body. Requests without a content type are read as protobuf
-    - Bodies may be compressed with `Content-Encoding: gzip`
+    - Bodies may be compressed with `Content-Encoding: gzip` or `zstd`, see [Compression](#compression)
     - Each request becomes one event and is passed on as a whole
     - A request in which a key appears twice in the same key-value list is refused with `422`: the attributes of a resource, scope, log record, span, span event, span link, data point or exemplar, a metric's metadata, and key-value lists nested in values or log bodies. OTLP requires unique keys; with a key twice, a stage could check one value while a sink routes by the other. The same key in different lists, e.g. on the resource and on a record, is allowed
     - A rejection is answered with `422` wherever it comes from, including a sink whose destination refuses the data permanently, e.g. an [OTLP Sink](#otlp-sink) whose destination answers `401`, `403` or `404` because of its own configuration. The client then drops data it did not cause to be refused
     - The default `delivery_timeout` is below the 10s that OpenTelemetry SDK exporters wait by default, so they get the `503` before they give up. `batch` and `delay` stages have to leave time for it, see [Hold Times](#hold-times). Raise it for pipelines that take longer, e.g. with a `delay` stage or slow sinks, and for clients that wait longer, like the OpenTelemetry Collector (30s by default). A batch that is already being sent when the timeout expires is still awaited, since it holds data of other requests too
     - A request may take up to 1 minute to send, which leaves time for large bodies on slow connections
     - The ports are opened when the stream is created, so a port that is already in use fails the stream creation. An update that keeps the source keeps its ports open
-    - Over gRPC, it serves the OTLP `LogsService`, `MetricsService` and `TraceService`, without TLS. Messages may be compressed with gzip; `max_request_bytes` applies to the decompressed message
+    - Over gRPC, it serves the OTLP `LogsService`, `MetricsService` and `TraceService`, without TLS. Messages may be compressed with gzip or zstd; `max_request_bytes` applies to the decompressed message
     - Partial success is not used: a request is accepted or refused as a whole, over both protocols
     - Header names in `header_attributes` are matched regardless of case. Two headers may not set the same attribute
 
@@ -379,7 +379,7 @@ Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `79dd4fb`, 2026-11-23; 
 
 ### Buffer Source
 
-Reads the queue a [Buffer Sink](#buffer-sink) of the same instance writes and delivers its events to the stages and sinks of its stream. A delivery that fails is retried with exponential backoff until the queue's `max_age`; see [Buffers](#buffers) for how the two streams work together.
+Reads the queue a [Buffer Sink](#buffer-sink) of the same instance writes and delivers its events to the stages and sinks of its stream. A delivery that fails is retried with exponential backoff until the queue's `max_age`; see [Buffers](#buffers) for how the two streams work together. Payloads the sink [compressed](#compression) are decompressed first.
 
 **Type:** `buffer`
 
@@ -1315,7 +1315,7 @@ It takes no `spec`.
 
 ### OTLP Sink
 
-Sends OpenTelemetry Protocol data via HTTP to an OTLP-compatible endpoint. Sends logs to `/v1/logs`, metrics to `/v1/metrics`, and traces to `/v1/traces` with a protobuf-encoded body.
+Sends OpenTelemetry Protocol data via HTTP to an OTLP-compatible endpoint. Sends logs to `/v1/logs`, metrics to `/v1/metrics`, and traces to `/v1/traces` with a protobuf-encoded body. With [`compression`](#compression), the body is compressed and the request's `Content-Encoding` names the method, also over a header of that name in `headers`. Use `gzip` for receivers other than TRAM and the OpenTelemetry Collector.
 
 **Type:** `otlp`
 
@@ -1331,6 +1331,7 @@ Sends OpenTelemetry Protocol data via HTTP to an OTLP-compatible endpoint. Sends
 | `insecure` | bool | No | `false` | Allow connections to servers with invalid TLS certificates |
 | `oversize` | string | No | `reject` | What the sink does with a request larger than the limit: `reject` the event, or `split` its entries over requests that fit, see Oversize. With `split`, a `413` answer splits the request too |
 | `max_payload_bytes` | int | No | - | Largest request body the sink sends, in bytes, e.g. the receiver's `max_request_bytes`. Without it, only a `413` answer tells the limit |
+| `compression` | string | No | `none` | Compresses every request body: `none`, `gzip` or `zstd`, sent as its `Content-Encoding`, see Compression. `max_payload_bytes` counts the compressed size |
 
 **Fields of `url_expression`:**
 
@@ -1476,7 +1477,7 @@ Writes OTLP signal groups as objects to the storage chosen by `driver` (driver o
 | `filename_extension` | string | No | `pb` | Extension appended to generated object names |
 | `filename_append_uuid` | bool | No | `true` | Append a UUIDv7 before the extension so every upload gets its own key and keys with the same prefix sort by creation time. Without it, a later upload to the same key overwrites the object |
 | `timeout` | string | No | `5s` | Timeout for each object upload as a Go duration. Use 0s for no timeout |
-| `compression` | string | No | `none` | Payload compression, either none or gzip |
+| `compression` | string | No | `none` | Compresses every object: `none`, `gzip` or `zstd`. Adds `.gz` or `.zst` to the name and sets the object's content encoding |
 | `s3` | object | With `driver: s3` | - | Options of the `s3` driver, see below |
 
 **Fields of `object_key`:**
@@ -1534,7 +1535,7 @@ Writes OTLP signal groups as objects to the storage chosen by `driver` (driver o
 
 `timefmt(layout)` uses the UTC time captured once per event. `timefmt(timestamp, layout)` uses a CEL timestamp or an OTLP Unix-nanosecond field such as `record.time_unix_nano`. Both accept strftime directives such as `%Y/%m/%d`. With the configuration above, log keys look like `logs/checkout/2026/11/22/<uuid>.pb.gz`.
 
-The sink stores OTLP protobuf with content type `application/x-protobuf`. Gzip adds the `.gz` suffix and sets content encoding to `gzip`. The sink uploads the groups of an event concurrently, up to 16 at a time, and applies its timeout to each upload. By default every object name ends with a UUIDv7, so each upload gets its own key. If you set `filename_append_uuid` to `false`, a later upload to the same key overwrites the object, and different signals must use distinct prefixes. With UUIDs, retrying an event after a partial upload can create duplicates. With the `s3` driver, the sink rejects an event when a key starts with `/`, has an empty path segment or a `.` or `..` segment. Some S3-compatible stores such as MinIO refuse these keys. An attribute that `get_attr` does not find resolves to `""`, so a key like `"logs/" + resource.attributes.get_attr("service.name") + "/"` is rejected for records without `service.name`. The sink also rejects an event when the store refuses the object itself (`InvalidArgument`, `InvalidObjectName`, `KeyTooLongError`, `EntityTooLarge`, `XMinioInvalidObjectName`). Other upload errors are treated as temporary. If one upload of an event fails temporarily, the sink retries the whole event, even when the store rejected another of its objects.
+The sink stores OTLP protobuf with content type `application/x-protobuf`. With [`compression`](#compression), `gzip` adds the `.gz` suffix and `zstd` the `.zst` suffix, and the object's content encoding names the method. The sink uploads the groups of an event concurrently, up to 16 at a time, and applies its timeout to each upload. By default every object name ends with a UUIDv7, so each upload gets its own key. If you set `filename_append_uuid` to `false`, a later upload to the same key overwrites the object, and different signals must use distinct prefixes. With UUIDs, retrying an event after a partial upload can create duplicates. With the `s3` driver, the sink rejects an event when a key starts with `/`, has an empty path segment or a `.` or `..` segment. Some S3-compatible stores such as MinIO refuse these keys. An attribute that `get_attr` does not find resolves to `""`, so a key like `"logs/" + resource.attributes.get_attr("service.name") + "/"` is rejected for records without `service.name`. The sink also rejects an event when the store refuses the object itself (`InvalidArgument`, `InvalidObjectName`, `KeyTooLongError`, `EntityTooLarge`, `XMinioInvalidObjectName`). Other upload errors are treated as temporary. If one upload of an event fails temporarily, the sink retries the whole event, even when the store rejected another of its objects.
 
 If `s3.credentials` is omitted, the driver reads `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and the optional `AWS_SESSION_TOKEN` from the environment. The Kubernetes example deploys SeaweedFS with a preconfigured bucket. [SeaweedFS example](examples/s3/README.md)
 
@@ -1699,27 +1700,10 @@ The broker refuses a message larger than its limit, e.g. NATS `max_payload` (1 M
 
 #### Broker Compression
 
-With `compression: zstd` or `compression: gzip`, the sink compresses every message body before it sends it. The broker stores and transfers less, which matters when it writes everything to disk: in a load test with Solace, persistent writes of ~1 GB/s at 3,000 OTLP requests/s were what limited the throughput, and a quarter of the data raised the limit by more than a third.
+With `compression: zstd` or `gzip`, the sink compresses every message body, see [Compression](#compression). The body carries no header or property naming it; the [Broker Source](#broker-source) recognizes it by its first bytes. Consumers other than TRAM have to decompress themselves: the body is a gzip stream or a zstd frame of the OTLP protobuf.
 
-- **Readers need no setting.** The body carries no header or property naming the compression: the [Broker Source](#broker-source) recognizes gzip and zstd by their magic bytes and decompresses them, and reads plain bodies as before. An OTLP protobuf body never starts with these bytes. So sinks can switch to compression while their readers run, as long as the readers run a TRAM version that decompresses
-- **Other consumers** have to decompress themselves: the body is a gzip stream or a zstd frame of the OTLP protobuf
-- **Both use their fastest level.** OTLP data with repeated attribute keys and values compresses several times already there; zstd costs less CPU than gzip for about the same size, so prefer it
-- **The limit applies to the compressed body.** `max_payload_bytes`, the broker's limit and `oversize: split` measure what is sent, so a message that would be too large uncompressed may fit
+- `max_payload_bytes`, the broker's limit and `oversize: split` measure the compressed body
 - **Kafka** can compress batches itself (producer option); compressing in the sink as well gains little there
-- The CPU of the sink grows with the data it compresses; scale the Engine if it is the bottleneck
-
-```json
-{
-  "name": "to-solace",
-  "type": "broker",
-  "spec": {
-    "driver": "amqp",
-    "amqp": { "url": "amqp://solace:5672", "anonymous_relay": true },
-    "destination": { "logs": "'topic://logs/' + resource.attributes.get_attr('tenant')" },
-    "compression": "zstd"
-  }
-}
-```
 
 #### Performance
 
@@ -1746,7 +1730,7 @@ Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `79dd4fb`, 2026-11-23; 
 
 ### Buffer Sink
 
-Stores every event durably in a queue on the instance's disk, from which a [Buffer Source](#buffer-source) of the same instance delivers it. The sink returns once the event is synced to disk, so an OTLP client gets `200`, and a Broker Source acknowledges its message, when the event is stored, not when it is delivered; see [Buffers](#buffers).
+Stores every event durably in a queue on the instance's disk, from which a [Buffer Source](#buffer-source) of the same instance delivers it. The sink returns once the event is synced to disk, so an OTLP client gets `200`, and a Broker Source acknowledges its message, when the event is stored, not when it is delivered; see [Buffers](#buffers). With [`compression`](#compression), payloads are stored compressed; `max_bytes` and the disk then hold correspondingly more events.
 
 **Type:** `buffer`
 
@@ -1761,6 +1745,7 @@ Stores every event durably in a queue on the instance's disk, from which a [Buff
 | `max_age` | string | No | `24h` | How long an event waits for its delivery at most, as a Go duration. It is kept with the queue, so its readers and drains know it |
 | `max_bytes` | int | No | `1073741824 (1 GiB)` | Size of the stored payloads at which the sink refuses further events with an error sources retry (`503` for OTLP clients) |
 | `overflow` | string | No | `reject` | What the sink does while the queue holds `max_bytes`: `reject` new events with an error sources retry, or `drop_oldest` entries to store them, see Overflow |
+| `compression` | string | No | `none` | Compresses every stored payload: `none`, `gzip` or `zstd`, see Compression. `max_bytes` counts the compressed size. The Buffer Source reads compressed and plain payloads alike |
 | `sqlite` | object | With `driver: sqlite` | - | Options of the `sqlite` driver, see below |
 <!-- /reference -->
 
@@ -1830,6 +1815,35 @@ Every commit is synced to disk, so one caller pays a sync per event; concurrent 
 
 Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `79dd4fb`, 2026-11-23; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:buffer-sink -->
+
+## 🗜️ Compression
+
+Every sink that sends or stores OTLP data compresses it with the same field, `compression`, and the same values: `none` (default), `gzip` or `zstd`. Sources decompress on their own; they have no field for it.
+
+| Component | `compression` | How the reader knows |
+|-----------|---------------|----------------------|
+| [Broker Sink](#broker-sink) | every message body | magic bytes of the body |
+| [Buffer Sink](#buffer-sink) | every stored payload | magic bytes of the payload |
+| [OTLP Sink](#otlp-sink) | every request body | `Content-Encoding` header |
+| [Object Storage Sink](#object-storage-sink) | every object | object name ends in `.gz` or `.zst`, content encoding of the object |
+| [OTLP Source](#otlp-source) | - | reads `Content-Encoding: gzip` or `zstd`, and gRPC's `gzip` or `zstd` |
+| [Broker Source](#broker-source), [Buffer Source](#buffer-source) | - | read compressed and plain bodies alike |
+
+- **zstd** compresses OTLP about as well as gzip or better, with less CPU, and decompresses several times faster; prefer it between TRAM instances. **gzip** is what every OTLP receiver understands; use it for an [OTLP Sink](#otlp-sink) to receivers other than TRAM and the OpenTelemetry Collector
+- Broker messages and buffer entries carry no header naming the method: readers recognize gzip (`1f 8b`) and zstd (`28 b5 2f fd`) by their first bytes, which an OTLP protobuf body never starts with. So a sink can switch to compression while its readers run, once they run a TRAM version that decompresses, and a reader may read from compressing and plain writers at once
+- Sizes and limits count what is sent or stored: `max_payload_bytes` and `oversize` of the broker and OTLP sinks measure the compressed body, `max_bytes` of a buffer the compressed payloads. A message that is too large uncompressed may fit
+- Readers bound what a body unpacks to: the OTLP source by `max_request_bytes`, the broker and buffer sources by 256 MiB. A larger or broken body is refused like other invalid data
+- Messages and buffer entries use the fastest level of each method: they are compressed once and read once. Objects in object storage use the default level of gzip, since they are kept
+- Compression costs CPU in the sink and saves it where the data is written or sent: in a load test, a broker that persisted everything was limited by the ~1 GB/s it wrote, and a quarter of the data raised the throughput by more than a third. Watch the CPU of the sink's Engine when turning it on
+
+```yaml
+type: broker
+spec:
+  driver: amqp
+  amqp: { url: "amqp://solace:5672", anonymous_relay: true }
+  destination: { logs: "'topic://logs/' + resource.attributes.get_attr('tenant')" }
+  compression: zstd
+```
 
 ---
 

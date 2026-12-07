@@ -17,8 +17,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/go-tram/tram/internal/adapters/broker"
-	"github.com/go-tram/tram/internal/adapters/broker/compression"
 	"github.com/go-tram/tram/internal/adapters/broker/consume"
+	"github.com/go-tram/tram/internal/adapters/compression"
 	"github.com/go-tram/tram/internal/core/domain"
 	"github.com/go-tram/tram/internal/testutil/otlpgen"
 )

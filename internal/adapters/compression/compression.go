@@ -3,12 +3,17 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // SPDX-License-Identifier: MPL-2.0
 
-// Package compression compresses the bodies a broker sink sends and
-// decompresses what a source reads. A compressed body carries no header or
-// property saying so: Decompress recognizes gzip and zstd by their magic
-// bytes, which an OTLP protobuf body never starts with (its first byte is
-// the tag of field 1, 0x0a). So every driver can carry it, and a reader
-// needs no setting to read compressed and plain bodies alike.
+// Package compression compresses what sinks send or store, with the methods
+// every sink's `compression` names: none, gzip and zstd, and decompresses
+// what sources read.
+//
+// Broker messages and buffer entries carry no header or property naming the
+// method: Decompress recognizes gzip and zstd by their magic bytes, which an
+// OTLP protobuf body never starts with (its first byte is the tag of field 1,
+// 0x0a). So every driver can carry them, and a reader needs no setting to read
+// compressed and plain bodies alike. Over HTTP the method is the
+// Content-Encoding, see NewReader; over gRPC the codec registered by package
+// grpc encoding, see RegisterGRPC.
 package compression
 
 import (
@@ -59,6 +64,41 @@ func Compressor(method string) (func([]byte) ([]byte, error), error) {
 	default:
 		return nil, fmt.Errorf("unknown compression %q", method)
 	}
+}
+
+// Known reports whether method is one of gzip and zstd.
+func Known(method string) bool { return method == Gzip || method == Zstd }
+
+// NewReader returns a reader of r decompressed with method (gzip or zstd), the
+// Content-Encoding of an HTTP body. It does not bound the output; read it
+// through an [io.LimitReader]. Close releases the decoder.
+func NewReader(method string, r io.Reader) (io.ReadCloser, error) {
+	switch method {
+	case Gzip:
+		reader, err := gzip.NewReader(r)
+		if err != nil {
+			return nil, fmt.Errorf("gzip: %w", err)
+		}
+		return reader, nil
+	case Zstd:
+		// Concurrency 1 decodes in the reading goroutine; the window is
+		// bounded like Decompress's output.
+		d, err := zstd.NewReader(r, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxWindow(MaxDecompressedBytes))
+		if err != nil {
+			return nil, fmt.Errorf("zstd: %w", err)
+		}
+		return zstdReader{d}, nil
+	default:
+		return nil, fmt.Errorf("unknown compression %q", method)
+	}
+}
+
+// zstdReader is a zstd.Decoder as an [io.ReadCloser].
+type zstdReader struct{ *zstd.Decoder }
+
+func (z zstdReader) Close() error {
+	z.Decoder.Close()
+	return nil
 }
 
 // Decompress returns body unpacked if it starts with the magic bytes of gzip

@@ -18,8 +18,8 @@ import (
 	"github.com/go-playground/validator/v10"
 
 	contract "github.com/go-tram/tram/internal/adapters/broker"
-	"github.com/go-tram/tram/internal/adapters/broker/compression"
 	"github.com/go-tram/tram/internal/adapters/broker/drivers"
+	"github.com/go-tram/tram/internal/adapters/compression"
 	"github.com/go-tram/tram/internal/adapters/driver"
 	"github.com/go-tram/tram/internal/adapters/sink/base"
 	"github.com/go-tram/tram/internal/core/domain"

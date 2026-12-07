@@ -20,7 +20,7 @@ import (
 	"time"
 
 	contract "github.com/go-tram/tram/internal/adapters/broker"
-	"github.com/go-tram/tram/internal/adapters/broker/compression"
+	"github.com/go-tram/tram/internal/adapters/compression"
 	"github.com/go-tram/tram/internal/core/domain"
 )
 

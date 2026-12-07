@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/go-tram/tram/internal/adapters/compression"
 	"github.com/go-tram/tram/internal/adapters/source/otlp"
 
 	"github.com/go-playground/validator/v10"
@@ -55,6 +56,15 @@ func newSource(t *testing.T, subscriberErr error) (*otlp.OTLP, *recorder) {
 	rec := &recorder{err: subscriberErr}
 	require.NoError(t, src.Subscribe(rec))
 	return otlp.NewWithoutListener(src, otlp.DefaultDeliveryTimeout), rec
+}
+
+func zstded(t *testing.T, data []byte) []byte {
+	t.Helper()
+	compress, err := compression.Compressor(compression.Zstd)
+	require.NoError(t, err)
+	out, err := compress(data)
+	require.NoError(t, err)
+	return out
 }
 
 func gzipped(t *testing.T, data []byte) []byte {
@@ -136,6 +146,25 @@ func TestHandleLogs(t *testing.T) {
 			name:            "malformed gzip",
 			body:            valid,
 			contentEncoding: "gzip",
+			expectStatus:    http.StatusUnprocessableEntity,
+		},
+		{
+			name:            "zstd",
+			body:            zstded(t, valid),
+			contentEncoding: "zstd",
+			expectStatus:    http.StatusOK,
+			expectEvents:    1,
+		},
+		{
+			name:            "zstd too large when decompressed",
+			body:            zstded(t, make([]byte, otlp.MaxBodyBytes+1)),
+			contentEncoding: "zstd",
+			expectStatus:    http.StatusRequestEntityTooLarge,
+		},
+		{
+			name:            "malformed zstd",
+			body:            valid,
+			contentEncoding: "zstd",
 			expectStatus:    http.StatusUnprocessableEntity,
 		},
 		{

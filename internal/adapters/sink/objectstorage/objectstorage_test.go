@@ -27,6 +27,7 @@ import (
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/go-tram/tram/internal/adapters/compression"
 	"github.com/go-tram/tram/internal/adapters/driver"
 	contract "github.com/go-tram/tram/internal/adapters/objectstorage"
 	"github.com/go-tram/tram/internal/core/domain"
@@ -406,4 +407,22 @@ func getStringAttr(attributes []*commonpb.KeyValue, key string) string {
 		}
 	}
 	return ""
+}
+
+func TestZstdObjects(t *testing.T) {
+	t.Parallel()
+	store := &objectStore{}
+	sink := newLogSink(t, store, `"logs/" + resource.attributes.get_attr("service.name")`, "zstd", false, "")
+	require.NoError(t, sink.Notify(t.Context(), &domain.Event{Logs: testLogs("api", "zstd payload")}))
+
+	objects := store.objects()
+	require.Len(t, objects, 1)
+	require.Equal(t, "zstd", objects[0].encoding)
+	require.Equal(t, "logs/api.pb.zst", objects[0].key)
+	data, err := compression.Decompress(objects[0].body)
+	require.NoError(t, err)
+	var logs logspb.LogsData
+	require.NoError(t, proto.Unmarshal(data, &logs))
+	record := logs.GetResourceLogs()[0].GetScopeLogs()[0].GetLogRecords()[0]
+	require.Equal(t, "zstd payload", record.GetBody().GetStringValue())
 }

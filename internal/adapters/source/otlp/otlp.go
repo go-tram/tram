@@ -6,7 +6,6 @@
 package otlp
 
 import (
-	"compress/gzip"
 	"context"
 	"errors"
 	"fmt"
@@ -27,6 +26,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/go-tram/tram/internal/adapters/compression"
 	"github.com/go-tram/tram/internal/adapters/source/base"
 	"github.com/go-tram/tram/internal/core/domain"
 )
@@ -356,15 +356,15 @@ func (o *OTLP) readBody(w http.ResponseWriter, r *http.Request) ([]byte, *domain
 	var body io.Reader = wire
 	request := &domain.Request{Encoding: encodingIdentity}
 
-	switch encoding := strings.ToLower(strings.TrimSpace(r.Header.Get("Content-Encoding"))); encoding {
-	case "", encodingIdentity:
-	case "gzip":
-		gz, err := gzip.NewReader(body)
+	switch encoding := strings.ToLower(strings.TrimSpace(r.Header.Get("Content-Encoding"))); {
+	case encoding == "" || encoding == encodingIdentity:
+	case compression.Known(encoding):
+		decompressed, err := compression.NewReader(encoding, body)
 		if err != nil {
 			return nil, nil, err
 		}
-		defer gz.Close()
-		body = gz
+		defer decompressed.Close()
+		body = decompressed
 		request.Encoding = encoding
 	default:
 		return nil, nil, errUnsupportedEncoding

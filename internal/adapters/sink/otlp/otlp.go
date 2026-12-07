@@ -26,6 +26,7 @@ import (
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"golang.org/x/sync/errgroup"
 
+	"github.com/go-tram/tram/internal/adapters/compression"
 	"github.com/go-tram/tram/internal/adapters/sink/base"
 	"github.com/go-tram/tram/internal/adapters/sink/celentry"
 	"github.com/go-tram/tram/internal/core/domain"
@@ -50,6 +51,9 @@ type OTLP struct {
 
 	// Nil for signals without a URL expression.
 	urls celentry.Programs
+
+	// Returns the body as it is without compression.
+	compress func([]byte) ([]byte, error)
 
 	logger *slog.Logger
 	client *http.Client
@@ -88,6 +92,10 @@ func New(sink domain.SinkSpec, validator *validator.Validate, logger *slog.Logge
 	if err != nil {
 		return nil, err
 	}
+	compress, err := compression.Compressor(baseSink.Spec().Compression)
+	if err != nil {
+		return nil, err
+	}
 
 	transport, ok := http.DefaultTransport.(*http.Transport)
 	if !ok {
@@ -112,10 +120,11 @@ func New(sink domain.SinkSpec, validator *validator.Validate, logger *slog.Logge
 	}
 
 	return &OTLP{
-		Sink:   baseSink,
-		urls:   urls,
-		logger: logger,
-		client: client,
+		Sink:     baseSink,
+		urls:     urls,
+		compress: compress,
+		logger:   logger,
+		client:   client,
 	}, nil
 }
 
@@ -276,9 +285,9 @@ func signalEvent(set bool, event *domain.Event) *domain.Event {
 // max_payload_bytes, a larger body is split over several requests with
 // `oversize: split`, and rejects the event otherwise.
 func (o *OTLP) appendRequest(requests []request, url string, event *domain.Event) ([]request, error) {
-	signal, data, err := event.MarshalOTLPData()
+	signal, data, err := o.body(event)
 	if err != nil {
-		return nil, fmt.Errorf("failed to marshal event: %w", err)
+		return nil, err
 	}
 	limit := o.Spec().MaxPayloadBytes
 	if limit == 0 || len(data) <= limit {
@@ -302,6 +311,18 @@ func (o *OTLP) appendRequest(requests []request, url string, event *domain.Event
 		return nil, err
 	}
 	return o.appendRequest(requests, url, second)
+}
+
+// body encodes event as OTLP protobuf, compressed if the sink compresses.
+func (o *OTLP) body(event *domain.Event) (domain.Signal, []byte, error) {
+	signal, data, err := event.MarshalOTLPData()
+	if err != nil {
+		return "", nil, fmt.Errorf("failed to marshal event: %w", err)
+	}
+	if data, err = o.compress(data); err != nil {
+		return "", nil, fmt.Errorf("failed to compress event: %w", err)
+	}
+	return signal, data, nil
 }
 
 // urlOf resolves the URL of an entry and checks it once per event.
@@ -390,9 +411,9 @@ func (o *OTLP) send(ctx context.Context, r request) error {
 	o.logger.DebugContext(ctx, "Splitting a request the OTLP server refused as too large",
 		slog.String("sink", o.Name()), slog.String("signal", string(r.signal)), slog.Int("bytes", len(r.data)))
 	for _, half := range []*domain.Event{first, second} {
-		_, data, marshalErr := half.MarshalOTLPData()
+		_, data, marshalErr := o.body(half)
 		if marshalErr != nil {
-			return fmt.Errorf("failed to marshal event: %w", marshalErr)
+			return marshalErr
 		}
 		if err = o.send(ctx, request{url: r.url, signal: r.signal, data: data, event: half}); err != nil {
 			return err
@@ -412,6 +433,13 @@ func (o *OTLP) post(ctx context.Context, r request) error {
 	req.Header.Set("Content-Type", "application/x-protobuf")
 	for key, value := range o.Spec().Headers {
 		req.Header.Set(key, value)
+	}
+	// After the configured headers: the body is compressed this way, whatever
+	// they say.
+	if method := o.Spec().Compression; compression.Known(method) {
+		req.Header.Set("Content-Encoding", method)
+	} else {
+		req.Header.Del("Content-Encoding")
 	}
 
 	resp, err := o.client.Do(req)
