@@ -1512,6 +1512,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#overflow" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Overflow
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#performance" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3379,6 +3390,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#overflow" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Overflow
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#performance" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3461,6 +3483,13 @@
 <td>Size of the stored payloads at which the sink refuses further events with an error sources retry (<code>503</code> for OTLP clients)</td>
 </tr>
 <tr>
+<td><code>overflow</code></td>
+<td>string</td>
+<td>No</td>
+<td><code>reject</code></td>
+<td>What the sink does while the queue holds <code>max_bytes</code>: <code>reject</code> new events with an error sources retry, or <code>drop_oldest</code> entries to store them, see Overflow</td>
+</tr>
+<tr>
 <td><code>sqlite</code></td>
 <td>object</td>
 <td>With <code>driver: sqlite</code></td>
@@ -3494,6 +3523,28 @@
 <li>Metrics of the queue are not recorded yet; a queue that holds events but has no Buffer Source in the instance is logged every 10 minutes</li>
 </ul>
 </details>
+<h2 id="overflow">Overflow<a class="headerlink" href="#overflow" title="Permanent link">&para;</a></h2>
+<p>A queue that holds <code>max_bytes</code> cannot take another event. By default (<code>overflow: reject</code>), the sink refuses it with an error sources retry: the OTLP source answers <code>503</code>, a Broker Source has the message redelivered, so the backlog moves to the client or the broker. With <code>overflow: drop_oldest</code>, the sink drops the oldest entries of the queue to store the event and answers as usual, so a destination that is down costs the oldest data of this queue instead of slowing down the sources:</p>
+<ul>
+<li><strong>What is dropped:</strong> the entries that arrived first, at least as much as the event needs and at least 1/64 of <code>max_bytes</code> at a time, so a queue that stays full drops in steps instead of for every event. Each drop is logged as a warning with the number of entries and bytes</li>
+<li><strong>Entries being delivered are kept.</strong> If the others do not make room, e.g. because they are all being delivered, or still being written, the sink refuses the event as with <code>reject</code></li>
+<li><strong>It drops before <code>max_age</code>:</strong> data a queue stores is otherwise only removed by its delivery or by <code>max_age</code>. Choose <code>drop_oldest</code> for data that may be lost, e.g. metrics or traces, and give data that must not be lost a queue of its own that rejects</li>
+<li><code>max_age</code> still applies: entries older than it are removed every minute, whether the queue is full or not</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p">{</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"metrics-outbox"</span><span class="p">,</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"buffer"</span><span class="p">,</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">"from"</span><span class="p">:</span><span class="w"> </span><span class="s2">"metrics"</span><span class="p">,</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">  </span><span class="nt">"spec"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="nt">"driver"</span><span class="p">:</span><span class="w"> </span><span class="s2">"sqlite"</span><span class="p">,</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="nt">"sqlite"</span><span class="p">:</span><span class="w"> </span><span class="p">{},</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="nt">"queue"</span><span class="p">:</span><span class="w"> </span><span class="s2">"metrics"</span><span class="p">,</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="nt">"max_age"</span><span class="p">:</span><span class="w"> </span><span class="s2">"10m"</span><span class="p">,</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="nt">"max_bytes"</span><span class="p">:</span><span class="w"> </span><span class="mi">268435456</span><span class="p">,</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="nt">"overflow"</span><span class="p">:</span><span class="w"> </span><span class="s2">"drop_oldest"</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="p">}</span>
+</code></pre></div>
 <h2 id="performance">Performance<a class="headerlink" href="#performance" title="Permanent link">&para;</a></h2>
 <p>Every commit is synced to disk, so one caller pays a sync per event; concurrent callers share a commit, which raises the throughput several times. Size the volume for its sync latency, not only its capacity, and prefer fewer, larger events, e.g. with a batch stage before the sink.</p>
 <!-- BEGIN benchreport:component:buffer-sink -->
