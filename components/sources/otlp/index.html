@@ -3544,14 +3544,14 @@
 <summary>Behavior</summary>
 <ul>
 <li>Accepts <code>POST</code> requests on <code>/v1/logs</code>, <code>/v1/metrics</code> and <code>/v1/traces</code> with a protobuf (<code>application/x-protobuf</code>) or JSON (<code>application/json</code>) body. Requests without a content type are read as protobuf</li>
-<li>Bodies may be compressed with <code>Content-Encoding: gzip</code></li>
+<li>Bodies may be compressed with <code>Content-Encoding: gzip</code> or <code>zstd</code>, see <a href="../../#compression">Compression</a></li>
 <li>Each request becomes one event and is passed on as a whole</li>
 <li>A request in which a key appears twice in the same key-value list is refused with <code>422</code>: the attributes of a resource, scope, log record, span, span event, span link, data point or exemplar, a metric's metadata, and key-value lists nested in values or log bodies. OTLP requires unique keys; with a key twice, a stage could check one value while a sink routes by the other. The same key in different lists, e.g. on the resource and on a record, is allowed</li>
 <li>A rejection is answered with <code>422</code> wherever it comes from, including a sink whose destination refuses the data permanently, e.g. an <a href="../../sinks/otlp/">OTLP Sink</a> whose destination answers <code>401</code>, <code>403</code> or <code>404</code> because of its own configuration. The client then drops data it did not cause to be refused</li>
 <li>The default <code>delivery_timeout</code> is below the 10s that OpenTelemetry SDK exporters wait by default, so they get the <code>503</code> before they give up. <code>batch</code> and <code>delay</code> stages have to leave time for it, see <a href="../../../guide/streams/#hold-times">Hold Times</a>. Raise it for pipelines that take longer, e.g. with a <code>delay</code> stage or slow sinks, and for clients that wait longer, like the OpenTelemetry Collector (30s by default). A batch that is already being sent when the timeout expires is still awaited, since it holds data of other requests too</li>
 <li>A request may take up to 1 minute to send, which leaves time for large bodies on slow connections</li>
 <li>The ports are opened when the stream is created, so a port that is already in use fails the stream creation. An update that keeps the source keeps its ports open</li>
-<li>Over gRPC, it serves the OTLP <code>LogsService</code>, <code>MetricsService</code> and <code>TraceService</code>, without TLS. Messages may be compressed with gzip; <code>max_request_bytes</code> applies to the decompressed message</li>
+<li>Over gRPC, it serves the OTLP <code>LogsService</code>, <code>MetricsService</code> and <code>TraceService</code>, without TLS. Messages may be compressed with gzip or zstd; <code>max_request_bytes</code> applies to the decompressed message</li>
 <li>Partial success is not used: a request is accepted or refused as a whole, over both protocols</li>
 <li>Header names in <code>header_attributes</code> are matched regardless of case. Two headers may not set the same attribute</li>
 </ul>

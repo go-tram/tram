@@ -3410,7 +3410,7 @@
 
 
 <h1 id="broker-source">Broker Source<a class="headerlink" href="#broker-source" title="Permanent link">&para;</a></h1>
-<p>Receives OTLP data from a message broker chosen by <code>driver</code> (driver options under <code>nats:</code>, <code>kafka:</code>, <code>amqp:</code>). Every message is one serialized OTLP <code>LogsData</code>, <code>MetricsData</code> or <code>TracesData</code> — the plain body the <a href="../../sinks/broker/">Broker Sink</a> writes, so any producer can feed the source. The broker is set up outside TRAM; the source creates or updates only its consumer.</p>
+<p>Receives OTLP data from a message broker chosen by <code>driver</code> (driver options under <code>nats:</code>, <code>kafka:</code>, <code>amqp:</code>). Every message is one serialized OTLP <code>LogsData</code>, <code>MetricsData</code> or <code>TracesData</code> — the body the <a href="../../sinks/broker/">Broker Sink</a> writes, so any producer can feed the source. Bodies compressed with gzip or zstd, e.g. by a sink with <a href="../../sinks/broker/#broker-compression"><code>compression</code></a>, are decompressed first. The broker is set up outside TRAM; the source creates or updates only its consumer.</p>
 <p><strong>Type:</strong> <code>broker</code></p>
 <!-- reference: source/broker -->
 <p><strong>Configuration:</strong></p>
@@ -3732,6 +3732,7 @@
 <summary>Behavior</summary>
 <ul>
 <li>A message that is not valid OTLP data of <code>signal</code> is rejected and not redelivered. Protobuf does not name its type, so data of another signal may decode without error; keep one signal per subject</li>
+<li>A body starting with the magic bytes of gzip (<code>1f 8b</code>) or zstd (<code>28 b5 2f fd</code>) is decompressed before it is decoded; one that does not decompress, or would unpack to more than 256 MiB, is rejected like other invalid data</li>
 <li>Each message becomes one event. A message is acknowledged once all sinks have accepted it. If passing it on fails, it is redelivered after 5 seconds; data rejected by a stage or sink is rejected for good</li>
 <li>Delivery is at-least-once, and messages are not processed in order unless <code>workers</code> is 1</li>
 <li>Up to <code>workers</code> messages are processed at the same time. The driver buffers only as many messages as there are workers, so no message waits long for a worker while its acknowledgement deadline runs</li>

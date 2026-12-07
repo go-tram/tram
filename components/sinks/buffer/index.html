@@ -3432,7 +3432,7 @@
 
 
 <h1 id="buffer-sink">Buffer Sink<a class="headerlink" href="#buffer-sink" title="Permanent link">&para;</a></h1>
-<p>Stores every event durably in a queue on the instance's disk, from which a <a href="../../sources/buffer/">Buffer Source</a> of the same instance delivers it. The sink returns once the event is synced to disk, so an OTLP client gets <code>200</code>, and a Broker Source acknowledges its message, when the event is stored, not when it is delivered; see <a href="../../../guide/streams/#buffers">Buffers</a>.</p>
+<p>Stores every event durably in a queue on the instance's disk, from which a <a href="../../sources/buffer/">Buffer Source</a> of the same instance delivers it. The sink returns once the event is synced to disk, so an OTLP client gets <code>200</code>, and a Broker Source acknowledges its message, when the event is stored, not when it is delivered; see <a href="../../../guide/streams/#buffers">Buffers</a>. With <a href="../../#compression"><code>compression</code></a>, payloads are stored compressed; <code>max_bytes</code> and the disk then hold correspondingly more events.</p>
 <p><strong>Type:</strong> <code>buffer</code></p>
 <!-- reference: sink/buffer -->
 <p><strong>Configuration:</strong></p>
@@ -3488,6 +3488,13 @@
 <td>No</td>
 <td><code>reject</code></td>
 <td>What the sink does while the queue holds <code>max_bytes</code>: <code>reject</code> new events with an error sources retry, or <code>drop_oldest</code> entries to store them, see Overflow</td>
+</tr>
+<tr>
+<td><code>compression</code></td>
+<td>string</td>
+<td>No</td>
+<td><code>none</code></td>
+<td>Compresses every stored payload: <code>none</code>, <code>gzip</code> or <code>zstd</code>, see Compression. <code>max_bytes</code> counts the compressed size. The Buffer Source reads compressed and plain payloads alike</td>
 </tr>
 <tr>
 <td><code>sqlite</code></td>

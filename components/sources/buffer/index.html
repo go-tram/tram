@@ -3410,7 +3410,7 @@
 
 
 <h1 id="buffer-source">Buffer Source<a class="headerlink" href="#buffer-source" title="Permanent link">&para;</a></h1>
-<p>Reads the queue a <a href="../../sinks/buffer/">Buffer Sink</a> of the same instance writes and delivers its events to the stages and sinks of its stream. A delivery that fails is retried with exponential backoff until the queue's <code>max_age</code>; see <a href="../../../guide/streams/#buffers">Buffers</a> for how the two streams work together.</p>
+<p>Reads the queue a <a href="../../sinks/buffer/">Buffer Sink</a> of the same instance writes and delivers its events to the stages and sinks of its stream. A delivery that fails is retried with exponential backoff until the queue's <code>max_age</code>; see <a href="../../../guide/streams/#buffers">Buffers</a> for how the two streams work together. Payloads the sink <a href="../../#compression">compressed</a> are decompressed first.</p>
 <p><strong>Type:</strong> <code>buffer</code></p>
 <!-- reference: source/buffer -->
 <p><strong>Configuration:</strong></p>

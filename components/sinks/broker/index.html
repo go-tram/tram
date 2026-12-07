@@ -1507,6 +1507,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#broker-compression" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Broker Compression
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#performance" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3423,6 +3434,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#broker-compression" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Broker Compression
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#performance" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3454,7 +3476,7 @@
 
 
 <h1 id="broker-sink">Broker Sink<a class="headerlink" href="#broker-sink" title="Permanent link">&para;</a></h1>
-<p>Sends OTLP data to a message broker chosen by <code>driver</code> (driver options under <code>nats:</code>, <code>kafka:</code>, <code>amqp:</code>). A CEL expression per signal computes each record's destination; the records of one signal and destination become one message. The broker is set up outside TRAM: the sink creates no streams, topics or queues.</p>
+<p>Sends OTLP data to a message broker chosen by <code>driver</code> (driver options under <code>nats:</code>, <code>kafka:</code>, <code>amqp:</code>). A CEL expression per signal computes each record's destination; the records of one signal and destination become one message, optionally compressed (see <a href="#broker-compression">Compression</a>). The broker is set up outside TRAM: the sink creates no streams, topics or queues.</p>
 <p><strong>Type:</strong> <code>broker</code></p>
 <!-- reference: sink/broker -->
 <p><strong>Configuration:</strong></p>
@@ -3510,6 +3532,13 @@
 <td>No</td>
 <td><code>the broker's limit</code></td>
 <td>Largest message body the sink sends, in bytes. The broker's own limit, e.g. NATS <code>max_payload</code>, applies too, so this can only lower it</td>
+</tr>
+<tr>
+<td><code>compression</code></td>
+<td>string</td>
+<td>No</td>
+<td><code>none</code></td>
+<td>Compresses every message body: <code>none</code>, <code>gzip</code> or <code>zstd</code>, see Compression. Sources read compressed and plain bodies alike, so it needs no setting there</td>
 </tr>
 <tr>
 <td><code>amqp</code></td>
@@ -3876,6 +3905,12 @@
 <a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">  </span><span class="p">}</span>
 <a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="p">}</span>
 </code></pre></div>
+<h2 id="broker-compression">Broker Compression<a class="headerlink" href="#broker-compression" title="Permanent link">&para;</a></h2>
+<p>With <code>compression: zstd</code> or <code>gzip</code>, the sink compresses every message body, see <a href="../../#compression">Compression</a>. The body carries no header or property naming it; the <a href="../../sources/broker/">Broker Source</a> recognizes it by its first bytes. Consumers other than TRAM have to decompress themselves: the body is a gzip stream or a zstd frame of the OTLP protobuf.</p>
+<ul>
+<li><code>max_payload_bytes</code>, the broker's limit and <code>oversize: split</code> measure the compressed body</li>
+<li><strong>Kafka</strong> can compress batches itself (producer option); compressing in the sink as well gains little there</li>
+</ul>
 <h2 id="performance">Performance<a class="headerlink" href="#performance" title="Permanent link">&para;</a></h2>
 <p>Every message waits for the broker's acknowledgement, which dominates small events; put a batch stage before the sink, so fewer, larger messages are published. The drivers differ most there; in the benchmarks, a single Kafka publish waits much longer than one to NATS or AMQP, so with Kafka a batch stage or many concurrent callers matter even more. Up to about ten destinations per event change the cost per record little; with hundreds, e.g. when a stream routes a batch to many tenants, messages get small and the cost per record grows several times, up to a message per record. Batch per destination where possible, or route to fewer, coarser destinations first.</p>
 <!-- BEGIN benchreport:component:broker-sink -->

@@ -3454,7 +3454,7 @@
 
 
 <h1 id="otlp-sink">OTLP Sink<a class="headerlink" href="#otlp-sink" title="Permanent link">&para;</a></h1>
-<p>Sends OpenTelemetry Protocol data via HTTP to an OTLP-compatible endpoint. Sends logs to <code>/v1/logs</code>, metrics to <code>/v1/metrics</code>, and traces to <code>/v1/traces</code> with a protobuf-encoded body.</p>
+<p>Sends OpenTelemetry Protocol data via HTTP to an OTLP-compatible endpoint. Sends logs to <code>/v1/logs</code>, metrics to <code>/v1/metrics</code>, and traces to <code>/v1/traces</code> with a protobuf-encoded body. With <a href="../../#compression"><code>compression</code></a>, the body is compressed and the request's <code>Content-Encoding</code> names the method, also over a header of that name in <code>headers</code>. Use <code>gzip</code> for receivers other than TRAM and the OpenTelemetry Collector.</p>
 <p><strong>Type:</strong> <code>otlp</code></p>
 <!-- reference: sink/otlp -->
 <p><strong>Configuration:</strong></p>
@@ -3517,6 +3517,13 @@
 <td>No</td>
 <td>-</td>
 <td>Largest request body the sink sends, in bytes, e.g. the receiver's <code>max_request_bytes</code>. Without it, only a <code>413</code> answer tells the limit</td>
+</tr>
+<tr>
+<td><code>compression</code></td>
+<td>string</td>
+<td>No</td>
+<td><code>none</code></td>
+<td>Compresses every request body: <code>none</code>, <code>gzip</code> or <code>zstd</code>, sent as its <code>Content-Encoding</code>, see Compression. <code>max_payload_bytes</code> counts the compressed size</td>
 </tr>
 </tbody>
 </table>

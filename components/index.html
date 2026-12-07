@@ -3373,6 +3373,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#compression" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Compression
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3717,6 +3728,64 @@
 <li>Transform statements on <code>resource.attributes[...]</code> see only <code>resource</code>, those on <code>scope.attributes[...]</code> only <code>resource</code> and <code>scope</code>, see <a href="stages/transform/">Transform Stage</a></li>
 <li>The broker sink's destination has <code>partition</code> (int) as well when it partitions</li>
 </ul>
+<h2 id="compression">Compression<a class="headerlink" href="#compression" title="Permanent link">&para;</a></h2>
+<p>Every sink that sends or stores OTLP data compresses it with the same field, <code>compression</code>, and the same values: <code>none</code> (default), <code>gzip</code> or <code>zstd</code>. Sources decompress on their own; they have no field for it.</p>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th><code>compression</code></th>
+<th>How the reader knows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="sinks/broker/">Broker Sink</a></td>
+<td>every message body</td>
+<td>magic bytes of the body</td>
+</tr>
+<tr>
+<td><a href="sinks/buffer/">Buffer Sink</a></td>
+<td>every stored payload</td>
+<td>magic bytes of the payload</td>
+</tr>
+<tr>
+<td><a href="sinks/otlp/">OTLP Sink</a></td>
+<td>every request body</td>
+<td><code>Content-Encoding</code> header</td>
+</tr>
+<tr>
+<td><a href="sinks/object-storage/">Object Storage Sink</a></td>
+<td>every object</td>
+<td>object name ends in <code>.gz</code> or <code>.zst</code>, content encoding of the object</td>
+</tr>
+<tr>
+<td><a href="sources/otlp/">OTLP Source</a></td>
+<td>-</td>
+<td>reads <code>Content-Encoding: gzip</code> or <code>zstd</code>, and gRPC's <code>gzip</code> or <code>zstd</code></td>
+</tr>
+<tr>
+<td><a href="sources/broker/">Broker Source</a>, <a href="sources/buffer/">Buffer Source</a></td>
+<td>-</td>
+<td>read compressed and plain bodies alike</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>zstd</strong> compresses OTLP about as well as gzip or better, with less CPU, and decompresses several times faster; prefer it between TRAM instances. <strong>gzip</strong> is what every OTLP receiver understands; use it for an <a href="sinks/otlp/">OTLP Sink</a> to receivers other than TRAM and the OpenTelemetry Collector</li>
+<li>Broker messages and buffer entries carry no header naming the method: readers recognize gzip (<code>1f 8b</code>) and zstd (<code>28 b5 2f fd</code>) by their first bytes, which an OTLP protobuf body never starts with. So a sink can switch to compression while its readers run, once they run a TRAM version that decompresses, and a reader may read from compressing and plain writers at once</li>
+<li>Sizes and limits count what is sent or stored: <code>max_payload_bytes</code> and <code>oversize</code> of the broker and OTLP sinks measure the compressed body, <code>max_bytes</code> of a buffer the compressed payloads. A message that is too large uncompressed may fit</li>
+<li>Readers bound what a body unpacks to: the OTLP source by <code>max_request_bytes</code>, the broker and buffer sources by 256 MiB. A larger or broken body is refused like other invalid data</li>
+<li>Messages and buffer entries use the fastest level of each method: they are compressed once and read once. Objects in object storage use the default level of gzip, since they are kept</li>
+<li>Compression costs CPU in the sink and saves it where the data is written or sent: in a load test, a broker that persisted everything was limited by the ~1 GB/s it wrote, and a quarter of the data raised the throughput by more than a third. Watch the CPU of the sink's Engine when turning it on</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">broker</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">spec</span><span class="p">:</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">driver</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">amqp</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">amqp</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> url</span><span class="p">:</span><span class="w"> </span><span class="s">"amqp://solace:5672"</span><span class="p p-Indicator">,</span><span class="nt"> anonymous_relay</span><span class="p">:</span><span class="w"> </span><span class="nv">true</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">  </span><span class="nt">destination</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> logs</span><span class="p">:</span><span class="w"> </span><span class="s">"'topic://logs/'</span><span class="nv"> </span><span class="s">+</span><span class="nv"> </span><span class="s">resource.attributes.get_attr('tenant')"</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">  </span><span class="nt">compression</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">zstd</span>
+</code></pre></div>
 
 
 
