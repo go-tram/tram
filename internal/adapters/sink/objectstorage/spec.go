@@ -21,8 +21,9 @@ type Spec struct {
 	FilenameAppendUUID *bool `json:"filename_append_uuid,omitempty" default:"true"`
 	// Timeout for each object upload as a Go duration. Use 0s for no timeout.
 	Timeout string `json:"timeout,omitempty" default:"5s"`
-	// Payload compression, either none or gzip.
-	Compression string `json:"compression,omitempty" validate:"omitempty,oneof=none gzip" default:"none"`
+	// Compresses every object: `none`, `gzip` or `zstd`. Adds `.gz` or `.zst` to the
+	// name and sets the object's content encoding.
+	Compression string `json:"compression,omitempty" validate:"omitempty,oneof=none gzip zstd" default:"none"`
 }
 
 // ObjectKeySpec holds a CEL expression per signal; signals without an expression

@@ -21,6 +21,7 @@ import (
 	"golang.org/x/sync/errgroup"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/go-tram/tram/internal/adapters/compression"
 	"github.com/go-tram/tram/internal/adapters/driver"
 	contract "github.com/go-tram/tram/internal/adapters/objectstorage"
 	"github.com/go-tram/tram/internal/adapters/objectstorage/drivers"
@@ -35,7 +36,6 @@ const (
 	defaultExtension = "pb"
 	defaultTimeout   = 5 * time.Second
 	protobufType     = "application/x-protobuf"
-	gzipEncoding     = "gzip"
 
 	// Bounds the uploads of one event that run at the same time, e.g. one per
 	// prefix group of an object_key expression.
@@ -255,13 +255,13 @@ func (s *Sink) upload(ctx context.Context, object object) error {
 		return err
 	}
 	contentEncoding := ""
-	if s.Spec().Compression == gzipEncoding {
-		data, err := gzipBytes(object.data)
+	if method := s.Spec().Compression; compression.Known(method) {
+		data, err := compressObject(method, object.data)
 		if err != nil {
 			return fmt.Errorf("compress object: %w", err)
 		}
 		object.data = data
-		contentEncoding = gzipEncoding
+		contentEncoding = method
 	}
 
 	if s.timeout > 0 {
@@ -289,8 +289,11 @@ func (s *Sink) objectName(prefix string) string {
 		name += "."
 	}
 	name += s.Spec().FilenameExtension
-	if s.Spec().Compression == gzipEncoding {
+	switch s.Spec().Compression {
+	case compression.Gzip:
 		name += ".gz"
+	case compression.Zstd:
+		name += ".zst"
 	}
 	return name
 }

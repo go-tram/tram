@@ -26,6 +26,7 @@ import (
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/go-tram/tram/internal/adapters/compression"
 	"github.com/go-tram/tram/internal/adapters/sink/otlp"
 	"github.com/go-tram/tram/internal/core/domain"
 )
@@ -640,4 +641,91 @@ func TestNotifyRejectsOversizeRequests(t *testing.T) {
 			require.ErrorIs(t, err, domain.ErrEventRejected, "the same event would fail again")
 		})
 	}
+}
+
+// encodingServer decodes requests by their Content-Encoding and counts the
+// records.
+type encodingServer struct {
+	mu        sync.Mutex
+	encodings []string
+	sizes     []int
+	records   int
+}
+
+func (s *encodingServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	encoding := r.Header.Get("Content-Encoding")
+	wire, _ := io.ReadAll(r.Body)
+	body := wire
+	if encoding != "" {
+		reader, err := compression.NewReader(encoding, strings.NewReader(string(wire)))
+		if err != nil {
+			w.WriteHeader(http.StatusUnsupportedMediaType)
+			return
+		}
+		defer reader.Close()
+		if body, err = io.ReadAll(reader); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+	}
+	var logs logspb.LogsData
+	if err := proto.Unmarshal(body, &logs); err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.encodings = append(s.encodings, encoding)
+	s.sizes = append(s.sizes, len(wire))
+	s.records += (&domain.Event{Logs: &logs}).RecordCount()
+}
+
+// With compression, the body is compressed and named by Content-Encoding,
+// also over a header of the spec; max_payload_bytes counts the compressed
+// size, so a request above it uncompressed is sent whole.
+func TestNotifyCompresses(t *testing.T) {
+	t.Parallel()
+
+	for _, method := range []string{compression.Gzip, compression.Zstd} {
+		t.Run(method, func(t *testing.T) {
+			t.Parallel()
+			received := &encodingServer{}
+			server := httptest.NewServer(received)
+			defer server.Close()
+
+			s := newOversizeSink(t, server.URL, map[string]any{
+				"compression": method, "max_payload_bytes": float64(5000),
+				"headers": map[string]any{"Content-Encoding": "br"},
+			})
+			defer s.Stop()
+			require.NoError(t, s.Notify(t.Context(), &domain.Event{Logs: bigLogs(10)}))
+
+			received.mu.Lock()
+			defer received.mu.Unlock()
+			assert.Equal(t, []string{method}, received.encodings)
+			assert.Equal(t, 10, received.records)
+			assert.LessOrEqual(t, received.sizes[0], 5000)
+		})
+	}
+
+	t.Run("none", func(t *testing.T) {
+		t.Parallel()
+		received := &encodingServer{}
+		server := httptest.NewServer(received)
+		defer server.Close()
+		s := newOversizeSink(t, server.URL, nil)
+		defer s.Stop()
+		require.NoError(t, s.Notify(t.Context(), &domain.Event{Logs: bigLogs(2)}))
+		received.mu.Lock()
+		defer received.mu.Unlock()
+		assert.Equal(t, []string{""}, received.encodings)
+	})
+}
+
+func TestNewRejectsUnknownCompression(t *testing.T) {
+	t.Parallel()
+	_, err := otlp.New(domain.SinkSpec{Name: "out", From: testSource, Spec: map[string]any{
+		"url": testEndpoint, "compression": "lz4",
+	}}, validator.New(validator.WithRequiredStructEnabled()), slog.New(slog.DiscardHandler))
+	require.Error(t, err)
 }

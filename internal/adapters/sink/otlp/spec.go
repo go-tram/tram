@@ -28,6 +28,11 @@ type Spec struct {
 	// Largest request body the sink sends, in bytes, e.g. the receiver's
 	// `max_request_bytes`. Without it, only a `413` answer tells the limit.
 	MaxPayloadBytes int `json:"max_payload_bytes,omitempty" validate:"omitempty,min=1024"`
+
+	// Compresses every request body: `none`, `gzip` or `zstd`, sent as its
+	// `Content-Encoding`, see Compression. `max_payload_bytes` counts the compressed
+	// size.
+	Compression string `json:"compression,omitempty" validate:"omitempty,oneof=none gzip zstd" default:"none"`
 }
 
 type URLExpressionSpec struct {

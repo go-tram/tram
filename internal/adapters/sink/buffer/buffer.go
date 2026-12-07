@@ -22,6 +22,7 @@ import (
 	contract "github.com/go-tram/tram/internal/adapters/broker"
 	"github.com/go-tram/tram/internal/adapters/buffer"
 	"github.com/go-tram/tram/internal/adapters/buffer/drivers"
+	"github.com/go-tram/tram/internal/adapters/compression"
 	"github.com/go-tram/tram/internal/adapters/driver"
 	"github.com/go-tram/tram/internal/adapters/sink/base"
 	"github.com/go-tram/tram/internal/core/domain"
@@ -64,6 +65,10 @@ type Spec struct {
 	// with an error sources retry, or `drop_oldest` entries to store them, see
 	// Overflow.
 	Overflow string `json:"overflow,omitempty" validate:"omitempty,oneof=reject drop_oldest" default:"reject"`
+	// Compresses every stored payload: `none`, `gzip` or `zstd`, see Compression.
+	// `max_bytes` counts the compressed size. The Buffer Source reads compressed and
+	// plain payloads alike.
+	Compression string `json:"compression,omitempty" validate:"omitempty,oneof=none gzip zstd" default:"none"`
 }
 
 // Sink stores events in a queue.
@@ -72,7 +77,9 @@ type Sink struct {
 
 	publisher contract.Publisher
 	queue     string
-	logger    *slog.Logger
+	// Returns the payload as it is without compression.
+	compress func([]byte) ([]byte, error)
+	logger   *slog.Logger
 }
 
 // New creates the buffer sink with the driver its spec names, keeping the
@@ -118,6 +125,11 @@ func newSink(
 		maxPending = defaultMaxPending
 	}
 
+	compress, err := compression.Compressor(spec.Compression)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrInvalidSpec, err)
+	}
+
 	logger = logger.With(slog.String("sink", sink.Name))
 	publisher, err := drv.NewPublisher(opts, buffer.PublisherConfig{
 		Name: "sink " + sink.Name, MaxPending: maxPending,
@@ -129,7 +141,7 @@ func newSink(
 	if err != nil {
 		return nil, err
 	}
-	return &Sink{Sink: b, publisher: publisher, queue: spec.Queue, logger: logger}, nil
+	return &Sink{Sink: b, publisher: publisher, queue: spec.Queue, compress: compress, logger: logger}, nil
 }
 
 // Notify stores the event, one message per signal, and returns once every
@@ -144,9 +156,14 @@ func (s *Sink) Notify(ctx context.Context, event *domain.Event) error {
 
 	acks := make([]contract.Ack, 0, len(payloads))
 	for _, p := range payloads {
+		body, compressErr := s.compress(p.Data)
+		if compressErr != nil {
+			err = fmt.Errorf("compress event: %w", compressErr)
+			break
+		}
 		ack, publishErr := s.publisher.Publish(ctx, contract.Message{
 			Destination: s.queue,
-			Body:        p.Data,
+			Body:        body,
 			Signal:      string(p.Signal),
 		})
 		if publishErr != nil {
