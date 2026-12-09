@@ -292,6 +292,8 @@ linters:
               desc: The filter stage resolves its drivers through filter/drivers
             - pkg: github.com/go-tram/tram/internal/adapters/stage/validation/
               desc: The validation stage resolves its drivers through validation/drivers
+            - pkg: github.com/go-tram/tram/internal/adapters/stage/valuemap/
+              desc: The value map stage resolves its drivers through valuemap/drivers
             - pkg: github.com/go-tram/tram/internal/adapters/buffer
               desc: The buffer source and sink resolve their drivers through buffer/drivers
 
@@ -314,6 +316,9 @@ linters:
             - "!**/internal/adapters/stage/validation/cel/**"
             - "!**/internal/adapters/buffer/drivers/*.go"
             - "!**/internal/adapters/buffer/sqlite/**"
+            - "!**/internal/adapters/stage/valuemap/drivers/*.go"
+            - "!**/internal/adapters/stage/valuemap/static/**"
+            - "!**/internal/adapters/stage/valuemap/natskv/**"
           deny:
             - pkg: github.com/go-tram/tram/internal/adapters/broker/nats
               desc: Use the broker contract and broker/drivers
@@ -331,6 +336,10 @@ linters:
               desc: Use validation/rules and validation/drivers
             - pkg: github.com/go-tram/tram/internal/adapters/buffer/sqlite
               desc: Use the buffer contract and buffer/drivers
+            - pkg: github.com/go-tram/tram/internal/adapters/stage/valuemap/static
+              desc: Use valuemap/table and valuemap/drivers
+            - pkg: github.com/go-tram/tram/internal/adapters/stage/valuemap/natskv
+              desc: Use valuemap/table and valuemap/drivers
 
     embeddedstructfieldcheck:
       # Checks that sync.Mutex and sync.RWMutex are not used as embedded fields.

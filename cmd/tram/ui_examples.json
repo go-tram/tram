@@ -265,12 +265,34 @@
       }
     },
     "value_map": {
+      "drivers": {
+        "nats_kv": {
+          "bucket": "teams",
+          "prefix": "team",
+          "url": "nats://nats:4222"
+        },
+        "static": {
+          "table": {
+            "team-a": [
+              "checkout",
+              "search"
+            ],
+            "team-b": "payment"
+          }
+        }
+      },
       "spec": {
         "default": "unassigned",
+        "driver": "static",
         "source_attr": "team",
-        "table": {
-          "team-a": "1",
-          "team-b": "2"
+        "static": {
+          "table": {
+            "team-a": [
+              "checkout",
+              "search"
+            ],
+            "team-b": "payment"
+          }
         },
         "target_attr": "team.id"
       }

@@ -50,7 +50,7 @@ func NewFactory(logger *slog.Logger, opts ...Option) *Factory {
 
 // New creates the sink of spec. It ignores the stream it belongs to:
 // sinks record no metrics of their own.
-func (f *Factory) New(spec domain.SinkSpec, _ string) (domain.Sink, error) {
+func (f *Factory) New(spec domain.SinkSpec, _ domain.StreamContext) (domain.Sink, error) {
 	switch spec.Type {
 	case broker.Type:
 		return broker.New(spec, f.validator, f.logger)
@@ -77,7 +77,7 @@ func (f *Factory) Check(spec domain.SinkSpec) error {
 	if spec.Type == broker.Type {
 		return broker.Check(spec, f.validator)
 	}
-	s, err := f.New(spec, "")
+	s, err := f.New(spec, domain.StreamContext{})
 	if err != nil {
 		return err
 	}

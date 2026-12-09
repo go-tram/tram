@@ -55,7 +55,7 @@ func NewFactory(logger *slog.Logger, opts ...Option) *Factory {
 	return f
 }
 
-func (f *Factory) New(spec domain.StageSpec, stream string) (domain.Stage, error) {
+func (f *Factory) New(spec domain.StageSpec, stream domain.StreamContext) (domain.Stage, error) {
 	switch spec.Type {
 	case noop.Type:
 		return noop.New(spec, f.validator, f.logger)
@@ -74,7 +74,7 @@ func (f *Factory) New(spec domain.StageSpec, stream string) (domain.Stage, error
 	case valuemap.Type:
 		return valuemap.New(spec, f.validator, f.logger, f.provider, stream)
 	case transform.Type:
-		return transform.New(spec, f.validator, f.logger, f.provider, stream)
+		return transform.New(spec, f.validator, f.logger, f.provider, stream.Name)
 	default:
 		return nil, fmt.Errorf("%w: %q", domain.ErrInvalidStageType, spec.Type)
 	}

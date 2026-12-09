@@ -39,6 +39,7 @@ import (
 	"github.com/go-tram/tram/internal/adapters/stage/validation"
 	validationdrivers "github.com/go-tram/tram/internal/adapters/stage/validation/drivers"
 	"github.com/go-tram/tram/internal/adapters/stage/valuemap"
+	valuemapdrivers "github.com/go-tram/tram/internal/adapters/stage/valuemap/drivers"
 	"github.com/go-tram/tram/internal/core/domain"
 )
 
@@ -95,7 +96,7 @@ func Components() []Component {
 		},
 		{
 			domain.KindStage, valuemap.Type, "Sets an attribute to the value a table maps another attribute to",
-			valuemap.Spec{}, nil,
+			valuemap.Spec{}, valuemapdrivers.Specs(),
 		},
 		{
 			domain.KindStage, encryption.Type, "Encrypts the body and listed attributes of log records",

@@ -371,11 +371,13 @@ A value in a component's `spec` can also be the merged `data` of all `ConfigMap`
         source_attr: tenant.id
         target_attr: router.id
         default: unassigned
-        table:
-          valueFrom:
-            configMapSelector:        # like the selector of a Deployment
-              matchLabels:
-                tram.io/table: tenant-routing
+        driver: static
+        static:
+          table:
+            valueFrom:
+              configMapSelector:      # like the selector of a Deployment
+                matchLabels:
+                  tram.io/table: tenant-routing
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -390,6 +392,17 @@ data:
 
 - The selector takes `matchLabels` and `matchExpressions`, at least one of them. The value is an object with the keys and values of `data` of every matching config map; `binaryData` is ignored
 - Split a table over as many config maps as needed, e.g. one per router. A key may be in several of them only with the same value. Different values are a conflict: the error names the key and both config maps
+- With `merge: union` next to `configMapSelector`, a key in several config maps is no conflict: its value is the sorted list of all their values, without duplicates. Since a `value_map` passes a record on once per value, one config map per router then sends a tenant listed in several of them to each of those routers:
+
+  ```yaml
+  table:
+    valueFrom:
+      configMapSelector:
+        matchLabels:
+          tram.io/table: tenant-routing
+      merge: union          # unique (the default) or union
+  ```
+
 - Creating, changing or deleting a matching config map, or changing labels so that it starts or stops matching, applies the new table. Like with a changed spec, only stages and sinks are replaced; the source keeps running. As with secrets, TRAM watches only the metadata of config maps and reads their data when it applies a stream
 - No matching config map, or a conflict, keeps the stream from starting and sets `status.mounted` to `false`. A stream that already runs keeps running with its last table until the config maps are fixed. A malformed selector, e.g. an empty one, which would match every config map of the namespace, fails for good until the resource is fixed
 - The merged table exists only in TRAM's memory: it is never written to a Kubernetes object, so only each config map on its own is bound by the size limit. The API and the file sync show the selector, not the table

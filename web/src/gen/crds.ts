@@ -1539,6 +1539,11 @@ export interface StreamResource {
         stages?: boolean;
       };
       /**
+       * Lookups covers the lookup outcomes and values of value map stages,
+       * counted per record. Defaults to false.
+       */
+      lookups?: boolean;
+      /**
        * Records covers tram.node.records and tram.node.records.out.
        */
       records?: {
@@ -1559,6 +1564,11 @@ export interface StreamResource {
        * RequestSize covers tram.source.request.size. Defaults to true.
        */
       request_size?: boolean;
+      /**
+       * Tables covers the state of the tables of value map stages. Defaults to
+       * true.
+       */
+      tables?: boolean;
     };
     sinks: {
       from: string;

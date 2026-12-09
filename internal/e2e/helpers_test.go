@@ -94,7 +94,7 @@ type captureFactory struct {
 	sinks map[string]*captureSink
 }
 
-func (f *captureFactory) New(spec domain.SinkSpec, stream string) (domain.Sink, error) {
+func (f *captureFactory) New(spec domain.SinkSpec, stream domain.StreamContext) (domain.Sink, error) {
 	if spec.Type != captureType {
 		return f.real.New(spec, stream)
 	}
@@ -125,12 +125,26 @@ type pipeline struct {
 	core    *core.Core
 	sinks   *captureFactory
 	in      domain.SourceSpec
+	metrics domain.MetricsSpec
 	baseURL string
 }
 
 func newPipeline(t *testing.T, stages []domain.StageSpec, sinks []domain.SinkSpec) *pipeline {
 	t.Helper()
+	return newPipelineWithMetrics(t, domain.MetricsSpec{}, stages, sinks)
+}
+
+// newPipelineWithMetrics is newPipeline whose stream records the metrics
+// that metrics chooses.
+func newPipelineWithMetrics(
+	t *testing.T,
+	metrics domain.MetricsSpec,
+	stages []domain.StageSpec,
+	sinks []domain.SinkSpec,
+) *pipeline {
+	t.Helper()
 	p := newEmptyPipeline(t, domain.SourceSpec{})
+	p.metrics = metrics
 	port := onFreePort(t, 0, func(port int) error {
 		p.in = domain.SourceSpec{Name: "in", Type: "otlp", Spec: map[string]any{"http_port": float64(port)}}
 		return p.tryUpdate(stages, sinks)
@@ -175,7 +189,7 @@ func (p *pipeline) update(t *testing.T, stages []domain.StageSpec, sinks []domai
 func (p *pipeline) tryUpdate(stages []domain.StageSpec, sinks []domain.SinkSpec) error {
 	_, err := p.core.UpsertStream(
 		context.Background(),
-		domain.StreamSpec{Name: "e2e", Source: p.in, Stages: stages, Sinks: sinks},
+		domain.StreamSpec{Name: "e2e", Source: p.in, Stages: stages, Sinks: sinks, Metrics: p.metrics},
 	)
 	return err
 }

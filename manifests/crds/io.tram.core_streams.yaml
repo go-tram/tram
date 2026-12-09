@@ -87,6 +87,11 @@ spec:
                         description: Defaults to false.
                         type: boolean
                     type: object
+                  lookups:
+                    description: |-
+                      Lookups covers the lookup outcomes and values of value map stages,
+                      counted per record. Defaults to false.
+                    type: boolean
                   records:
                     description: Records covers tram.node.records and tram.node.records.out.
                     properties:
@@ -103,6 +108,11 @@ spec:
                   request_size:
                     description: RequestSize covers tram.source.request.size. Defaults
                       to true.
+                    type: boolean
+                  tables:
+                    description: |-
+                      Tables covers the state of the tables of value map stages. Defaults to
+                      true.
                     type: boolean
                 type: object
               sinks:

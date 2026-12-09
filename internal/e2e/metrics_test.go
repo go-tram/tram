@@ -36,7 +36,9 @@ func TestMetricsFollowTheNamingContract(t *testing.T) {
 	// record into it too, and everything they record has to conform as well.
 	otel.SetMeterProvider(sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)))
 
-	p := newPipeline(t,
+	p := newPipelineWithMetrics(t,
+		// Every metric of the stage is on, so all of them are checked.
+		domain.MetricsSpec{Lookups: new(true), Tables: new(true)},
 		[]domain.StageSpec{{
 			Name: "mapper",
 			Type: "value_map",
@@ -45,7 +47,8 @@ func TestMetricsFollowTheNamingContract(t *testing.T) {
 				"source_attr": "team",
 				"target_attr": "team.id",
 				"default":     "unknown",
-				"table":       map[string]any{"team-0": "cart"},
+				"driver":      "static",
+				"static":      map[string]any{"table": map[string]any{"team-0": []any{"cart", "checkout"}}},
 			},
 		}},
 		[]domain.SinkSpec{{Name: "out", Type: captureType, From: "mapper"}},
@@ -94,6 +97,7 @@ func TestMetricsFollowTheNamingContract(t *testing.T) {
 	// a test that sees only one of the two layers proves nothing.
 	assert.Contains(t, names, "tram.node.records")
 	assert.Contains(t, names, "tram.stage.value_map.mapped")
+	assert.Contains(t, names, "tram.stage.value_map.table.keys")
 	assert.True(t, streams["e2e"], "the test's own stream was measured")
 }
 
@@ -115,6 +119,7 @@ func allowedLabelKeys() []string {
 		metricnames.LabelOutcome,
 		metricnames.LabelEncoding,
 		metricnames.LabelBody,
+		metricnames.LabelOp,
 	}
 }
 
@@ -123,6 +128,18 @@ func attributeSets(t *testing.T, data metricdata.Aggregation) []attribute.Set {
 	t.Helper()
 	switch data := data.(type) {
 	case metricdata.Sum[int64]:
+		sets := make([]attribute.Set, 0, len(data.DataPoints))
+		for _, dp := range data.DataPoints {
+			sets = append(sets, dp.Attributes)
+		}
+		return sets
+	case metricdata.Gauge[int64]:
+		sets := make([]attribute.Set, 0, len(data.DataPoints))
+		for _, dp := range data.DataPoints {
+			sets = append(sets, dp.Attributes)
+		}
+		return sets
+	case metricdata.Gauge[float64]:
 		sets := make([]attribute.Set, 0, len(data.DataPoints))
 		for _, dp := range data.DataPoints {
 			sets = append(sets, dp.Attributes)

@@ -48,7 +48,7 @@ func NewFactory(logger *slog.Logger, opts ...Option) *Factory {
 
 // New creates the source of spec. It ignores the stream it belongs to:
 // sources record no metrics of their own.
-func (f *Factory) New(spec domain.SourceSpec, _ string) (domain.Source, error) {
+func (f *Factory) New(spec domain.SourceSpec, _ domain.StreamContext) (domain.Source, error) {
 	switch spec.Type {
 	case broker.Type:
 		return broker.New(spec, f.validator, f.logger)
@@ -75,7 +75,7 @@ func (f *Factory) Check(spec domain.SourceSpec) error {
 	case otlp.Type:
 		return otlp.Check(spec, f.validator, f.logger)
 	}
-	s, err := f.New(spec, "")
+	s, err := f.New(spec, domain.StreamContext{})
 	if err != nil {
 		return err
 	}

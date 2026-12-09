@@ -6,9 +6,11 @@
 package core
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/go-tram/tram/internal/core/domain"
@@ -59,7 +61,7 @@ func (c *Core) buildStream(tree *domain.Tree) error {
 
 func (c *Core) createAll(tree *domain.Tree) error {
 	spec := tree.Spec
-	source, err := c.sourceFactory.New(spec.Source, spec.Name)
+	source, err := c.sourceFactory.New(spec.Source, streamContext(spec))
 	if err != nil {
 		return invalidSpec(spec.Source.Name, err)
 	}
@@ -92,7 +94,7 @@ func (c *Core) stopUnbuilt(tree *domain.Tree, includeSource bool) {
 
 func (c *Core) createReceivers(tree *domain.Tree) error {
 	for _, stageSpec := range tree.Spec.Stages {
-		stage, err := c.stageFactory.New(stageSpec, tree.Spec.Name)
+		stage, err := c.stageFactory.New(stageSpec, streamContext(tree.Spec))
 		if err != nil {
 			return invalidSpec(stageSpec.Name, err)
 		}
@@ -102,7 +104,7 @@ func (c *Core) createReceivers(tree *domain.Tree) error {
 	}
 
 	for _, sinkSpec := range tree.Spec.Sinks {
-		sink, err := c.sinkFactory.New(sinkSpec, tree.Spec.Name)
+		sink, err := c.sinkFactory.New(sinkSpec, streamContext(tree.Spec))
 		if err != nil {
 			return invalidSpec(sinkSpec.Name, err)
 		}
@@ -220,15 +222,18 @@ func (c *Core) replaceReceivers(old *stream, tree *domain.Tree, spec domain.Stre
 // runStream runs the source of tree and returns its stream, which the caller
 // registers under the lock of the stream's name.
 func (c *Core) runStream(tree *domain.Tree, spec domain.StreamSpec, restarts int) *stream {
+	readyCtx, cancelReady := context.WithCancel(c.ctx)
 	s := &stream{
-		tree: tree,
-		spec: spec,
-		done: make(chan struct{}),
+		tree:        tree,
+		spec:        spec,
+		done:        make(chan struct{}),
+		cancelReady: cancelReady,
 	}
 
 	c.wg.Go(func() {
+		defer cancelReady()
 		started := time.Now()
-		c.runSource(tree)
+		c.runSource(readyCtx, tree)
 		close(s.done)
 
 		if time.Since(started) >= c.maxRestartDelay {
@@ -239,11 +244,19 @@ func (c *Core) runStream(tree *domain.Tree, spec domain.StreamSpec, restarts int
 	return s
 }
 
-func (c *Core) runSource(tree *domain.Tree) {
+func (c *Core) runSource(readyCtx context.Context, tree *domain.Tree) {
 	c.logger.InfoContext(c.ctx, "Running stream", slog.String("stream", tree.Spec.Name))
 	source, err := tree.Root().GetSource()
 	if err != nil {
 		c.logger.ErrorContext(c.ctx, "Could not get source of stream",
+			slog.String("stream", tree.Spec.Name), slog.Any("error", err))
+		return
+	}
+	if err = awaitReady(readyCtx, tree); err != nil {
+		if readyCtx.Err() != nil {
+			return // stopped, or the core closed, before it was ready
+		}
+		c.logger.ErrorContext(c.ctx, "Stream is not ready to run",
 			slog.String("stream", tree.Spec.Name), slog.Any("error", err))
 		return
 	}
@@ -337,6 +350,9 @@ func (c *Core) stopStream(s *stream) error {
 	}
 
 	var errs []error
+	if s.cancelReady != nil {
+		s.cancelReady()
+	}
 	if err = source.Stop(); err != nil {
 		errs = append(errs, fmt.Errorf("%s: %w", source.Name(), err))
 	}
@@ -381,4 +397,27 @@ func stopNodes(tree *domain.Tree, includeSource bool) error {
 // invalidSpec reports that the spec of the named node is invalid.
 func invalidSpec(name string, err error) error {
 	return errors.Join(fmt.Errorf("%w: %s", domain.ErrInvalidStreamSpec, name), err)
+}
+
+// streamContext is what the factories pass on to the components of spec.
+func streamContext(spec domain.StreamSpec) domain.StreamContext {
+	return domain.StreamContext{Name: spec.Name, Metrics: spec.Metrics}
+}
+
+// awaitReady waits for every node of tree that prepares before the source
+// runs, see [domain.Readier]. The nodes prepare at the same time.
+func awaitReady(ctx context.Context, tree *domain.Tree) error {
+	var readiers []domain.Readier
+	for _, node := range tree.Map() {
+		if readier, ok := node.Processor.(domain.Readier); ok {
+			readiers = append(readiers, readier)
+		}
+	}
+	errs := make([]error, len(readiers))
+	var wg sync.WaitGroup
+	for i, readier := range readiers {
+		wg.Go(func() { errs[i] = readier.Ready(ctx) })
+	}
+	wg.Wait()
+	return errors.Join(errs...)
 }

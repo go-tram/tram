@@ -27,7 +27,9 @@ import (
 
 	"log/slog"
 
+	"github.com/go-tram/tram/internal/adapters/driver"
 	"github.com/go-tram/tram/internal/adapters/stage/valuemap"
+	"github.com/go-tram/tram/internal/adapters/stage/valuemap/static"
 	"github.com/go-tram/tram/internal/core/domain"
 	"github.com/go-tram/tram/internal/testutil/otlpgen"
 )
@@ -53,7 +55,7 @@ func newStage(t *testing.T, spec map[string]any) (*valuemap.ValueMap, *capture) 
 	logger := slog.Default()
 	s, err := valuemap.New(
 		domain.StageSpec{Name: "mapper", From: "source", Spec: spec},
-		validator.New(), logger, otel.GetMeterProvider(), "stream",
+		validator.New(), logger, otel.GetMeterProvider(), domain.StreamContext{Name: "stream"},
 	)
 	require.NoError(t, err)
 	c := &capture{}
@@ -62,11 +64,26 @@ func newStage(t *testing.T, spec map[string]any) (*valuemap.ValueMap, *capture) 
 }
 
 func mappedSpec(table map[string]string) map[string]any {
+	return staticSpec(table)
+}
+
+// staticSpec is a spec with the static driver and table, whose values are
+// strings or lists of strings.
+func staticSpec(table any) map[string]any {
 	return map[string]any{
 		"source_attr": "team",
 		"target_attr": teamIDKey,
 		"default":     "unknown",
-		"table":       table,
+		"driver":      "static",
+		"static":      map[string]any{"table": table},
+	}
+}
+
+// fileSpec is a spec with the static driver reading the table from path.
+func fileSpec(path string) map[string]any {
+	return map[string]any{
+		"source_attr": "team", "target_attr": teamIDKey, "default": "unknown",
+		"driver": "static", "static": map[string]any{"table_ref": path},
 	}
 }
 
@@ -130,10 +147,17 @@ func TestNew(t *testing.T) {
 		spec: mappedSpec(map[string]string{team0: "a"}),
 	}, {
 		name: "table from file",
-		spec: map[string]any{
-			"source_attr": "team", "target_attr": teamIDKey, "default": "unknown",
-			"table_ref": tableFile(t, `{"team-0": "a"}`),
-		},
+		spec: fileSpec(tableFile(t, `{"team-0": "a", "team-1": ["b", "c"]}`)),
+	}, {
+		name: "embedded table with lists",
+		spec: staticSpec(map[string]any{team0: []any{"a", "b"}, team1: "c"}),
+	}, {
+		name: "ready_timeout",
+		spec: func() map[string]any {
+			spec := mappedSpec(map[string]string{team0: "a"})
+			spec["ready_timeout"] = "5s"
+			return spec
+		}(),
 	}, {
 		name: "record level is the default",
 		spec: func() map[string]any {
@@ -150,16 +174,45 @@ func TestNew(t *testing.T) {
 		}(),
 	}, {
 		name:      "missing source_attr",
-		spec:      map[string]any{"target_attr": teamIDKey, "default": "unknown", "table": map[string]any{}},
+		spec:      without(mappedSpec(map[string]string{}), "source_attr"),
 		expectErr: true,
 	}, {
 		name:      "missing target_attr",
-		spec:      map[string]any{"source_attr": "team", "default": "unknown", "table": map[string]any{}},
+		spec:      without(mappedSpec(map[string]string{}), "target_attr"),
 		expectErr: true,
 	}, {
 		name:      "missing default",
-		spec:      map[string]any{"source_attr": "team", "target_attr": teamIDKey, "table": map[string]any{}},
+		spec:      without(mappedSpec(map[string]string{}), "default"),
 		expectErr: true,
+	}, {
+		name:      "missing driver",
+		spec:      without(mappedSpec(map[string]string{}), "driver"),
+		expectErr: true,
+	}, {
+		name: "unknown driver",
+		spec: func() map[string]any {
+			spec := mappedSpec(map[string]string{})
+			spec["driver"] = "redis"
+			return spec
+		}(),
+		expectErrIs: driver.ErrUnknown,
+		expectErr:   true,
+	}, {
+		name: "table at the top level, as before drivers",
+		spec: map[string]any{
+			"source_attr": "team", "target_attr": teamIDKey, "default": "unknown",
+			"driver": "static", "static": map[string]any{"table": map[string]any{}}, "table": map[string]any{},
+		},
+		expectErr: true,
+	}, {
+		name: "invalid ready_timeout",
+		spec: func() map[string]any {
+			spec := mappedSpec(map[string]string{team0: "a"})
+			spec["ready_timeout"] = "soon"
+			return spec
+		}(),
+		expectErr:   true,
+		expectErrIs: valuemap.ErrInvalidReadyTimeout,
 	}, {
 		name: "invalid level",
 		spec: func() map[string]any {
@@ -169,43 +222,49 @@ func TestNew(t *testing.T) {
 		}(),
 		expectErr: true,
 	}, {
-		name:      "neither table nor table_ref",
-		spec:      map[string]any{"source_attr": "team", "target_attr": teamIDKey, "default": "unknown"},
+		name: "neither table nor table_ref",
+		spec: map[string]any{
+			"source_attr": "team", "target_attr": teamIDKey, "default": "unknown",
+			"driver": "static", "static": map[string]any{},
+		},
 		expectErr: true,
 	}, {
 		name: "both table and table_ref",
 		spec: map[string]any{
-			"source_attr": "team", "target_attr": teamIDKey, "default": "unknown",
-			"table": map[string]any{team0: "a"}, "table_ref": "table.json",
+			"source_attr": "team",
+			"target_attr": teamIDKey,
+			"default":     "unknown",
+			"driver":      "static",
+			"static":      map[string]any{"table": map[string]any{team0: "a"}, "table_ref": "table.json"},
 		},
 		expectErr: true,
 	}, {
-		name: "table_ref file does not exist",
-		spec: map[string]any{
-			"source_attr": "team", "target_attr": teamIDKey, "default": "unknown",
-			"table_ref": filepath.Join(t.TempDir(), "missing.json"),
-		},
+		name:        "table_ref file does not exist",
+		spec:        fileSpec(filepath.Join(t.TempDir(), "missing.json")),
 		expectErr:   true,
-		expectErrIs: valuemap.ErrReadingTableRef,
+		expectErrIs: static.ErrReadingTableRef,
 	}, {
-		name: "table_ref holds invalid JSON",
-		spec: map[string]any{
-			"source_attr": "team", "target_attr": teamIDKey, "default": "unknown",
-			"table_ref": tableFile(t, `{"team-0": `),
-		},
+		name:        "table_ref holds invalid JSON",
+		spec:        fileSpec(tableFile(t, `{"team-0": `)),
 		expectErr:   true,
-		expectErrIs: valuemap.ErrReadingTableRef,
+		expectErrIs: static.ErrReadingTableRef,
 	}, {
-		name: "table_ref holds non-string values",
-		spec: map[string]any{
-			"source_attr": "team", "target_attr": teamIDKey, "default": "unknown",
-			"table_ref": tableFile(t, `{"team-0": 7}`),
-		},
+		name:        "table_ref holds a value that is no string or list",
+		spec:        fileSpec(tableFile(t, `{"team-0": 7}`)),
 		expectErr:   true,
-		expectErrIs: valuemap.ErrReadingTableRef,
+		expectErrIs: static.ErrInvalidValue,
 	}, {
-		name:      "unknown field",
-		spec:      map[string]any{"source_attr": "team", "table": map[string]any{}, "tables": true},
+		name:        "table holds a list with a non-string value",
+		spec:        staticSpec(map[string]any{team0: []any{"a", 7}}),
+		expectErr:   true,
+		expectErrIs: static.ErrInvalidValue,
+	}, {
+		name: "unknown field",
+		spec: func() map[string]any {
+			spec := mappedSpec(map[string]string{})
+			spec["tables"] = true
+			return spec
+		}(),
 		expectErr: true,
 	}}
 
@@ -214,7 +273,7 @@ func TestNew(t *testing.T) {
 			t.Parallel()
 
 			_, err := valuemap.New(domain.StageSpec{Name: "mapper", Spec: c.spec},
-				validator.New(), slog.Default(), otel.GetMeterProvider(), "stream")
+				validator.New(), slog.Default(), otel.GetMeterProvider(), domain.StreamContext{Name: "stream"})
 			if !c.expectErr {
 				assert.NoError(t, err)
 				return
@@ -502,7 +561,8 @@ func TestLookupMetricsCarryStream(t *testing.T) {
 
 	s, err := valuemap.New(
 		domain.StageSpec{Name: "mapper", From: "source", Spec: mappedSpec(map[string]string{team0: "cart"})},
-		validator.New(), slog.Default(), provider, "telemetry",
+		validator.New(), slog.Default(), provider,
+		domain.StreamContext{Name: "telemetry", Metrics: domain.MetricsSpec{Lookups: new(true), Tables: new(false)}},
 	)
 	require.NoError(t, err)
 	require.NoError(t, s.Subscribe(&capture{}))
@@ -537,4 +597,9 @@ func TestLookupMetricsCarryStream(t *testing.T) {
 		"the mapped counter carries the stream, node and signal")
 	assert.Contains(t, distinct["tram.stage.value_map.lookup_no_entry"], expect,
 		"the no-entry counter carries the stream, node and signal")
+}
+
+func without(spec map[string]any, key string) map[string]any {
+	delete(spec, key)
+	return spec
 }

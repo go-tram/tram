@@ -1607,6 +1607,12 @@
     "type": "value_map",
     "fields": [
       {
+        "name": "driver",
+        "type": "string",
+        "required": "Yes",
+        "description": "Where the table is kept: `static` (in the spec or a file) or `nats_kv` (a NATS JetStream key-value bucket)"
+      },
+      {
         "name": "source_attr",
         "type": "string",
         "required": "Yes",
@@ -1616,7 +1622,7 @@
         "name": "target_attr",
         "type": "string",
         "required": "Yes",
-        "description": "Attribute set to the result of the lookup. An existing attribute of that name is replaced"
+        "description": "Attribute set to the result of the lookup. An existing attribute of that name is replaced. A record whose source value maps to several values is passed on once per value, each copy with one of them"
       },
       {
         "name": "default",
@@ -1632,21 +1638,77 @@
         "description": "Level the source attribute is read from: `record` (the record's own attributes) or `resource` (the attributes of the record's resource)"
       },
       {
-        "name": "table",
-        "type": "map of string",
-        "required": "One of `table`, `table_ref`",
-        "description": "Embedded lookup table, source value to target value. In a Kubernetes `Stream` resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps"
+        "name": "ready_timeout",
+        "type": "string",
+        "required": "No",
+        "default": "1m",
+        "description": "How long the stage waits for the first complete copy of its table before the stream's source starts, and an event before it fails. A table kept outside the spec, like `nats_kv`, is loaded when the stream starts"
       },
       {
-        "name": "table_ref",
-        "type": "string",
-        "required": "One of `table_ref`, `table`",
-        "description": "Path to a JSON file that holds the lookup table as an object of string values, e.g. `{\"value-a\": \"target-a\"}`. Read once when the stage is created; an unreadable file or invalid JSON is rejected. Exactly one of `table` and `table_ref` has to be set"
+        "name": "nats_kv",
+        "type": "object",
+        "required": "With `driver: nats_kv`",
+        "description": "Options of the `nats_kv` driver, see below"
+      },
+      {
+        "name": "static",
+        "type": "object",
+        "required": "With `driver: static`",
+        "description": "Options of the `static` driver, see below"
       }
     ],
+    "driverFields": {
+      "nats_kv": [
+        {
+          "name": "url",
+          "type": "string",
+          "required": "Yes",
+          "description": "URL of the NATS server, e.g. `nats://nats:4222`"
+        },
+        {
+          "name": "bucket",
+          "type": "string",
+          "required": "Yes",
+          "description": "Key-value bucket that holds the table. TRAM only reads it; create it and write the keys outside TRAM"
+        },
+        {
+          "name": "prefix",
+          "type": "string",
+          "required": "No",
+          "description": "Keys of the table are `\u003cprefix\u003e.\u003csource value\u003e.\u003ctarget value\u003e`; without a prefix, `\u003csource value\u003e.\u003ctarget value\u003e`. The source value ends at the first dot after the prefix, so target values may contain dots, source values may not. Keys of another form are skipped. The KV value of a key is ignored"
+        },
+        {
+          "name": "resync",
+          "type": "string",
+          "required": "No",
+          "default": "10m",
+          "description": "Interval of complete reloads of the bucket, a safety net for changes the watcher missed; every reconnect reloads as well"
+        }
+      ],
+      "static": [
+        {
+          "name": "table",
+          "type": "map of []string",
+          "required": "One of `table`, `table_ref`",
+          "description": "Embedded lookup table: a source value maps to a target value or a list of target values, e.g. `{\"tenant-a\": [\"router-1\", \"router-2\"]}`; a single string is a list of one. In a Kubernetes `Stream` resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps"
+        },
+        {
+          "name": "table_ref",
+          "type": "string",
+          "required": "One of `table_ref`, `table`",
+          "description": "Path to a JSON file that holds the lookup table as an object of the same form as `table`. Read once when the stage is created; an unreadable file or invalid JSON is rejected. Exactly one of `table` and `table_ref` has to be set"
+        }
+      ]
+    },
     "tables": [
       {
         "fields": [
+          {
+            "name": "driver",
+            "type": "string",
+            "required": "Yes",
+            "description": "Where the table is kept: `static` (in the spec or a file) or `nats_kv` (a NATS JetStream key-value bucket)"
+          },
           {
             "name": "source_attr",
             "type": "string",
@@ -1657,7 +1719,7 @@
             "name": "target_attr",
             "type": "string",
             "required": "Yes",
-            "description": "Attribute set to the result of the lookup. An existing attribute of that name is replaced"
+            "description": "Attribute set to the result of the lookup. An existing attribute of that name is replaced. A record whose source value maps to several values is passed on once per value, each copy with one of them"
           },
           {
             "name": "default",
@@ -1673,16 +1735,70 @@
             "description": "Level the source attribute is read from: `record` (the record's own attributes) or `resource` (the attributes of the record's resource)"
           },
           {
+            "name": "ready_timeout",
+            "type": "string",
+            "required": "No",
+            "default": "1m",
+            "description": "How long the stage waits for the first complete copy of its table before the stream's source starts, and an event before it fails. A table kept outside the spec, like `nats_kv`, is loaded when the stream starts"
+          },
+          {
+            "name": "nats_kv",
+            "type": "object",
+            "required": "With `driver: nats_kv`",
+            "description": "Options of the `nats_kv` driver, see below"
+          },
+          {
+            "name": "static",
+            "type": "object",
+            "required": "With `driver: static`",
+            "description": "Options of the `static` driver, see below"
+          }
+        ]
+      },
+      {
+        "title": "Options of the `nats_kv` driver",
+        "fields": [
+          {
+            "name": "url",
+            "type": "string",
+            "required": "Yes",
+            "description": "URL of the NATS server, e.g. `nats://nats:4222`"
+          },
+          {
+            "name": "bucket",
+            "type": "string",
+            "required": "Yes",
+            "description": "Key-value bucket that holds the table. TRAM only reads it; create it and write the keys outside TRAM"
+          },
+          {
+            "name": "prefix",
+            "type": "string",
+            "required": "No",
+            "description": "Keys of the table are `\u003cprefix\u003e.\u003csource value\u003e.\u003ctarget value\u003e`; without a prefix, `\u003csource value\u003e.\u003ctarget value\u003e`. The source value ends at the first dot after the prefix, so target values may contain dots, source values may not. Keys of another form are skipped. The KV value of a key is ignored"
+          },
+          {
+            "name": "resync",
+            "type": "string",
+            "required": "No",
+            "default": "10m",
+            "description": "Interval of complete reloads of the bucket, a safety net for changes the watcher missed; every reconnect reloads as well"
+          }
+        ]
+      },
+      {
+        "title": "Options of the `static` driver",
+        "fields": [
+          {
             "name": "table",
-            "type": "map of string",
+            "type": "map of []string",
             "required": "One of `table`, `table_ref`",
-            "description": "Embedded lookup table, source value to target value. In a Kubernetes `Stream` resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps"
+            "description": "Embedded lookup table: a source value maps to a target value or a list of target values, e.g. `{\"tenant-a\": [\"router-1\", \"router-2\"]}`; a single string is a list of one. In a Kubernetes `Stream` resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps"
           },
           {
             "name": "table_ref",
             "type": "string",
             "required": "One of `table_ref`, `table`",
-            "description": "Path to a JSON file that holds the lookup table as an object of string values, e.g. `{\"value-a\": \"target-a\"}`. Read once when the stage is created; an unreadable file or invalid JSON is rejected. Exactly one of `table` and `table_ref` has to be set"
+            "description": "Path to a JSON file that holds the lookup table as an object of the same form as `table`. Read once when the stage is created; an unreadable file or invalid JSON is rejected. Exactly one of `table` and `table_ref` has to be set"
           }
         ]
       }
@@ -1691,28 +1807,56 @@
       "$id": "https://github.com/go-tram/tram/internal/adapters/stage/valuemap/spec",
       "allOf": [
         {
-          "anyOf": [
-            {
-              "required": [
-                "table"
-              ]
+          "if": {
+            "properties": {
+              "driver": {
+                "const": "nats_kv"
+              }
             },
-            {
-              "required": [
-                "table_ref"
-              ]
-            }
-          ]
+            "required": [
+              "driver"
+            ]
+          },
+          "then": {
+            "required": [
+              "nats_kv"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "driver": {
+                "const": "static"
+              }
+            },
+            "required": [
+              "driver"
+            ]
+          },
+          "then": {
+            "required": [
+              "static"
+            ]
+          }
         }
       ],
       "properties": {
+        "driver": {
+          "type": "string",
+          "enum": [
+            "nats_kv",
+            "static"
+          ],
+          "description": "Where the table is kept: `static` (in the spec or a file) or `nats_kv` (a\nNATS JetStream key-value bucket)."
+        },
         "source_attr": {
           "type": "string",
           "description": "Attribute whose value is looked up."
         },
         "target_attr": {
           "type": "string",
-          "description": "Attribute set to the result of the lookup. An existing attribute of that\nname is replaced."
+          "description": "Attribute set to the result of the lookup. An existing attribute of that\nname is replaced. A record whose source value maps to several values is\npassed on once per value, each copy with one of them."
         },
         "default": {
           "type": "string",
@@ -1727,26 +1871,96 @@
           "description": "Level the source attribute is read from: `record` (the record's own\nattributes) or `resource` (the attributes of the record's resource).",
           "default": "record"
         },
-        "table": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "type": "object",
-          "description": "Embedded lookup table, source value to target value. In a Kubernetes\n`Stream` resource, the table can come from config maps selected by label,\nwhich keeps large tables out of the resource; see Config Maps."
-        },
-        "table_ref": {
+        "ready_timeout": {
           "type": "string",
-          "description": "Path to a JSON file that holds the lookup table as an object of string\nvalues, e.g. `{\"value-a\": \"target-a\"}`. Read once when the stage is created;\nan unreadable file or invalid JSON is rejected. Exactly one of `table` and\n`table_ref` has to be set."
+          "description": "How long the stage waits for the first complete copy of its table before\nthe stream's source starts, and an event before it fails. A table kept\noutside the spec, like `nats_kv`, is loaded when the stream starts.",
+          "default": "1m"
+        },
+        "nats_kv": {
+          "$id": "https://github.com/go-tram/tram/internal/adapters/stage/valuemap/natskv/spec",
+          "properties": {
+            "url": {
+              "type": "string",
+              "description": "URL of the NATS server, e.g. `nats://nats:4222`."
+            },
+            "bucket": {
+              "type": "string",
+              "description": "Key-value bucket that holds the table. TRAM only reads it; create it and\nwrite the keys outside TRAM."
+            },
+            "prefix": {
+              "type": "string",
+              "description": "Keys of the table are `\u003cprefix\u003e.\u003csource value\u003e.\u003ctarget value\u003e`; without a\nprefix, `\u003csource value\u003e.\u003ctarget value\u003e`. The source value ends at the first\ndot after the prefix, so target values may contain dots, source values may\nnot. Keys of another form are skipped. The KV value of a key is ignored."
+            },
+            "resync": {
+              "type": "string",
+              "description": "Interval of complete reloads of the bucket, a safety net for changes the\nwatcher missed; every reconnect reloads as well.",
+              "default": "10m"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "url",
+            "bucket"
+          ],
+          "description": "Options of the `nats_kv` driver"
+        },
+        "static": {
+          "$id": "https://github.com/go-tram/tram/internal/adapters/stage/valuemap/static/spec",
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "required": [
+                    "table"
+                  ]
+                },
+                {
+                  "required": [
+                    "table_ref"
+                  ]
+                }
+              ]
+            }
+          ],
+          "properties": {
+            "table": {
+              "additionalProperties": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                ]
+              },
+              "type": "object",
+              "description": "Embedded lookup table: a source value maps to a target value or a list of\ntarget values, e.g. `{\"tenant-a\": [\"router-1\", \"router-2\"]}`; a single\nstring is a list of one. In a Kubernetes `Stream` resource, the table can\ncome from config maps selected by label, which keeps large tables out of\nthe resource; see Config Maps."
+            },
+            "table_ref": {
+              "type": "string",
+              "description": "Path to a JSON file that holds the lookup table as an object of the same\nform as `table`. Read once when the stage is created; an unreadable file or\ninvalid JSON is rejected. Exactly one of `table` and `table_ref` has to be\nset."
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "description": "Options of the `static` driver"
         }
       },
       "additionalProperties": false,
       "type": "object",
       "required": [
+        "driver",
         "source_attr",
         "target_attr",
         "default"
       ],
-      "title": "value_map stage"
+      "title": "value_map stage",
+      "description": "Spec is the spec of a value map stage."
     }
   },
   {

@@ -1,6 +1,6 @@
 # 0013: A Driver for value_map Only When Needed
 
-- **Status:** Proposed
+- **Status:** Superseded by [0024](0024-value-map-drivers-and-fan-out.md)
 - **Date:** 2026-11-23
 
 ## Context

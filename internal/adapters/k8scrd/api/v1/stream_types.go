@@ -90,6 +90,14 @@ type MetricsSpec struct {
 	// RequestSize covers tram.source.request.size. Defaults to true.
 	// +optional
 	RequestSize *bool `json:"request_size,omitempty"`
+	// Lookups covers the lookup outcomes and values of value map stages,
+	// counted per record. Defaults to false.
+	// +optional
+	Lookups *bool `json:"lookups,omitempty"`
+	// Tables covers the state of the tables of value map stages. Defaults to
+	// true.
+	// +optional
+	Tables *bool `json:"tables,omitempty"`
 }
 
 // NodeMetricsSpec enables a metric per kind of node.

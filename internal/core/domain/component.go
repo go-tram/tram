@@ -53,4 +53,12 @@ type Stage interface {
 	Subscriber
 }
 
+// Readier is a node that prepares before its stream's source runs, like a
+// value map stage that loads its table. The core waits for every Readier of a
+// stream before it runs the source; an error ends that run, which is retried
+// like a source that failed.
+type Readier interface {
+	Ready(ctx context.Context) error
+}
+
 type Sink = Subscriber

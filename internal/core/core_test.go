@@ -26,6 +26,9 @@ const (
 	failingType    = "failing"
 	blockingType   = "blocking"
 	forwardingType = "forwarding"
+	// readyingType is a stage that is ready once the registry's ready channel
+	// is closed.
+	readyingType = "readying"
 )
 
 type registry struct {
@@ -41,6 +44,8 @@ type registry struct {
 	sinkSpecs map[string][]map[string]any
 	// received counts the events each stage and sink accepted, by name.
 	received map[string]int
+	// ready is what readying stages wait for.
+	ready chan struct{}
 }
 
 func (r *registry) receive(name string) {
@@ -155,7 +160,7 @@ func (s *fakeSink) Stop() error { s.reg.stop(s.name); return nil }
 
 type sourceFactory struct{ reg *registry }
 
-func (f sourceFactory) New(spec domain.SourceSpec, _ string) (domain.Source, error) {
+func (f sourceFactory) New(spec domain.SourceSpec, _ domain.StreamContext) (domain.Source, error) {
 	f.reg.mu.Lock()
 	defer f.reg.mu.Unlock()
 	if spec.Type == brokenType {
@@ -219,7 +224,7 @@ func (s *fakeStage) Subscribe(sub domain.Subscriber) error {
 
 type stageFactory struct{ reg *registry }
 
-func (f stageFactory) New(spec domain.StageSpec, _ string) (domain.Stage, error) {
+func (f stageFactory) New(spec domain.StageSpec, _ domain.StreamContext) (domain.Stage, error) {
 	var hold time.Duration
 	if raw, ok := spec.Spec["hold"].(string); ok {
 		var err error
@@ -228,18 +233,38 @@ func (f stageFactory) New(spec domain.StageSpec, _ string) (domain.Stage, error)
 		}
 	}
 	f.reg.create(spec.Name)
-	return &fakeStage{
+	stage := &fakeStage{
 		reg: f.reg, name: spec.Name, from: spec.From,
 		forward: spec.Type == forwardingType,
 		hold:    hold,
-	}, nil
+	}
+	if spec.Type == readyingType {
+		return &readyingStage{fakeStage: stage, ready: f.reg.ready}, nil
+	}
+	return stage, nil
+}
+
+// readyingStage prepares before the source runs, see domain.Readier.
+type readyingStage struct {
+	*fakeStage
+
+	ready chan struct{}
+}
+
+func (s *readyingStage) Ready(ctx context.Context) error {
+	select {
+	case <-s.ready:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 func (s *fakeStage) MaxHold() time.Duration { return s.hold }
 
 type sinkFactory struct{ reg *registry }
 
-func (f sinkFactory) New(spec domain.SinkSpec, _ string) (domain.Sink, error) {
+func (f sinkFactory) New(spec domain.SinkSpec, _ domain.StreamContext) (domain.Sink, error) {
 	if spec.Type == brokenType {
 		return nil, errors.New("broken sink")
 	}
@@ -608,5 +633,60 @@ func TestWatch(t *testing.T) {
 		require.NoError(t, err)
 	case <-time.After(time.Second):
 		t.Fatal("DeleteStream blocked on a cancelled watcher")
+	}
+}
+
+func TestSourceRunsOnceTheStagesAreReady(t *testing.T) {
+	t.Parallel()
+
+	c, reg := newCore(t)
+	reg.ready = make(chan struct{})
+	spec := streamSpec(4318, domain.SinkSpec{Name: "sink", Type: "fake", From: "stage"})
+	spec.Stages = []domain.StageSpec{{Name: "stage", Type: readyingType, From: "source"}}
+	_, err := c.UpsertStream(t.Context(), spec)
+	require.NoError(t, err)
+
+	reg.mu.Lock()
+	source := reg.sources[0]
+	reg.mu.Unlock()
+	select {
+	case <-source.started:
+		t.Fatal("the source ran before the stage was ready")
+	case <-time.After(50 * time.Millisecond):
+	}
+
+	close(reg.ready)
+	select {
+	case <-source.started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the source did not run once the stage was ready")
+	}
+}
+
+func TestStreamThatIsNotReadyStopsAtOnce(t *testing.T) {
+	t.Parallel()
+
+	c, reg := newCore(t)
+	reg.ready = make(chan struct{}) // never ready
+	spec := streamSpec(4318, domain.SinkSpec{Name: "sink", Type: "fake", From: "stage"})
+	spec.Stages = []domain.StageSpec{{Name: "stage", Type: readyingType, From: "source"}}
+	_, err := c.UpsertStream(t.Context(), spec)
+	require.NoError(t, err)
+
+	deleted := make(chan error, 1)
+	go func() { deleted <- c.DeleteStream(t.Context(), "stream") }()
+	select {
+	case err = <-deleted:
+		require.NoError(t, err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("deleting a stream that waits for its stages blocked")
+	}
+	reg.mu.Lock()
+	source := reg.sources[0]
+	reg.mu.Unlock()
+	select {
+	case <-source.started:
+		t.Fatal("the source of a deleted stream ran")
+	default:
 	}
 }

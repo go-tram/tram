@@ -23,7 +23,8 @@ func TestFactoryUnknownType(t *testing.T) {
 	t.Parallel()
 
 	logger := slog.Default()
-	_, err := stage.NewFactory(logger).New(domain.StageSpec{Name: "s", Type: "unknown"}, "stream")
+	_, err := stage.NewFactory(logger).
+		New(domain.StageSpec{Name: "s", Type: "unknown"}, domain.StreamContext{Name: "stream"})
 	require.ErrorIs(t, err, domain.ErrInvalidStageType)
 	assert.ErrorContains(t, err, `"unknown"`)
 }
@@ -95,7 +96,7 @@ func TestFactoryDrivers(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := stage.NewFactory(slog.Default()).New(c.spec, "stream")
+			_, err := stage.NewFactory(slog.Default()).New(c.spec, domain.StreamContext{Name: "stream"})
 			if c.expectErr == "" {
 				require.NoError(t, err)
 				return

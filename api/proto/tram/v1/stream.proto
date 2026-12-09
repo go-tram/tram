@@ -49,6 +49,12 @@ message Metrics {
   NodeMetrics duration = 2;
   // tram.source.request.size. Defaults to true.
   optional bool request_size = 3;
+  // The lookup outcomes and values of value map stages, counted per record.
+  // Defaults to false.
+  optional bool lookups = 4;
+  // The state of the tables of value map stages: entries, staleness,
+  // connection and updates. Defaults to true.
+  optional bool tables = 5;
 }
 
 message Stream {

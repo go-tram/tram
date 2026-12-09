@@ -248,6 +248,14 @@
         "requestSize": {
           "type": "boolean",
           "description": "tram.source.request.size. Defaults to true."
+        },
+        "lookups": {
+          "type": "boolean",
+          "description": "The lookup outcomes and values of value map stages, counted per record.\nDefaults to false."
+        },
+        "tables": {
+          "type": "boolean",
+          "description": "The state of the tables of value map stages: entries, staleness,\nconnection and updates. Defaults to true."
         }
       },
       "description": "Chooses the metrics a stream records. Unset fields keep their defaults."

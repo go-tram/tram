@@ -186,6 +186,8 @@ Every node is a series of its own per metric, so many streams with several stage
 | `records` | `tram_node_records_total` and `tram_node_records_out_total` | `source: true`, `stages: false`, `sinks: true` |
 | `duration` | `tram_node_duration_seconds` | `source: true`, `stages: false`, `sinks: true` |
 | `request_size` | `tram_source_request_size_bytes` | `true` |
+| `lookups` | the lookup counters of [`value_map`](COMPONENTS.md#value-map-stage) stages, per record | `false` |
+| `tables` | the table metrics of [`value_map`](COMPONENTS.md#value-map-stage) stages: size, staleness, connection, updates | `true` |
 
 To see what each stage of a stream drops and how long it takes:
 
