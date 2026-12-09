@@ -178,6 +178,9 @@
         <loc>https://gotram.dev/development/decisions/0023-component-reference-from-go/</loc>
       </url>
       <url>
+        <loc>https://gotram.dev/development/decisions/0024-value-map-drivers-and-fan-out/</loc>
+      </url>
+      <url>
         <loc>https://gotram.dev/development/releases/</loc>
       </url>
       <url>
