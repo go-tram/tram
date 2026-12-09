@@ -17,7 +17,7 @@ import (
 func ReplaceRefs(value any, replace func(name, key string) any) (any, bool, error) {
 	return replaceRefs(value, func(r ref) (any, error) {
 		if r.configMaps != nil {
-			return "configmaps:" + r.configMaps.String(), nil
+			return "configmaps:" + r.configMaps.key(), nil
 		}
 		return replace(r.secret.name, r.secret.key), nil
 	})

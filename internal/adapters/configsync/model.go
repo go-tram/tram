@@ -44,6 +44,8 @@ type MetricsSpec struct {
 	Records     *NodeMetricsSpec `json:"records,omitempty"`
 	Duration    *NodeMetricsSpec `json:"duration,omitempty"`
 	RequestSize *bool            `json:"request_size,omitempty"`
+	Lookups     *bool            `json:"lookups,omitempty"`
+	Tables      *bool            `json:"tables,omitempty"`
 }
 
 type NodeMetricsSpec struct {
@@ -60,6 +62,8 @@ func (m *MetricsSpec) asDomain() domain.MetricsSpec {
 		Records:     m.Records.asDomain(),
 		Duration:    m.Duration.asDomain(),
 		RequestSize: m.RequestSize,
+		Lookups:     m.Lookups,
+		Tables:      m.Tables,
 	}
 }
 
@@ -75,8 +79,11 @@ func metricsFromDomain(m domain.MetricsSpec) *MetricsSpec {
 		Records:     nodeMetricsFromDomain(m.Records),
 		Duration:    nodeMetricsFromDomain(m.Duration),
 		RequestSize: m.RequestSize,
+		Lookups:     m.Lookups,
+		Tables:      m.Tables,
 	}
-	if spec.Records == nil && spec.Duration == nil && spec.RequestSize == nil {
+	if spec.Records == nil && spec.Duration == nil && spec.RequestSize == nil &&
+		spec.Lookups == nil && spec.Tables == nil {
 		return nil
 	}
 	return spec

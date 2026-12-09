@@ -8,7 +8,11 @@ package valuemap
 import "errors"
 
 var (
-	// ErrReadingTableRef is returned when the file table_ref points to cannot
-	// be read or holds no valid JSON object of string values.
-	ErrReadingTableRef = errors.New("failed to read the table file")
+	// ErrInvalidReadyTimeout is a ready_timeout that is no positive duration.
+	ErrInvalidReadyTimeout = errors.New("invalid ready_timeout")
+	// ErrTableNotReady is a table whose first copy was not complete within
+	// ready_timeout. The event that waited for it can be retried.
+	ErrTableNotReady = errors.New("the table of the value map is not ready")
+	// ErrStopped is a stage that was stopped while waiting for its table.
+	ErrStopped = errors.New("the value map stage was stopped")
 )

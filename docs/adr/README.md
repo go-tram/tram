@@ -16,7 +16,7 @@ This directory records the decisions that shape TRAM, as Architecture Decision R
 | [0010](0010-one-stream-state-last-write-wins.md) | One set of streams, the last write wins | Superseded by 0018 |
 | [0011](0011-transform-stage.md) | Transform stage with a CEL driver, attributes only | Accepted |
 | [0012](0012-object-storage-sink.md) | Object storage sink with S3 as its first driver | Accepted, partly built |
-| [0013](0013-value-map-driver.md) | A driver for value_map only when needed | Proposed |
+| [0013](0013-value-map-driver.md) | A driver for value_map only when needed | Superseded by 0024 |
 | [0014](0014-releases-from-conventional-commits.md) | Releases from Conventional Commits | Accepted |
 | [0015](0015-persistence-between-streams.md) | Streams keep nothing on disk; buffers connect two streams | Accepted |
 | [0016](0016-request-size-limit-at-the-source.md) | Limit the request size at the source, decompressed | Accepted |
@@ -27,6 +27,7 @@ This directory records the decisions that shape TRAM, as Architecture Decision R
 | [0021](0021-ui-proxies-the-kubernetes-api.md) | The UI reads and writes through a proxied Kubernetes API | Accepted |
 | [0022](0022-oauth2-proxy-signs-in-to-the-ui.md) | An oauth2-proxy signs users in to the UI | Accepted |
 | [0023](0023-component-reference-from-go.md) | The Go specs are the source of the component reference | Accepted |
+| [0024](0024-value-map-drivers-and-fan-out.md) | value_map gets drivers and maps a key to a list of values | Accepted |
 
 ## Writing a Record
 

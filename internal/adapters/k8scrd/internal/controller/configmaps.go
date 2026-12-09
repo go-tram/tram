@@ -43,15 +43,48 @@ var (
 	ErrConfigMapConflict = errors.New("config maps disagree")
 )
 
+// Ways to merge a key that several selected config maps hold.
+const (
+	// mergeUnique allows a key in several config maps only with the same
+	// value, the default.
+	mergeUnique = "unique"
+	// mergeUnion collects the values of every key into a sorted list without
+	// duplicates, even of a key only one config map holds. It suits tables
+	// whose values are lists, like the table of a value map stage that maps
+	// one tenant to several routers, one config map per link.
+	mergeUnion = "union"
+)
+
 // configMapSelector selects the config maps whose data, merged, is the value
 // of a reference.
 type configMapSelector struct {
 	labels.Selector
+
+	union bool
+}
+
+// key identifies the selector and its merge, for the tables resolved once
+// per stream.
+func (s *configMapSelector) key() string {
+	if s.union {
+		return mergeUnion + ":" + s.String()
+	}
+	return s.String()
 }
 
 // configMapSelectorOf parses a label selector like the selector of a
-// deployment: matchLabels and matchExpressions.
-func configMapSelectorOf(value any) (*configMapSelector, error) {
+// deployment, matchLabels and matchExpressions, and the merge next to it, nil
+// if there is none.
+func configMapSelectorOf(value, merge any) (*configMapSelector, error) {
+	union := false
+	switch merge {
+	case nil, mergeUnique:
+	case mergeUnion:
+		union = true
+	default:
+		return nil, fmt.Errorf("%w: merge must be %q or %q, not %v",
+			ErrInvalidConfigMapSelector, mergeUnique, mergeUnion, merge)
+	}
 	raw, err := json.Marshal(value)
 	if err != nil {
 		return nil, invalidSelector(err)
@@ -70,11 +103,12 @@ func configMapSelectorOf(value any) (*configMapSelector, error) {
 	if err != nil {
 		return nil, invalidSelector(err)
 	}
-	return &configMapSelector{Selector: parsed}, nil
+	return &configMapSelector{Selector: parsed, union: union}, nil
 }
 
 // resolveConfigMaps merges the data of the config maps in namespace that
-// selector matches. A key may be in several of them only with the same value.
+// selector matches. A key may be in several of them only with the same value,
+// unless the selector merges them into a union.
 func resolveConfigMaps(
 	ctx context.Context,
 	reader client.Reader,
@@ -93,6 +127,9 @@ func resolveConfigMaps(
 
 	// Sorted, so a conflict names the same config maps every time.
 	slices.SortFunc(list.Items, func(a, b corev1.ConfigMap) int { return strings.Compare(a.Name, b.Name) })
+	if selector.union {
+		return unionOf(list.Items), nil
+	}
 	size := 0
 	for _, cm := range list.Items {
 		size += len(cm.Data)
@@ -110,6 +147,28 @@ func resolveConfigMaps(
 		}
 	}
 	return merged, nil
+}
+
+// unionOf collects the values of every key of the config maps into a sorted
+// list without duplicates.
+func unionOf(configMaps []corev1.ConfigMap) map[string]any {
+	values := map[string][]string{}
+	for _, cm := range configMaps {
+		for key, value := range cm.Data {
+			values[key] = append(values[key], value)
+		}
+	}
+	merged := make(map[string]any, len(values))
+	for key, list := range values {
+		slices.Sort(list)
+		list = slices.Compact(list)
+		items := make([]any, len(list))
+		for i, v := range list {
+			items[i] = v
+		}
+		merged[key] = items
+	}
+	return merged
 }
 
 // configMapSelectors returns the config map selectors of a Stream resource.

@@ -149,7 +149,7 @@ func TestStagesLeaveTheSharedEventUnchanged(t *testing.T) {
 			name: valuemap.Type,
 			spec: domain.StageSpec{Type: valuemap.Type, Spec: map[string]any{
 				"source_attr": "team", "target_attr": "owner", "default": "nobody",
-				"table": map[string]any{"team-0": "alpha"},
+				"driver": "static", "static": map[string]any{"table": map[string]any{"team-0": []any{"alpha", "beta"}}},
 			}},
 			check: func(t *testing.T, out *collector) {
 				records := out.logRecords()
@@ -166,7 +166,7 @@ func TestStagesLeaveTheSharedEventUnchanged(t *testing.T) {
 			t.Parallel()
 
 			c.spec.Name, c.spec.From = c.name, "in"
-			s, err := stage.NewFactory(slog.New(slog.DiscardHandler)).New(c.spec, "stream")
+			s, err := stage.NewFactory(slog.New(slog.DiscardHandler)).New(c.spec, domain.StreamContext{Name: "stream"})
 			require.NoError(t, err)
 			out := &collector{}
 			require.NoError(t, s.Subscribe(out))

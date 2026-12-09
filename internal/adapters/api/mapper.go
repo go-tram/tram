@@ -33,6 +33,8 @@ func pbMetricsToMetricsSpec(req *v1.Metrics) domain.MetricsSpec {
 		Records:     pbNodeMetricsToNodeMetrics(req.GetRecords()),
 		Duration:    pbNodeMetricsToNodeMetrics(req.GetDuration()),
 		RequestSize: req.RequestSize,
+		Lookups:     req.Lookups,
+		Tables:      req.Tables,
 	}
 }
 
@@ -84,10 +86,16 @@ func streamSpecToPBStream(spec domain.StreamSpec) *v1.Stream {
 func metricsSpecToPBMetrics(spec domain.MetricsSpec) *v1.Metrics {
 	records := nodeMetricsToPBNodeMetrics(spec.Records)
 	duration := nodeMetricsToPBNodeMetrics(spec.Duration)
-	if records == nil && duration == nil && spec.RequestSize == nil {
+	if records == nil && duration == nil && spec.RequestSize == nil && spec.Lookups == nil && spec.Tables == nil {
 		return nil
 	}
-	return &v1.Metrics{Records: records, Duration: duration, RequestSize: spec.RequestSize}
+	return &v1.Metrics{
+		Records:     records,
+		Duration:    duration,
+		RequestSize: spec.RequestSize,
+		Lookups:     spec.Lookups,
+		Tables:      spec.Tables,
+	}
 }
 
 func nodeMetricsToPBNodeMetrics(spec domain.NodeMetrics) *v1.NodeMetrics {

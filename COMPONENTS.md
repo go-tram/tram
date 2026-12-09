@@ -25,7 +25,7 @@ flowchart LR
 | [`validation`](#validation-stage) | stage | `cel` | per signal | – | – | ✓ |
 | [`filter`](#filter-stage) | stage | `cel` | per signal | – | – | ✓ |
 | [`transform`](#transform-stage) | stage | `cel` | per signal | – | – | ✓ |
-| [`value_map`](#value-map-stage) | stage | – | all | – | – | ✓ |
+| [`value_map`](#value-map-stage) | stage | `static`, `nats_kv` | all | – | – | ✓ |
 | [`encryption`](#encryption-stage) | stage | `local`, `stackit-kms` | logs | – | – | ✓ `local` |
 | [`decryption`](#decryption-stage) | stage | `local`, `stackit-kms` | logs | – | – | ✓ `local` |
 | [`batch`](#batch-stage) | stage | – | all | up to `timeout` | – | ✓ |
@@ -50,7 +50,7 @@ flowchart LR
 | accept or refuse whole requests | [`validation`](#validation-stage), with `on_mismatch: reject` before a batch |
 | keep only some records | [`filter`](#filter-stage) |
 | change attributes: derive them from others, rename, truncate or delete them | [`transform`](#transform-stage) |
-| set an attribute from a table, e.g. tenant → router | [`value_map`](#value-map-stage) |
+| set an attribute from a table, e.g. tenant → router, or send a record to several destinations, one per value | [`value_map`](#value-map-stage) |
 | keep values secret on their way | [`encryption`](#encryption-stage) before the sinks, [`decryption`](#decryption-stage) where they may be read |
 | send fewer, larger requests or messages | [`batch`](#batch-stage) before the sink |
 | route each record to its own destination | the `destination` expressions of the [`broker` sink](#broker-sink), or `url_expression` of the [`otlp` sink](#otlp-sink) |
@@ -59,7 +59,7 @@ flowchart LR
 
 ## 🔌 Drivers
 
-Some components are a concept with exchangeable technologies: the broker source and sink with NATS, Kafka or AMQP, the buffer with SQLite, encryption and decryption with a local key or a KMS, filter, transform and validation with CEL. Such a component names its technology in `driver` and holds the driver's options under the driver's name; the fields beside them are the component's own and apply to every driver:
+Some components are a concept with exchangeable technologies: the broker source and sink with NATS, Kafka or AMQP, the buffer with SQLite, encryption and decryption with a local key or a KMS, filter, transform and validation with CEL, value_map with a table in the spec or in NATS KV. Such a component names its technology in `driver` and holds the driver's options under the driver's name; the fields beside them are the component's own and apply to every driver:
 
 ```yaml
 type: broker
@@ -1057,7 +1057,12 @@ Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `79dd4fb`, 2026-11-23; 
 
 ### Value Map Stage
 
-Looks up a source attribute in a table for every record and sets a target attribute to the mapped value, or to `default` on a miss (missing attribute or no table entry). Every record is passed on; nothing is filtered, dropped or held back. It maps values by data, a table; to compute attributes from others by logic, use the [Transform Stage](#transform-stage), e.g. after this stage on its result.
+Looks up a source attribute in a table for every record and sets a target attribute to the mapped value, or to `default` on a miss (missing attribute or no table entry). A source value maps to a list of values, and the record is passed on **once per value**, each copy with one of them: a tenant with four interested routers becomes four records, one per router. Nothing is filtered, dropped or held back. It maps values by data, a table; to compute attributes from others by logic, use the [Transform Stage](#transform-stage), e.g. after this stage on its result.
+
+The table comes from the driver `driver` names:
+
+- **`static`**: the table is part of the spec, embedded in `table` or read from the JSON file `table_ref`. In a Kubernetes `Stream` resource, `table` can come from config maps selected by label; with `merge: union`, a key in several config maps maps to all their values, so a table can keep one config map per link (see [Config Maps](internal/adapters/k8scrd/README.md#config-maps))
+- **`nats_kv`**: the table is a NATS JetStream key-value bucket with one key per pair of values, `<prefix>.<source value>.<target value>`. Adding or removing a value is putting or deleting one key, e.g. `nats kv put routing links.tenant-a.router-1 ""`; the KV value is ignored
 
 **Type:** `value_map`
 
@@ -1066,17 +1071,35 @@ Looks up a source attribute in a table for every record and sets a target attrib
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
+| `driver` | string | Yes | - | Where the table is kept: `static` (in the spec or a file) or `nats_kv` (a NATS JetStream key-value bucket) |
 | `source_attr` | string | Yes | - | Attribute whose value is looked up |
-| `target_attr` | string | Yes | - | Attribute set to the result of the lookup. An existing attribute of that name is replaced |
+| `target_attr` | string | Yes | - | Attribute set to the result of the lookup. An existing attribute of that name is replaced. A record whose source value maps to several values is passed on once per value, each copy with one of them |
 | `default` | string | Yes | - | Value set when the source attribute is missing or its value has no table entry |
 | `level` | string | No | `record` | Level the source attribute is read from: `record` (the record's own attributes) or `resource` (the attributes of the record's resource) |
-| `table` | map of string | One of `table`, `table_ref` | - | Embedded lookup table, source value to target value. In a Kubernetes `Stream` resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps |
-| `table_ref` | string | One of `table_ref`, `table` | - | Path to a JSON file that holds the lookup table as an object of string values, e.g. `{"value-a": "target-a"}`. Read once when the stage is created; an unreadable file or invalid JSON is rejected. Exactly one of `table` and `table_ref` has to be set |
+| `ready_timeout` | string | No | `1m` | How long the stage waits for the first complete copy of its table before the stream's source starts, and an event before it fails. A table kept outside the spec, like `nats_kv`, is loaded when the stream starts |
+| `nats_kv` | object | With `driver: nats_kv` | - | Options of the `nats_kv` driver, see below |
+| `static` | object | With `driver: static` | - | Options of the `static` driver, see below |
+
+**Options of the `nats_kv` driver:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `url` | string | Yes | - | URL of the NATS server, e.g. `nats://nats:4222` |
+| `bucket` | string | Yes | - | Key-value bucket that holds the table. TRAM only reads it; create it and write the keys outside TRAM |
+| `prefix` | string | No | - | Keys of the table are `<prefix>.<source value>.<target value>`; without a prefix, `<source value>.<target value>`. The source value ends at the first dot after the prefix, so target values may contain dots, source values may not. Keys of another form are skipped. The KV value of a key is ignored |
+| `resync` | string | No | `10m` | Interval of complete reloads of the bucket, a safety net for changes the watcher missed; every reconnect reloads as well |
+
+**Options of the `static` driver:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `table` | map of []string | One of `table`, `table_ref` | - | Embedded lookup table: a source value maps to a target value or a list of target values, e.g. `{"tenant-a": ["router-1", "router-2"]}`; a single string is a list of one. In a Kubernetes `Stream` resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps |
+| `table_ref` | string | One of `table_ref`, `table` | - | Path to a JSON file that holds the lookup table as an object of the same form as `table`. Read once when the stage is created; an unreadable file or invalid JSON is rejected. Exactly one of `table` and `table_ref` has to be set |
 <!-- /reference -->
 
 The target attribute is always set on the record itself, whatever `level` the source attribute is read from. A source value that is not a string cannot have a table entry and receives the default value.
 
-**Example:** translate a `team` attribute into a `team.id` attribute:
+**Example:** translate a `team` attribute into a `team.id` attribute; `team-0` has two:
 
 ```json
 {
@@ -1087,29 +1110,58 @@ The target attribute is always set on the record itself, whatever `level` the so
     "source_attr": "team",
     "target_attr": "team.id",
     "default": "unassigned",
-    "table": {
-      "team-0": "cart",
-      "team-1": "checkout"
+    "driver": "static",
+    "static": {
+      "table": {
+        "team-0": ["cart", "checkout"],
+        "team-1": "search"
+      }
     }
   }
 }
 ```
 
-**Metrics:** besides the node metrics of its stream, the stage records its lookup outcomes, with the `stream`, the `node` of the stage and the `signal` as labels:
+**Example:** route tenants to routers from a NATS KV bucket, one key per link:
+
+```yaml
+type: value_map
+spec:
+  source_attr: example.tenant.id
+  target_attr: example.router.id
+  default: unknown
+  driver: nats_kv
+  nats_kv:
+    url: nats://nats:4222
+    bucket: routing
+    prefix: links          # keys: links.<tenant>.<router>
+```
+
+**Metrics:** besides the node metrics of its stream, the stage records metrics of its own, with the `stream` and the `node` of the stage as labels. The stream's [`metrics`](docs.md#choosing-the-metrics-of-a-stream) turns them on and off: `lookups` (off by default) for the counters per record, `tables` (on by default) for the state of the table:
 
 | Metric | Type | Labels | Description |
 |--------|------|--------|-------------|
-| `tram_stage_value_map_mapped_total` | Counter | `stream`, `node`, `signal` | Records whose source value the table maps, which received the mapped value |
-| `tram_stage_value_map_lookup_missing_attr_total` | Counter | `stream`, `node`, `signal` | Records without the source attribute, which received the default value |
-| `tram_stage_value_map_lookup_no_entry_total` | Counter | `stream`, `node`, `signal` | Records whose source value has no table entry, which received the default value |
+| `tram_stage_value_map_mapped_total` | Counter | `stream`, `node`, `signal` | `lookups`: records whose source value the table maps, which received the mapped values |
+| `tram_stage_value_map_lookup_missing_attr_total` | Counter | `stream`, `node`, `signal` | `lookups`: records without the source attribute, which received the default value |
+| `tram_stage_value_map_lookup_no_entry_total` | Counter | `stream`, `node`, `signal` | `lookups`: records whose source value has no table entry, which received the default value |
+| `tram_stage_value_map_values_total` | Counter | `stream`, `node`, `signal` | `lookups`: records the stage passed on, one per value of a mapped record; against `mapped` it shows the fan-out |
+| `tram_stage_value_map_table_keys` | Gauge | `stream`, `node` | `tables`: keys of the local copy of the table |
+| `tram_stage_value_map_table_values` | Gauge | `stream`, `node` | `tables`: values of all keys of the local copy |
+| `tram_stage_value_map_table_staleness_seconds` | Gauge | `stream`, `node` | `tables`: time since the copy was last known to be complete and current; grows while `nats_kv` cannot reach NATS |
+| `tram_stage_value_map_table_connected` | Gauge | `stream`, `node` | `tables`: 1 while the table is connected to where it is kept, always 1 for `static` |
+| `tram_stage_value_map_table_updates_total` | Counter | `stream`, `node`, `op` | `tables`: updates applied to the copy, `op` is `put` and `delete` per value, `resync` per complete load |
 
-The node metrics framework counts records and durations only, not lookup outcomes, which is why the stage adds its own counters, created from the meter provider its factory passes. They are labeled like the node metrics, so every stream and stage has a series of its own.
+The node metrics framework counts records and durations only, not lookup outcomes, which is why the stage adds its own metrics, created from the meter provider its factory passes. They are labeled like the node metrics, so every stream and stage has a series of its own.
 
 ??? note "Behavior"
 
     - A lookup miss is a defined state, not an error: the record is still passed on, with the target attribute set to `default`
+    - A source value that maps to several values is passed on once per value, in the order of the table (`static`) or sorted (`nats_kv`), duplicates removed; an empty list is a miss. Everything after the stage sees the copies as records of their own: a second `value_map` keyed by the result, filters and the destination expressions of the sinks work per copy, so one tenant can go to a shared and a dedicated router at once. A metric's data points are copied, the metric stays one
+    - The copies cost memory and CPU per value, and the sinks send each of them. The copies are one event: if one of them fails at its sink, the event fails for its source, and a source that retries, such as the broker source, delivers it again, so the destinations of the other copies receive theirs again as well (at least once)
+    - With fan-out, `tram_node_records_out_total` of the stage counts every copy, so it can exceed `tram_node_records_total`; the share a stage drops does not apply to it
     - Every record is annotated, so the stage always passes on a copy of the event: the containers it annotates (records of each signal) are rebuilt, resources, scopes and metric metadata are shared
-    - The table is fixed while the stream runs. To change it, update the stream with a changed spec, through the API, the config sync or a `Stream` resource, or change the config maps a `Stream` resource selects its table from; the usual stream update applies: an update with an identical spec changes nothing, an update with just a changed spec replaces the stage without touching the source
+    - Lookups read a copy of the table in memory, never over the network. `static` tables are fixed while the stream runs; to change one, update the stream with a changed spec, through the API, the config sync or a `Stream` resource, or change the config maps a `Stream` resource selects its table from; an update with just a changed spec replaces the stage without touching the source
+    - `nats_kv` loads the bucket when the stream starts and then applies every change as NATS reports it, deletions included. It loads the whole bucket again every `resync` and after every reconnect. While NATS cannot be reached, the stage keeps mapping with the last copy; `tram_stage_value_map_table_staleness_seconds` shows for how long. Do not let links expire through the bucket's `max_age`: NATS reports expiry only with subject delete markers (NATS 2.11 and later); delete them instead
+    - The stream's source runs only once the table is loaded, at most `ready_timeout`; then the run fails and is retried like a failed source. An event that reaches a stage whose table is not loaded yet, e.g. after the stage was replaced while the source kept running, waits for it as well and fails after `ready_timeout`, so the source can retry it
     - The stage holds no events back and does not count toward the [Hold Times](#hold-times)
 
 #### Performance

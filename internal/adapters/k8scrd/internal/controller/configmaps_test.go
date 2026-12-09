@@ -117,6 +117,73 @@ func TestReplaceRefsParsesConfigMapSelectors(t *testing.T) {
 	}
 }
 
+func TestReplaceRefsParsesMerge(t *testing.T) {
+	t.Parallel()
+
+	selector := map[string]any{"matchLabels": map[string]any{"a": "b"}}
+	tests := []struct {
+		name      string
+		valueFrom map[string]any
+		want      any
+		wantErr   bool
+	}{
+		{
+			name:      "unique",
+			valueFrom: map[string]any{"configMapSelector": selector, "merge": "unique"},
+			want:      "configmaps:a=b",
+		},
+		{
+			name:      "union",
+			valueFrom: map[string]any{"configMapSelector": selector, "merge": "union"},
+			want:      "configmaps:union:a=b",
+		},
+		{
+			name:      "unknown merge",
+			valueFrom: map[string]any{"configMapSelector": selector, "merge": "first"},
+			wantErr:   true,
+		},
+		{
+			name:      "another field is no reference",
+			valueFrom: map[string]any{"configMapSelector": selector, "other": "x"},
+			want:      map[string]any{"valueFrom": map[string]any{"configMapSelector": selector, "other": "x"}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			in := map[string]any{"table": map[string]any{"valueFrom": tt.valueFrom}}
+			out, _, err := controller.ReplaceRefs(in, func(string, string) any { return nil })
+			if tt.wantErr {
+				require.ErrorIs(t, err, controller.ErrInvalidConfigMapSelector)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, map[string]any{"table": tt.want}, out)
+		})
+	}
+}
+
+func TestReconcileMergesConfigMapsIntoAUnion(t *testing.T) {
+	t.Parallel()
+
+	r, core, _ := configMapReconciler(
+		t,
+		selectingStream(
+			`{"valueFrom":{"configMapSelector":{"matchLabels":{"tram.io/table":"routing"}},"merge":"union"}}`,
+		),
+		configMap("ns", routingA, routing(), map[string]string{"t1": "r2", "t2": "r1"}),
+		configMap("ns", routingB, routing(), map[string]string{"t1": "r1", "t2": "r1"}),
+		configMap("ns", "routing-c", routing(), map[string]string{"t1": "r3"}),
+	)
+	_, err := r.Reconcile(t.Context(), request("ns"))
+	require.NoError(t, err, "a key with different values is no conflict in a union")
+
+	assert.Equal(t, map[string]any{
+		"t1": []any{"r1", "r2", "r3"},
+		"t2": []any{"r1"},
+	}, table(t, core.resolved["ns.s"]), "every key becomes a sorted list without duplicates")
+}
+
 func TestConfigMapSelectors(t *testing.T) {
 	t.Parallel()
 

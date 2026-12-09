@@ -65,9 +65,12 @@ type stream struct {
 	tree *domain.Tree
 	// spec is what the core shows: through the API, to watchers like the
 	// config sync, and to the caller of an upsert.
-	spec    domain.StreamSpec
-	done    chan struct{}
-	stopped bool
+	spec domain.StreamSpec
+	done chan struct{}
+	// cancelReady ends the wait for the nodes to be ready, so a stream that is
+	// stopped before its source runs does not wait for them.
+	cancelReady context.CancelFunc
+	stopped     bool
 	// hidden keeps a new stream out of GetStream and GetStreams until the
 	// watchers were notified of it. A watcher may rely on that, like the
 	// config sync, which deletes listed streams whose file it has not seen.

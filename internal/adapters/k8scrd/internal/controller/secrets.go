@@ -25,6 +25,9 @@ const (
 	valueFromKey         = "valueFrom"
 	secretKeyRefKey      = "secretKeyRef"
 	configMapSelectorKey = "configMapSelector"
+	// mergeKey chooses, next to a configMapSelector, how keys that several
+	// selected config maps hold are merged: mergeUnique or mergeUnion.
+	mergeKey = "merge"
 
 	// secretIndex indexes Stream resources by the secrets they refer to.
 	secretIndex = "spec.secretRefs" //nolint:gosec // The name of an index, no credential.
@@ -51,23 +54,31 @@ type ref struct {
 
 // refOf reports whether value is a reference:
 // {"valueFrom": {"secretKeyRef": {"name": ..., "key": ...}}} or
-// {"valueFrom": {"configMapSelector": {"matchLabels": ...}}}. Other objects
-// with a valueFrom key are not references.
+// {"valueFrom": {"configMapSelector": {"matchLabels": ...}}}, optionally with
+// "merge" next to the configMapSelector. Other objects with a valueFrom key
+// are not references.
 func refOf(value any) (ref, bool, error) {
 	object, ok := value.(map[string]any)
 	if !ok || len(object) != 1 {
 		return ref{}, false, nil
 	}
 	valueFrom, ok := object[valueFromKey].(map[string]any)
-	if !ok || len(valueFrom) != 1 {
+	if !ok {
 		return ref{}, false, nil
 	}
 	if selector, isSelector := valueFrom[configMapSelectorKey]; isSelector {
-		configMaps, err := configMapSelectorOf(selector)
+		merge, hasMerge := valueFrom[mergeKey]
+		if len(valueFrom) > 2 || (len(valueFrom) == 2 && !hasMerge) {
+			return ref{}, false, nil
+		}
+		configMaps, err := configMapSelectorOf(selector, merge)
 		if err != nil {
 			return ref{}, true, err
 		}
 		return ref{configMaps: configMaps}, true, nil
+	}
+	if len(valueFrom) != 1 {
+		return ref{}, false, nil
 	}
 	selector, ok := valueFrom[secretKeyRefKey]
 	if !ok {
@@ -176,14 +187,14 @@ func resolveRefs(
 	return specRefs(spec, func(r ref) (any, error) {
 		if r.configMaps != nil {
 			// Copies, as components may keep and change their spec.
-			if table, ok := tables[r.configMaps.String()]; ok {
+			if table, ok := tables[r.configMaps.key()]; ok {
 				return maps.Clone(table), nil
 			}
 			table, err := resolveConfigMaps(ctx, reader, namespace, r.configMaps)
 			if err != nil {
 				return nil, err
 			}
-			tables[r.configMaps.String()] = table
+			tables[r.configMaps.key()] = table
 			return maps.Clone(table), nil
 		}
 		return resolveSecret(ctx, reader, namespace, *r.secret, secrets)

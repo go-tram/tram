@@ -130,6 +130,7 @@ nav = [
           { "0021: The UI Reads and Writes Through a Proxied Kubernetes API" = "development/decisions/0021-ui-proxies-the-kubernetes-api.md" },
           { "0022: An oauth2-proxy Signs Users In to the UI" = "development/decisions/0022-oauth2-proxy-signs-in-to-the-ui.md" },
           { "0023: The Go Specs Are the Source of the Component Reference" = "development/decisions/0023-component-reference-from-go.md" },
+          { "0024: value_map Gets Drivers and Maps a Key to a List of Values" = "development/decisions/0024-value-map-drivers-and-fan-out.md" },
       ] },
   ] },
 ]

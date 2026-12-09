@@ -40,18 +40,18 @@ func newGatedSources() *gatedSources {
 	return &gatedSources{live: map[string]int{}, sources: map[string]*gatedSource{}, gate: make(chan struct{})}
 }
 
-func (g *gatedSources) New(spec domain.SourceSpec, stream string) (domain.Source, error) {
+func (g *gatedSources) New(spec domain.SourceSpec, stream domain.StreamContext) (domain.Source, error) {
 	if spec.Type == slowType {
 		<-g.gate
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.live[stream]++
+	g.live[stream.Name]++
 	src := &gatedSource{
-		g: g, name: spec.Name, stream: stream,
+		g: g, name: spec.Name, stream: stream.Name,
 		shutdown: make(chan struct{}), crash: make(chan struct{}),
 	}
-	g.sources[stream] = src
+	g.sources[stream.Name] = src
 	return src, nil
 }
 

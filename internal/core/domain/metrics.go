@@ -5,6 +5,15 @@
 
 package domain
 
+// StreamContext is what the factories pass on of the stream a component
+// belongs to.
+type StreamContext struct {
+	// Name is the name of the stream.
+	Name string
+	// Metrics are the metrics settings of the stream.
+	Metrics MetricsSpec
+}
+
 // MetricsSpec chooses the metrics a stream records. Every node is a series of
 // its own per metric, so streams with many stages, or many alike streams, can
 // leave out what they do not need. Unset fields keep their defaults.
@@ -18,6 +27,12 @@ type MetricsSpec struct {
 	// RequestSize covers tram.source.request.size, recorded by sources only.
 	// Defaults to true.
 	RequestSize *bool
+	// Lookups covers the lookup outcomes and values of value map stages,
+	// counted per record. Defaults to false.
+	Lookups *bool
+	// Tables covers the state of the tables of value map stages: entries,
+	// staleness, connection and updates. Defaults to true.
+	Tables *bool
 }
 
 // NodeMetrics enables a metric per kind of node. Sources and sinks default to
@@ -47,10 +62,23 @@ func (m MetricsSpec) RequestSizeEnabled() bool {
 	return valueOr(m.RequestSize, true)
 }
 
+// LookupsEnabled reports whether value map stages count their lookups.
+func (m MetricsSpec) LookupsEnabled() bool {
+	return valueOr(m.Lookups, false)
+}
+
+// TablesEnabled reports whether value map stages report the state of their
+// tables.
+func (m MetricsSpec) TablesEnabled() bool {
+	return valueOr(m.Tables, true)
+}
+
 // Equal compares the effective settings, so an unset field equals its default.
 func (m MetricsSpec) Equal(o MetricsSpec) bool {
 	return m.Records.Equal(o.Records) && m.Duration.Equal(o.Duration) &&
-		m.RequestSizeEnabled() == o.RequestSizeEnabled()
+		m.RequestSizeEnabled() == o.RequestSizeEnabled() &&
+		m.LookupsEnabled() == o.LookupsEnabled() &&
+		m.TablesEnabled() == o.TablesEnabled()
 }
 
 // Equal compares the effective settings, so an unset field equals its default.

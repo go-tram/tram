@@ -40,7 +40,7 @@ func ValidateStream(
 		errs = append(errs, invalidSpec(spec.Source.Name, err))
 	}
 	for _, stageSpec := range spec.Stages {
-		stage, err := stageFactory.New(stageSpec, spec.Name)
+		stage, err := stageFactory.New(stageSpec, streamContext(spec))
 		if err == nil {
 			err = stage.Stop()
 		}

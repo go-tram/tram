@@ -19,7 +19,7 @@ vars:
     sh: go list ./... | grep -v /tools/loadgen | sed "s#^$(go list -m)#.#" | tr '\n' ' '
   # The packages whose tests start brokers in containers and take the
   # longest; CI tests them in a job of their own (ci:containers).
-  CONTAINER_PACKAGES: ./internal/adapters/broker/amqp ./internal/adapters/broker/kafka ./internal/adapters/broker/nats
+  CONTAINER_PACKAGES: ./internal/adapters/broker/amqp ./internal/adapters/broker/kafka ./internal/adapters/broker/nats ./internal/adapters/stage/valuemap/natskv
   # Match container-backed end-to-end tests by prefix or existing broker test name.
   CONTAINER_E2E_TESTS: '^(TestContainer|TestBroker(NATS|Kafka|AMQP)$)'
   # Podman if installed, Docker otherwise; set CONTAINER_TOOL=docker to choose.

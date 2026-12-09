@@ -116,14 +116,22 @@ func resolveRefs(value any, secrets map[string]string) (any, error) {
 
 // isRef reports whether value is a reference:
 // {"valueFrom": {"secretKeyRef": {"name": ..., "key": ...}}} or
-// {"valueFrom": {"configMapSelector": {...}}}.
+// {"valueFrom": {"configMapSelector": {...}}}, optionally with "merge" next to
+// the configMapSelector.
 func isRef(value any) bool {
 	object, ok := value.(map[string]any)
 	if !ok || len(object) != 1 {
 		return false
 	}
 	valueFrom, ok := object[valueFromKey].(map[string]any)
-	return ok && len(valueFrom) == 1
+	if !ok {
+		return false
+	}
+	if _, isConfigMap := valueFrom[configMapSelectorKey]; isConfigMap {
+		_, hasMerge := valueFrom["merge"]
+		return len(valueFrom) == 1 || (len(valueFrom) == 2 && hasMerge)
+	}
+	return len(valueFrom) == 1
 }
 
 func resolveRef(value any, secrets map[string]string) (any, error) {

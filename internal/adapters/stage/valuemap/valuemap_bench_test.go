@@ -29,7 +29,21 @@ func BenchmarkNotifyLogs(b *testing.B) {
 				"source_attr": "team",
 				"target_attr": "team.id",
 				"default":     "unknown",
-				"table":       map[string]string{"team-0": "cart", "team-1": "checkout"},
+				"driver":      "static",
+				"static":      map[string]any{"table": map[string]string{"team-0": "cart", "team-1": "checkout"}},
+			},
+		},
+		{
+			name: "fan-out-4",
+			spec: map[string]any{
+				"source_attr": "team",
+				"target_attr": "team.id",
+				"default":     "unknown",
+				"driver":      "static",
+				"static": map[string]any{"table": map[string]any{
+					"team-0": []any{"cart", "checkout", "search", "payment"},
+					"team-1": []any{"cart", "checkout", "search", "payment"},
+				}},
 			},
 		},
 		{
@@ -38,7 +52,8 @@ func BenchmarkNotifyLogs(b *testing.B) {
 				"source_attr": "team",
 				"target_attr": "team.id",
 				"default":     "unknown",
-				"table":       map[string]string{"other": "cart"},
+				"driver":      "static",
+				"static":      map[string]any{"table": map[string]string{"other": "cart"}},
 			},
 		},
 		{
@@ -47,7 +62,8 @@ func BenchmarkNotifyLogs(b *testing.B) {
 				"source_attr": "customer",
 				"target_attr": "customer.id",
 				"default":     "unknown",
-				"table":       map[string]string{"team-0": "cart", "team-1": "checkout"},
+				"driver":      "static",
+				"static":      map[string]any{"table": map[string]string{"team-0": "cart", "team-1": "checkout"}},
 			},
 		},
 		{
@@ -57,7 +73,8 @@ func BenchmarkNotifyLogs(b *testing.B) {
 				"target_attr": "service.id",
 				"default":     "unknown",
 				"level":       "resource",
-				"table":       map[string]string{"service-0": "shop"},
+				"driver":      "static",
+				"static":      map[string]any{"table": map[string]string{"service-0": "shop"}},
 			},
 		},
 	}
@@ -69,7 +86,7 @@ func BenchmarkNotifyLogs(b *testing.B) {
 			validator.New(),
 			logger,
 			otel.GetMeterProvider(),
-			"stream",
+			domain.StreamContext{Name: "stream"},
 		)
 		if err != nil {
 			b.Fatal(err)

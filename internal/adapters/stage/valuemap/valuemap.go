@@ -3,18 +3,23 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // SPDX-License-Identifier: MPL-2.0
 
+// Package valuemap is the value map stage: it looks up an attribute of every
+// record in a table and sets another attribute to the result. A source value
+// maps to a list of values, and the stage passes the record on once per value.
+// The table comes from the driver the spec names, e.g. static or nats_kv; the
+// contract with the drivers is in package table, and only package drivers
+// knows them.
 package valuemap
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
-	"os"
+	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/go-playground/validator/v10"
-	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
@@ -22,117 +27,226 @@ import (
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 
+	"github.com/go-tram/tram/internal/adapters/driver"
 	"github.com/go-tram/tram/internal/adapters/stage/base"
+	"github.com/go-tram/tram/internal/adapters/stage/valuemap/drivers"
+	"github.com/go-tram/tram/internal/adapters/stage/valuemap/table"
 	"github.com/go-tram/tram/internal/core/domain"
-	"github.com/go-tram/tram/internal/metrics"
 )
 
 const Type = "value_map"
 
-// meterName names the meter the lookup metrics of the stage are created with,
-// from the meter provider its factory passes, which serves them on /metrics in
-// the Prometheus format like the core's metrics.
-const meterName = "github.com/go-tram/tram/internal/adapters/stage/valuemap"
+const defaultReadyTimeout = time.Minute
 
-// Outcomes of a lookup, in the order of their metrics. A miss is a defined
-// state, not an error: the record receives the default value.
+// Signals in the order of the lookup counts.
 const (
-	outcomeMapped = iota
-	outcomeMissingAttr
-	outcomeNoEntry
-	outcomeCount
+	signalLogs = iota
+	signalMetrics
+	signalTraces
 )
-
-const signalCount = 3
 
 type ValueMap struct {
 	*base.Stage[Spec]
 
 	sourceAttr string
 	targetAttr string
-	def        string
+	// defaults is the list of the default value, written on a miss.
+	defaults []string
 	// level is the level the source attribute is read from, record or
 	// resource.
-	level   string
-	table   map[string]string
-	metrics lookupMetrics
-	logger  *slog.Logger
+	level        string
+	readyTimeout time.Duration
+
+	table     table.Table
+	startOnce sync.Once
+	ready     atomic.Bool
+	stopOnce  sync.Once
+	stopped   chan struct{}
+
+	meter        metric.Meter
+	stream       string
+	tablesOn     bool
+	registration metric.Registration
+	lookups      lookupMetrics
+	logger       *slog.Logger
 }
 
-// New takes the stream the stage belongs to and the provider its lookup
-// metrics are created from, both passed on by the factory like the logger.
+var _ domain.Readier = (*ValueMap)(nil)
+
+// New takes the stream the stage belongs to and the provider its metrics are
+// created from, both passed on by the factory like the logger. The stream's
+// metrics settings decide which of them the stage records.
 func New(
 	stage domain.StageSpec,
 	validator *validator.Validate,
 	logger *slog.Logger,
 	provider metric.MeterProvider,
-	stream string,
+	stream domain.StreamContext,
 ) (*ValueMap, error) {
-	base, err := base.New[Spec](stage.Name, stage.From, stage.Spec, validator)
+	return newValueMap(stage, validator, logger, provider, stream, drivers.NewFactory(validator))
+}
+
+// newValueMap is [New] with the drivers to resolve the spec's `driver` from,
+// so tests can inject a driver.
+func newValueMap(
+	stage domain.StageSpec,
+	validator *validator.Validate,
+	logger *slog.Logger,
+	provider metric.MeterProvider,
+	stream domain.StreamContext,
+	driverFactory driver.Factory[table.Driver],
+) (*ValueMap, error) {
+	generic, opts, drv, err := driver.Split(stage.Spec, driverFactory)
 	if err != nil {
 		return nil, err
 	}
+	b, err := base.New[Spec](stage.Name, stage.From, generic, validator)
+	if err != nil {
+		return nil, err
+	}
+	spec := b.Spec()
 
-	spec := base.Spec()
-	table := spec.Table
-	if table == nil {
-		table, err = readTable(spec.TableRef)
-		if err != nil {
-			return nil, err
+	readyTimeout := defaultReadyTimeout
+	if spec.ReadyTimeout != "" {
+		readyTimeout, err = time.ParseDuration(spec.ReadyTimeout)
+		if err != nil || readyTimeout <= 0 {
+			return nil, fmt.Errorf("%w: %q", ErrInvalidReadyTimeout, spec.ReadyTimeout)
 		}
 	}
-
 	level := spec.Level
 	if level == "" {
 		level = LevelRecord
 	}
 
-	return &ValueMap{
-		Stage:      base,
-		sourceAttr: spec.SourceAttr,
-		targetAttr: spec.TargetAttr,
-		def:        spec.Default,
-		level:      level,
-		table:      table,
-		metrics:    newLookupMetrics(stream, stage.Name, provider),
-		logger:     logger.With(slog.String("stage", stage.Name)),
-	}, nil
-}
-
-// readTable reads the JSON lookup table the spec's table_ref points to. The
-// file is read once when the stage is created; a change to it needs a stream
-// update with a changed spec.
-func readTable(path string) (map[string]string, error) {
-	data, err := os.ReadFile(path)
+	stageLogger := logger.With(slog.String("stage", stage.Name))
+	t, err := drv.Open(opts, stageLogger)
 	if err != nil {
-		return nil, errors.Join(ErrReadingTableRef, fmt.Errorf("failed to read file: %w", err))
+		return nil, err
 	}
-	var table map[string]string
-	if err = json.Unmarshal(data, &table); err != nil {
-		return nil, errors.Join(ErrReadingTableRef, fmt.Errorf("invalid JSON: %w", err))
+
+	meter := provider.Meter(meterName)
+	s := &ValueMap{
+		Stage:        b,
+		sourceAttr:   spec.SourceAttr,
+		targetAttr:   spec.TargetAttr,
+		defaults:     []string{spec.Default},
+		level:        level,
+		readyTimeout: readyTimeout,
+		table:        t,
+		stopped:      make(chan struct{}),
+		meter:        meter,
+		stream:       stream.Name,
+		tablesOn:     stream.Metrics.TablesEnabled(),
+		logger:       stageLogger,
 	}
-	return table, nil
+	if stream.Metrics.LookupsEnabled() {
+		s.lookups = newLookupMetrics(stream.Name, stage.Name, meter)
+	}
+	return s, nil
 }
 
-// Notify annotates every log record, metric data point and span with the
-// result of the lookup and passes the event on as a copy. It does not modify
+// start starts loading the table, once. A stage only created to validate a
+// stream is stopped without ever starting it.
+func (s *ValueMap) start() {
+	s.startOnce.Do(func() {
+		select {
+		case <-s.stopped:
+			return
+		default:
+		}
+		if s.tablesOn {
+			s.registration = registerTableMetrics(s.stream, s.Name(), s.meter, s.table)
+		}
+		s.table.Start()
+	})
+}
+
+// Ready starts loading the table and waits until its first copy is complete,
+// at most ready_timeout. The core waits for it before the stream's source
+// runs; an event that arrives earlier, e.g. after the stage was replaced while
+// the source kept running, waits for it as well.
+func (s *ValueMap) Ready(ctx context.Context) error {
+	if s.ready.Load() {
+		return nil
+	}
+	s.start()
+	timer := time.NewTimer(s.readyTimeout)
+	defer timer.Stop()
+	select {
+	case <-s.table.Ready():
+		s.ready.Store(true)
+		return nil
+	case <-s.stopped:
+		return ErrStopped
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return fmt.Errorf("%w after %s", ErrTableNotReady, s.readyTimeout)
+	}
+}
+
+// Stop stops keeping the table up to date and its metrics.
+func (s *ValueMap) Stop() error {
+	var err error
+	s.stopOnce.Do(func() {
+		close(s.stopped)
+		// Waits for a start in progress, so its registration is seen.
+		s.startOnce.Do(func() {})
+		if s.registration != nil {
+			err = s.registration.Unregister()
+		}
+		if closeErr := s.table.Close(); closeErr != nil && err == nil {
+			err = closeErr
+		}
+	})
+	return err
+}
+
+// Notify passes every log record, metric data point and span on once per
+// value its source value maps to, each copy with one value in the target
+// attribute, or once with the default value on a miss. It does not modify
 // the event; it is shared with sibling branches.
 func (s *ValueMap) Notify(ctx context.Context, event *domain.Event) error {
+	if err := s.Ready(ctx); err != nil {
+		return err
+	}
 	var counts lookupCounts
 	mapped := *event
 
 	if event.Logs != nil {
-		mapped.Logs = s.mapLogs(&counts.logs, event.Logs)
+		mapped.Logs = s.mapLogs(&counts[signalLogs], event.Logs)
 	}
 	if event.Metrics != nil {
-		mapped.Metrics = s.mapMetrics(&counts.metrics, event.Metrics)
+		mapped.Metrics = s.mapMetrics(&counts[signalMetrics], event.Metrics)
 	}
 	if event.Traces != nil {
-		mapped.Traces = s.mapTraces(&counts.traces, event.Traces)
+		mapped.Traces = s.mapTraces(&counts[signalTraces], event.Traces)
 	}
 
-	s.metrics.record(ctx, &counts)
+	if s.lookups.enabled() {
+		s.lookups.record(ctx, &counts)
+	}
 	return s.NotifySubscribers(ctx, &mapped)
+}
+
+// fanOut returns one copy of every item per value its lookup returns, made by
+// clone with the item's attributes and the target attribute set to the value.
+func fanOut[T any](
+	s *ValueMap,
+	counts *signalCounts,
+	items []T,
+	resource *resourcepb.Resource,
+	attrs func(T) []*commonpb.KeyValue,
+	clone func(T, []*commonpb.KeyValue) T,
+) []T {
+	out := make([]T, 0, len(items))
+	for _, item := range items {
+		own := attrs(item)
+		for _, value := range s.lookup(counts, own, resource) {
+			out = append(out, clone(item, setAttr(own, s.targetAttr, value)))
+		}
+	}
+	return out
 }
 
 func (s *ValueMap) mapLogs(counts *signalCounts, data *logspb.LogsData) *logspb.LogsData {
@@ -140,26 +254,17 @@ func (s *ValueMap) mapLogs(counts *signalCounts, data *logspb.LogsData) *logspb.
 	for i, rl := range data.GetResourceLogs() {
 		scopes := make([]*logspb.ScopeLogs, len(rl.GetScopeLogs()))
 		for j, sl := range rl.GetScopeLogs() {
-			records := make([]*logspb.LogRecord, len(sl.GetLogRecords()))
-			for k, record := range sl.GetLogRecords() {
-				records[k] = &logspb.LogRecord{
-					TimeUnixNano:           record.GetTimeUnixNano(),
-					ObservedTimeUnixNano:   record.GetObservedTimeUnixNano(),
-					SeverityNumber:         record.GetSeverityNumber(),
-					SeverityText:           record.GetSeverityText(),
-					Body:                   record.GetBody(),
-					Attributes:             s.setRecordAttr(counts, record.GetAttributes(), rl.GetResource()),
-					DroppedAttributesCount: record.GetDroppedAttributesCount(),
-					Flags:                  record.GetFlags(),
-					TraceId:                record.GetTraceId(),
-					SpanId:                 record.GetSpanId(),
-					EventName:              record.GetEventName(),
-				}
-			}
 			scopes[j] = &logspb.ScopeLogs{
-				Scope:      sl.GetScope(),
-				SchemaUrl:  sl.GetSchemaUrl(),
-				LogRecords: records,
+				Scope:     sl.GetScope(),
+				SchemaUrl: sl.GetSchemaUrl(),
+				LogRecords: fanOut(
+					s,
+					counts,
+					sl.GetLogRecords(),
+					rl.GetResource(),
+					(*logspb.LogRecord).GetAttributes,
+					cloneLogRecord,
+				),
 			}
 		}
 		resources[i] = &logspb.ResourceLogs{
@@ -169,6 +274,22 @@ func (s *ValueMap) mapLogs(counts *signalCounts, data *logspb.LogsData) *logspb.
 		}
 	}
 	return &logspb.LogsData{ResourceLogs: resources}
+}
+
+func cloneLogRecord(record *logspb.LogRecord, attrs []*commonpb.KeyValue) *logspb.LogRecord {
+	return &logspb.LogRecord{
+		TimeUnixNano:           record.GetTimeUnixNano(),
+		ObservedTimeUnixNano:   record.GetObservedTimeUnixNano(),
+		SeverityNumber:         record.GetSeverityNumber(),
+		SeverityText:           record.GetSeverityText(),
+		Body:                   record.GetBody(),
+		Attributes:             attrs,
+		DroppedAttributesCount: record.GetDroppedAttributesCount(),
+		Flags:                  record.GetFlags(),
+		TraceId:                record.GetTraceId(),
+		SpanId:                 record.GetSpanId(),
+		EventName:              record.GetEventName(),
+	}
 }
 
 func (s *ValueMap) mapMetrics(counts *signalCounts, data *metricspb.MetricsData) *metricspb.MetricsData {
@@ -195,6 +316,8 @@ func (s *ValueMap) mapMetrics(counts *signalCounts, data *metricspb.MetricsData)
 	return &metricspb.MetricsData{ResourceMetrics: resources}
 }
 
+// mapMetric copies the data points of m; a metric's metadata is shared by all
+// copies of its data points.
 func (s *ValueMap) mapMetric(
 	counts *signalCounts,
 	m *metricspb.Metric,
@@ -202,39 +325,43 @@ func (s *ValueMap) mapMetric(
 ) *metricspb.Metric {
 	switch data := m.GetData().(type) {
 	case *metricspb.Metric_Gauge:
-		dps := s.mapNumberDataPoints(counts, data.Gauge.GetDataPoints(), resource)
 		out := withoutData(m)
-		out.Data = &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: dps}}
+		out.Data = &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{
+			DataPoints: fanOut(s, counts, data.Gauge.GetDataPoints(), resource,
+				(*metricspb.NumberDataPoint).GetAttributes, cloneNumberDataPoint),
+		}}
 		return out
 	case *metricspb.Metric_Sum:
-		dps := s.mapNumberDataPoints(counts, data.Sum.GetDataPoints(), resource)
 		out := withoutData(m)
 		out.Data = &metricspb.Metric_Sum{Sum: &metricspb.Sum{
-			DataPoints:             dps,
+			DataPoints: fanOut(s, counts, data.Sum.GetDataPoints(), resource,
+				(*metricspb.NumberDataPoint).GetAttributes, cloneNumberDataPoint),
 			AggregationTemporality: data.Sum.GetAggregationTemporality(),
 			IsMonotonic:            data.Sum.GetIsMonotonic(),
 		}}
 		return out
 	case *metricspb.Metric_Histogram:
-		dps := s.mapHistogramDataPoints(counts, data.Histogram.GetDataPoints(), resource)
 		out := withoutData(m)
 		out.Data = &metricspb.Metric_Histogram{Histogram: &metricspb.Histogram{
-			DataPoints:             dps,
+			DataPoints: fanOut(s, counts, data.Histogram.GetDataPoints(), resource,
+				(*metricspb.HistogramDataPoint).GetAttributes, cloneHistogramDataPoint),
 			AggregationTemporality: data.Histogram.GetAggregationTemporality(),
 		}}
 		return out
 	case *metricspb.Metric_ExponentialHistogram:
-		dps := s.mapExponentialHistogramDataPoints(counts, data.ExponentialHistogram.GetDataPoints(), resource)
 		out := withoutData(m)
 		out.Data = &metricspb.Metric_ExponentialHistogram{ExponentialHistogram: &metricspb.ExponentialHistogram{
-			DataPoints:             dps,
+			DataPoints: fanOut(s, counts, data.ExponentialHistogram.GetDataPoints(), resource,
+				(*metricspb.ExponentialHistogramDataPoint).GetAttributes, cloneExponentialHistogramDataPoint),
 			AggregationTemporality: data.ExponentialHistogram.GetAggregationTemporality(),
 		}}
 		return out
 	case *metricspb.Metric_Summary:
-		dps := s.mapSummaryDataPoints(counts, data.Summary.GetDataPoints(), resource)
 		out := withoutData(m)
-		out.Data = &metricspb.Metric_Summary{Summary: &metricspb.Summary{DataPoints: dps}}
+		out.Data = &metricspb.Metric_Summary{Summary: &metricspb.Summary{
+			DataPoints: fanOut(s, counts, data.Summary.GetDataPoints(), resource,
+				(*metricspb.SummaryDataPoint).GetAttributes, cloneSummaryDataPoint),
+		}}
 		return out
 	}
 	return m
@@ -251,94 +378,68 @@ func withoutData(m *metricspb.Metric) *metricspb.Metric {
 	}
 }
 
-func (s *ValueMap) mapNumberDataPoints(
-	counts *signalCounts,
-	dataPoints []*metricspb.NumberDataPoint,
-	resource *resourcepb.Resource,
-) []*metricspb.NumberDataPoint {
-	out := make([]*metricspb.NumberDataPoint, len(dataPoints))
-	for i, dp := range dataPoints {
-		out[i] = &metricspb.NumberDataPoint{
-			Attributes:        s.setRecordAttr(counts, dp.GetAttributes(), resource),
-			StartTimeUnixNano: dp.GetStartTimeUnixNano(),
-			TimeUnixNano:      dp.GetTimeUnixNano(),
-			Value:             dp.GetValue(),
-			Exemplars:         dp.GetExemplars(),
-			Flags:             dp.GetFlags(),
-		}
+func cloneNumberDataPoint(dp *metricspb.NumberDataPoint, attrs []*commonpb.KeyValue) *metricspb.NumberDataPoint {
+	return &metricspb.NumberDataPoint{
+		Attributes:        attrs,
+		StartTimeUnixNano: dp.GetStartTimeUnixNano(),
+		TimeUnixNano:      dp.GetTimeUnixNano(),
+		Value:             dp.GetValue(),
+		Exemplars:         dp.GetExemplars(),
+		Flags:             dp.GetFlags(),
 	}
-	return out
 }
 
-func (s *ValueMap) mapHistogramDataPoints(
-	counts *signalCounts,
-	dataPoints []*metricspb.HistogramDataPoint,
-	resource *resourcepb.Resource,
-) []*metricspb.HistogramDataPoint {
-	out := make([]*metricspb.HistogramDataPoint, len(dataPoints))
-	for i, dp := range dataPoints {
-		out[i] = &metricspb.HistogramDataPoint{
-			Attributes:        s.setRecordAttr(counts, dp.GetAttributes(), resource),
-			StartTimeUnixNano: dp.GetStartTimeUnixNano(),
-			TimeUnixNano:      dp.GetTimeUnixNano(),
-			Count:             dp.GetCount(),
-			Sum:               dp.Sum,
-			BucketCounts:      dp.GetBucketCounts(),
-			ExplicitBounds:    dp.GetExplicitBounds(),
-			Exemplars:         dp.GetExemplars(),
-			Flags:             dp.GetFlags(),
-			Min:               dp.Min,
-			Max:               dp.Max,
-		}
+func cloneHistogramDataPoint(
+	dp *metricspb.HistogramDataPoint,
+	attrs []*commonpb.KeyValue,
+) *metricspb.HistogramDataPoint {
+	return &metricspb.HistogramDataPoint{
+		Attributes:        attrs,
+		StartTimeUnixNano: dp.GetStartTimeUnixNano(),
+		TimeUnixNano:      dp.GetTimeUnixNano(),
+		Count:             dp.GetCount(),
+		Sum:               dp.Sum,
+		BucketCounts:      dp.GetBucketCounts(),
+		ExplicitBounds:    dp.GetExplicitBounds(),
+		Exemplars:         dp.GetExemplars(),
+		Flags:             dp.GetFlags(),
+		Min:               dp.Min,
+		Max:               dp.Max,
 	}
-	return out
 }
 
-func (s *ValueMap) mapExponentialHistogramDataPoints(
-	counts *signalCounts,
-	dataPoints []*metricspb.ExponentialHistogramDataPoint,
-	resource *resourcepb.Resource,
-) []*metricspb.ExponentialHistogramDataPoint {
-	out := make([]*metricspb.ExponentialHistogramDataPoint, len(dataPoints))
-	for i, dp := range dataPoints {
-		out[i] = &metricspb.ExponentialHistogramDataPoint{
-			Attributes:        s.setRecordAttr(counts, dp.GetAttributes(), resource),
-			StartTimeUnixNano: dp.GetStartTimeUnixNano(),
-			TimeUnixNano:      dp.GetTimeUnixNano(),
-			Count:             dp.GetCount(),
-			Sum:               dp.Sum,
-			Scale:             dp.GetScale(),
-			ZeroCount:         dp.GetZeroCount(),
-			Positive:          dp.GetPositive(),
-			Negative:          dp.GetNegative(),
-			Flags:             dp.GetFlags(),
-			Exemplars:         dp.GetExemplars(),
-			Min:               dp.Min,
-			Max:               dp.Max,
-			ZeroThreshold:     dp.GetZeroThreshold(),
-		}
+func cloneExponentialHistogramDataPoint(
+	dp *metricspb.ExponentialHistogramDataPoint,
+	attrs []*commonpb.KeyValue,
+) *metricspb.ExponentialHistogramDataPoint {
+	return &metricspb.ExponentialHistogramDataPoint{
+		Attributes:        attrs,
+		StartTimeUnixNano: dp.GetStartTimeUnixNano(),
+		TimeUnixNano:      dp.GetTimeUnixNano(),
+		Count:             dp.GetCount(),
+		Sum:               dp.Sum,
+		Scale:             dp.GetScale(),
+		ZeroCount:         dp.GetZeroCount(),
+		Positive:          dp.GetPositive(),
+		Negative:          dp.GetNegative(),
+		Flags:             dp.GetFlags(),
+		Exemplars:         dp.GetExemplars(),
+		Min:               dp.Min,
+		Max:               dp.Max,
+		ZeroThreshold:     dp.GetZeroThreshold(),
 	}
-	return out
 }
 
-func (s *ValueMap) mapSummaryDataPoints(
-	counts *signalCounts,
-	dataPoints []*metricspb.SummaryDataPoint,
-	resource *resourcepb.Resource,
-) []*metricspb.SummaryDataPoint {
-	out := make([]*metricspb.SummaryDataPoint, len(dataPoints))
-	for i, dp := range dataPoints {
-		out[i] = &metricspb.SummaryDataPoint{
-			Attributes:        s.setRecordAttr(counts, dp.GetAttributes(), resource),
-			StartTimeUnixNano: dp.GetStartTimeUnixNano(),
-			TimeUnixNano:      dp.GetTimeUnixNano(),
-			Count:             dp.GetCount(),
-			Sum:               dp.GetSum(),
-			QuantileValues:    dp.GetQuantileValues(),
-			Flags:             dp.GetFlags(),
-		}
+func cloneSummaryDataPoint(dp *metricspb.SummaryDataPoint, attrs []*commonpb.KeyValue) *metricspb.SummaryDataPoint {
+	return &metricspb.SummaryDataPoint{
+		Attributes:        attrs,
+		StartTimeUnixNano: dp.GetStartTimeUnixNano(),
+		TimeUnixNano:      dp.GetTimeUnixNano(),
+		Count:             dp.GetCount(),
+		Sum:               dp.GetSum(),
+		QuantileValues:    dp.GetQuantileValues(),
+		Flags:             dp.GetFlags(),
 	}
-	return out
 }
 
 func (s *ValueMap) mapTraces(counts *signalCounts, data *tracepb.TracesData) *tracepb.TracesData {
@@ -346,31 +447,10 @@ func (s *ValueMap) mapTraces(counts *signalCounts, data *tracepb.TracesData) *tr
 	for i, rs := range data.GetResourceSpans() {
 		scopes := make([]*tracepb.ScopeSpans, len(rs.GetScopeSpans()))
 		for j, ss := range rs.GetScopeSpans() {
-			spans := make([]*tracepb.Span, len(ss.GetSpans()))
-			for k, span := range ss.GetSpans() {
-				spans[k] = &tracepb.Span{
-					TraceId:                span.GetTraceId(),
-					SpanId:                 span.GetSpanId(),
-					TraceState:             span.GetTraceState(),
-					ParentSpanId:           span.GetParentSpanId(),
-					Flags:                  span.GetFlags(),
-					Name:                   span.GetName(),
-					Kind:                   span.GetKind(),
-					StartTimeUnixNano:      span.GetStartTimeUnixNano(),
-					EndTimeUnixNano:        span.GetEndTimeUnixNano(),
-					Attributes:             s.setRecordAttr(counts, span.GetAttributes(), rs.GetResource()),
-					DroppedAttributesCount: span.GetDroppedAttributesCount(),
-					Events:                 span.GetEvents(),
-					DroppedEventsCount:     span.GetDroppedEventsCount(),
-					Links:                  span.GetLinks(),
-					DroppedLinksCount:      span.GetDroppedLinksCount(),
-					Status:                 span.GetStatus(),
-				}
-			}
 			scopes[j] = &tracepb.ScopeSpans{
 				Scope:     ss.GetScope(),
 				SchemaUrl: ss.GetSchemaUrl(),
-				Spans:     spans,
+				Spans:     fanOut(s, counts, ss.GetSpans(), rs.GetResource(), (*tracepb.Span).GetAttributes, cloneSpan),
 			}
 		}
 		resources[i] = &tracepb.ResourceSpans{
@@ -382,46 +462,61 @@ func (s *ValueMap) mapTraces(counts *signalCounts, data *tracepb.TracesData) *tr
 	return &tracepb.TracesData{ResourceSpans: resources}
 }
 
-// setRecordAttr looks up the source attribute, counts the outcome and returns
-// a copy of attrs with the target attribute set to the result: the value the
-// table maps the source value to, or the default on a miss. The level decides
-// where the source attribute is read from: from the resource with level
-// resource, from attrs, the record's own attributes, with level record.
-func (s *ValueMap) setRecordAttr(
+func cloneSpan(span *tracepb.Span, attrs []*commonpb.KeyValue) *tracepb.Span {
+	return &tracepb.Span{
+		TraceId:                span.GetTraceId(),
+		SpanId:                 span.GetSpanId(),
+		TraceState:             span.GetTraceState(),
+		ParentSpanId:           span.GetParentSpanId(),
+		Flags:                  span.GetFlags(),
+		Name:                   span.GetName(),
+		Kind:                   span.GetKind(),
+		StartTimeUnixNano:      span.GetStartTimeUnixNano(),
+		EndTimeUnixNano:        span.GetEndTimeUnixNano(),
+		Attributes:             attrs,
+		DroppedAttributesCount: span.GetDroppedAttributesCount(),
+		Events:                 span.GetEvents(),
+		DroppedEventsCount:     span.GetDroppedEventsCount(),
+		Links:                  span.GetLinks(),
+		DroppedLinksCount:      span.GetDroppedLinksCount(),
+		Status:                 span.GetStatus(),
+	}
+}
+
+// lookup looks up the source attribute, counts the outcome and returns the
+// values to write: the values the table maps the source value to, or the
+// default on a miss. The level decides where the source attribute is read
+// from: from the resource with level resource, from attrs, the record's own
+// attributes, with level record. A source value that is not a string cannot
+// have a table entry.
+func (s *ValueMap) lookup(
 	counts *signalCounts,
 	attrs []*commonpb.KeyValue,
 	resource *resourcepb.Resource,
-) []*commonpb.KeyValue {
+) []string {
 	source := attrs
 	if s.level == LevelResource {
 		source = resource.GetAttributes()
 	}
-
-	value, outcome := s.lookup(source)
-	counts.add(outcome)
-	return setAttr(attrs, s.targetAttr, value)
-}
-
-// lookup returns the value the table maps the source attribute's value to, or
-// the default when the attribute is missing or the value has no entry. A
-// source attribute with a non-string value cannot have a table entry, so it
-// counts as no_entry as well.
-func (s *ValueMap) lookup(attrs []*commonpb.KeyValue) (string, int) {
-	for _, attr := range attrs {
+	for _, attr := range source {
 		if attr.GetKey() != s.sourceAttr {
 			continue
 		}
 		value, isString := attr.GetValue().GetValue().(*commonpb.AnyValue_StringValue)
 		if !isString {
-			return s.def, outcomeNoEntry
+			counts.add(outcomeNoEntry, 1)
+			return s.defaults
 		}
-		mapped, inTable := s.table[value.StringValue]
+		values, inTable := s.table.Lookup(value.StringValue)
 		if !inTable {
-			return s.def, outcomeNoEntry
+			counts.add(outcomeNoEntry, 1)
+			return s.defaults
 		}
-		return mapped, outcomeMapped
+		counts.add(outcomeMapped, len(values))
+		return values
 	}
-	return s.def, outcomeMissingAttr
+	counts.add(outcomeMissingAttr, 1)
+	return s.defaults
 }
 
 // setAttr returns a copy of attrs with the attribute key set to a string
@@ -443,84 +538,5 @@ func stringAttr(key, value string) *commonpb.KeyValue {
 	return &commonpb.KeyValue{
 		Key:   key,
 		Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: value}},
-	}
-}
-
-// signalCounts accumulates the outcomes of one event per signal, so the
-// metrics record once per event instead of once per record.
-type signalCounts struct {
-	mapped, missingAttr, noEntry int64
-}
-
-func (c *signalCounts) add(outcome int) {
-	switch outcome {
-	case outcomeMapped:
-		c.mapped++
-	case outcomeMissingAttr:
-		c.missingAttr++
-	case outcomeNoEntry:
-		c.noEntry++
-	}
-}
-
-type lookupCounts struct {
-	logs, metrics, traces signalCounts
-}
-
-// lookupMetrics holds the lookup outcome counters of a stage. The counters are
-// nil when they cannot be created, e.g. with a meter provider that refuses
-// them, and the zero metrics then records nothing.
-type lookupMetrics struct {
-	counters [outcomeCount]metric.Int64Counter
-	// options holds the add options per outcome and signal: stream, node and
-	// signal.
-	options [outcomeCount][signalCount][]metric.AddOption
-}
-
-func newLookupMetrics(stream, node string, provider metric.MeterProvider) lookupMetrics {
-	lookupDescriptions := [outcomeCount]string{
-		"Records the stage annotated with a value its table maps the source attribute to",
-		"Records whose source attribute is missing and that received the default value",
-		"Records whose source attribute has no entry in the table and that received the default value",
-	}
-	lookupNames := [outcomeCount]string{"mapped", "lookup_missing_attr", "lookup_no_entry"}
-
-	meter := provider.Meter(meterName)
-	var m lookupMetrics
-	for outcome := range outcomeCount {
-		counter, err := meter.Int64Counter(
-			metrics.Name("stage", Type, lookupNames[outcome]),
-			metric.WithUnit("{record}"),
-			metric.WithDescription(lookupDescriptions[outcome]),
-		)
-		if err != nil {
-			return lookupMetrics{}
-		}
-		m.counters[outcome] = counter
-		for signal, sig := range [signalCount]domain.Signal{domain.SignalLogs, domain.SignalMetrics, domain.SignalTraces} {
-			m.options[outcome][signal] = []metric.AddOption{metric.WithAttributeSet(attribute.NewSet(
-				attribute.String(metrics.LabelStream, stream),
-				attribute.String(metrics.LabelNode, node),
-				attribute.String(metrics.LabelSignal, string(sig)),
-			))}
-		}
-	}
-	return m
-}
-
-func (m lookupMetrics) record(ctx context.Context, counts *lookupCounts) {
-	if m.counters[outcomeMapped] == nil {
-		return
-	}
-	for signal, counted := range [outcomeCount]signalCounts{counts.logs, counts.metrics, counts.traces} {
-		m.add(ctx, outcomeMapped, signal, counted.mapped)
-		m.add(ctx, outcomeMissingAttr, signal, counted.missingAttr)
-		m.add(ctx, outcomeNoEntry, signal, counted.noEntry)
-	}
-}
-
-func (m lookupMetrics) add(ctx context.Context, outcome, signal int, records int64) {
-	if records > 0 {
-		m.counters[outcome].Add(ctx, records, m.options[outcome][signal]...)
 	}
 }
