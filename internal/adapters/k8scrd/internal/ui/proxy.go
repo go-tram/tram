@@ -21,7 +21,7 @@ import (
 )
 
 // The proxy of [ADR 0021]: the UI's reads and writes of Kubernetes resources
-// pass through to the API server, as the signed-in user. The manager decodes
+// pass through to the API server, as the signed-in user. The dispatcher decodes
 // no resource; the API server's status code and answer are the UI's. What
 // passes is the allowlist below: the routes of server.go register exactly its
 // entries, the handler refuses a verb an entry does not allow, and no header
@@ -42,7 +42,7 @@ const (
 )
 
 // proxiedResource is one entry of the allowlist: a resource the UI reads
-// from the API server, and for Engines and Streams also changes there.
+// from the API server, and for Depots and Lines also changes there.
 type proxiedResource struct {
 	gvr        schema.GroupVersionResource
 	verbs      map[string]bool
@@ -74,9 +74,9 @@ func coreV1(resource string) schema.GroupVersionResource {
 //
 //nolint:gochecknoglobals // The fixed allowlist the routes are built from.
 var proxied = map[string]proxiedResource{
-	// The resources the UI edits, as the user: Engines and Streams.
-	"engines": readWrite(tramv1alpha1.GroupVersion.WithResource("engines")),
-	"streams": readWrite(tramv1.GroupVersion.WithResource("streams")),
+	// The resources the UI edits, as the user: Depots and Lines.
+	"depots": readWrite(tramv1alpha1.GroupVersion.WithResource("depots")),
+	"lines":  readWrite(tramv1.GroupVersion.WithResource("lines")),
 	// What the detail views read to show what became of a resource.
 	"pods": readOnly(coreV1("pods"), true),
 	"jobs": readOnly(
@@ -115,7 +115,7 @@ func (s *Server) proxy(res proxiedResource) http.HandlerFunc {
 		}
 		passGzip := verb != verbWatch && acceptsGzip(r.Header)
 		setRequestHeaders(out, r.Method, passGzip)
-		//nolint:gosec // The URL is the manager's API server with the
+		//nolint:gosec // The URL is the dispatcher's API server with the
 		// allowlist's fixed paths; the values of the route are escaped.
 		resp, err := httpClient.Do(out)
 		if err != nil {
@@ -273,7 +273,7 @@ func (s *Server) apiURL(host string, res proxiedResource, r *http.Request) strin
 // watchBuffer is how much of a watch's answer copyFlushing reads at once.
 const watchBuffer = 32 * 1024
 
-// copyFlushing writes what it reads to w as it reads it, so a stream of
+// copyFlushing writes what it reads to w as it reads it, so a line of
 // events arrives as a stream of events and not as one answer at its end.
 func copyFlushing(w http.ResponseWriter, body io.Reader) {
 	rc := http.NewResponseController(w)

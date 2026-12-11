@@ -1,18 +1,18 @@
 // The reads of the UI as TanStack Query queries: caching, polling and
-// refetching after a change live here instead of in every view. Engines and
-// Streams, and what became of them, come straight from the Kubernetes API
-// through the manager's proxy (ADR 0021): the queries read raw objects, and
+// refetching after a change live here instead of in every view. Depots and
+// Lines, and what became of them, come straight from the Kubernetes API
+// through the dispatcher's proxy (ADR 0021): the queries read raw objects, and
 // the detail views compose what the old API aggregated on the server.
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { QueryClient, keepPreviousData, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { api, ApiError, errorText, resourcePath, type Kind } from './api'
 import {
-  about, byEngine, drainsOf, eventRows, fetched, jobRow, ofAnEngine, type Job, type K8sEvent, type List, type Namespace,
-  type PersistentVolumeClaim, type Pod, podRow, type StorageClass, streamsOf, volumeRow, withoutManagedFields,
+  about, byDepot, drainsOf, eventRows, fetched, jobRow, ofAnDepot, type Job, type K8sEvent, type List, type Namespace,
+  type PersistentVolumeClaim, type Pod, podRow, type StorageClass, linesOf, volumeRow, withoutManagedFields,
 } from './k8s'
 import { listKey, pollInterval, rememberVersion, useListWatch } from './watch'
 import type {
-  CatalogEntry, Engine, EngineDetail, EventInfo, Part, Session, Stream, StreamDetail, StreamMetrics,
+  CatalogEntry, Depot, DepotDetail, EventInfo, Part, Session, Line, LineDetail, LineMetrics,
 } from './types'
 
 // How often the detail views read again while they are shown; their lists
@@ -39,7 +39,7 @@ export function useSession() {
 }
 
 // useNamespaces offers the cluster's namespaces; a user who may not list
-// them gets the namespaces of the Engines and Streams they see in all of
+// them gets the namespaces of the Depots and Lines they see in all of
 // them, as the old API offered.
 export function useNamespaces() {
   return useQuery({
@@ -51,19 +51,19 @@ export function useNamespaces() {
       } catch (e) {
         if (!(e instanceof ApiError) || !e.forbidden) throw e
       }
-      const [engines, streams] = await Promise.allSettled([
-        api.get<List<Engine>>('/api/engines'),
-        api.get<List<Stream>>('/api/streams'),
+      const [depots, lines] = await Promise.allSettled([
+        api.get<List<Depot>>('/api/depots'),
+        api.get<List<Line>>('/api/lines'),
       ])
       const seen = new Set<string>()
       const namespacesOf = (r: PromiseSettledResult<List<{ metadata: { namespace?: string } }>>) => {
         if (r.status === 'fulfilled') for (const i of r.value.items) if (i.metadata.namespace) seen.add(i.metadata.namespace)
       }
-      namespacesOf(engines)
-      namespacesOf(streams)
+      namespacesOf(depots)
+      namespacesOf(lines)
       return {
         namespaces: [...seen].sort(),
-        all: engines.status === 'fulfilled' && streams.status === 'fulfilled',
+        all: depots.status === 'fulfilled' && lines.status === 'fulfilled',
       }
     },
     staleTime: 60_000,
@@ -86,15 +86,15 @@ export function loadCatalog(): Promise<CatalogEntry[]> {
   return queryClient.fetchQuery(catalogQuery)
 }
 
-export function useEngines(ns: MaybeRefOrGetter<string>) {
+export function useDepots(ns: MaybeRefOrGetter<string>) {
   // The watch keeps the list current between reads; a user whom RBAC lets
   // list but not watch falls back to reading on an interval.
-  useListWatch<Engine>(useQueryClient(), ns, 'engines', () => listPath('engines', toValue(ns)))
+  useListWatch<Depot>(useQueryClient(), ns, 'depots', () => listPath('depots', toValue(ns)))
   return useQuery({
-    queryKey: computed(() => ['engines', toValue(ns)]),
+    queryKey: computed(() => ['depots', toValue(ns)]),
     queryFn: async () => {
-      const list = await api.get<List<Engine>>(listPath('engines', toValue(ns)))
-      rememberVersion(listKey('engines', toValue(ns)), list)
+      const list = await api.get<List<Depot>>(listPath('depots', toValue(ns)))
+      rememberVersion(listKey('depots', toValue(ns)), list)
       return list.items.map(withoutManagedFields)
     },
     refetchInterval: pollInterval,
@@ -102,16 +102,16 @@ export function useEngines(ns: MaybeRefOrGetter<string>) {
   })
 }
 
-// useEnginePods reads the pods of the Engines of the list, for the version of
-// the instances each Engine runs. A user who may not read pods — only their
-// Engines, say — sees no version.
-export function useEnginePods(ns: MaybeRefOrGetter<string>) {
+// useDepotPods reads the pods of the Depots of the list, for the version of
+// the instances each Depot runs. A user who may not read pods — only their
+// Depots, say — sees no version.
+export function useDepotPods(ns: MaybeRefOrGetter<string>) {
   return useQuery({
-    queryKey: computed(() => ['engine-pods', toValue(ns)]),
+    queryKey: computed(() => ['depot-pods', toValue(ns)]),
     queryFn: async (): Promise<List<Pod>> => {
       const path = toValue(ns)
-        ? `/api/namespaces/${encodeURIComponent(toValue(ns))}/pods?labelSelector=${ofAnEngine}`
-        : `/api/pods?labelSelector=${ofAnEngine}`
+        ? `/api/namespaces/${encodeURIComponent(toValue(ns))}/pods?labelSelector=${ofAnDepot}`
+        : `/api/pods?labelSelector=${ofAnDepot}`
       try {
         return await api.get<List<Pod>>(path)
       } catch (e) {
@@ -123,13 +123,13 @@ export function useEnginePods(ns: MaybeRefOrGetter<string>) {
   })
 }
 
-export function useStreams(ns: MaybeRefOrGetter<string>) {
-  useListWatch<Stream>(useQueryClient(), ns, 'streams', () => listPath('streams', toValue(ns)))
+export function useLines(ns: MaybeRefOrGetter<string>) {
+  useListWatch<Line>(useQueryClient(), ns, 'lines', () => listPath('lines', toValue(ns)))
   return useQuery({
-    queryKey: computed(() => ['streams', toValue(ns)]),
+    queryKey: computed(() => ['lines', toValue(ns)]),
     queryFn: async () => {
-      const list = await api.get<List<Stream>>(listPath('streams', toValue(ns)))
-      rememberVersion(listKey('streams', toValue(ns)), list)
+      const list = await api.get<List<Line>>(listPath('lines', toValue(ns)))
+      rememberVersion(listKey('lines', toValue(ns)), list)
       return list.items.map(withoutManagedFields)
     },
     refetchInterval: pollInterval,
@@ -141,7 +141,7 @@ export function useStreams(ns: MaybeRefOrGetter<string>) {
 // managed fields nobody wants to read or edit.
 function useResource<T extends { metadata: import('./k8s').ObjectMeta }>(kind: Kind, ns: MaybeRefOrGetter<string>, name: MaybeRefOrGetter<string>) {
   return useQuery({
-    queryKey: computed(() => [kind === 'engines' ? 'engine' : 'stream', toValue(ns), toValue(name)]),
+    queryKey: computed(() => [kind === 'depots' ? 'depot' : 'line', toValue(ns), toValue(name)]),
     queryFn: async () => {
       const obj = await api.get<T>(resourcePath(kind, toValue(ns), toValue(name)))
       return withoutManagedFields(obj)
@@ -151,7 +151,7 @@ function useResource<T extends { metadata: import('./k8s').ObjectMeta }>(kind: K
 }
 
 // section is a part of a detail view that is loaded on its own: a user may
-// see the Engine, but not its pods. A read the API server refuses shows its
+// see the Depot, but not its pods. A read the API server refuses shows its
 // error in the section's place.
 function section<T, R>(
   key: string, ns: MaybeRefOrGetter<string>, name: MaybeRefOrGetter<string>,
@@ -164,81 +164,81 @@ function section<T, R>(
   })
 }
 
-// The sections of an Engine: what the manager generated for it, and the
-// Streams that name it.
-export function useEngineDetail(ns: MaybeRefOrGetter<string>, name: MaybeRefOrGetter<string>) {
-  const engine = useResource<Engine>('engines', ns, name)
-  const podSection = section<Pod, ReturnType<typeof podRow>>('engine-pods', ns, name,
-    () => `/api/namespaces/${encodeURIComponent(toValue(ns))}/pods?labelSelector=${byEngine(toValue(name))}`,
+// The sections of a Depot: what the dispatcher generated for it, and the
+// Lines that name it.
+export function useDepotDetail(ns: MaybeRefOrGetter<string>, name: MaybeRefOrGetter<string>) {
+  const depot = useResource<Depot>('depots', ns, name)
+  const podSection = section<Pod, ReturnType<typeof podRow>>('depot-pods', ns, name,
+    () => `/api/namespaces/${encodeURIComponent(toValue(ns))}/pods?labelSelector=${byDepot(toValue(name))}`,
     (list) => list.items.map(podRow))
-  const volumeSection = section<PersistentVolumeClaim, ReturnType<typeof volumeRow>>('engine-volumes', ns, name,
-    () => `/api/namespaces/${encodeURIComponent(toValue(ns))}/persistentvolumeclaims?labelSelector=${byEngine(toValue(name))}`,
+  const volumeSection = section<PersistentVolumeClaim, ReturnType<typeof volumeRow>>('depot-volumes', ns, name,
+    () => `/api/namespaces/${encodeURIComponent(toValue(ns))}/persistentvolumeclaims?labelSelector=${byDepot(toValue(name))}`,
     (list) => list.items.map(volumeRow))
-  const jobSection = section<Job, ReturnType<typeof jobRow>>('engine-jobs', ns, name,
+  const jobSection = section<Job, ReturnType<typeof jobRow>>('depot-jobs', ns, name,
     () => `/api/namespaces/${encodeURIComponent(toValue(ns))}/jobs?labelSelector=${drainsOf(toValue(name))}`,
     (list) => list.items.map(jobRow))
-  const streamSection = section<Stream, Stream>('engine-streams', ns, name,
-    () => `/api/namespaces/${encodeURIComponent(toValue(ns))}/streams?labelSelector=${streamsOf(toValue(name))}`,
+  const lineSection = section<Line, Line>('depot-lines', ns, name,
+    () => `/api/namespaces/${encodeURIComponent(toValue(ns))}/lines?labelSelector=${linesOf(toValue(name))}`,
     (list) => list.items.map(withoutManagedFields))
-  const eventSection = section<K8sEvent, EventInfo>('engine-events', ns, name,
-    () => `/api/namespaces/${encodeURIComponent(toValue(ns))}/events?fieldSelector=${about('Engine', toValue(name))}`,
+  const eventSection = section<K8sEvent, EventInfo>('depot-events', ns, name,
+    () => `/api/namespaces/${encodeURIComponent(toValue(ns))}/events?fieldSelector=${about('Depot', toValue(name))}`,
     eventRows)
 
-  const data = computed<EngineDetail | undefined>(() => {
-    const e = engine.data.value
+  const data = computed<DepotDetail | undefined>(() => {
+    const e = depot.data.value
     if (!e) return undefined
     const orEmpty = <T>(p: Part<T> | undefined): Part<T> => p ?? { items: [] }
     return {
-      engine: e,
+      depot: e,
       pods: orEmpty(podSection.data.value),
       volumes: orEmpty(volumeSection.data.value),
       jobs: orEmpty(jobSection.data.value),
-      streams: orEmpty(streamSection.data.value),
+      lines: orEmpty(lineSection.data.value),
       events: orEmpty(eventSection.data.value),
     }
   })
-  const error = computed(() => (engine.error.value ? errorText(engine.error.value) : ''))
+  const error = computed(() => (depot.error.value ? errorText(depot.error.value) : ''))
   const refetch = () => {
-    void engine.refetch()
+    void depot.refetch()
     void podSection.refetch()
     void volumeSection.refetch()
     void jobSection.refetch()
-    void streamSection.refetch()
+    void lineSection.refetch()
     void eventSection.refetch()
   }
   return { data, error, refetch }
 }
 
-export function useStreamDetail(ns: MaybeRefOrGetter<string>, name: MaybeRefOrGetter<string>) {
-  const stream = useResource<Stream>('streams', ns, name)
-  const eventSection = section<K8sEvent, EventInfo>('stream-events', ns, name,
-    () => `/api/namespaces/${encodeURIComponent(toValue(ns))}/events?fieldSelector=${about('Stream', toValue(name))}`,
+export function useLineDetail(ns: MaybeRefOrGetter<string>, name: MaybeRefOrGetter<string>) {
+  const line = useResource<Line>('lines', ns, name)
+  const eventSection = section<K8sEvent, EventInfo>('line-events', ns, name,
+    () => `/api/namespaces/${encodeURIComponent(toValue(ns))}/events?fieldSelector=${about('Line', toValue(name))}`,
     eventRows)
 
-  const data = computed<StreamDetail | undefined>(() => {
-    const s = stream.data.value
+  const data = computed<LineDetail | undefined>(() => {
+    const s = line.data.value
     if (!s) return undefined
-    return { stream: s, events: eventSection.data.value ?? { items: [] } }
+    return { line: s, events: eventSection.data.value ?? { items: [] } }
   })
-  const error = computed(() => (stream.error.value ? errorText(stream.error.value) : ''))
+  const error = computed(() => (line.error.value ? errorText(line.error.value) : ''))
   const refetch = () => {
-    void stream.refetch()
+    void line.refetch()
     void eventSection.refetch()
   }
   return { data, error, refetch }
 }
 
-export function useStreamMetrics(ns: MaybeRefOrGetter<string>, name: MaybeRefOrGetter<string>, interval: number) {
+export function useLineMetrics(ns: MaybeRefOrGetter<string>, name: MaybeRefOrGetter<string>, interval: number) {
   return useQuery({
     queryKey: computed(() => ['metrics', toValue(ns), toValue(name)]),
-    queryFn: () => api.get<StreamMetrics>(resourcePath('streams', toValue(ns), toValue(name)) + '/metrics'),
+    queryFn: () => api.get<LineMetrics>(resourcePath('lines', toValue(ns), toValue(name)) + '/metrics'),
     refetchInterval: interval,
     // Rates need every reading; a cached one would give a wrong interval.
     gcTime: 0,
   })
 }
 
-// The classes of an Engine's storage, as the picker shows them.
+// The classes of a Depot's storage, as the picker shows them.
 export function useStorageClasses() {
   return useQuery({
     queryKey: ['storageclasses'],
@@ -256,31 +256,31 @@ export function useStorageClasses() {
 }
 
 // useRefresh refetches what a change affects: the lists and details of
-// Engines and Streams, whose status the change may move.
+// Depots and Lines, whose status the change may move.
 export function useRefresh() {
   const client = useQueryClient()
-  return () => Promise.all(['engines', 'streams', 'engine', 'stream'].map((key) =>
+  return () => Promise.all(['depots', 'lines', 'depot', 'line'].map((key) =>
     client.invalidateQueries({ queryKey: [key] })))
 }
 
-// useStreamWritten puts a Stream the API server answered a write with into
+// useLineWritten puts a Line the API server answered a write with into
 // every list and detail that holds it, so the views show the change at once:
-// refetching would read every Stream of the namespace again, and the Streams
-// of an Engine only come with its next poll. The Engines are read again, as
+// refetching would read every Line of the namespace again, and the Lines
+// of a Depot only come with its next poll. The Depots are read again, as
 // the change may move their status; the watch and the polls bring the
-// Stream's own status. A read still running, e.g. the poll of an Engine's
-// Streams, is cancelled first: it began before the write and would put the
-// old Stream back.
-export function useStreamWritten() {
+// Line's own status. A read still running, e.g. the poll of a Depot's
+// Lines, is cancelled first: it began before the write and would put the
+// old Line back.
+export function useLineWritten() {
   const client = useQueryClient()
-  return async (written: Stream) => {
-    await Promise.all(['streams', 'engine-streams', 'stream'].map((key) => client.cancelQueries({ queryKey: [key] })))
-    const stream = withoutManagedFields(written)
-    const swap = (items: Stream[]) => items.map((s) => (s.metadata.uid === stream.metadata.uid ? stream : s))
-    client.setQueriesData<Stream[]>({ queryKey: ['streams'] }, (items) => items && swap(items))
-    client.setQueriesData<Part<Stream>>({ queryKey: ['engine-streams'] }, (part) => part && { ...part, items: swap(part.items) })
-    client.setQueryData<Stream>(['stream', stream.metadata.namespace, stream.metadata.name], (s) => s && stream)
-    void client.invalidateQueries({ queryKey: ['engines'] })
-    void client.invalidateQueries({ queryKey: ['engine'] })
+  return async (written: Line) => {
+    await Promise.all(['lines', 'depot-lines', 'line'].map((key) => client.cancelQueries({ queryKey: [key] })))
+    const line = withoutManagedFields(written)
+    const swap = (items: Line[]) => items.map((s) => (s.metadata.uid === line.metadata.uid ? line : s))
+    client.setQueriesData<Line[]>({ queryKey: ['lines'] }, (items) => items && swap(items))
+    client.setQueriesData<Part<Line>>({ queryKey: ['depot-lines'] }, (part) => part && { ...part, items: swap(part.items) })
+    client.setQueryData<Line>(['line', line.metadata.namespace, line.metadata.name], (s) => s && line)
+    void client.invalidateQueries({ queryKey: ['depots'] })
+    void client.invalidateQueries({ queryKey: ['depot'] })
   }
 }

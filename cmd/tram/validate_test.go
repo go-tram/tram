@@ -36,7 +36,7 @@ func runCmd(t *testing.T, args ...string) (string, error) {
 	return out.String(), err
 }
 
-const validStream = `{"stream": {
+const validLine = `{"line": {
   "name": "valid",
   "source": {"name": "gen", "type": "generator", "spec": {"interval": "1s"}},
   "stages": [{"name": "errors", "type": "filter", "from": "gen",
@@ -44,11 +44,11 @@ const validStream = `{"stream": {
   "sinks": [{"name": "out", "type": "debug", "from": "errors"}]
 }}`
 
-func TestValidateAcceptsValidStreams(t *testing.T) {
+func TestValidateAcceptsValidLines(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	writeFile(t, dir, "valid.json", validStream)
+	writeFile(t, dir, "valid.json", validLine)
 
 	out, err := runCmd(t, "validate", dir)
 	require.NoError(t, err, out)
@@ -67,14 +67,14 @@ func TestValidateReportsEveryInvalidComponent(t *testing.T) {
 }`)
 
 	out, err := runCmd(t, "validate", file)
-	require.ErrorContains(t, err, "1 of 1 stream files are invalid")
+	require.ErrorContains(t, err, "1 of 1 line files are invalid")
 	assert.Contains(t, out, "FAIL "+file)
 	for _, component := range []string{"in", "bad-cel", "unknown"} {
-		assert.Contains(t, out, "stream spec is invalid: "+component, out)
+		assert.Contains(t, out, "line spec is invalid: "+component, out)
 	}
 }
 
-func TestValidateRejectsAStreamThatIsNoTree(t *testing.T) {
+func TestValidateRejectsALineThatIsNoTree(t *testing.T) {
 	t.Parallel()
 
 	file := writeFile(t, t.TempDir(), "s.json", `{
@@ -85,19 +85,19 @@ func TestValidateRejectsAStreamThatIsNoTree(t *testing.T) {
 
 	out, err := runCmd(t, "validate", file)
 	require.Error(t, err)
-	assert.Contains(t, out, "sink from is unknown to stream")
+	assert.Contains(t, out, "sink from is unknown to line")
 }
 
-func TestValidateRejectsTheSameStreamTwice(t *testing.T) {
+func TestValidateRejectsTheSameLineTwice(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	writeFile(t, dir, "a.json", validStream)
-	writeFile(t, dir, "b.json", validStream)
+	writeFile(t, dir, "a.json", validLine)
+	writeFile(t, dir, "b.json", validLine)
 
 	out, err := runCmd(t, "validate", dir)
 	require.Error(t, err)
-	assert.Contains(t, out, "stream valid is also defined in "+filepath.Join(dir, "a.json"))
+	assert.Contains(t, out, "line valid is also defined in "+filepath.Join(dir, "a.json"))
 }
 
 func TestValidateOpensNoPort(t *testing.T) {

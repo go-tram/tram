@@ -82,9 +82,9 @@ const logsAnnotation = "tram.io/logs"
 
 // The groups of the commands in the help.
 const (
-	groupRun     = "run"
-	groupStreams = "streams"
-	groupFiles   = "files"
+	groupRun   = "run"
+	groupLines = "lines"
+	groupFiles = "files"
 )
 
 // pluginPrefix starts the name of a kubectl plugin: kubectl runs
@@ -114,12 +114,12 @@ func newRootCmdFor(logger *slog.Logger, level *slog.LevelVar, plugin bool) *cobr
 		Use:   "tram",
 		Short: "TRAM receives, processes and forwards OpenTelemetry logs, metrics and traces",
 		Long: `TRAM receives, processes and forwards OpenTelemetry logs, metrics and traces
-in streams: a source, stages and sinks, configured through an API, files or
+in lines: a source, stages and sinks, configured through an API, files or
 Kubernetes resources.
 
-The binary runs TRAM, and is the CLI to work with its streams: tap and
-manage the streams of a running instance through its admin API, or check
-stream files without one.`,
+The binary runs TRAM, and is the CLI to work with its lines: tap and
+manage the lines of a running instance through its admin API, or check
+line files without one.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()
 		},
@@ -131,22 +131,22 @@ stream files without one.`,
 		root.AddGroup(&cobra.Group{ID: groupRun, Title: "Run TRAM:"})
 	}
 	root.AddGroup(
-		&cobra.Group{ID: groupStreams, Title: "Work with the streams of a running instance:"},
-		&cobra.Group{ID: groupFiles, Title: "Work with stream files:"},
+		&cobra.Group{ID: groupLines, Title: "Work with the lines of a running instance:"},
+		&cobra.Group{ID: groupFiles, Title: "Work with line files:"},
 	)
 	if plugin {
 		root.Annotations = map[string]string{cobra.CommandDisplayNameAnnotation: "kubectl tram"}
 		// kubectl completes plugins through kubectl_complete-tram, which
 		// calls the hidden __complete; a completion command would not work.
 		root.CompletionOptions.DisableDefaultCmd = true
-		root.Short = "Tap, check and inspect the TRAM streams of a Kubernetes cluster"
-		root.Long = `Tap, check and inspect the TRAM streams of a Kubernetes cluster.
+		root.Short = "Tap, check and inspect the TRAM lines of a Kubernetes cluster"
+		root.Long = `Tap, check and inspect the TRAM lines of a Kubernetes cluster.
 
-The commands talk to the TRAM pods that run a stream, with the kubeconfig and
-the flags of kubectl, e.g. --context and -n. The stream of a Stream resource
+The commands talk to the TRAM pods that run a line, with the kubeconfig and
+the flags of kubectl, e.g. --context and -n. The line of a Line resource
 is its name, in the namespace of -n, or <namespace>.<name>.`
 	} else {
-		for _, cmd := range []*cobra.Command{newServerCmd(logger), newManagerCmd(logger), newDrainCmd(logger)} {
+		for _, cmd := range []*cobra.Command{newServerCmd(logger), newDispatcherCmd(logger), newDrainCmd(logger)} {
 			cmd.GroupID = groupRun
 			if cmd.Annotations == nil {
 				cmd.Annotations = map[string]string{}
@@ -155,8 +155,8 @@ is its name, in the namespace of -n, or <namespace>.<name>.`
 			root.AddCommand(cmd)
 		}
 	}
-	for _, cmd := range []*cobra.Command{newTapCmd(plugin), newStreamCmd(plugin)} {
-		cmd.GroupID = groupStreams
+	for _, cmd := range []*cobra.Command{newTapCmd(plugin), newLineCmd(plugin)} {
+		cmd.GroupID = groupLines
 		root.AddCommand(cmd)
 	}
 	for _, cmd := range []*cobra.Command{newValidateCmd(), newTestCmd(logger), newComponentsCmd()} {

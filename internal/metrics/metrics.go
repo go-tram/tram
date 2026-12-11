@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Package metrics is the naming contract of TRAM's metrics. Two layers
-// record them: the core measures every node of a stream from outside, and
+// record them: the core measures every node of a line from outside, and
 // components measure what only they see inside, like the lookup outcomes
 // of the value map stage. Both build their metric names, attribute keys and
 // kind values from here, so their series fit together on one dashboard.
@@ -28,10 +28,10 @@ import (
 const Prefix = "tram"
 
 // Keys of the attributes every layer may attach to its metrics. The core
-// uses Stream, Node, Kind and Signal on all of them; Outcome, Encoding and
-// Body are specific to a metric, and components use Stream, Node and Signal.
+// uses Line, Node, Kind and Signal on all of them; Outcome, Encoding and
+// Body are specific to a metric, and components use Line, Node and Signal.
 const (
-	LabelStream   = "stream"
+	LabelLine     = "line"
 	LabelNode     = "node"
 	LabelKind     = "kind"
 	LabelSignal   = "signal"

@@ -39,7 +39,7 @@ var (
 type Spec struct {
 	// Embedded lookup table: a source value maps to a target value or a list of
 	// target values, e.g. `{"tenant-a": ["router-1", "router-2"]}`; a single
-	// string is a list of one. In a Kubernetes `Stream` resource, the table can
+	// string is a list of one. In a Kubernetes `Line` resource, the table can
 	// come from config maps selected by label, which keeps large tables out of
 	// the resource; see Config Maps.
 	Table map[string]Values `json:"table,omitempty" validate:"required_without=TableRef,excluded_with=TableRef"`
@@ -108,7 +108,7 @@ func (d *Driver) Open(opts map[string]any, _ *slog.Logger) (table.Table, error) 
 }
 
 // readTable reads the JSON lookup table path points to. The file is read once
-// when the stage is created; a change to it needs a stream update with a
+// when the stage is created; a change to it needs a line update with a
 // changed spec.
 func readTable(path string) (map[string]Values, error) {
 	data, err := os.ReadFile(path)

@@ -1,9 +1,9 @@
 apiVersion: io.tram.core/v1
-kind: Stream
+kind: Line
 metadata:
   name: otlp-s3
 spec:
-  engineRefs:
+  depotRefs:
     - name: demo
   source:
     type: otlp

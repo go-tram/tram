@@ -78,7 +78,7 @@ func hasAttr(record *logspb.LogRecord, key, value string) bool {
 	return false
 }
 
-// An event is shared by reference between the branches of a stream and
+// An event is shared by reference between the branches of a line and
 // delivered to them concurrently (see domain.Event). Every stage must leave
 // its input as it is, including when the same event reaches it from several
 // goroutines while other branches read it. Run with -race.
@@ -166,7 +166,7 @@ func TestStagesLeaveTheSharedEventUnchanged(t *testing.T) {
 			t.Parallel()
 
 			c.spec.Name, c.spec.From = c.name, "in"
-			s, err := stage.NewFactory(slog.New(slog.DiscardHandler)).New(c.spec, domain.StreamContext{Name: "stream"})
+			s, err := stage.NewFactory(slog.New(slog.DiscardHandler)).New(c.spec, domain.LineContext{Name: "line"})
 			require.NoError(t, err)
 			out := &collector{}
 			require.NoError(t, s.Subscribe(out))

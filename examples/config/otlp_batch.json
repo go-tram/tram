@@ -1,5 +1,5 @@
 {
-  "stream": {
+  "line": {
     "name": "otlp_batch",
     "source": {
       "name": "otlp_source",

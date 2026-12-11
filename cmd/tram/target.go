@@ -47,14 +47,14 @@ func addTargetFlags(cmd *cobra.Command, f *targetFlags, plugin bool) {
 		"Admin API of the TRAM server (env "+adminEndpointEnv+", default "+defaultAdminEndpoint+")")
 	if !plugin {
 		flags.BoolVar(&f.kubeOn, "kube", false,
-			"Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env "+
+			"Talk to the TRAM pods in Kubernetes that run the line: the Depots its Line resource names (env "+
 				kubeEnv+")")
 	}
-	flags.StringVar(&f.kube.Engine, "engine", "", "Kubernetes: talk to the pods of this Engine")
+	flags.StringVar(&f.kube.Depot, "depot", "", "Kubernetes: talk to the pods of this Depot")
 	flags.StringVarP(&f.kube.Selector, "selector", "l", "",
-		"Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine")
+		"Kubernetes: talk to the TRAM pods this label selector selects, instead of a Depot")
 	flags.IntVar(&f.kube.AdminPort, "admin-port", 0,
-		"Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)")
+		"Kubernetes: port of the admin API in the pods (default the Depot's, or 50052)")
 	f.config = addKubeconfigFlags(flags)
 }
 
@@ -102,14 +102,14 @@ type target struct {
 	config *kubeconfigFlags
 }
 
-// resolve finds the target: --kube, --engine or --selector, then
+// resolve finds the target: --kube, --depot or --selector, then
 // --admin-endpoint, then TRAM_KUBE or TRAM_ADMIN_ENDPOINT, and at last
 // localhost:50052, or Kubernetes for kubectl tram. The cluster and namespace
 // come from the kubeconfig and the flags of kubectl.
 func (f *targetFlags) resolve() (target, error) {
-	kubeFlags := f.kubeOn || f.kube.Engine != "" || f.kube.Selector != ""
-	if f.kube.Engine != "" && f.kube.Selector != "" {
-		return target{}, errors.New("set --engine or --selector, not both")
+	kubeFlags := f.kubeOn || f.kube.Depot != "" || f.kube.Selector != ""
+	if f.kube.Depot != "" && f.kube.Selector != "" {
+		return target{}, errors.New("set --depot or --selector, not both")
 	}
 	switch {
 	case kubeFlags && f.adminEndpoint != "":
@@ -148,7 +148,7 @@ func (f *targetFlags) addressTarget(address string) (target, error) {
 	if f.kube.AdminPort != 0 || f.config.set() {
 		return target{}, errors.New(
 			"the flags of kubectl like -n, --context and --kubeconfig, and --admin-port, need a " +
-				"target in Kubernetes: set --kube, --engine or --selector",
+				"target in Kubernetes: set --kube, --depot or --selector",
 		)
 	}
 	return target{address: address}, nil
@@ -185,11 +185,11 @@ type connector interface {
 	many() bool
 }
 
-// streamName is the name of the stream the user means. In Kubernetes, the
-// stream of a Stream resource is <namespace>.<name>, and kubectl users name
+// lineName is the name of the line the user means. In Kubernetes, the
+// line of a Line resource is <namespace>.<name>, and kubectl users name
 // resources without their namespace: a name without a dot gets the
 // namespace of -n or of the kubeconfig, as with kubectl.
-func (t target) streamName(name string) (string, error) {
+func (t target) lineName(name string) (string, error) {
 	if t.kube == nil || strings.Contains(name, ".") {
 		return name, nil
 	}
@@ -200,13 +200,13 @@ func (t target) streamName(name string) (string, error) {
 	return namespace + "." + name, nil
 }
 
-// connect reaches the target. stream is the stream the command is about,
-// empty if none: in Kubernetes without --engine or --selector, the pods are
-// those of the Engines its Stream resource names.
-func (t target) connect(ctx context.Context, stream string, errOut io.Writer) (connector, error) {
+// connect reaches the target. line is the line the command is about,
+// empty if none: in Kubernetes without --depot or --selector, the pods are
+// those of the Depots its Line resource names.
+func (t target) connect(ctx context.Context, line string, errOut io.Writer) (connector, error) {
 	if t.kube != nil {
 		kube := *t.kube
-		kube.Stream = stream
+		kube.Line = line
 		return newKubeConnector(ctx, kube, t.config.clientConfig(), errOut)
 	}
 	return addressConnector(t.address), nil

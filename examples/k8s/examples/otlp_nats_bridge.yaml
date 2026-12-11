@@ -1,10 +1,10 @@
 # otlp_nats_bridge.yaml - Bridges NATS JetStream to OTLP HTTP
 apiVersion: io.tram.core/v1
-kind: Stream
+kind: Line
 metadata:
   name: otlp-nats-bridge
 spec:
-  engineRefs:
+  depotRefs:
     - name: demo
   source:
     type: broker

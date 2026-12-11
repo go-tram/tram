@@ -22,11 +22,11 @@ import (
 	"github.com/go-tram/tram/internal/core/domain"
 )
 
-// checkRequest is the body of the checks: a Stream resource as edited, and
+// checkRequest is the body of the checks: a Line resource as edited, and
 // for tests, the test cases.
 type checkRequest struct {
-	Stream map[string]any      `json:"stream"`
-	Tests  []domain.StreamTest `json:"tests,omitempty"`
+	Line  map[string]any    `json:"line"`
+	Tests []domain.LineTest `json:"tests,omitempty"`
 }
 
 // problem is a finding of a check; Source tells who found it: tram for the
@@ -53,48 +53,48 @@ func readCheck(r *http.Request) (checkRequest, error) {
 	if err = json.Unmarshal(data, &req); err != nil {
 		return req, fmt.Errorf("invalid request: %w", err)
 	}
-	if req.Stream == nil {
-		return req, errors.New("the request has no stream")
+	if req.Line == nil {
+		return req, errors.New("the request has no line")
 	}
 	return req, nil
 }
 
-// decodeStream decodes a Stream resource strictly: an unknown field is an
+// decodeLine decodes a Line resource strictly: an unknown field is an
 // error, as the API server with strict field validation reports it.
-func decodeStream(object map[string]any) (tramv1.Stream, error) {
-	var stream tramv1.Stream
+func decodeLine(object map[string]any) (tramv1.Line, error) {
+	var line tramv1.Line
 	data, err := json.Marshal(object)
 	if err != nil {
-		return stream, err
+		return line, err
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
-	if err = decoder.Decode(&stream); err != nil {
-		return stream, fmt.Errorf("the Stream resource is invalid: %w", err)
+	if err = decoder.Decode(&line); err != nil {
+		return line, fmt.Errorf("the Line resource is invalid: %w", err)
 	}
-	if stream.Namespace == "" || stream.Name == "" {
-		return stream, errors.New("the Stream resource needs metadata.name and metadata.namespace")
+	if line.Namespace == "" || line.Name == "" {
+		return line, errors.New("the Line resource needs metadata.name and metadata.namespace")
 	}
-	return stream, nil
+	return line, nil
 }
 
 // domainSpec translates the resource into the core's spec and resolves its
 // references as its user: a user who may not read a secret cannot check a
-// stream with it either.
-func domainSpec(r *http.Request, c *kubeClients, stream tramv1.Stream) (domain.StreamSpec, error) {
-	name := controller.StreamName(types.NamespacedName{Namespace: stream.Namespace, Name: stream.Name})
-	spec, err := controller.ToDomain(name, stream)
+// line with it either.
+func domainSpec(r *http.Request, c *kubeClients, line tramv1.Line) (domain.LineSpec, error) {
+	name := controller.LineName(types.NamespacedName{Namespace: line.Namespace, Name: line.Name})
+	spec, err := controller.ToDomain(name, line)
 	if err != nil {
-		return domain.StreamSpec{}, err
+		return domain.LineSpec{}, err
 	}
-	resolved, err := controller.ResolveRefs(r.Context(), c.client, stream.Namespace, *spec)
+	resolved, err := controller.ResolveRefs(r.Context(), c.client, line.Namespace, *spec)
 	if err != nil {
-		return domain.StreamSpec{}, fmt.Errorf("resolve references: %s", errorMessage(err))
+		return domain.LineSpec{}, fmt.Errorf("resolve references: %s", errorMessage(err))
 	}
 	return resolved, nil
 }
 
-// validate checks a Stream like tram validate does, and lets the API server
+// validate checks a Line like tram validate does, and lets the API server
 // check it in a dry run.
 func (s *Server) validate(w http.ResponseWriter, r *http.Request) {
 	c := s.clients(w, r)
@@ -107,7 +107,7 @@ func (s *Server) validate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	problems := []problem{}
-	stream, err := decodeStream(req.Stream)
+	line, err := decodeLine(req.Line)
 	if err != nil {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"valid": false, "problems": append(problems, problem{sourceTram, err.Error()}),
@@ -115,7 +115,7 @@ func (s *Server) validate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if resolved, specErr := domainSpec(r, c, stream); specErr != nil {
+	if resolved, specErr := domainSpec(r, c, line); specErr != nil {
 		problems = append(problems, problem{sourceTram, specErr.Error()})
 	} else if s.opts.Checks.Validate != nil {
 		if err = s.opts.Checks.Validate(resolved); err != nil {
@@ -123,10 +123,10 @@ func (s *Server) validate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	obj := &unstructured.Unstructured{Object: req.Stream}
+	obj := &unstructured.Unstructured{Object: req.Line}
 	delete(obj.Object, "status")
 	obj.SetManagedFields(nil)
-	client := c.dynamic.Resource(streams.gvr).Namespace(stream.Namespace)
+	client := c.dynamic.Resource(lines.gvr).Namespace(line.Namespace)
 	dry := []string{metav1.DryRunAll}
 	if obj.GetResourceVersion() == "" {
 		_, err = client.Create(r.Context(), obj, metav1.CreateOptions{
@@ -143,7 +143,7 @@ func (s *Server) validate(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"valid": len(problems) == 0, "problems": problems})
 }
 
-// test runs test cases against a Stream like tram test does: the stages are
+// test runs test cases against a Line like tram test does: the stages are
 // real, the source and sinks are replaced, nothing outside is contacted.
 func (s *Server) test(w http.ResponseWriter, r *http.Request) {
 	c := s.clients(w, r)
@@ -160,15 +160,15 @@ func (s *Server) test(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.opts.Checks.Test == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("this manager cannot run tests"))
+		writeError(w, http.StatusNotImplemented, errors.New("this dispatcher cannot run tests"))
 		return
 	}
-	stream, err := decodeStream(req.Stream)
+	line, err := decodeLine(req.Line)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	resolved, err := domainSpec(r, c, stream)
+	resolved, err := domainSpec(r, c, line)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
@@ -182,29 +182,29 @@ func (s *Server) test(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"results": results})
 }
 
-// streamFile turns a Stream resource into the stream file of its core
-// stream, with its references unresolved.
-func (s *Server) streamFile(w http.ResponseWriter, r *http.Request) {
+// lineFile turns a Line resource into the line file of its core
+// line, with its references unresolved.
+func (s *Server) lineFile(w http.ResponseWriter, r *http.Request) {
 	req, err := readCheck(r)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	stream, err := decodeStream(req.Stream)
+	line, err := decodeLine(req.Line)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	name := controller.StreamName(types.NamespacedName{Namespace: stream.Namespace, Name: stream.Name})
-	spec, err := controller.ToDomain(name, stream)
+	name := controller.LineName(types.NamespacedName{Namespace: line.Namespace, Name: line.Name})
+	spec, err := controller.ToDomain(name, line)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
 	spec.Tests = req.Tests
-	if s.opts.Checks.StreamFile == nil {
+	if s.opts.Checks.LineFile == nil {
 		writeJSON(w, http.StatusOK, spec)
 		return
 	}
-	writeJSON(w, http.StatusOK, s.opts.Checks.StreamFile(*spec))
+	writeJSON(w, http.StatusOK, s.opts.Checks.LineFile(*spec))
 }

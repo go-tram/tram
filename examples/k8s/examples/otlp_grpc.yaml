@@ -1,17 +1,17 @@
-# otlp_grpc.yaml - OTLP over gRPC and HTTP into one stream
+# otlp_grpc.yaml - OTLP over gRPC and HTTP into one line
 apiVersion: io.tram.core/v1
-kind: Stream
+kind: Line
 metadata:
   name: otlp-grpc
 spec:
-  engineRefs:
+  depotRefs:
     - name: demo
   source:
     type: otlp
     name: otlp_source
     spec:
       grpc_port: 4317   # OTLP/gRPC, the default of most OpenTelemetry SDKs
-      http_port: 4329   # OTLP/HTTP into the same stream
+      http_port: 4329   # OTLP/HTTP into the same line
   stages: []
   sinks:
     - type: otlp

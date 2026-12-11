@@ -33,8 +33,8 @@ func allFiles(ctx context.Context, dataDir string) ([]buffer.File, error) {
 }
 
 // Pending counts the queue files in dataDir that still hold entries younger
-// than their max_age. Files no stream refers to count too, until they
-// expire: the stream may come back, and nothing is discarded before its
+// than their max_age. Files no line refers to count too, until they
+// expire: the line may come back, and nothing is discarded before its
 // max_age.
 func Pending(ctx context.Context, dataDir string, logger *slog.Logger) (int, error) {
 	found, err := allFiles(ctx, dataDir)

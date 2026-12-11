@@ -32,7 +32,7 @@ type tapServer struct {
 	shutdown context.Context
 }
 
-func (s tapServer) TapStream(req *v1.TapStreamRequest, stream grpc.ServerStreamingServer[v1.TapStreamResponse]) error {
+func (s tapServer) TapLine(req *v1.TapLineRequest, stream grpc.ServerStreamingServer[v1.TapLineResponse]) error {
 	if err := protovalidate.Validate(req); err != nil {
 		return status.Error(codes.InvalidArgument, err.Error())
 	}
@@ -77,13 +77,13 @@ func (s tapServer) statusOf(ctx context.Context, err error) error {
 		st = toStatus(err)
 	}
 	if status.Code(st) == codes.Internal {
-		s.logger.ErrorContext(ctx, "Could not tap stream", slog.Any("error", err))
+		s.logger.ErrorContext(ctx, "Could not tap line", slog.Any("error", err))
 	}
 	return st
 }
 
-func tapEventToPB(event domain.TapEvent) *v1.TapStreamResponse {
-	resp := &v1.TapStreamResponse{
+func tapEventToPB(event domain.TapEvent) *v1.TapLineResponse {
+	resp := &v1.TapLineResponse{
 		Component: event.Component,
 		Kind:      componentKindToPB(event.Kind),
 		Time:      timestamppb.New(event.Time),

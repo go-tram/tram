@@ -27,7 +27,7 @@ const (
 	csrfHeader = "X-Tram-Ui"
 )
 
-// Server is the UI's HTTP server. It runs on every replica of the manager,
+// Server is the UI's HTTP server. It runs on every replica of the dispatcher,
 // not only on the leader.
 type Server struct {
 	opts    Options
@@ -37,7 +37,7 @@ type Server struct {
 }
 
 // New creates the UI of the cluster of config. scheme and mapper are those
-// of the manager.
+// of the dispatcher.
 func New(opts Options, config *rest.Config, scheme *runtime.Scheme, mapper meta.RESTMapper, logger *slog.Logger) (
 	*Server, error,
 ) {
@@ -67,12 +67,12 @@ func (s *Server) routes() http.Handler {
 	// proxy itself.
 	api.HandleFunc("GET /api/namespaces", s.proxy(proxied["namespaces"]))
 	api.HandleFunc("GET /api/storageclasses", s.proxy(proxied["storageclasses"]))
-	api.HandleFunc("GET /api/engines", s.proxy(proxied["engines"]))
-	api.HandleFunc("GET /api/streams", s.proxy(proxied["streams"]))
-	// The engines page names the version of each Engine's instances, from
+	api.HandleFunc("GET /api/depots", s.proxy(proxied["depots"]))
+	api.HandleFunc("GET /api/lines", s.proxy(proxied["lines"]))
+	// The depots page names the version of each Depot's instances, from
 	// the image of their pods, in all namespaces at once.
 	api.HandleFunc("GET /api/pods", s.proxy(proxied["pods"]))
-	for _, res := range []proxiedResource{proxied["engines"], proxied["streams"]} {
+	for _, res := range []proxiedResource{proxied["depots"], proxied["lines"]} {
 		api.HandleFunc("GET /api/namespaces/{ns}/"+res.gvr.Resource, s.proxy(res))
 		api.HandleFunc("POST /api/namespaces/{ns}/"+res.gvr.Resource, s.proxy(res))
 		api.HandleFunc("GET /api/namespaces/{ns}/"+res.gvr.Resource+"/{name}", s.proxy(res))
@@ -88,12 +88,12 @@ func (s *Server) routes() http.Handler {
 		api.HandleFunc("GET /api/namespaces/{ns}/"+res.gvr.Resource+"/{name}", s.proxy(res))
 	}
 
-	api.HandleFunc("GET /api/namespaces/{ns}/streams/{name}/tap", s.tap)
-	api.HandleFunc("GET /api/namespaces/{ns}/streams/{name}/metrics", s.streamMetricsOf)
+	api.HandleFunc("GET /api/namespaces/{ns}/lines/{name}/tap", s.tap)
+	api.HandleFunc("GET /api/namespaces/{ns}/lines/{name}/metrics", s.lineMetricsOf)
 
 	api.HandleFunc("POST /api/check/validate", s.validate)
 	api.HandleFunc("POST /api/check/test", s.test)
-	api.HandleFunc("POST /api/check/streamfile", s.streamFile)
+	api.HandleFunc("POST /api/check/linefile", s.lineFile)
 
 	mux.Handle("/api/", s.authenticated(api))
 	mux.Handle("/", staticHandler())

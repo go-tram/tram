@@ -36,10 +36,10 @@ func configMap(namespace, name string, labels map[string]string, data map[string
 
 func routing() map[string]string { return map[string]string{tableLabel: "routing"} }
 
-// selectingStream is in namespace ns and has a value_map stage whose table is
+// selectingLine is in namespace ns and has a value_map stage whose table is
 // given by table.
-func selectingStream(table string) *tramv1.Stream {
-	s := newStream("ns")
+func selectingLine(table string) *tramv1.Line {
+	s := newLine("ns")
 	s.Spec.Stages = []tramv1.ReceiverSpec{{
 		Name: "map",
 		Type: "value_map",
@@ -51,25 +51,25 @@ func selectingStream(table string) *tramv1.Stream {
 	return s
 }
 
-func configMapReconciler(t *testing.T, objs ...client.Object) (*controller.StreamReconciler, *fakeCore, client.Client) {
+func configMapReconciler(t *testing.T, objs ...client.Object) (*controller.LineReconciler, *fakeCore, client.Client) {
 	t.Helper()
 	scheme := runtime.NewScheme()
 	require.NoError(t, clientgoscheme.AddToScheme(scheme))
 	require.NoError(t, tramv1.AddToScheme(scheme))
 	c := fake.NewClientBuilder().
 		WithScheme(scheme).
-		WithStatusSubresource(&tramv1.Stream{}).
-		WithIndex(&tramv1.Stream{}, controller.ConfigMapIndex, func(obj client.Object) []string {
-			stream, _ := obj.(*tramv1.Stream)
-			return controller.ConfigMapIndexValues(stream)
+		WithStatusSubresource(&tramv1.Line{}).
+		WithIndex(&tramv1.Line{}, controller.ConfigMapIndex, func(obj client.Object) []string {
+			line, _ := obj.(*tramv1.Line)
+			return controller.ConfigMapIndexValues(line)
 		}).
 		WithObjects(objs...).
 		Build()
-	core := &fakeCore{streams: map[string]domain.StreamSpec{}, resolved: map[string]domain.StreamSpec{}}
-	return &controller.StreamReconciler{Client: c, Scheme: scheme, Core: core}, core, c
+	core := &fakeCore{lines: map[string]domain.LineSpec{}, resolved: map[string]domain.LineSpec{}}
+	return &controller.LineReconciler{Client: c, Scheme: scheme, Core: core}, core, c
 }
 
-func table(t *testing.T, spec domain.StreamSpec) any {
+func table(t *testing.T, spec domain.LineSpec) any {
 	t.Helper()
 	require.Len(t, spec.Stages, 1)
 	return spec.Stages[0].Spec["table"]
@@ -168,7 +168,7 @@ func TestReconcileMergesConfigMapsIntoAUnion(t *testing.T) {
 
 	r, core, _ := configMapReconciler(
 		t,
-		selectingStream(
+		selectingLine(
 			`{"valueFrom":{"configMapSelector":{"matchLabels":{"tram.io/table":"routing"}},"merge":"union"}}`,
 		),
 		configMap("ns", routingA, routing(), map[string]string{"t1": "r2", "t2": "r1"}),
@@ -187,16 +187,16 @@ func TestReconcileMergesConfigMapsIntoAUnion(t *testing.T) {
 func TestConfigMapSelectors(t *testing.T) {
 	t.Parallel()
 
-	assert.Equal(t, []string{"tram.io/table=routing"}, controller.ConfigMapSelectors(selectingStream(routingSelector)))
-	assert.Empty(t, controller.ConfigMapSelectors(newStream("ns")))
-	assert.Empty(t, controller.ConfigMapSelectors(referringStream(tokenRef)), "secrets are no config map selectors")
+	assert.Equal(t, []string{"tram.io/table=routing"}, controller.ConfigMapSelectors(selectingLine(routingSelector)))
+	assert.Empty(t, controller.ConfigMapSelectors(newLine("ns")))
+	assert.Empty(t, controller.ConfigMapSelectors(referringLine(tokenRef)), "secrets are no config map selectors")
 }
 
 func TestReconcileMergesSelectedConfigMaps(t *testing.T) {
 	t.Parallel()
 
 	r, core, _ := configMapReconciler(t,
-		selectingStream(routingSelector),
+		selectingLine(routingSelector),
 		configMap("ns", routingA, routing(), map[string]string{"t1": "r1", "t2": "r1"}),
 		configMap("ns", routingB, routing(), map[string]string{"t3": "r2", "t2": "r1"}),
 		// Not selected: other labels, or another namespace.
@@ -207,17 +207,17 @@ func TestReconcileMergesSelectedConfigMaps(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, map[string]any{"t1": "r1", "t2": "r1", "t3": "r2"}, table(t, core.resolved["ns.s"]),
-		"the stream runs with the merged table; a key with the same value in two config maps is fine")
+		"the line runs with the merged table; a key with the same value in two config maps is fine")
 	assert.Equal(t, map[string]any{"valueFrom": map[string]any{"configMapSelector": map[string]any{
 		"matchLabels": map[string]any{tableLabel: "routing"},
-	}}}, table(t, core.streams["ns.s"]), "the core shows the selector")
+	}}}, table(t, core.lines["ns.s"]), "the core shows the selector")
 }
 
 func TestReconcileAppliesChangedConfigMap(t *testing.T) {
 	t.Parallel()
 
 	r, core, c := configMapReconciler(t,
-		selectingStream(routingSelector),
+		selectingLine(routingSelector),
 		configMap("ns", routingA, routing(), map[string]string{"t1": "r1"}),
 	)
 	_, err := r.Reconcile(t.Context(), request("ns"))
@@ -244,13 +244,13 @@ func TestReconcileRetriesUnresolvableConfigMaps(t *testing.T) {
 	}{
 		{
 			name: "no config map matches",
-			objs: []client.Object{selectingStream(routingSelector)},
+			objs: []client.Object{selectingLine(routingSelector)},
 			want: controller.ErrConfigMapNotFound,
 		},
 		{
 			name: "conflicting values",
 			objs: []client.Object{
-				selectingStream(routingSelector),
+				selectingLine(routingSelector),
 				configMap("ns", routingA, routing(), map[string]string{"t1": "r1"}),
 				configMap("ns", routingB, routing(), map[string]string{"t1": "r2"}),
 			},
@@ -265,11 +265,11 @@ func TestReconcileRetriesUnresolvableConfigMaps(t *testing.T) {
 			_, err := r.Reconcile(t.Context(), request("ns"))
 			require.ErrorIs(t, err, tt.want)
 			require.NotErrorIs(t, err, reconcile.TerminalError(nil), "changing the config maps fixes it")
-			assert.Empty(t, core.streams)
+			assert.Empty(t, core.lines)
 
-			var stream tramv1.Stream
-			require.NoError(t, c.Get(t.Context(), client.ObjectKey{Namespace: "ns", Name: "s"}, &stream))
-			assert.False(t, stream.Status.Mounted)
+			var line tramv1.Line
+			require.NoError(t, c.Get(t.Context(), client.ObjectKey{Namespace: "ns", Name: "s"}, &line))
+			assert.False(t, line.Status.Mounted)
 		})
 	}
 }
@@ -278,7 +278,7 @@ func TestReconcileConflictNamesBothConfigMaps(t *testing.T) {
 	t.Parallel()
 
 	r, _, _ := configMapReconciler(t,
-		selectingStream(routingSelector),
+		selectingLine(routingSelector),
 		configMap("ns", routingB, routing(), map[string]string{"t1": "r2"}),
 		configMap("ns", routingA, routing(), map[string]string{"t1": "r1"}),
 	)
@@ -290,16 +290,16 @@ func TestReconcileConflictNamesBothConfigMaps(t *testing.T) {
 func TestReconcileRejectsInvalidConfigMapSelector(t *testing.T) {
 	t.Parallel()
 
-	r, _, _ := configMapReconciler(t, selectingStream(`{"valueFrom":{"configMapSelector":{}}}`))
+	r, _, _ := configMapReconciler(t, selectingLine(`{"valueFrom":{"configMapSelector":{}}}`))
 	_, err := r.Reconcile(t.Context(), request("ns"))
 	require.ErrorIs(t, err, controller.ErrInvalidConfigMapSelector)
 	assert.ErrorIs(t, err, reconcile.TerminalError(nil))
 }
 
-func TestStreamsSelecting(t *testing.T) {
+func TestLinesSelecting(t *testing.T) {
 	t.Parallel()
 
-	r, _, _ := configMapReconciler(t, selectingStream(routingSelector), referringStreamNamed("secrets"))
+	r, _, _ := configMapReconciler(t, selectingLine(routingSelector), referringLineNamed("secrets"))
 
 	tests := []struct {
 		name      string
@@ -320,13 +320,13 @@ func TestStreamsSelecting(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, r.StreamsSelecting(t.Context(), tt.namespace, tt.labelSets...))
+			assert.Equal(t, tt.want, r.LinesSelecting(t.Context(), tt.namespace, tt.labelSets...))
 		})
 	}
 }
 
-func referringStreamNamed(name string) *tramv1.Stream {
-	s := referringStream(tokenRef)
+func referringLineNamed(name string) *tramv1.Line {
+	s := referringLine(tokenRef)
 	s.Name = name
 	return s
 }

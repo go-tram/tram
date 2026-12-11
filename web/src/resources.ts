@@ -1,18 +1,18 @@
-import type { Condition, Engine, Stream } from './types'
+import type { Condition, Depot, Line } from './types'
 
-// streamProblems names what keeps a Stream from running.
-export function streamProblems(s: Stream): string[] {
+// lineProblems names what keeps a Line from running.
+export function lineProblems(s: Line): string[] {
   const out: string[] = []
   if (s.spec.suspended) return out
-  if (!s.spec.engineRefs?.length) out.push('names no Engine')
+  if (!s.spec.depotRefs?.length) out.push('names no Depot')
   else if (s.status && !s.status.mounted) out.push('not mounted')
-  for (const e of s.status?.engines ?? []) {
+  for (const e of s.status?.depots ?? []) {
     for (const c of e.conditions ?? []) if (c.status !== 'True') out.push(`${e.name}: ${c.type} ${c.reason ?? c.status}`)
   }
   return out
 }
 
-export function engineProblems(e: Engine): string[] {
+export function depotProblems(e: Depot): string[] {
   const out: string[] = []
   const want = e.spec.replicas ?? 1
   const ready = e.status?.readyReplicas ?? 0
@@ -23,7 +23,7 @@ export function engineProblems(e: Engine): string[] {
 }
 
 // progressConditions are True while something is under way, e.g. the
-// migration of an Engine's workload; False is their normal state.
+// migration of a Depot's workload; False is their normal state.
 export const progressConditions = ['Migrating', 'Draining']
 
 // badCondition: Reconciled and Ready should be True; a progress condition

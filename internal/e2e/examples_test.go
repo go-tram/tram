@@ -54,7 +54,7 @@ type exampleComponent struct {
 	Spec map[string]any `json:"spec"`
 }
 
-type exampleStream struct {
+type exampleLine struct {
 	Source exampleComponent   `json:"source"`
 	Stages []exampleComponent `json:"stages"`
 	Sinks  []exampleComponent `json:"sinks"`
@@ -75,10 +75,10 @@ func TestExamplesAreValid(t *testing.T) {
 			t.Parallel()
 
 			var file struct {
-				Stream exampleStream `json:"stream"`
+				Line exampleLine `json:"line"`
 			}
 			require.NoError(t, json.Unmarshal(readFile(t, path), &file))
-			checkExample(t, file.Stream)
+			checkExample(t, file.Line)
 		})
 	}
 
@@ -94,11 +94,11 @@ func TestExamplesAreValid(t *testing.T) {
 				Metadata struct {
 					Name string `json:"name"`
 				} `json:"metadata"`
-				Spec exampleStream `json:"spec"`
+				Spec exampleLine `json:"spec"`
 			}
 			require.NoError(t, yaml.Unmarshal(readFile(t, path), &manifest))
-			if manifest.Kind != "Stream" {
-				t.Skipf("%s holds a %s, not a Stream", filepath.Base(path), manifest.Kind)
+			if manifest.Kind != "Line" {
+				t.Skipf("%s holds a %s, not a Line", filepath.Base(path), manifest.Kind)
 			}
 			assert.Empty(t, validation.IsDNS1123Subdomain(manifest.Metadata.Name),
 				"Kubernetes rejects the name %q", manifest.Metadata.Name)
@@ -117,13 +117,13 @@ func TestExampleTestsPass(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, configs)
 	for _, path := range configs {
-		spec, loadErr := testrun.LoadStream(path)
+		spec, loadErr := testrun.LoadLine(path)
 		require.NoError(t, loadErr)
 		require.NotEmpty(t, spec.Tests, "%s carries no test cases", path)
 		t.Run(filepath.Base(path), func(t *testing.T) {
 			t.Parallel()
 
-			results, runErr := core.RunStreamTests(t.Context(), spec, stage.NewFactory(logger), logger)
+			results, runErr := core.RunLineTests(t.Context(), spec, stage.NewFactory(logger), logger)
 			require.NoError(t, runErr)
 			for _, result := range results {
 				assert.True(t, result.Passed, "%s: %v", result.Name, result.Problems)
@@ -139,17 +139,17 @@ func readFile(t *testing.T, path string) []byte {
 	return data
 }
 
-func checkExample(t *testing.T, stream exampleStream) {
+func checkExample(t *testing.T, line exampleLine) {
 	t.Helper()
 
 	check := func(kind string, c exampleComponent, parse func(string, map[string]any) error) {
 		assert.NoError(t, parse(c.Type, c.Spec), "%s %s", kind, c.Name)
 	}
-	check("source", stream.Source, parseSource)
-	for _, stage := range stream.Stages {
+	check("source", line.Source, parseSource)
+	for _, stage := range line.Stages {
 		check("stage", stage, parseStage)
 	}
-	for _, sink := range stream.Sinks {
+	for _, sink := range line.Sinks {
 		check("sink", sink, parseSink)
 	}
 }

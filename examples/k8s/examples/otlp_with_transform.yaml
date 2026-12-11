@@ -1,12 +1,12 @@
 # otlp_with_transform.yaml - normalize attributes with the transform stage.
 # The JSON version in ../../tests/otlp_with_transform.json carries test cases
-# for the same statements; Stream resources have no tests field.
+# for the same statements; Line resources have no tests field.
 apiVersion: io.tram.core/v1
-kind: Stream
+kind: Line
 metadata:
   name: otlp-with-transform
 spec:
-  engineRefs:
+  depotRefs:
     - name: demo
   source:
     type: otlp

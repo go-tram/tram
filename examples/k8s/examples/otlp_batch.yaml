@@ -1,10 +1,10 @@
 # otlp_batch.yaml - High-throughput OTLP forwarding with batching
 apiVersion: io.tram.core/v1
-kind: Stream
+kind: Line
 metadata:
   name: otlp-batch
 spec:
-  engineRefs:
+  depotRefs:
     - name: demo
   source:
     type: otlp

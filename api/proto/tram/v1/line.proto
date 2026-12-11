@@ -1,0 +1,152 @@
+syntax = "proto3";
+package tram.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/struct.proto";
+
+option go_package = "github.com/go-tram/tram/pkg/gen/go/tram/v1;tramv1";
+
+//------------------------------------------------------------------------------
+// Domain definitions
+//------------------------------------------------------------------------------
+
+message Source {
+  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string type = 2 [(buf.validate.field).string.min_len = 1];
+  google.protobuf.Struct spec = 3;
+}
+
+message Stage {
+  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string type = 2 [(buf.validate.field).string.min_len = 1];
+  string from = 3;
+  google.protobuf.Struct spec = 4;
+}
+
+message Sink {
+  string name = 1 [(buf.validate.field).string.min_len = 1];
+  string type = 2 [(buf.validate.field).string.min_len = 1];
+  string from = 3;
+  google.protobuf.Struct spec = 4;
+}
+
+// Enables a metric per kind of node. Unset fields keep their defaults.
+message NodeMetrics {
+  // Defaults to true.
+  optional bool source = 1;
+  // Defaults to false.
+  optional bool stages = 2;
+  // Defaults to true.
+  optional bool sinks = 3;
+}
+
+// Chooses the metrics a line records. Unset fields keep their defaults.
+message Metrics {
+  // tram.node.records and tram.node.records.out.
+  NodeMetrics records = 1;
+  // tram.node.duration.
+  NodeMetrics duration = 2;
+  // tram.source.request.size. Defaults to true.
+  optional bool request_size = 3;
+  // The lookup outcomes and values of value map stages, counted per record.
+  // Defaults to false.
+  optional bool lookups = 4;
+  // The state of the tables of value map stages: entries, staleness,
+  // connection and updates. Defaults to true.
+  optional bool tables = 5;
+}
+
+message Line {
+  string name = 1 [(buf.validate.field).string.min_len = 1];
+  Source source = 2;
+  repeated Stage stages = 3;
+  repeated Sink sinks = 4 [(buf.validate.field).repeated.min_items = 1];
+  Metrics metrics = 5;
+  // When true, the line is defined but its source does not run: no ports
+  // are opened and no consumers are attached. Used to pause a line, e.g.
+  // the writer of a buffer while its queue is drained.
+  optional bool suspended = 6;
+}
+
+//------------------------------------------------------------------------------
+// Payload definitions
+//------------------------------------------------------------------------------
+
+// What an upsert of a line would do, without applying it.
+enum LinePlanAction {
+  LINE_PLAN_ACTION_UNSPECIFIED = 0;
+  // The line is unchanged, nothing would happen.
+  LINE_PLAN_ACTION_NOOP = 1;
+  // The source is unchanged and keeps running; its stages and sinks are
+  // replaced below it ("hot swap").
+  LINE_PLAN_ACTION_HOT_SWAP = 2;
+  // The line is new, stopped, or its source changed: it is stopped and
+  // rebuilt completely.
+  LINE_PLAN_ACTION_REBUILD = 3;
+}
+
+// The plan of an upsert, computed by a dry run. Node names are unique within
+// a line.
+message LinePlan {
+  LinePlanAction action = 1;
+  // True when the source would be replaced, i.e. the action is REBUILD and
+  // the line already existed with another source.
+  bool source_replaced = 2;
+  // Stages and sinks that would be created, by name.
+  repeated string created_nodes = 3;
+  // Stages and sinks that would be stopped, by name.
+  repeated string stopped_nodes = 4;
+}
+
+message PutLineRequest {
+  Line line = 1;
+  // When true, the line is validated and planned but not applied; the
+  // response holds the plan instead of changing the running line.
+  bool dry_run = 2;
+}
+
+message PutLineResponse {
+  Line line = 1;
+  // Set when the request's dry_run is true.
+  LinePlan plan = 2;
+}
+
+message GetLineRequest {
+  string name = 1;
+}
+
+message GetLineResponse {
+  Line line = 1;
+}
+
+message DeleteLineRequest {
+  string name = 1;
+}
+
+message DeleteLineResponse {}
+
+message ListLinesRequest {}
+
+message ListLinesResponse {
+  // All lines, ordered by name.
+  repeated Line lines = 1;
+}
+
+service LineService {
+  rpc PutLine(PutLineRequest) returns (PutLineResponse) {
+    option (google.api.http) = {
+      put: "/v1/lines/{line.name}"
+      body: "*"
+    };
+  }
+  rpc GetLine(GetLineRequest) returns (GetLineResponse) {
+    option (google.api.http) = {get: "/v1/lines/{name}"};
+  }
+  rpc DeleteLine(DeleteLineRequest) returns (DeleteLineResponse) {
+    option (google.api.http) = {delete: "/v1/lines/{name}"};
+  }
+  rpc ListLines(ListLinesRequest) returns (ListLinesResponse) {
+    option (google.api.http) = {get: "/v1/lines"};
+  }
+}

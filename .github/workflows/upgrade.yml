@@ -1,6 +1,6 @@
 # Upgrades TRAM from the latest release to the code under test in a kind
 # cluster and checks that it keeps running and that events buffered on an
-# Engine's volume survive the upgrade (test/upgrade/run.sh).
+# Depot's volume survive the upgrade (test/upgrade/run.sh).
 #
 # Runs on pull requests that change the operator, the chart, the manifests,
 # the image or the test, on demand, and from the release workflow before it

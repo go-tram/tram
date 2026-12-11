@@ -57,11 +57,11 @@ func New(
 func (a *API) Run(ctx context.Context) error {
 	a.grpcServer = grpc.NewServer()
 
-	v1.RegisterStreamServiceServer(a.grpcServer, &streamServer{core: a.core, logger: a.logger})
+	v1.RegisterLineServiceServer(a.grpcServer, &lineServer{core: a.core, logger: a.logger})
 
 	mux := runtime.NewServeMux()
 	opts := []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}
-	if err := v1.RegisterStreamServiceHandlerFromEndpoint(ctx, mux, a.grpcServerEndpoint, opts); err != nil {
+	if err := v1.RegisterLineServiceHandlerFromEndpoint(ctx, mux, a.grpcServerEndpoint, opts); err != nil {
 		return fmt.Errorf("failed to register gateway handler: %w", err)
 	}
 	if a.metricsHandler != nil {

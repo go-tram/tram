@@ -1,5 +1,5 @@
 // Kubernetes objects as the UI receives them.
-import type { EngineResource, StreamResource } from './gen/crds'
+import type { DepotResource, LineResource } from './gen/crds'
 
 export interface Condition {
   type: string
@@ -22,16 +22,16 @@ export interface Metadata {
   [key: string]: unknown
 }
 
-// A component of a Stream: its source, a stage or a sink.
-export type Component = Omit<StreamResource['spec']['source'], 'spec'> & {
+// A component of a Line: its source, a stage or a sink.
+export type Component = Omit<LineResource['spec']['source'], 'spec'> & {
   from?: string
   spec?: Record<string, unknown>
 }
 
 // The resources as the API server returns them; their spec and status come
 // from the CRDs (src/gen/crds.ts, `pnpm gen`).
-export type Stream = StreamResource & { metadata: Metadata }
-export type Engine = EngineResource & { metadata: Metadata }
+export type Line = LineResource & { metadata: Metadata }
+export type Depot = DepotResource & { metadata: Metadata }
 
 export interface Part<T> {
   items: T[]
@@ -75,17 +75,17 @@ export interface EventInfo {
   last: string
 }
 
-export interface EngineDetail {
-  engine: Engine
+export interface DepotDetail {
+  depot: Depot
   pods: Part<PodInfo>
   volumes: Part<VolumeInfo>
   jobs: Part<JobInfo>
-  streams: Part<Stream>
+  lines: Part<Line>
   events: Part<EventInfo>
 }
 
-export interface StreamDetail {
-  stream: Stream
+export interface LineDetail {
+  line: Line
   events: Part<EventInfo>
 }
 
@@ -94,7 +94,7 @@ export interface CatalogEntry {
   type: string
   drivers?: string[]
   description: string
-  // The spec the stream builder starts the component with, and per driver
+  // The spec the line builder starts the component with, and per driver
   // the options it puts under the driver's name.
   example?: Record<string, unknown>
   driverOptions?: Record<string, Record<string, unknown>>
@@ -114,7 +114,7 @@ export interface FieldDoc {
 }
 
 // NodeCounts are counters of a component, summed over the pods; a counter
-// the Stream's metrics turn off is missing.
+// the Line's metrics turn off is missing.
 export interface NodeCounts {
   in?: number
   out?: number
@@ -122,7 +122,7 @@ export interface NodeCounts {
   failed?: number
 }
 
-export interface StreamMetrics {
+export interface LineMetrics {
   pods: number
   nodes: Record<string, NodeCounts>
   problems?: string[]

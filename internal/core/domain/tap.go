@@ -7,7 +7,7 @@ package domain
 
 import "time"
 
-// TapOptions select what a tap of a running stream receives.
+// TapOptions select what a tap of a running line receives.
 type TapOptions struct {
 	// Component is the source, stage or sink to tap. Empty taps all of them.
 	Component string
@@ -16,9 +16,9 @@ type TapOptions struct {
 	Rate float64
 }
 
-// TapEvent is an event at a component of a running stream: what a source or
+// TapEvent is an event at a component of a running line: what a source or
 // stage passed on, or what a sink received and how it handled it. Event is
-// shared with the stream and, like every event, read-only.
+// shared with the line and, like every event, read-only.
 type TapEvent struct {
 	Component string
 	Kind      NodeKind

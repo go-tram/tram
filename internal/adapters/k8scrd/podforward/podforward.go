@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Package podforward reaches a port of a pod through the Kubernetes API, as
-// kubectl port-forward does. The CLI and the manager's UI use it to talk to
+// kubectl port-forward does. The CLI and the dispatcher's UI use it to talk to
 // the admin API of TRAM pods; the API server checks that the user of the
 // config may create pods/portforward.
 package podforward

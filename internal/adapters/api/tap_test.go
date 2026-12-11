@@ -31,14 +31,14 @@ import (
 	v1 "github.com/go-tram/tram/pkg/gen/go/tram/v1"
 )
 
-// generatingCore runs stream "s": a generator emitting every 10ms into a
+// generatingCore runs line "s": a generator emitting every 10ms into a
 // debug sink.
 func generatingCore(t *testing.T) *core.Core {
 	t.Helper()
 	logger := slog.New(slog.DiscardHandler)
 	c := core.New(t.Context(), logger, source.NewFactory(logger), stage.NewFactory(logger), sink.NewFactory(logger))
 	t.Cleanup(func() { assert.NoError(t, c.Close(context.Background())) })
-	_, err := c.UpsertStream(t.Context(), domain.StreamSpec{
+	_, err := c.UpsertLine(t.Context(), domain.LineSpec{
 		Name:   "s",
 		Source: domain.SourceSpec{Name: "in", Type: "generator", Spec: map[string]any{"interval": "10ms"}},
 		Sinks:  []domain.SinkSpec{{Name: "out", Type: "debug", From: "in"}},
@@ -72,13 +72,13 @@ func tapClient(t *testing.T, grpcAddr string) v1.TapServiceClient {
 	return v1.NewTapServiceClient(conn)
 }
 
-func TestTapStream(t *testing.T) {
+func TestTapLine(t *testing.T) {
 	t.Parallel()
 
 	c := generatingCore(t)
 	client := tapClient(t, serveAdmin(t, c))
 
-	stream, err := client.TapStream(t.Context(), &v1.TapStreamRequest{Name: "s", Component: "out"})
+	stream, err := client.TapLine(t.Context(), &v1.TapLineRequest{Name: "s", Component: "out"})
 	require.NoError(t, err)
 	resp, err := stream.Recv()
 	require.NoError(t, err)
@@ -89,7 +89,7 @@ func TestTapStream(t *testing.T) {
 	assert.NotNil(t, resp.GetTime())
 }
 
-func TestTapStreamErrors(t *testing.T) {
+func TestTapLineErrors(t *testing.T) {
 	t.Parallel()
 
 	c := generatingCore(t)
@@ -97,19 +97,19 @@ func TestTapStreamErrors(t *testing.T) {
 
 	cases := []struct {
 		name string
-		req  *v1.TapStreamRequest
+		req  *v1.TapLineRequest
 		want codes.Code
 	}{
-		{name: "unknown stream", req: &v1.TapStreamRequest{Name: "unknown"}, want: codes.NotFound},
-		{name: "unknown component", req: &v1.TapStreamRequest{Name: "s", Component: "x"}, want: codes.NotFound},
-		{name: "negative rate", req: &v1.TapStreamRequest{Name: "s", Rate: -1}, want: codes.InvalidArgument},
-		{name: "no name", req: &v1.TapStreamRequest{}, want: codes.InvalidArgument},
+		{name: "unknown line", req: &v1.TapLineRequest{Name: "unknown"}, want: codes.NotFound},
+		{name: "unknown component", req: &v1.TapLineRequest{Name: "s", Component: "x"}, want: codes.NotFound},
+		{name: "negative rate", req: &v1.TapLineRequest{Name: "s", Rate: -1}, want: codes.InvalidArgument},
+		{name: "no name", req: &v1.TapLineRequest{}, want: codes.InvalidArgument},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			stream, err := client.TapStream(t.Context(), tc.req)
+			stream, err := client.TapLine(t.Context(), tc.req)
 			require.NoError(t, err)
 			_, err = stream.Recv()
 			assert.Equal(t, tc.want, status.Code(err), "error: %v", err)
@@ -117,18 +117,18 @@ func TestTapStreamErrors(t *testing.T) {
 	}
 }
 
-func TestTapStreamEndsWhenTheStreamIsDeleted(t *testing.T) {
+func TestTapLineEndsWhenTheLineIsDeleted(t *testing.T) {
 	t.Parallel()
 
 	c := generatingCore(t)
 	client := tapClient(t, serveAdmin(t, c))
 
-	stream, err := client.TapStream(t.Context(), &v1.TapStreamRequest{Name: "s"})
+	stream, err := client.TapLine(t.Context(), &v1.TapLineRequest{Name: "s"})
 	require.NoError(t, err)
 	_, err = stream.Recv()
 	require.NoError(t, err)
 
-	require.NoError(t, c.DeleteStream(t.Context(), "s"))
+	require.NoError(t, c.DeleteLine(t.Context(), "s"))
 	for {
 		if _, err = stream.Recv(); err != nil {
 			break
@@ -137,27 +137,27 @@ func TestTapStreamEndsWhenTheStreamIsDeleted(t *testing.T) {
 	assert.Equal(t, codes.NotFound, status.Code(err))
 }
 
-func TestTapStreamIsNotServedByTheStreamAPI(t *testing.T) {
+func TestTapLineIsNotServedByTheLineAPI(t *testing.T) {
 	t.Parallel()
 
 	c := generatingCore(t)
 	_, grpcAddr := serveAPIWith(t, c, nil, slog.New(slog.DiscardHandler))
 	client := tapClient(t, grpcAddr)
 
-	stream, err := client.TapStream(t.Context(), &v1.TapStreamRequest{Name: "s"})
+	stream, err := client.TapLine(t.Context(), &v1.TapLineRequest{Name: "s"})
 	require.NoError(t, err)
 	_, err = stream.Recv()
 	assert.Equal(t, codes.Unimplemented, status.Code(err))
 }
 
-func TestTapStreamOverHTTP(t *testing.T) {
+func TestTapLineOverHTTP(t *testing.T) {
 	t.Parallel()
 
 	c := generatingCore(t)
 	httpAddr := serveAdmin(t, c)
 
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet,
-		"http://"+httpAddr+"/v1/streams/s/tap?component=in&rate=50", nil)
+		"http://"+httpAddr+"/v1/lines/s/tap?component=in&rate=50", nil)
 	require.NoError(t, err)
 	resp, err := http.DefaultClient.Do(req)
 	require.NoError(t, err)
@@ -189,7 +189,7 @@ func TestAdminEndsOpenTapsWhenItStops(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- api.NewAdmin(anyLocalAddr, c, c, slog.New(slog.DiscardHandler)).Serve(ctx, listener) }()
 
-	stream, err := tapClient(t, listener.Addr().String()).TapStream(t.Context(), &v1.TapStreamRequest{Name: "s"})
+	stream, err := tapClient(t, listener.Addr().String()).TapLine(t.Context(), &v1.TapLineRequest{Name: "s"})
 	require.NoError(t, err)
 	_, err = stream.Recv()
 	require.NoError(t, err)
@@ -209,7 +209,7 @@ func TestAdminEndsOpenTapsWhenItStops(t *testing.T) {
 	assert.Equal(t, codes.Unavailable, status.Code(err))
 }
 
-func TestAdminServesTheStreamService(t *testing.T) {
+func TestAdminServesTheLineService(t *testing.T) {
 	t.Parallel()
 
 	c := generatingCore(t)
@@ -218,11 +218,11 @@ func TestAdminServesTheStreamService(t *testing.T) {
 	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = conn.Close() })
-	resp, err := v1.NewStreamServiceClient(conn).GetStream(t.Context(), &v1.GetStreamRequest{Name: "s"})
+	resp, err := v1.NewLineServiceClient(conn).GetLine(t.Context(), &v1.GetLineRequest{Name: "s"})
 	require.NoError(t, err)
-	assert.Equal(t, "s", resp.GetStream().GetName())
+	assert.Equal(t, "s", resp.GetLine().GetName())
 
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+addr+"/v1/streams", nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+addr+"/v1/lines", nil)
 	require.NoError(t, err)
 	httpResp, err := http.DefaultClient.Do(req)
 	require.NoError(t, err)

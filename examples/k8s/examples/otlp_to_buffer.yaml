@@ -1,14 +1,14 @@
 # otlp_to_buffer.yaml - Stores every OTLP request in the buffer queue "outbox"
 # before answering the client. buffer_to_otlp.yaml delivers the queue. Both
-# streams must run on the same Engine, and it needs storage (see engine.yaml);
-# without it, the Stream does not run and reports StorageAvailable=False
-# on the Engine.
+# lines must run on the same Depot, and it needs storage (see depot.yaml);
+# without it, the Line does not run and reports StorageAvailable=False
+# on the Depot.
 apiVersion: io.tram.core/v1
-kind: Stream
+kind: Line
 metadata:
   name: otlp-to-buffer
 spec:
-  engineRefs:
+  depotRefs:
     - name: demo
   source:
     type: otlp

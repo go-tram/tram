@@ -49,8 +49,8 @@ func TestErrorsAreReportedOnce(t *testing.T) {
 
 	tap, _, err := root.Find([]string{"tap"})
 	require.NoError(t, err)
-	reportError(&out, tap, errors.New("stream not found"), logger)
-	assert.Equal(t, "Error: stream not found\n", out.String(), "a CLI command prints the message")
+	reportError(&out, tap, errors.New("line not found"), logger)
+	assert.Equal(t, "Error: line not found\n", out.String(), "a CLI command prints the message")
 	assert.Empty(t, logged.String())
 
 	out.Reset()

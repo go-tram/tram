@@ -26,8 +26,8 @@ import (
 	"github.com/go-tram/tram/internal/core/domain"
 )
 
-// bufferedPipeline runs a writer stream, OTLP source to a buffer sink, and a
-// reader stream, buffer source to a capture sink, on one instance with one
+// bufferedPipeline runs a writer line, OTLP source to a buffer sink, and a
+// reader line, buffer source to a capture sink, on one instance with one
 // data directory, so both share the queue file.
 type bufferedPipeline struct {
 	core    *core.Core
@@ -54,7 +54,7 @@ func newBufferedPipeline(t *testing.T, readerSink domain.SinkSpec) *bufferedPipe
 	t.Cleanup(func() { _ = p.core.Close(context.Background()) })
 
 	port := onFreePort(t, 0, func(port int) error {
-		_, err := p.core.UpsertStream(context.Background(), domain.StreamSpec{
+		_, err := p.core.UpsertLine(context.Background(), domain.LineSpec{
 			Name: "writer",
 			Source: domain.SourceSpec{
 				Name: "in", Type: "otlp", Spec: map[string]any{"http_port": float64(port)},
@@ -72,7 +72,7 @@ func newBufferedPipeline(t *testing.T, readerSink domain.SinkSpec) *bufferedPipe
 	p.baseURL = fmt.Sprintf("http://127.0.0.1:%d", port)
 
 	readerSink.From = "outbox"
-	_, err := p.core.UpsertStream(context.Background(), domain.StreamSpec{
+	_, err := p.core.UpsertLine(context.Background(), domain.LineSpec{
 		Name: "reader",
 		Source: domain.SourceSpec{
 			Name: "outbox", Type: "buffer",
@@ -150,15 +150,15 @@ func TestSuspendedWriterStopsTheFlow(t *testing.T) {
 	out := p.sinks.sink(t, "out")
 	require.Eventually(t, func() bool { return len(arrived(out.received())) == 1 }, 10*time.Second, 10*time.Millisecond)
 
-	writer, err := p.core.GetStream(t.Context(), "writer")
+	writer, err := p.core.GetLine(t.Context(), "writer")
 	require.NoError(t, err)
 	writer.Suspended = true
-	_, err = p.core.UpsertStream(t.Context(), *writer)
+	_, err = p.core.UpsertLine(t.Context(), *writer)
 	require.NoError(t, err)
 
 	code := p.postLogs(t, request("shop", rec{"r2", "A"}))
 	assert.NotEqual(t, http.StatusOK, code,
-		"a suspended stream opens no port; the client cannot connect and gets no 200")
+		"a suspended line opens no port; the client cannot connect and gets no 200")
 	time.Sleep(300 * time.Millisecond)
 	assert.Len(t, arrived(out.received()), 1, "nothing new arrives while the writer is suspended")
 }

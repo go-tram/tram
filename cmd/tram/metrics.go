@@ -38,9 +38,9 @@ func setupMetrics() (http.Handler, metric.MeterProvider, func(context.Context) e
 		sdkmetric.WithReader(exporter),
 		sdkmetric.WithExemplarFilter(exemplar.AlwaysOffFilter),
 		sdkmetric.WithResource(resource.NewSchemaless(attribute.String("service.name", "tram"))),
-		// Every node of every stream is an attribute set of its own, so the
-		// SDK default of 2000 merged the nodes of a few hundred streams into one
-		// overflow series. The streams' metrics settings bound the series
+		// Every node of every line is an attribute set of its own, so the
+		// SDK default of 2000 merged the nodes of a few hundred lines into one
+		// overflow series. The lines' metrics settings bound the series
 		// instead.
 		sdkmetric.WithCardinalityLimit(0),
 	)

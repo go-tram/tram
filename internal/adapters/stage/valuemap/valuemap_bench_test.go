@@ -86,7 +86,7 @@ func BenchmarkNotifyLogs(b *testing.B) {
 			validator.New(),
 			logger,
 			otel.GetMeterProvider(),
-			domain.StreamContext{Name: "stream"},
+			domain.LineContext{Name: "line"},
 		)
 		if err != nil {
 			b.Fatal(err)

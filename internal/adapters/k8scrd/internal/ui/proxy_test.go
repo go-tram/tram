@@ -130,42 +130,42 @@ func proxied(t *testing.T, s *ui.Server, method, path, body string) *httptest.Re
 
 func TestProxyForwardsAsTheSignedInUser(t *testing.T) {
 	t.Parallel()
-	f := &fakeAPI{apiBody: `{"kind":"StreamList","items":[]}`}
+	f := &fakeAPI{apiBody: `{"kind":"LineList","items":[]}`}
 	s := proxyServer(t, f)
 
-	rec := proxied(t, s, http.MethodGet, "/api/namespaces/default/streams?labelSelector=engine.tram.io%2Fx", "")
+	rec := proxied(t, s, http.MethodGet, "/api/namespaces/default/lines?labelSelector=depot.tram.io%2Fx", "")
 	assert.Equal(t, http.StatusOK, rec.Code)
 	assert.JSONEq(t, f.apiBody, rec.Body.String())
 	assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
 
 	sent := f.last()
 	assert.Equal(t, http.MethodGet, sent.method)
-	assert.Equal(t, "/apis/io.tram.core/v1/namespaces/default/streams?labelSelector=engine.tram.io%2Fx", sent.path)
+	assert.Equal(t, "/apis/io.tram.core/v1/namespaces/default/lines?labelSelector=depot.tram.io%2Fx", sent.path)
 	assert.Equal(t, map[string]string{"Impersonate-User": "ada", "Impersonate-Group": "ops"}, sent.impersonated,
 		"the proxy forwards as the signed-in user, with no header of the browser")
 }
 
 func TestProxyWritesThrough(t *testing.T) {
 	t.Parallel()
-	f := &fakeAPI{apiBody: `{"kind":"Stream"}`}
+	f := &fakeAPI{apiBody: `{"kind":"Line"}`}
 	s := proxyServer(t, f)
 
-	rec := proxied(t, s, http.MethodPost, "/api/namespaces/default/streams?dryRun=true",
-		`{"kind":"Stream","metadata":{"name":"s"}}`)
+	rec := proxied(t, s, http.MethodPost, "/api/namespaces/default/lines?dryRun=true",
+		`{"kind":"Line","metadata":{"name":"s"}}`)
 	assert.Equal(t, http.StatusOK, rec.Code)
 
 	sent := f.last()
 	assert.Equal(t, http.MethodPost, sent.method)
 	assert.Equal(t, "application/json", sent.contentType)
-	assert.Equal(t, "/apis/io.tram.core/v1/namespaces/default/streams?dryRun=All&fieldValidation=Strict", sent.path)
-	assert.JSONEq(t, `{"kind":"Stream","metadata":{"name":"s"}}`, sent.body)
+	assert.Equal(t, "/apis/io.tram.core/v1/namespaces/default/lines?dryRun=All&fieldValidation=Strict", sent.path)
+	assert.JSONEq(t, `{"kind":"Line","metadata":{"name":"s"}}`, sent.body)
 }
 
 func TestTheAllowlistAllowsWhatItRegisters(t *testing.T) {
 	t.Parallel()
 	for _, verb := range []string{"list", "watch", "get", "create", "update", "patch", "delete"} {
-		assert.True(t, ui.ProxyAllows("streams", verb), "streams "+verb)
-		assert.True(t, ui.ProxyAllows("engines", verb), "engines "+verb)
+		assert.True(t, ui.ProxyAllows("lines", verb), "lines "+verb)
+		assert.True(t, ui.ProxyAllows("depots", verb), "depots "+verb)
 	}
 	// What the detail views read is read-only, and the cluster's own too.
 	for _, plural := range []string{
@@ -183,14 +183,14 @@ func TestProxyListsPodsOfEveryNamespace(t *testing.T) {
 	f := &fakeAPI{apiBody: `{"kind":"PodList","items":[]}`}
 	s := proxyServer(t, f)
 
-	// The engines page reads the pods of all Engines at once, for the
-	// version of each Engine's instances.
-	rec := proxied(t, s, http.MethodGet, "/api/pods?labelSelector=tram.io%2Fengine", "")
+	// The depots page reads the pods of all Depots at once, for the
+	// version of each Depot's instances.
+	rec := proxied(t, s, http.MethodGet, "/api/pods?labelSelector=tram.io%2Fdepot", "")
 	assert.Equal(t, http.StatusOK, rec.Code)
 	assert.JSONEq(t, f.apiBody, rec.Body.String())
 
 	sent := f.last()
-	assert.Equal(t, "/api/v1/pods?labelSelector=tram.io%2Fengine", sent.path,
+	assert.Equal(t, "/api/v1/pods?labelSelector=tram.io%2Fdepot", sent.path,
 		"a pods list without a namespace reads the whole collection")
 }
 
@@ -231,7 +231,7 @@ func TestProxyStreamsWatchEventsAsTheyArrive(t *testing.T) {
 	uiSrv := httptest.NewServer(s)
 	t.Cleanup(uiSrv.Close)
 
-	req, err := http.NewRequest(http.MethodGet, uiSrv.URL+"/api/namespaces/default/streams?watch=true", nil)
+	req, err := http.NewRequest(http.MethodGet, uiSrv.URL+"/api/namespaces/default/lines?watch=true", nil)
 	require.NoError(t, err)
 	asUser(req, "ada")
 	resp, err := http.DefaultClient.Do(req)
@@ -258,7 +258,7 @@ func TestProxyStreamsWatchEventsAsTheyArrive(t *testing.T) {
 // is; one that does not gets it unpacked.
 func TestProxyPassesCompressedAnswers(t *testing.T) {
 	t.Parallel()
-	const body = `{"kind":"StreamList","items":[]}`
+	const body = `{"kind":"LineList","items":[]}`
 	cases := []struct {
 		name           string
 		acceptEncoding string
@@ -276,7 +276,7 @@ func TestProxyPassesCompressedAnswers(t *testing.T) {
 			f := &fakeAPI{apiBody: body, compress: true}
 			s := proxyServer(t, f)
 
-			req := asUser(httptest.NewRequest(http.MethodGet, "/api/namespaces/default/streams", nil), "ada", "ops")
+			req := asUser(httptest.NewRequest(http.MethodGet, "/api/namespaces/default/lines", nil), "ada", "ops")
 			req.Header.Set(ui.CSRFHeader, "1")
 			if tc.acceptEncoding != "" {
 				req.Header.Set("Accept-Encoding", tc.acceptEncoding)
@@ -309,7 +309,7 @@ func TestProxyDoesNotCompressWatches(t *testing.T) {
 	f := &fakeAPI{apiBody: `{"type":"ADDED","object":{}}`, compress: true}
 	s := proxyServer(t, f)
 
-	req := asUser(httptest.NewRequest(http.MethodGet, "/api/namespaces/default/streams?watch=true", nil), "ada", "ops")
+	req := asUser(httptest.NewRequest(http.MethodGet, "/api/namespaces/default/lines?watch=true", nil), "ada", "ops")
 	req.Header.Set(ui.CSRFHeader, "1")
 	req.Header.Set("Accept-Encoding", "gzip")
 	rec := httptest.NewRecorder()

@@ -14,21 +14,21 @@ import (
 	"github.com/go-tram/tram/internal/core/domain"
 )
 
-func TestPlanStream(t *testing.T) {
+func TestPlanLine(t *testing.T) {
 	t.Parallel()
 
 	c, reg := newCore(t)
 
-	_, upsertErr := c.UpsertStream(t.Context(), streamSpec(1, sink("old", "fake")))
+	_, upsertErr := c.UpsertLine(t.Context(), lineSpec(1, sink("old", "fake")))
 	require.NoError(t, upsertErr)
 
-	t.Run("noop for an unchanged stream", func(t *testing.T) {
+	t.Run("noop for an unchanged line", func(t *testing.T) {
 		t.Parallel()
 
-		spec := streamSpec(1, sink("old", "fake"))
-		plan, err := c.PlanStream(t.Context(), spec, spec)
+		spec := lineSpec(1, sink("old", "fake"))
+		plan, err := c.PlanLine(t.Context(), spec, spec)
 		require.NoError(t, err)
-		assert.Equal(t, domain.StreamPlanActionNoop, plan.Action)
+		assert.Equal(t, domain.LinePlanActionNoop, plan.Action)
 		assert.False(t, plan.SourceReplaced)
 		assert.Empty(t, plan.CreatedNodes)
 		assert.Empty(t, plan.StoppedNodes)
@@ -37,43 +37,43 @@ func TestPlanStream(t *testing.T) {
 	t.Run("hot swap when only stages and sinks change", func(t *testing.T) {
 		t.Parallel()
 
-		spec := streamSpec(1, sink("new", "fake"))
-		plan, err := c.PlanStream(t.Context(), spec, spec)
+		spec := lineSpec(1, sink("new", "fake"))
+		plan, err := c.PlanLine(t.Context(), spec, spec)
 		require.NoError(t, err)
-		assert.Equal(t, domain.StreamPlanActionHotSwap, plan.Action)
+		assert.Equal(t, domain.LinePlanActionHotSwap, plan.Action)
 		assert.False(t, plan.SourceReplaced)
 		assert.Equal(t, []string{"new"}, plan.CreatedNodes)
 		assert.Equal(t, []string{"old"}, plan.StoppedNodes)
 
-		got, err := c.GetStream(t.Context(), "stream")
+		got, err := c.GetLine(t.Context(), "line")
 		require.NoError(t, err)
 		require.Len(t, got.Sinks, 1)
-		assert.Equal(t, "old", got.Sinks[0].Name, "the dry run did not change the running stream")
+		assert.Equal(t, "old", got.Sinks[0].Name, "the dry run did not change the running line")
 	})
 
 	t.Run("rebuild when the source changes", func(t *testing.T) {
 		t.Parallel()
 
-		spec := streamSpec(2, sink("new", "fake"))
-		plan, err := c.PlanStream(t.Context(), spec, spec)
+		spec := lineSpec(2, sink("new", "fake"))
+		plan, err := c.PlanLine(t.Context(), spec, spec)
 		require.NoError(t, err)
-		assert.Equal(t, domain.StreamPlanActionRebuild, plan.Action)
+		assert.Equal(t, domain.LinePlanActionRebuild, plan.Action)
 		assert.True(t, plan.SourceReplaced)
 		assert.Equal(t, []string{"new"}, plan.CreatedNodes)
 		assert.Equal(t, []string{"old"}, plan.StoppedNodes)
 	})
 
-	t.Run("rebuild for a stream that does not exist", func(t *testing.T) {
+	t.Run("rebuild for a line that does not exist", func(t *testing.T) {
 		t.Parallel()
 
 		// A fresh core: the fake source factory allows only one live source,
 		// like a listening port.
 		c2, _ := newCore(t)
-		spec := streamSpec(1, sink("out", "fake"))
+		spec := lineSpec(1, sink("out", "fake"))
 		spec.Name = "other"
-		plan, err := c2.PlanStream(t.Context(), spec, spec)
+		plan, err := c2.PlanLine(t.Context(), spec, spec)
 		require.NoError(t, err)
-		assert.Equal(t, domain.StreamPlanActionRebuild, plan.Action)
+		assert.Equal(t, domain.LinePlanActionRebuild, plan.Action)
 		assert.False(t, plan.SourceReplaced)
 		assert.Equal(t, []string{"out"}, plan.CreatedNodes)
 		assert.Empty(t, plan.StoppedNodes)
@@ -82,9 +82,9 @@ func TestPlanStream(t *testing.T) {
 	t.Run("invalid spec is rejected and creates nothing", func(t *testing.T) {
 		t.Parallel()
 
-		spec := streamSpec(1, sink("bad", brokenType))
-		_, err := c.PlanStream(t.Context(), spec, spec)
-		require.ErrorIs(t, err, domain.ErrStreamBuildFailed)
+		spec := lineSpec(1, sink("bad", brokenType))
+		_, err := c.PlanLine(t.Context(), spec, spec)
+		require.ErrorIs(t, err, domain.ErrLineBuildFailed)
 		assert.NotContains(t, reg.createdNames(), "bad", "the broken sink is never created")
 	})
 }

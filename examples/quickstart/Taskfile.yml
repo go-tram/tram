@@ -1,5 +1,5 @@
 # Taskfile.yml - The quickstart: TRAM in a local kind cluster with the web
-# UI, an Engine and a first Stream. The Taskfile of the repository includes
+# UI, a Depot and a first Line. The Taskfile of the repository includes
 # it, so run it from the root as `task quickstart:up`; see README.md.
 version: '3'
 
@@ -17,7 +17,7 @@ vars:
       podman machine inspect --format '{{`{{.ConnectionInfo.PodmanSocket.Path}}`}}' 2>/dev/null
       || podman info --format '{{`{{.Host.RemoteSocket.Path}}`}}' 2>/dev/null
       || true
-  # Every build gets a tag of its own, so the manager and the Engines roll
+  # Every build gets a tag of its own, so the dispatcher and the Depots roll
   # out the new image without restarts. Not only digits: Helm would read
   # them as a number, which the chart cannot put into the image name.
   BUILD_TAG:
@@ -30,12 +30,12 @@ env:
 
 tasks:
   up:
-    desc: Set up TRAM in a local kind cluster with the web UI, an Engine and a first Stream (see examples/quickstart/README.md)
+    desc: Set up TRAM in a local kind cluster with the web UI, a Depot and a first Line (see examples/quickstart/README.md)
     summary: |
       Creates the kind cluster tram-quickstart with a registry on
       localhost:5005 if they are missing, builds the image of the repository
       and pushes it there, installs the Helm chart with the web UI and creates
-      the Engine quickstart and the Stream hello. Then it forwards the web UI
+      the Depot quickstart and the Line hello. Then it forwards the web UI
       to http://localhost:8443 until Ctrl-C, like quickstart:open. Run it
       again after a change to update TRAM. TRAM_VERSION=x.y.z installs that
       release instead of building one.
@@ -45,7 +45,7 @@ tasks:
     cmds:
       - task: cluster
       - task: image
-      - task: manager
+      - task: dispatcher
       - task: demo
       - task: open
 
@@ -64,9 +64,9 @@ tasks:
       - '{{.CONTAINER_TOOL}} build --build-arg TRAM_VERSION={{.BUILD_TAG}} -t {{.REGISTRY}}/tram:{{.BUILD_TAG}} {{.REPO}}'
       - '{{.CONTAINER_TOOL}} push {{if eq .CONTAINER_TOOL "podman"}}--tls-verify=false {{end}}{{.REGISTRY}}/tram:{{.BUILD_TAG}}'
 
-  manager:
+  dispatcher:
     internal: true
-    desc: Install or update the manager with the web UI
+    desc: Install or update the dispatcher with the web UI
     vars:
       IMAGE: '{{if .TRAM_VERSION}}ghcr.io/go-tram/tram{{else}}{{.REGISTRY}}/tram{{end}}'
       TAG: '{{.TRAM_VERSION | default .BUILD_TAG}}'
@@ -78,26 +78,26 @@ tasks:
 
   demo:
     internal: true
-    desc: Create the Engine quickstart and the Stream hello
+    desc: Create the Depot quickstart and the Line hello
     cmds:
-      - kubectl --context {{.CONTEXT}} apply -f {{.TASKFILE_DIR}}/engine.yaml
-      - kubectl --context {{.CONTEXT}} wait engine/quickstart --for=condition=Ready --timeout=180s
-      # On an existing cluster, the Engine is Ready with its old pod while
-      # the new manager rolls it out with the new image. Wait for the
+      - kubectl --context {{.CONTEXT}} apply -f {{.TASKFILE_DIR}}/depot.yaml
+      - kubectl --context {{.CONTEXT}} wait depot/quickstart --for=condition=Ready --timeout=180s
+      # On an existing cluster, the Depot is Ready with its old pod while
+      # the new dispatcher rolls it out with the new image. Wait for the
       # rollout, so that open forwards to the new pod.
       - |
-        manager=$(kubectl --context {{.CONTEXT}} -n tram-system get deployment tram -o jsonpath='{.spec.template.spec.containers[0].image}')
+        dispatcher=$(kubectl --context {{.CONTEXT}} -n tram-system get deployment tram -o jsonpath='{.spec.template.spec.containers[0].image}')
         for _ in $(seq 90); do
-          engine=$(kubectl --context {{.CONTEXT}} get deployment tram-engine-quickstart -o jsonpath='{.spec.template.spec.containers[0].image}')
-          [ "$engine" = "$manager" ] && break
+          depot=$(kubectl --context {{.CONTEXT}} get deployment tram-depot-quickstart -o jsonpath='{.spec.template.spec.containers[0].image}')
+          [ "$depot" = "$dispatcher" ] && break
           sleep 2
         done
-        kubectl --context {{.CONTEXT}} rollout status deployment/tram-engine-quickstart --timeout=180s
-      - kubectl --context {{.CONTEXT}} apply -f {{.TASKFILE_DIR}}/stream.yaml
-      - kubectl --context {{.CONTEXT}} wait streams.io.tram.core/hello --for=jsonpath='{.status.mounted}'=true --timeout=120s
+        kubectl --context {{.CONTEXT}} rollout status deployment/tram-depot-quickstart --timeout=180s
+      - kubectl --context {{.CONTEXT}} apply -f {{.TASKFILE_DIR}}/line.yaml
+      - kubectl --context {{.CONTEXT}} wait lines.io.tram.core/hello --for=jsonpath='{.status.mounted}'=true --timeout=120s
 
   open:
-    desc: Forward the web UI of the quickstart to http://localhost:8443 and its Stream hello to localhost:4318, until Ctrl-C
+    desc: Forward the web UI of the quickstart to http://localhost:8443 and its Line hello to localhost:4318, until Ctrl-C
     interactive: true
     silent: true
     cmds:
@@ -116,8 +116,8 @@ tasks:
       # quickstart:up rebuilt TRAM. Ctrl-C reaches the forwards too; the trap
       # ends them otherwise.
       - |
-        {{.TASKFILE_DIR}}/forward.sh {{.CONTEXT}} tram-system app.kubernetes.io/instance=tram,app.kubernetes.io/component=manager 8443 &
-        {{.TASKFILE_DIR}}/forward.sh {{.CONTEXT}} default tram.io/engine=quickstart 4318 &
+        {{.TASKFILE_DIR}}/forward.sh {{.CONTEXT}} tram-system app.kubernetes.io/instance=tram,app.kubernetes.io/component=dispatcher 8443 &
+        {{.TASKFILE_DIR}}/forward.sh {{.CONTEXT}} default tram.io/depot=quickstart 4318 &
         trap 'kill $(jobs -p) 2>/dev/null' EXIT
         for _ in $(seq 60); do
           code=0
@@ -131,9 +131,9 @@ tasks:
 
           Open the web UI in your browser:  http://localhost:8443
 
-          The Stream hello takes OTLP over HTTP on localhost:4318. In another terminal:
+          The Line hello takes OTLP over HTTP on localhost:4318. In another terminal:
             task quickstart:send   # send a log record and show what TRAM logged
-            task quickstart:stream # send a log record every second, to watch the tap
+            task quickstart:line # send a log record every second, to watch the tap
             task quickstart:down   # delete the cluster and the registry
 
         Forwarding until Ctrl-C; task quickstart:open forwards again.
@@ -141,19 +141,19 @@ tasks:
         wait
 
   send:
-    desc: Send a log record to the Stream hello and show what its debug sink logged; needs task quickstart:open
+    desc: Send a log record to the Line hello and show what its debug sink logged; needs task quickstart:open
     cmds:
       - >-
         curl -sf -X POST localhost:4318/v1/logs -H 'Content-Type: application/json'
         -d @{{.TASKFILE_DIR}}/log.json -o /dev/null
       - sleep 1
-      - kubectl --context {{.CONTEXT}} logs deployment/tram-engine-quickstart --tail=1
+      - kubectl --context {{.CONTEXT}} logs deployment/tram-depot-quickstart --tail=1
 
-  stream:
-    desc: Send a log record to the Stream hello every second until Ctrl-C, to watch the tap and the rates in the UI; needs task quickstart:open
+  line:
+    desc: Send a log record to the Line hello every second until Ctrl-C, to watch the tap and the rates in the UI; needs task quickstart:open
     summary: |
       Sends a log record to localhost:4318 every INTERVAL seconds (default 1,
-      e.g. INTERVAL=0.2 task quickstart:stream) until Ctrl-C. The records
+      e.g. INTERVAL=0.2 task quickstart:line) until Ctrl-C. The records
       differ: a counter in the body, the time, a severity and a service.name
       that rotate. A dot is a record sent, an x one that failed.
     interactive: true

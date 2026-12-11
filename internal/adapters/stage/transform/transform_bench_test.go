@@ -45,7 +45,7 @@ func BenchmarkNotifyLogs(b *testing.B) {
 	for _, spec := range specs {
 		stage, err := transform.New(
 			domain.StageSpec{Name: "normalize", From: "source", Spec: celSpec("", "logs", spec.stmts...)},
-			validator.New(), slog.New(slog.DiscardHandler), otel.GetMeterProvider(), "stream",
+			validator.New(), slog.New(slog.DiscardHandler), otel.GetMeterProvider(), "line",
 		)
 		if err != nil {
 			b.Fatal(err)

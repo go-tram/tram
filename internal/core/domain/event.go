@@ -14,7 +14,7 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// Event is shared by reference between all branches of a stream and delivered
+// Event is shared by reference between all branches of a line and delivered
 // to them concurrently. Subscribers must treat it as read-only; a stage that
 // wants to change it has to forward a copy.
 type Event struct {

@@ -19,21 +19,21 @@ import (
 )
 
 // tapBuffer is how many events a tap holds that were not read yet. Once it
-// is full, the tap drops events instead of holding up the stream.
+// is full, the tap drops events instead of holding up the line.
 const tapBuffer = 64
 
-// Tap taps the running stream name: it hands out the events passing the component opts selects, or all components, until ctx ends,
-// the stream is deleted or the component is removed. The stream is not
+// Tap taps the running line name: it hands out the events passing the component opts selects, or all components, until ctx ends,
+// the line is deleted or the component is removed. The line is not
 // changed and never waits for the tap; a tap that falls behind drops events.
-// Taps are kept by stream name, so they keep running when the stream is
+// Taps are kept by line name, so they keep running when the line is
 // replaced or restarted.
 func (c *Core) Tap(ctx context.Context, name string, opts domain.TapOptions) (ports.Tap, error) {
 	if opts.Rate < 0 {
 		return nil, fmt.Errorf("%w: rate %v is negative", domain.ErrInvalidTapOptions, opts.Rate)
 	}
 
-	// The tap starts under the lock of the stream's name, so no upsert
-	// replaces the stream between the check of its component and the
+	// The tap starts under the lock of the line's name, so no upsert
+	// replaces the line between the check of its component and the
 	// registration; an upsert after it ends the tap if the component is
 	// gone. As an operation, it is done before Close ends all taps.
 	if !c.begin() {
@@ -43,14 +43,14 @@ func (c *Core) Tap(ctx context.Context, name string, opts domain.TapOptions) (po
 	unlock := c.lockName(name)
 	defer unlock()
 
-	// A stream is hidden until the watchers know it, and the lock of its
+	// A line is hidden until the watchers know it, and the lock of its
 	// name is held meanwhile, so it is visible here or does not exist.
 	s, exists := c.lookup(name)
 	if !exists || s.hidden {
-		return nil, domain.ErrStreamNotFound
+		return nil, domain.ErrLineNotFound
 	}
 	if opts.Component != "" && s.tree.GetNode(opts.Component) == nil {
-		return nil, fmt.Errorf("%w: %s in stream %s", domain.ErrComponentNotFound, opts.Component, name)
+		return nil, fmt.Errorf("%w: %s in line %s", domain.ErrComponentNotFound, opts.Component, name)
 	}
 
 	l := newTapListener(opts)
@@ -59,32 +59,32 @@ func (c *Core) Tap(ctx context.Context, name string, opts domain.TapOptions) (po
 	return l, nil
 }
 
-// taps holds the taps of the running streams by stream name.
+// taps holds the taps of the running lines by line name.
 type taps struct {
-	// active counts the taps of all streams, so fanouts skip the registry
+	// active counts the taps of all lines, so fanouts skip the registry
 	// while nothing is tapped.
-	active  atomic.Int64
-	mu      sync.RWMutex
-	streams map[string][]*tapListener
+	active atomic.Int64
+	mu     sync.RWMutex
+	lines  map[string][]*tapListener
 }
 
 func newTaps() *taps {
-	return &taps{streams: map[string][]*tapListener{}}
+	return &taps{lines: map[string][]*tapListener{}}
 }
 
-// listening reports whether any stream is tapped. t may be nil, e.g. in a
+// listening reports whether any line is tapped. t may be nil, e.g. in a
 // test run, which nothing taps.
 func (t *taps) listening() bool {
 	return t != nil && t.active.Load() > 0
 }
 
-// wanting returns the taps of stream that take an event of component now.
-func (t *taps) wanting(stream, component string) []*tapListener {
+// wanting returns the taps of line that take an event of component now.
+func (t *taps) wanting(line, component string) []*tapListener {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
 
 	var wanting []*tapListener
-	for _, l := range t.streams[stream] {
+	for _, l := range t.lines[line] {
 		if l.wants(component) {
 			wanting = append(wanting, l)
 		}
@@ -92,72 +92,72 @@ func (t *taps) wanting(stream, component string) []*tapListener {
 	return wanting
 }
 
-func (t *taps) add(stream string, l *tapListener) {
+func (t *taps) add(line string, l *tapListener) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.streams[stream] = append(t.streams[stream], l)
+	t.lines[line] = append(t.lines[line], l)
 	t.active.Add(1)
 }
 
 // remove ends the tap l with err.
-func (t *taps) remove(stream string, l *tapListener, err error) {
+func (t *taps) remove(line string, l *tapListener, err error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	listeners := t.streams[stream]
+	listeners := t.lines[line]
 	if i := slices.Index(listeners, l); i >= 0 {
-		t.set(stream, slices.Delete(slices.Clone(listeners), i, i+1))
+		t.set(line, slices.Delete(slices.Clone(listeners), i, i+1))
 		t.active.Add(-1)
 	}
 	l.end(err)
 }
 
-// end ends all taps of stream with err.
-func (t *taps) end(stream string, err error) {
+// end ends all taps of line with err.
+func (t *taps) end(line string, err error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	for _, l := range t.streams[stream] {
+	for _, l := range t.lines[line] {
 		l.end(err)
 	}
-	t.active.Add(-int64(len(t.streams[stream])))
-	delete(t.streams, stream)
+	t.active.Add(-int64(len(t.lines[line])))
+	delete(t.lines, line)
 }
 
-// retain ends the taps of stream whose component is not in tree.
-func (t *taps) retain(stream string, tree *domain.Tree) {
+// retain ends the taps of line whose component is not in tree.
+func (t *taps) retain(line string, tree *domain.Tree) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var kept []*tapListener
-	for _, l := range t.streams[stream] {
+	for _, l := range t.lines[line] {
 		if l.component == "" || tree.GetNode(l.component) != nil {
 			kept = append(kept, l)
 			continue
 		}
-		l.end(fmt.Errorf("%w: %s in stream %s", domain.ErrComponentNotFound, l.component, stream))
+		l.end(fmt.Errorf("%w: %s in line %s", domain.ErrComponentNotFound, l.component, line))
 		t.active.Add(-1)
 	}
-	t.set(stream, kept)
+	t.set(line, kept)
 }
 
-// endAll ends the taps of all streams with err.
+// endAll ends the taps of all lines with err.
 func (t *taps) endAll(err error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	for stream := range t.streams {
-		for _, l := range t.streams[stream] {
+	for line := range t.lines {
+		for _, l := range t.lines[line] {
 			l.end(err)
 		}
-		t.active.Add(-int64(len(t.streams[stream])))
+		t.active.Add(-int64(len(t.lines[line])))
 	}
-	clear(t.streams)
+	clear(t.lines)
 }
 
-// set sets the taps of stream to listeners.
-func (t *taps) set(stream string, listeners []*tapListener) {
+// set sets the taps of line to listeners.
+func (t *taps) set(line string, listeners []*tapListener) {
 	if len(listeners) == 0 {
-		delete(t.streams, stream)
+		delete(t.lines, line)
 		return
 	}
-	t.streams[stream] = listeners
+	t.lines[line] = listeners
 }
 
 // tapListener is one tap. It implements ports.Tap.
@@ -241,7 +241,7 @@ func (l *tapListener) counted(event domain.TapEvent) domain.TapEvent {
 }
 
 // publish hands event to the taps. Events are read-only (ADR 0005), so the
-// taps share the event the stream passes on and read it later, without a
+// taps share the event the line passes on and read it later, without a
 // copy.
 func publish(listeners []*tapListener, event domain.TapEvent) {
 	for _, l := range listeners {

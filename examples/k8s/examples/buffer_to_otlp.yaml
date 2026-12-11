@@ -2,11 +2,11 @@
 # otlp_to_buffer.yaml writes, to an OTLP endpoint, retrying for up to the
 # queue's max_age while it is down.
 apiVersion: io.tram.core/v1
-kind: Stream
+kind: Line
 metadata:
   name: buffer-to-otlp
 spec:
-  engineRefs:
+  depotRefs:
     - name: demo
   source:
     type: buffer

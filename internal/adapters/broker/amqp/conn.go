@@ -22,7 +22,7 @@ const connectTimeout = 10 * time.Second
 
 // session is a connection with one session that is opened on first use and
 // opened again after it failed: go-amqp does not reconnect by itself, so
-// without it a broker restart would stop the stream for good.
+// without it a broker restart would stop the line for good.
 type session struct {
 	spec   ConnectionSpec
 	name   string

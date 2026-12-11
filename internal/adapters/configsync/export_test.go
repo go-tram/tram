@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// SetRetryDelays shortens the delays between retries of streams that could
+// SetRetryDelays shortens the delays between retries of lines that could
 // not be applied. It must be called before Run.
 func SetRetryDelays(c *ConfigSync, minDelay, maxDelay time.Duration) {
 	c.syncMu.Lock()

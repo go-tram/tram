@@ -2,11 +2,11 @@
 # Matches the nats-filter-nats scenario from BENCHMARK.md: NATS → filter → NATS
 # Note: uses durable consumer with workers as specified in benchmarks
 apiVersion: io.tram.core/v1
-kind: Stream
+kind: Line
 metadata:
   name: benchmark-nats-filter-nats
 spec:
-  engineRefs:
+  depotRefs:
     - name: demo
   source:
     type: broker

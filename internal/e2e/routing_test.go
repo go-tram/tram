@@ -201,7 +201,7 @@ func testRoutingByRecordAttribute(t *testing.T, n *natsServer) {
 	consumers := map[string]customerSinks{}
 	for _, customer := range []string{"a", "b"} {
 		for _, signal := range []string{"logs", "traces", "metrics"} {
-			consumer := newStream(t, n.brokerSource(stream, signal, stream+"."+signal+"."+customer),
+			consumer := newLine(t, n.brokerSource(stream, signal, stream+"."+signal+"."+customer),
 				[]domain.StageSpec{customerValidator("only-"+customer, "in", customer)},
 				[]domain.SinkSpec{captureSinkSpec("received", "only-"+customer)})
 			consumers[customer] = append(consumers[customer], consumer.sinks.sink(t, "received"))

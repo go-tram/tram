@@ -36,9 +36,9 @@ func TestContract(t *testing.T) {
 
 	assert.Equal(t, "tram", metrics.Prefix, "the prefix never changes; dashboards depend on it")
 	assert.Equal(t,
-		[]string{metrics.LabelStream, metrics.LabelNode, metrics.LabelKind, metrics.LabelSignal,
+		[]string{metrics.LabelLine, metrics.LabelNode, metrics.LabelKind, metrics.LabelSignal,
 			metrics.LabelOutcome, metrics.LabelEncoding, metrics.LabelBody},
-		[]string{"stream", "node", "kind", "signal", "outcome", "encoding", "body"},
+		[]string{"line", "node", "kind", "signal", "outcome", "encoding", "body"},
 		"attribute keys never change; renaming one splits its series")
 	assert.Equal(t,
 		[]string{metrics.KindSource, metrics.KindStage, metrics.KindSink},

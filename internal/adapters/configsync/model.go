@@ -28,13 +28,13 @@ type SinkSpec struct {
 	From string         `json:"from"`
 	Spec map[string]any `json:"spec"`
 }
-type StreamSpec struct {
+type LineSpec struct {
 	Name    string       `json:"name"`
 	Source  SourceSpec   `json:"source"`
 	Stages  []StageSpec  `json:"stages"`
 	Sinks   []SinkSpec   `json:"sinks"`
 	Metrics *MetricsSpec `json:"metrics,omitempty"`
-	// Suspended keeps the stream defined but does not run its source.
+	// Suspended keeps the line defined but does not run its source.
 	Suspended *bool `json:"suspended,omitempty"`
 }
 
@@ -96,17 +96,17 @@ func nodeMetricsFromDomain(n domain.NodeMetrics) *NodeMetricsSpec {
 	return &NodeMetricsSpec{Source: n.Source, Stages: n.Stages, Sinks: n.Sinks}
 }
 
-type Stream struct {
-	Stream StreamSpec `json:"stream"`
+type Line struct {
+	Line LineSpec `json:"line"`
 }
 
-func (s *Stream) Equals(other *Stream) bool {
+func (s *Line) Equals(other *Line) bool {
 	return reflect.DeepEqual(*s, *other)
 }
 
-func (s *Stream) AsDomain() *domain.StreamSpec {
-	stages := make([]domain.StageSpec, 0, len(s.Stream.Stages))
-	for _, stage := range s.Stream.Stages {
+func (s *Line) AsDomain() *domain.LineSpec {
+	stages := make([]domain.StageSpec, 0, len(s.Line.Stages))
+	for _, stage := range s.Line.Stages {
 		stages = append(stages, domain.StageSpec{
 			Name: stage.Name,
 			Type: stage.Type,
@@ -115,8 +115,8 @@ func (s *Stream) AsDomain() *domain.StreamSpec {
 		})
 	}
 
-	sinks := make([]domain.SinkSpec, 0, len(s.Stream.Sinks))
-	for _, sink := range s.Stream.Sinks {
+	sinks := make([]domain.SinkSpec, 0, len(s.Line.Sinks))
+	for _, sink := range s.Line.Sinks {
 		sinks = append(sinks, domain.SinkSpec{
 			Name: sink.Name,
 			Type: sink.Type,
@@ -125,21 +125,21 @@ func (s *Stream) AsDomain() *domain.StreamSpec {
 		})
 	}
 
-	return &domain.StreamSpec{
-		Name: s.Stream.Name,
+	return &domain.LineSpec{
+		Name: s.Line.Name,
 		Source: domain.SourceSpec{
-			Name: s.Stream.Source.Name,
-			Type: s.Stream.Source.Type,
-			Spec: s.Stream.Source.Spec,
+			Name: s.Line.Source.Name,
+			Type: s.Line.Source.Type,
+			Spec: s.Line.Source.Spec,
 		},
 		Stages:    stages,
 		Sinks:     sinks,
-		Metrics:   s.Stream.Metrics.asDomain(),
-		Suspended: valueOf(s.Stream.Suspended),
+		Metrics:   s.Line.Metrics.asDomain(),
+		Suspended: valueOf(s.Line.Suspended),
 	}
 }
 
-func StreamFromDomain(spec domain.StreamSpec) *Stream {
+func LineFromDomain(spec domain.LineSpec) *Line {
 	stages := make([]StageSpec, 0, len(spec.Stages))
 	for _, stage := range spec.Stages {
 		stages = append(stages, StageSpec{
@@ -160,8 +160,8 @@ func StreamFromDomain(spec domain.StreamSpec) *Stream {
 		})
 	}
 
-	return &Stream{
-		Stream: StreamSpec{
+	return &Line{
+		Line: LineSpec{
 			Name: spec.Name,
 			Source: SourceSpec{
 				Name: spec.Source.Name,

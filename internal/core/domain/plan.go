@@ -5,29 +5,29 @@
 
 package domain
 
-// StreamPlanAction describes what an upsert of a stream spec would do.
-type StreamPlanAction string
+// LinePlanAction describes what an upsert of a line spec would do.
+type LinePlanAction string
 
 const (
-	// StreamPlanActionNoop means the stream is unchanged, nothing would
+	// LinePlanActionNoop means the line is unchanged, nothing would
 	// happen.
-	StreamPlanActionNoop StreamPlanAction = "noop"
-	// StreamPlanActionHotSwap means the source is unchanged and keeps running;
+	LinePlanActionNoop LinePlanAction = "noop"
+	// LinePlanActionHotSwap means the source is unchanged and keeps running;
 	// its stages and sinks are replaced below it.
-	StreamPlanActionHotSwap StreamPlanAction = "hot_swap"
-	// StreamPlanActionRebuild means the stream is new, stopped, or its source
+	LinePlanActionHotSwap LinePlanAction = "hot_swap"
+	// LinePlanActionRebuild means the line is new, stopped, or its source
 	// changed: it is stopped and rebuilt completely.
-	StreamPlanActionRebuild StreamPlanAction = "rebuild"
+	LinePlanActionRebuild LinePlanAction = "rebuild"
 )
 
-// StreamPlan is the plan of an upsert, computed by a dry run: what applying
-// the spec would do, without changing the running stream. Node names are
-// unique within a stream.
-type StreamPlan struct {
-	Stream string
-	Action StreamPlanAction
+// LinePlan is the plan of an upsert, computed by a dry run: what applying
+// the spec would do, without changing the running line. Node names are
+// unique within a line.
+type LinePlan struct {
+	Line   string
+	Action LinePlanAction
 	// SourceReplaced is true when the action is a rebuild of an existing
-	// stream with another source.
+	// line with another source.
 	SourceReplaced bool
 	// CreatedNodes are the stages and sinks that would be created, by name.
 	CreatedNodes []string

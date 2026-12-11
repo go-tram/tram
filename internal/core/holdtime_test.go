@@ -14,9 +14,9 @@ import (
 	"github.com/go-tram/tram/internal/core/domain"
 )
 
-func holdSpec(limit string, branches ...[]string) domain.StreamSpec {
-	spec := domain.StreamSpec{
-		Name:   "stream",
+func holdSpec(limit string, branches ...[]string) domain.LineSpec {
+	spec := domain.LineSpec{
+		Name:   "line",
 		Source: domain.SourceSpec{Name: "source", Type: "fake", Spec: map[string]any{}},
 	}
 	if limit != "" {
@@ -41,7 +41,7 @@ func TestUpsertChecksHoldTimes(t *testing.T) {
 
 	cases := []struct {
 		name     string
-		spec     domain.StreamSpec
+		spec     domain.LineSpec
 		rejected string
 	}{
 		{name: "below the limit", spec: holdSpec("8s", []string{"5s"})},
@@ -69,17 +69,17 @@ func TestUpsertChecksHoldTimes(t *testing.T) {
 			t.Parallel()
 
 			c, reg := newCore(t)
-			_, err := c.UpsertStream(t.Context(), tc.spec)
+			_, err := c.UpsertLine(t.Context(), tc.spec)
 			if tc.rejected == "" {
 				require.NoError(t, err)
 				return
 			}
-			require.ErrorIs(t, err, domain.ErrStreamBuildFailed)
-			require.ErrorIs(t, err, domain.ErrInvalidStreamSpec)
+			require.ErrorIs(t, err, domain.ErrLineBuildFailed)
+			require.ErrorIs(t, err, domain.ErrInvalidLineSpec)
 			require.ErrorContains(t, err, tc.rejected)
 			assert.Contains(t, reg.stoppedNames(), "source", "the components created are stopped again")
-			_, err = c.GetStream(t.Context(), "stream")
-			assert.ErrorIs(t, err, domain.ErrStreamNotFound)
+			_, err = c.GetLine(t.Context(), "line")
+			assert.ErrorIs(t, err, domain.ErrLineNotFound)
 		})
 	}
 }
@@ -89,15 +89,15 @@ func TestUpsertWithUnchangedSourceChecksHoldTimes(t *testing.T) {
 
 	c, reg := newCore(t)
 	running := holdSpec("8s", []string{"5s"})
-	_, err := c.UpsertStream(t.Context(), running)
+	_, err := c.UpsertLine(t.Context(), running)
 	require.NoError(t, err)
 
-	_, err = c.UpsertStream(t.Context(), holdSpec("8s", []string{"10s"}))
-	require.ErrorIs(t, err, domain.ErrInvalidStreamSpec)
+	_, err = c.UpsertLine(t.Context(), holdSpec("8s", []string{"10s"}))
+	require.ErrorIs(t, err, domain.ErrInvalidLineSpec)
 
-	got, err := c.GetStream(t.Context(), "stream")
+	got, err := c.GetLine(t.Context(), "line")
 	require.NoError(t, err)
-	assert.True(t, running.Equal(*got), "the running stream is kept")
+	assert.True(t, running.Equal(*got), "the running line is kept")
 	assert.Equal(t, 1, reg.sourceCount(), "the source keeps running")
 	assert.NotContains(t, reg.stoppedNames(), "source")
 }

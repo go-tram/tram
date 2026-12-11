@@ -1,11 +1,11 @@
 # benchmark_otlp_nats.yaml - OTLP to NATS benchmark configuration
 # Matches the otlp-nats scenario from BENCHMARK.md: OTLP → NATS
 apiVersion: io.tram.core/v1
-kind: Stream
+kind: Line
 metadata:
   name: benchmark-otlp-nats
 spec:
-  engineRefs:
+  depotRefs:
     - name: demo
   source:
     type: otlp

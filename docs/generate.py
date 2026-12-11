@@ -36,7 +36,7 @@ ASSETS = DOCS / "assets"
 SOURCE_URL = "https://github.com/go-tram/tram/blob/main/"
 
 GETTING_STARTED = "guide/getting-started.md"
-STREAMS = "guide/streams.md"
+LINES = "guide/lines.md"
 API = "guide/api.md"
 COMPONENTS_INDEX = "components/index.md"
 KUBERNETES = "deployment/kubernetes/index.md"
@@ -46,8 +46,8 @@ RELEASES = "development/releases.md"
 TITLES = {
     GETTING_STARTED: "Getting Started",
     "guide/kubernetes-quickstart.md": "Try TRAM in Kubernetes",
-    STREAMS: "Streams",
-    "guide/testing.md": "Testing Streams",
+    LINES: "Lines",
+    "guide/testing.md": "Testing Lines",
     "guide/sending-data.md": "Sending Data to TRAM",
     API: "HTTP API",
     "guide/security.md": "Security",
@@ -59,20 +59,20 @@ TITLES = {
     "deployment/container.md": "Container & Binary",
     KUBERNETES: "Kubernetes Operator",
     "deployment/kubernetes/helm.md": "Helm Chart",
-    "deployment/kubernetes/engines.md": "Engines",
+    "deployment/kubernetes/depots.md": "Depots",
     "deployment/kubernetes/storage.md": "Storage for Buffers",
     "deployment/kubernetes/ui.md": "Web UI",
-    "deployment/kubernetes/streams.md": "Stream Resources",
-    "deployment/examples/streams.md": "Stream Examples",
+    "deployment/kubernetes/lines.md": "Line Resources",
+    "deployment/examples/lines.md": "Line Examples",
     "deployment/examples/kubernetes.md": "Kubernetes Examples",
     "deployment/examples/tests.md": "Test Examples",
     "operations/metrics.md": "Metrics",
     "operations/cli/index.md": "The tram CLI",
     "operations/cli/connecting.md": "Where the CLI Connects",
     "operations/cli/kubectl-plugin.md": "As a kubectl Plugin",
-    "operations/cli/streams.md": "Managing Streams",
-    "operations/cli/checking.md": "Checking Stream Files",
-    "operations/cli/tapping.md": "Tapping a Stream",
+    "operations/cli/lines.md": "Managing Lines",
+    "operations/cli/checking.md": "Checking Line Files",
+    "operations/cli/tapping.md": "Tapping a Line",
     "operations/cli/reference.md": "Command Reference",
     "operations/benchmarks.md": "Benchmarks",
     "development/contributing.md": "Contributing",
@@ -92,19 +92,19 @@ SECTIONS = {
         "API Endpoints": (API, False),
         "Example API Usage": (API, UNWRAP),
         "Metrics": ("operations/metrics.md", UNWRAP),
-        "Core Concepts": (STREAMS, UNWRAP),
-        "Available Components": (STREAMS, False),
-        "Advanced Configuration": (STREAMS, UNWRAP),
-        "Updating a Stream": (STREAMS, False),
-        "Testing a Stream": ("guide/testing.md", UNWRAP),
+        "Core Concepts": (LINES, UNWRAP),
+        "Available Components": (LINES, False),
+        "Advanced Configuration": (LINES, UNWRAP),
+        "Updating a Line": (LINES, False),
+        "Testing a Line": ("guide/testing.md", UNWRAP),
         # The CLI has a section of its own under Operations, a page per
         # subsection.
         "The tram CLI": ("operations/cli/index.md", UNWRAP),
         "Where the CLI Connects": ("operations/cli/connecting.md", UNWRAP),
         "As a kubectl Plugin": ("operations/cli/kubectl-plugin.md", UNWRAP),
-        "Managing Streams": ("operations/cli/streams.md", UNWRAP),
-        "Checking Stream Files": ("operations/cli/checking.md", UNWRAP),
-        "Tapping a Stream": ("operations/cli/tapping.md", UNWRAP),
+        "Managing Lines": ("operations/cli/lines.md", UNWRAP),
+        "Checking Line Files": ("operations/cli/checking.md", UNWRAP),
+        "Tapping a Line": ("operations/cli/tapping.md", UNWRAP),
         "Sending Data to TRAM": ("guide/sending-data.md", UNWRAP),
         "Container Image": ("deployment/container.md", False),
         "Configuration Sources": ("deployment/container.md", False),
@@ -120,17 +120,17 @@ SECTIONS = {
         "Available Stages": ("components/stages/index.md", False),
         "Sinks": ("components/sinks/index.md", UNWRAP),
         "Available Sinks": ("components/sinks/index.md", False),
-        "Stream Behavior": (STREAMS, False),
+        "Line Behavior": (LINES, False),
     },
     "internal/adapters/k8scrd/README.md": {
         "Kubernetes Operator": (KUBERNETES, UNWRAP),
-        "Engines": ("deployment/kubernetes/engines.md", UNWRAP),
+        "Depots": ("deployment/kubernetes/depots.md", UNWRAP),
         "Storage for buffers": ("deployment/kubernetes/storage.md", UNWRAP),
         "The Web UI": ("deployment/kubernetes/ui.md", UNWRAP),
-        "The Stream Resource": ("deployment/kubernetes/streams.md", UNWRAP),
-        "Secrets": ("deployment/kubernetes/streams.md", False),
-        "Config Maps": ("deployment/kubernetes/streams.md", False),
-        "Behavior": ("deployment/kubernetes/streams.md", False),
+        "The Line Resource": ("deployment/kubernetes/lines.md", UNWRAP),
+        "Secrets": ("deployment/kubernetes/lines.md", False),
+        "Config Maps": ("deployment/kubernetes/lines.md", False),
+        "Behavior": ("deployment/kubernetes/lines.md", False),
         "Development": (KUBERNETES, False),
     },
     "charts/tram/README.md": {
@@ -140,7 +140,7 @@ SECTIONS = {
         "Try TRAM in Kubernetes": ("guide/kubernetes-quickstart.md", UNWRAP),
     },
     "examples/config/README.md": {
-        "TRAM Example Configurations": ("deployment/examples/streams.md", UNWRAP),
+        "TRAM Example Configurations": ("deployment/examples/lines.md", UNWRAP),
     },
     "examples/k8s/README.md": {
         "TRAM Example Configurations for Kubernetes": ("deployment/examples/kubernetes.md", UNWRAP),

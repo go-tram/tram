@@ -43,7 +43,7 @@ func checkHoldTimes(tree *domain.Tree) error {
 			slices.Reverse(holders)
 			return fmt.Errorf(
 				"%w: on the way to sink %s, %s can hold an event for %s, but source %s cancels deliveries after %s",
-				domain.ErrInvalidStreamSpec, sink.Name, strings.Join(holders, ", "), held, root.Name, limit,
+				domain.ErrInvalidLineSpec, sink.Name, strings.Join(holders, ", "), held, root.Name, limit,
 			)
 		}
 	}

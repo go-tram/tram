@@ -29,7 +29,7 @@ const (
 	// selected config maps hold are merged: mergeUnique or mergeUnion.
 	mergeKey = "merge"
 
-	// secretIndex indexes Stream resources by the secrets they refer to.
+	// secretIndex indexes Line resources by the secrets they refer to.
 	secretIndex = "spec.secretRefs" //nolint:gosec // The name of an index, no credential.
 )
 
@@ -45,7 +45,7 @@ type secretRef struct {
 	key  string
 }
 
-// ref is a reference to a value in the namespace of the stream: exactly one of
+// ref is a reference to a value in the namespace of the line: exactly one of
 // its fields is set.
 type ref struct {
 	secret     *secretRef
@@ -139,7 +139,7 @@ func replaceRefs(value any, replace func(ref) (any, error)) (any, bool, error) {
 }
 
 // specRefs walks the component specs of spec.
-func specRefs(spec domain.StreamSpec, replace func(ref) (any, error)) (domain.StreamSpec, bool, error) {
+func specRefs(spec domain.LineSpec, replace func(ref) (any, error)) (domain.LineSpec, bool, error) {
 	var found bool
 	walk := func(component string, s map[string]any) (map[string]any, error) {
 		if s == nil {
@@ -157,18 +157,18 @@ func specRefs(spec domain.StreamSpec, replace func(ref) (any, error)) (domain.St
 	out := spec
 	var err error
 	if out.Source.Spec, err = walk(spec.Source.Name, spec.Source.Spec); err != nil {
-		return domain.StreamSpec{}, true, err
+		return domain.LineSpec{}, true, err
 	}
 	out.Stages = slices.Clone(spec.Stages)
 	for i := range out.Stages {
 		if out.Stages[i].Spec, err = walk(out.Stages[i].Name, out.Stages[i].Spec); err != nil {
-			return domain.StreamSpec{}, true, err
+			return domain.LineSpec{}, true, err
 		}
 	}
 	out.Sinks = slices.Clone(spec.Sinks)
 	for i := range out.Sinks {
 		if out.Sinks[i].Spec, err = walk(out.Sinks[i].Name, out.Sinks[i].Spec); err != nil {
-			return domain.StreamSpec{}, true, err
+			return domain.LineSpec{}, true, err
 		}
 	}
 	return out, found, nil
@@ -180,8 +180,8 @@ func resolveRefs(
 	ctx context.Context,
 	reader client.Reader,
 	namespace string,
-	spec domain.StreamSpec,
-) (domain.StreamSpec, bool, error) {
+	spec domain.LineSpec,
+) (domain.LineSpec, bool, error) {
 	secrets := map[string]*corev1.Secret{}
 	tables := map[string]map[string]any{}
 	return specRefs(spec, func(r ref) (any, error) {
@@ -227,10 +227,10 @@ func resolveSecret(
 	return string(value), nil
 }
 
-// secretNames returns the names of the secrets a Stream resource refers to.
-func secretNames(stream *tramv1.Stream) []string {
+// secretNames returns the names of the secrets a Line resource refers to.
+func secretNames(line *tramv1.Line) []string {
 	var names []string
-	for _, r := range streamRefs(stream) {
+	for _, r := range lineRefs(line) {
 		if r.secret != nil && !slices.Contains(names, r.secret.name) {
 			names = append(names, r.secret.name)
 		}
@@ -238,8 +238,8 @@ func secretNames(stream *tramv1.Stream) []string {
 	return names
 }
 
-// streamRefs returns the valid references of a Stream resource.
-func streamRefs(stream *tramv1.Stream) []ref {
+// lineRefs returns the valid references of a Line resource.
+func lineRefs(line *tramv1.Line) []ref {
 	var refs []ref
 	collect := func(raw *runtime.RawExtension) {
 		spec, err := specToMap(raw)
@@ -252,11 +252,11 @@ func streamRefs(stream *tramv1.Stream) []ref {
 			return "", nil
 		})
 	}
-	collect(stream.Spec.Source.Spec)
-	for _, stage := range stream.Spec.Stages {
+	collect(line.Spec.Source.Spec)
+	for _, stage := range line.Spec.Stages {
 		collect(stage.Spec)
 	}
-	for _, sink := range stream.Spec.Sinks {
+	for _, sink := range line.Spec.Sinks {
 		collect(sink.Spec)
 	}
 	return refs
@@ -269,8 +269,8 @@ func ResolveRefs(
 	ctx context.Context,
 	reader client.Reader,
 	namespace string,
-	spec domain.StreamSpec,
-) (domain.StreamSpec, error) {
+	spec domain.LineSpec,
+) (domain.LineSpec, error) {
 	resolved, _, err := resolveRefs(ctx, reader, namespace, spec)
 	return resolved, err
 }

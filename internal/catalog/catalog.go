@@ -80,7 +80,7 @@ func Components() []Component {
 		},
 		{
 			domain.KindSource, generator.Type,
-			"Emits an empty event at a fixed interval, for testing how a stream is wired", generator.Spec{}, nil,
+			"Emits an empty event at a fixed interval, for testing how a line is wired", generator.Spec{}, nil,
 		},
 		{
 			domain.KindStage, validation.Type, "Checks each event as a whole and passes, drops or rejects it",

@@ -1,10 +1,10 @@
 # otlp_secure.yaml - Secure OTLP forwarding with authentication
 apiVersion: io.tram.core/v1
-kind: Stream
+kind: Line
 metadata:
   name: otlp-secure
 spec:
-  engineRefs:
+  depotRefs:
     - name: demo
   source:
     type: otlp

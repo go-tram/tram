@@ -16,10 +16,10 @@
     "application/json"
   ],
   "paths": {
-    "/v1/streams/{name}/tap": {
+    "/v1/lines/{name}/tap": {
       "get": {
-        "summary": "TapStream taps a running stream until the client cancels, the stream is\ndeleted (NOT_FOUND) or the tapped component is removed from it\n(NOT_FOUND). The tap keeps running when the stream is replaced.",
-        "operationId": "TapService_TapStream",
+        "summary": "TapLine taps a running line until the client cancels, the line is\ndeleted (NOT_FOUND) or the tapped component is removed from it\n(NOT_FOUND). The tap keeps running when the line is replaced.",
+        "operationId": "TapService_TapLine",
         "responses": {
           "200": {
             "description": "A successful response.(streaming responses)",
@@ -27,13 +27,13 @@
               "type": "object",
               "properties": {
                 "result": {
-                  "$ref": "#/definitions/v1TapStreamResponse"
+                  "$ref": "#/definitions/v1TapLineResponse"
                 },
                 "error": {
                   "$ref": "#/definitions/googlerpcStatus"
                 }
               },
-              "title": "Stream result of v1TapStreamResponse"
+              "title": "Stream result of v1TapLineResponse"
             }
           },
           "default": {
@@ -46,7 +46,7 @@
         "parameters": [
           {
             "name": "name",
-            "description": "name is the name of the stream.",
+            "description": "name is the name of the line.",
             "in": "path",
             "required": true,
             "type": "string"
@@ -1194,7 +1194,7 @@
       },
       "description": "SummaryDataPoint is a single data point in a timeseries that describes the\ntime-varying values of a Summary metric. The count and sum fields represent\ncumulative values."
     },
-    "v1TapStreamResponse": {
+    "v1TapLineResponse": {
       "type": "object",
       "properties": {
         "component": {
@@ -1227,7 +1227,7 @@
           "description": "dropped is the number of events dropped since the previous response."
         }
       },
-      "description": "TapStreamResponse is one event at one component: what a source or stage\npassed on, or what a sink received."
+      "description": "TapLineResponse is one event at one component: what a source or stage\npassed on, or what a sink received."
     },
     "v1TracesData": {
       "type": "object",

@@ -21,70 +21,70 @@ import (
 	v1 "github.com/go-tram/tram/pkg/gen/go/tram/v1"
 )
 
-type streamServer struct {
-	v1.UnimplementedStreamServiceServer
+type lineServer struct {
+	v1.UnimplementedLineServiceServer
 
 	core   ports.Core
 	logger *slog.Logger
 }
 
-func (s streamServer) PutStream(ctx context.Context, req *v1.PutStreamRequest) (*v1.PutStreamResponse, error) {
+func (s lineServer) PutLine(ctx context.Context, req *v1.PutLineRequest) (*v1.PutLineResponse, error) {
 	if err := protovalidate.Validate(req); err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	streamSpec := pbStreamToStreamSpec(req.GetStream())
+	lineSpec := pbLineToLineSpec(req.GetLine())
 
 	if req.GetDryRun() {
-		plan, err := s.core.PlanStream(ctx, streamSpec, streamSpec)
+		plan, err := s.core.PlanLine(ctx, lineSpec, lineSpec)
 		if err != nil {
 			return nil, s.statusOf(ctx, err)
 		}
-		return &v1.PutStreamResponse{
-			Stream: streamSpecToPBStream(streamSpec),
-			Plan:   streamPlanToPB(plan),
+		return &v1.PutLineResponse{
+			Line: lineSpecToPBLine(lineSpec),
+			Plan: linePlanToPB(plan),
 		}, nil
 	}
 
-	stream, err := s.core.UpsertStream(ctx, streamSpec)
+	line, err := s.core.UpsertLine(ctx, lineSpec)
 	if err != nil {
 		return nil, s.statusOf(ctx, err)
 	}
 
-	return &v1.PutStreamResponse{
-		Stream: streamSpecToPBStream(*stream),
+	return &v1.PutLineResponse{
+		Line: lineSpecToPBLine(*line),
 	}, nil
 }
-func (s streamServer) GetStream(ctx context.Context, req *v1.GetStreamRequest) (*v1.GetStreamResponse, error) {
-	stream, err := s.core.GetStream(ctx, req.GetName())
+func (s lineServer) GetLine(ctx context.Context, req *v1.GetLineRequest) (*v1.GetLineResponse, error) {
+	line, err := s.core.GetLine(ctx, req.GetName())
 	if err != nil {
 		return nil, s.statusOf(ctx, err)
 	}
-	return &v1.GetStreamResponse{
-		Stream: streamSpecToPBStream(*stream),
+	return &v1.GetLineResponse{
+		Line: lineSpecToPBLine(*line),
 	}, nil
 }
 
-func (s streamServer) DeleteStream(ctx context.Context, req *v1.DeleteStreamRequest) (*v1.DeleteStreamResponse, error) {
-	if err := s.core.DeleteStream(ctx, req.GetName()); err != nil {
+func (s lineServer) DeleteLine(ctx context.Context, req *v1.DeleteLineRequest) (*v1.DeleteLineResponse, error) {
+	if err := s.core.DeleteLine(ctx, req.GetName()); err != nil {
 		return nil, s.statusOf(ctx, err)
 	}
-	return &v1.DeleteStreamResponse{}, nil
+	return &v1.DeleteLineResponse{}, nil
 }
 
-func (s streamServer) ListStreams(ctx context.Context, _ *v1.ListStreamsRequest) (*v1.ListStreamsResponse, error) {
-	streams, err := s.core.GetStreams(ctx)
+func (s lineServer) ListLines(ctx context.Context, _ *v1.ListLinesRequest) (*v1.ListLinesResponse, error) {
+	lines, err := s.core.GetLines(ctx)
 	if err != nil {
 		return nil, s.statusOf(ctx, err)
 	}
-	slices.SortFunc(streams, func(a, b domain.StreamSpec) int { return strings.Compare(a.Name, b.Name) })
-	return &v1.ListStreamsResponse{Streams: mmap(streams, streamSpecToPBStream)}, nil
+	slices.SortFunc(lines, func(a, b domain.LineSpec) int { return strings.Compare(a.Name, b.Name) })
+	return &v1.ListLinesResponse{Lines: mmap(lines, lineSpecToPBLine)}, nil
 }
 
 func toStatus(err error) error {
 	switch {
-	case errors.Is(err, domain.ErrStreamNotFound):
+	case errors.Is(err, domain.ErrLineNotFound):
 		return status.Error(codes.NotFound, err.Error())
-	case errors.Is(err, domain.ErrStreamBuildFailed):
+	case errors.Is(err, domain.ErrLineBuildFailed):
 		return status.Error(codes.InvalidArgument, err.Error())
 	case errors.Is(err, domain.ErrCoreClosed):
 		return status.Error(codes.Unavailable, err.Error())
@@ -93,7 +93,7 @@ func toStatus(err error) error {
 	}
 }
 
-func (s streamServer) statusOf(ctx context.Context, err error) error {
+func (s lineServer) statusOf(ctx context.Context, err error) error {
 	st := toStatus(err)
 	if status.Code(st) == codes.Internal {
 		s.logger.ErrorContext(ctx, "Could not handle API request", slog.Any("error", err))

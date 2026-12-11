@@ -20,9 +20,9 @@ body:
     id: reproduce
     attributes:
       label: How to reproduce
-      description: The steps, ideally with the smallest stream configuration that shows the problem.
+      description: The steps, ideally with the smallest line configuration that shows the problem.
       placeholder: |
-        1. Create the stream below with `tram ...` or `kubectl apply -f ...`
+        1. Create the line below with `tram ...` or `kubectl apply -f ...`
         2. Send ...
         3. See ...
     validations:
@@ -31,8 +31,8 @@ body:
   - type: textarea
     id: config
     attributes:
-      label: Stream configuration
-      description: The stream, or Stream resource, involved. Pasted as is; it is shown as YAML.
+      label: Line configuration
+      description: The line, or Line resource, involved. Pasted as is; it is shown as YAML.
       render: yaml
 
   - type: textarea

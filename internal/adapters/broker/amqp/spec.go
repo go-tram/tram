@@ -11,10 +11,10 @@ type ConnectionSpec struct {
 	// Broker URL, `amqp://host:5672` or `amqps://host:5671`.
 	URL string `json:"url" validate:"required"`
 	// User name for SASL PLAIN, together with `password`; without both, the
-	// connection uses SASL ANONYMOUS. In a `Stream` resource, take it from a
+	// connection uses SASL ANONYMOUS. In a `Line` resource, take it from a
 	// secret with `valueFrom.secretKeyRef`.
 	Username string `json:"username,omitempty" validate:"required_with=Password"`
-	// Password for SASL PLAIN, together with `username`. In a `Stream` resource,
+	// Password for SASL PLAIN, together with `username`. In a `Line` resource,
 	// take it from a secret with `valueFrom.secretKeyRef`.
 	Password string `json:"password,omitempty" validate:"required_with=Username"`
 	// Skip the verification of the broker's certificate with `amqps`, for tests
