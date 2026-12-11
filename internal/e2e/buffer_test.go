@@ -10,6 +10,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"testing"
 	"time"
@@ -37,6 +38,17 @@ type bufferedPipeline struct {
 
 func newBufferedPipeline(t *testing.T, readerSink domain.SinkSpec) *bufferedPipeline {
 	t.Helper()
+	p := newBufferedWriter(t, nil)
+	p.startReader(t, readerSink)
+	return p
+}
+
+// newBufferedWriter runs only the writer line, OTLP source to a buffer sink
+// with the given options beyond the defaults, on a fresh data directory.
+// Tests that need the queue to fill start their reader later, so nothing
+// drains it while it does.
+func newBufferedWriter(t *testing.T, writerExtra map[string]any) *bufferedPipeline {
+	t.Helper()
 	dataDir := t.TempDir()
 	p := &bufferedPipeline{
 		sinks: &captureFactory{
@@ -53,6 +65,11 @@ func newBufferedPipeline(t *testing.T, readerSink domain.SinkSpec) *bufferedPipe
 	)
 	t.Cleanup(func() { _ = p.core.Close(context.Background()) })
 
+	spec := map[string]any{
+		"driver": "sqlite", "sqlite": map[string]any{},
+		"queue": "outbox", "max_age": "1h",
+	}
+	maps.Copy(spec, writerExtra)
 	port := onFreePort(t, 0, func(port int) error {
 		_, err := p.core.UpsertLine(context.Background(), domain.LineSpec{
 			Name: "writer",
@@ -60,17 +77,19 @@ func newBufferedPipeline(t *testing.T, readerSink domain.SinkSpec) *bufferedPipe
 				Name: "in", Type: "otlp", Spec: map[string]any{"http_port": float64(port)},
 			},
 			Sinks: []domain.SinkSpec{{
-				Name: "outbox", Type: "buffer", From: "in",
-				Spec: map[string]any{
-					"driver": "sqlite", "sqlite": map[string]any{},
-					"queue": "outbox", "max_age": "1h",
-				},
+				Name: "outbox", Type: "buffer", From: "in", Spec: spec,
 			}},
 		})
 		return err
 	})
 	p.baseURL = fmt.Sprintf("http://127.0.0.1:%d", port)
+	return p
+}
 
+// startReader runs the reader line, buffer source of the writer's queue to
+// the given sink.
+func (p *bufferedPipeline) startReader(t *testing.T, readerSink domain.SinkSpec) {
+	t.Helper()
 	readerSink.From = "outbox"
 	_, err := p.core.UpsertLine(context.Background(), domain.LineSpec{
 		Name: "reader",
@@ -85,7 +104,6 @@ func newBufferedPipeline(t *testing.T, readerSink domain.SinkSpec) *bufferedPipe
 		Sinks: []domain.SinkSpec{readerSink},
 	})
 	require.NoError(t, err)
-	return p
 }
 
 func (p *bufferedPipeline) postLogs(t *testing.T, logs *logspb.LogsData) int {
@@ -161,4 +179,79 @@ func TestSuspendedWriterStopsTheFlow(t *testing.T) {
 		"a suspended line opens no port; the client cannot connect and gets no 200")
 	time.Sleep(300 * time.Millisecond)
 	assert.Len(t, arrived(out.received()), 1, "nothing new arrives while the writer is suspended")
+}
+
+// A queue at max_bytes with overflow reject refuses further events: the
+// client gets a retryable answer, and everything stored before is delivered
+// once a reader drains the queue.
+func TestBufferRejectsWhenFull(t *testing.T) {
+	t.Parallel()
+
+	p := newBufferedWriter(t, map[string]any{"max_bytes": float64(2048), "overflow": "reject"})
+
+	var stored []string
+	full := false
+	for i := 1; i <= 128 && !full; i++ {
+		id := fmt.Sprintf("r%03d", i)
+		switch code := p.postLogs(t, request("shop", rec{id, "A"})); code {
+		case http.StatusOK:
+			stored = append(stored, "shop/e2e/"+id)
+		case http.StatusServiceUnavailable:
+			full = true
+		default:
+			t.Fatalf("post %d answered %d, want 200 or 503", i, code)
+		}
+	}
+	require.True(t, full, "the queue refuses once max_bytes is reached")
+	require.NotEmpty(t, stored)
+
+	p.startReader(t, captureSinkSpec("out", "outbox"))
+	out := p.sinks.sink(t, "out")
+	require.Eventually(t, func() bool {
+		return len(arrived(out.received())) == len(stored)
+	}, 10*time.Second, 10*time.Millisecond, "everything stored is delivered")
+	assert.ElementsMatch(t, stored, arrived(out.received()))
+}
+
+// A queue at max_bytes with overflow drop_oldest keeps taking events and
+// gives up its oldest instead: the queue holds the newest suffix of the
+// posts, which the reader delivers.
+func TestBufferDropsTheOldestWhenFull(t *testing.T) {
+	t.Parallel()
+
+	const maxBytes = 2048
+	p := newBufferedWriter(t, map[string]any{"max_bytes": float64(maxBytes), "overflow": "drop_oldest"})
+
+	// Every request has the same shape, so its message needs the same number
+	// of bytes: the queue ends up holding the newest floor(max_bytes/size)
+	// posts of all.
+	const posts = 128
+	var one []byte
+	ids := make([]string, 0, posts)
+	for i := 1; i <= posts; i++ {
+		id := fmt.Sprintf("r%03d", i)
+		logs := request("shop", rec{id, "A"})
+		if one == nil {
+			var err error
+			one, err = proto.Marshal(logs)
+			require.NoError(t, err)
+		}
+		require.Equal(t, http.StatusOK, p.postLogs(t, logs),
+			"the client is never refused; the queue gives up the oldest instead")
+		ids = append(ids, id)
+	}
+
+	kept := min(maxBytes/len(one), posts)
+	require.Less(t, kept, posts, "the queue gave up the oldest posts")
+
+	p.startReader(t, captureSinkSpec("out", "outbox"))
+	out := p.sinks.sink(t, "out")
+	want := make([]string, 0, kept)
+	for _, id := range ids[posts-kept:] {
+		want = append(want, "shop/e2e/"+id)
+	}
+	require.Eventually(t, func() bool {
+		return len(arrived(out.received())) == kept
+	}, 10*time.Second, 10*time.Millisecond, "the newest posts are delivered")
+	assert.ElementsMatch(t, want, arrived(out.received()))
 }
