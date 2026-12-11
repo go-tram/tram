@@ -49,24 +49,24 @@ func TestDecryptRoundtrip(t *testing.T) {
 	var decryptCalls atomic.Int32
 	server := echoKMS(t, &decryptCalls)
 
-	crypter, err := stackitkms.New().NewCrypter(spec(server.URL), validator.New())
+	crypter, err := stackitkms.New().NewCrypter(spec(server.URL), validator.New(), discard())
 	require.NoError(t, err)
 	decrypter, err := stackitkms.New().NewDecrypter(spec(server.URL), validator.New())
 	require.NoError(t, err)
 	assert.Equal(t, crypter.KeyID(), decrypter.KeyID())
 
 	plaintext := []byte("hello tram")
-	ciphertext, err := crypter.Encrypt(plaintext)
+	ciphertext, wrapped, err := crypter.Encrypt(plaintext, nil)
 	require.NoError(t, err)
 
-	opened, err := decrypter.Decrypt(context.Background(), crypter.WrappedKey(), ciphertext)
+	opened, err := decrypter.Decrypt(context.Background(), wrapped, ciphertext, nil)
 	require.NoError(t, err)
 	assert.Equal(t, plaintext, opened)
 
 	// A second record with the same wrapped key must not call the KMS again.
-	ciphertext2, err := crypter.Encrypt([]byte("again"))
+	ciphertext2, wrapped2, err := crypter.Encrypt([]byte("again"), nil)
 	require.NoError(t, err)
-	opened2, err := decrypter.Decrypt(context.Background(), crypter.WrappedKey(), ciphertext2)
+	opened2, err := decrypter.Decrypt(context.Background(), wrapped2, ciphertext2, nil)
 	require.NoError(t, err)
 	assert.Equal(t, []byte("again"), opened2)
 	assert.Equal(t, int32(1), decryptCalls.Load(), "the wrapped key is unwrapped once and cached")
@@ -79,7 +79,7 @@ func TestDecryptWithoutWrappedKey(t *testing.T) {
 	decrypter, err := stackitkms.New().NewDecrypter(spec(server.URL), validator.New())
 	require.NoError(t, err)
 
-	_, err = decrypter.Decrypt(context.Background(), nil, []byte("x"))
+	_, err = decrypter.Decrypt(context.Background(), nil, []byte("x"), nil)
 	require.ErrorIs(t, err, stackitkms.ErrKMS)
 }
 
@@ -87,14 +87,14 @@ func TestDecryptCorrupted(t *testing.T) {
 	t.Parallel()
 	var decryptCalls atomic.Int32
 	server := echoKMS(t, &decryptCalls)
-	crypter, err := stackitkms.New().NewCrypter(spec(server.URL), validator.New())
+	crypter, err := stackitkms.New().NewCrypter(spec(server.URL), validator.New(), discard())
 	require.NoError(t, err)
 	decrypter, err := stackitkms.New().NewDecrypter(spec(server.URL), validator.New())
 	require.NoError(t, err)
 
-	ciphertext, err := crypter.Encrypt([]byte("hello"))
+	ciphertext, wrapped, err := crypter.Encrypt([]byte("hello"), nil)
 	require.NoError(t, err)
 	ciphertext[len(ciphertext)-1] ^= 0xff
-	_, err = decrypter.Decrypt(context.Background(), crypter.WrappedKey(), ciphertext)
+	_, err = decrypter.Decrypt(context.Background(), wrapped, ciphertext, nil)
 	require.ErrorIs(t, err, stackitkms.ErrDecryptionFailed)
 }

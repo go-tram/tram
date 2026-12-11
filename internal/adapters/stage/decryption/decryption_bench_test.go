@@ -21,15 +21,18 @@ import (
 
 func BenchmarkNotifyLogs(b *testing.B) {
 	variants := []struct {
-		name       string
-		attributes []string
+		name   string
+		fields []string
 	}{
-		{name: "body-only"},
-		{name: "body-plus-attributes", attributes: []string{"team", "attr-0", "attr-1", "attr-2", "attr-3"}},
+		{name: "body-only", fields: []string{"body"}},
+		{name: "body-plus-attributes", fields: []string{
+			"body", `attributes["team"]`, `attributes["attr-0"]`, `attributes["attr-1"]`,
+			`attributes["attr-2"]`, `attributes["attr-3"]`,
+		}},
 	}
 
 	for _, variant := range variants {
-		enc, stage := newStages(b, variant.attributes)
+		enc, stage := newStages(b, variant.fields)
 		for _, shape := range otlpgen.Shapes() {
 			shape.Teams = 2
 			encrypted := encryptedLogs(b, enc, shape)
@@ -50,11 +53,11 @@ func BenchmarkNotifyLogs(b *testing.B) {
 }
 
 // newStages returns an encryption stage and the decryption stage that
-// reverses it, both encrypting the body and attributes.
-func newStages(b *testing.B, attributes []string) (*encryption.Encryption, *decryption.Decryption) {
+// reverses it; the encryption stage encrypts fields of log records.
+func newStages(b *testing.B, fields []string) (*encryption.Encryption, *decryption.Decryption) {
 	b.Helper()
 	enc, err := encryption.New(
-		domain.StageSpec{Name: "enc", From: "source", Spec: localSpec(key, attributes...)},
+		domain.StageSpec{Name: "enc", From: "source", Spec: encSpec(map[string]any{"logs": fields})},
 		validator.New(),
 		slog.Default(),
 	)
@@ -62,7 +65,7 @@ func newStages(b *testing.B, attributes []string) (*encryption.Encryption, *decr
 		b.Fatal(err)
 	}
 	dec, err := decryption.New(
-		domain.StageSpec{Name: "dec", From: "enc", Spec: localSpec(key, attributes...)},
+		domain.StageSpec{Name: "dec", From: "enc", Spec: decSpec(key)},
 		validator.New(),
 		slog.Default(),
 	)

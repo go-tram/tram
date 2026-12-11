@@ -22,8 +22,11 @@ func BenchmarkNotifyLogs(b *testing.B) {
 		name string
 		spec map[string]any
 	}{
-		{name: "body-only", spec: localSpec()},
-		{name: "body-plus-attributes", spec: localSpec("team", "attr-0", "attr-1", "attr-2", "attr-3")},
+		{name: "body-only", spec: localSpec("body")},
+		{name: "body-plus-attributes", spec: localSpec(
+			"body", `attributes["team"]`, `attributes["attr-0"]`, `attributes["attr-1"]`,
+			`attributes["attr-2"]`, `attributes["attr-3"]`,
+		)},
 	}
 
 	for _, variant := range variants {

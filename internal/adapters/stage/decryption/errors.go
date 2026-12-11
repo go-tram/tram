@@ -8,18 +8,19 @@ package decryption
 import "errors"
 
 var (
-	// ErrUnsupportedBody is returned when an encrypted record's body is
-	// neither a string nor bytes and cannot be decrypted.
-	ErrUnsupportedBody = errors.New("body is neither string nor bytes")
-	// ErrNonStringAttribute is returned when a listed attribute of a record
-	// has a value that is not a string.
-	ErrNonStringAttribute = errors.New("listed attribute is not a string")
-	// ErrDecryptionFailed is returned when decrypting a record fails.
+	// ErrDecryptionFailed is returned when decrypting an entry fails: a target
+	// that is no JWE, or one that was corrupted or altered.
 	ErrDecryptionFailed = errors.New("decryption failed")
-	// ErrAlgorithmMismatch is returned when a record's encryption algorithm
-	// differs from the stage's configured one.
-	ErrAlgorithmMismatch = errors.New("encryption algorithm mismatch")
-	// ErrKeyMismatch is returned when a record's key ID differs from the
-	// decrypter's, e.g. after a key rotation.
+	// ErrAlgorithmUnsupported is returned when an entry was encrypted with a
+	// content encryption this stage does not know.
+	ErrAlgorithmUnsupported = errors.New("encryption algorithm not supported")
+	// ErrKeyMismatch is returned when an entry's key or key algorithm differs
+	// from the decrypter's, e.g. after a key rotation.
 	ErrKeyMismatch = errors.New("encryption key mismatch")
+	// ErrContextMismatch is returned when an entry's JWE was sealed for
+	// another target attribute or signal, i.e. it was moved.
+	ErrContextMismatch = errors.New("encrypted for another attribute or signal")
+	// ErrTargetNotString is returned when the target attribute of an entry
+	// is not a string, so it was not written by an encryption stage.
+	ErrTargetNotString = errors.New("target attribute is not a string")
 )

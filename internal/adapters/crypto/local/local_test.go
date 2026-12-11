@@ -6,9 +6,10 @@
 package local_test
 
 import (
-	"crypto/aes"
-	"crypto/cipher"
+	"bytes"
+	"context"
 	"encoding/base64"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
@@ -18,82 +19,127 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/go-tram/tram/internal/adapters/crypto/local"
+	"github.com/go-tram/tram/internal/ports"
 )
 
-func testKey(t *testing.T) (string, []byte) {
+func testKey(t *testing.T) string {
 	t.Helper()
 	key := make([]byte, 32)
 	for i := range key {
 		key[i] = byte(i)
 	}
-	return base64.StdEncoding.EncodeToString(key), key
+	return base64.StdEncoding.EncodeToString(key)
 }
 
-func newCrypter(t *testing.T, opts map[string]any) interface {
-	Encrypt([]byte) ([]byte, error)
-	KeyID() string
-	WrappedKey() []byte
-} {
+func newCrypter(t *testing.T, opts map[string]any) ports.Crypter {
 	t.Helper()
-	c, err := local.New().NewCrypter(opts, validator.New())
+	c, err := local.New().NewCrypter(opts, validator.New(), slog.New(slog.DiscardHandler))
 	require.NoError(t, err)
 	return c
 }
 
 func TestEncryptRoundtrip(t *testing.T) {
 	t.Parallel()
-	encoded, key := testKey(t)
-	c := newCrypter(t, map[string]any{"key": encoded})
+	encoded := testKey(t)
+	opts := map[string]any{"key": encoded}
+	c := newCrypter(t, opts)
+	d, err := local.New().NewDecrypter(opts, validator.New())
+	require.NoError(t, err)
+	assert.Equal(t, "A256KW", c.KeyAlgorithm())
+	assert.Equal(t, c.KeyAlgorithm(), d.KeyAlgorithm())
+	assert.Contains(t, c.KeyID(), "local:sha256:")
+	assert.Equal(t, c.KeyID(), d.KeyID())
 
 	plaintext := []byte("hello tram")
-	ciphertext, err := c.Encrypt(plaintext)
+	ciphertext, wrapped, err := c.Encrypt(plaintext, nil)
 	require.NoError(t, err)
-	assert.NotEqual(t, plaintext, ciphertext)
-	assert.Nil(t, c.WrappedKey())
-	assert.Contains(t, c.KeyID(), "local:sha256:")
+	assert.NotContains(t, string(ciphertext), string(plaintext))
+	assert.Len(t, wrapped, 40, "a wrapped 32-byte data key")
 
-	block, err := aes.NewCipher(key)
-	require.NoError(t, err)
-	gcm, err := cipher.NewGCM(block)
-	require.NoError(t, err)
-	nonceSize := gcm.NonceSize()
-	opened, err := gcm.Open(nil, ciphertext[:nonceSize], ciphertext[nonceSize:], nil)
+	opened, err := d.Decrypt(context.Background(), wrapped, ciphertext, nil)
 	require.NoError(t, err)
 	assert.Equal(t, plaintext, opened)
 }
 
+func TestDecryptNeedsTheSameAAD(t *testing.T) {
+	t.Parallel()
+	encoded := testKey(t)
+	opts := map[string]any{"key": encoded}
+	c := newCrypter(t, opts)
+	d, err := local.New().NewDecrypter(opts, validator.New())
+	require.NoError(t, err)
+
+	ciphertext, wrapped, err := c.Encrypt([]byte("hello tram"), []byte("context a"))
+	require.NoError(t, err)
+
+	opened, err := d.Decrypt(context.Background(), wrapped, ciphertext, []byte("context a"))
+	require.NoError(t, err)
+	assert.Equal(t, []byte("hello tram"), opened)
+
+	_, err = d.Decrypt(context.Background(), wrapped, ciphertext, []byte("context b"))
+	require.ErrorIs(t, err, local.ErrDecryptionFailed)
+}
+
+func TestDecryptRefusesAnotherWrappedKey(t *testing.T) {
+	t.Parallel()
+	encoded := testKey(t)
+	opts := map[string]any{"key": encoded}
+	c := newCrypter(t, opts)
+	d, err := local.New().NewDecrypter(opts, validator.New())
+	require.NoError(t, err)
+	ciphertext, wrapped, err := c.Encrypt([]byte("hello tram"), nil)
+	require.NoError(t, err)
+
+	altered := bytes.Clone(wrapped)
+	altered[0] ^= 1
+	_, err = d.Decrypt(context.Background(), altered, ciphertext, nil)
+	require.ErrorIs(t, err, local.ErrDecryptionFailed)
+	_, err = d.Decrypt(context.Background(), wrapped[:32], ciphertext, nil)
+	require.ErrorIs(t, err, local.ErrDecryptionFailed)
+	_, err = d.Decrypt(context.Background(), nil, ciphertext, nil)
+	require.ErrorIs(t, err, local.ErrDecryptionFailed)
+
+	other := make([]byte, 32)
+	other[0] = 1
+	d2, err := local.New().
+		NewDecrypter(map[string]any{"key": base64.StdEncoding.EncodeToString(other)}, validator.New())
+	require.NoError(t, err)
+	_, err = d2.Decrypt(context.Background(), wrapped, ciphertext, nil)
+	require.ErrorIs(t, err, local.ErrDecryptionFailed)
+}
+
 func TestKeyFromEnv(t *testing.T) {
-	encoded, _ := testKey(t)
+	encoded := testKey(t)
 	t.Setenv("TRAM_TEST_KEY", encoded)
 	c := newCrypter(t, map[string]any{"key_env": "TRAM_TEST_KEY"})
-	_, err := c.Encrypt([]byte("x"))
+	_, _, err := c.Encrypt([]byte("x"), nil)
 	require.NoError(t, err)
 }
 
 func TestKeyFromFile(t *testing.T) {
 	t.Parallel()
-	encoded, _ := testKey(t)
+	encoded := testKey(t)
 	path := filepath.Join(t.TempDir(), "key")
 	require.NoError(t, os.WriteFile(path, []byte(encoded+"\n"), 0o600))
 	c := newCrypter(t, map[string]any{"key_file": path})
-	_, err := c.Encrypt([]byte("x"))
+	_, _, err := c.Encrypt([]byte("x"), nil)
 	require.NoError(t, err)
 }
 
 func TestExactlyOneKeySource(t *testing.T) {
 	t.Parallel()
-	encoded, _ := testKey(t)
-	_, err := local.New().NewCrypter(map[string]any{"key": encoded, "key_env": "X"}, validator.New())
+	encoded := testKey(t)
+	_, err := local.New().NewCrypter(map[string]any{"key": encoded, "key_env": "X"}, validator.New(), nil)
 	require.ErrorIs(t, err, local.ErrInvalidKey)
-	_, err = local.New().NewCrypter(map[string]any{}, validator.New())
+	_, err = local.New().NewCrypter(map[string]any{}, validator.New(), nil)
 	require.ErrorIs(t, err, local.ErrInvalidKey)
 }
 
 func TestInvalidKey(t *testing.T) {
 	t.Parallel()
 	_, err := local.New().
-		NewCrypter(map[string]any{"key": base64.StdEncoding.EncodeToString([]byte("short"))}, validator.New())
+		NewCrypter(map[string]any{"key": base64.StdEncoding.EncodeToString([]byte("short"))}, validator.New(), nil)
 	require.ErrorIs(t, err, local.ErrInvalidKey)
-	_, err = local.New().NewCrypter(map[string]any{"key": "not-base64!!"}, validator.New())
+	_, err = local.New().NewCrypter(map[string]any{"key": "not-base64!!"}, validator.New(), nil)
 	require.ErrorIs(t, err, local.ErrInvalidKey)
 }
