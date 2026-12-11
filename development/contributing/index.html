@@ -607,14 +607,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../guide/streams/" class="md-nav__link">
+      <a href="../../guide/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -641,7 +641,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1783,14 +1783,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/kubernetes/engines/" class="md-nav__link">
+      <a href="../../deployment/kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1864,14 +1864,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/kubernetes/streams/" class="md-nav__link">
+      <a href="../../deployment/kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -1957,14 +1957,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/examples/streams/" class="md-nav__link">
+      <a href="../../deployment/examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2242,14 +2242,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../operations/cli/streams/" class="md-nav__link">
+      <a href="../../operations/cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2276,7 +2276,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2303,7 +2303,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -3315,6 +3315,8 @@
       
         
       
+        
+      
     
     
     
@@ -4002,6 +4004,33 @@
     
   
   0024: value_map Gets Drivers and Maps a Key to a List of Values
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
 
     
   </span>
@@ -4776,7 +4805,7 @@
 <li>Go 1.26+</li>
 <li><a href="https://taskfile.dev">Task</a>, recommended, to run the common commands (see <a href="#tasks">Tasks</a>)</li>
 <li>Docker or Podman, optional, for the container image, a local NATS server and the tests and benchmarks that use Testcontainers</li>
-<li>Node.js 24+ with corepack (or pnpm), only to build the web UI of <code>tram manager</code> (<code>task ui:build</code>). Without it, <code>go build</code> works and embeds no frontend; the UI then says how to build it</li>
+<li>Node.js 24+ with corepack (or pnpm), only to build the web UI of <code>tram dispatch</code> (<code>task ui:build</code>). Without it, <code>go build</code> works and embeds no frontend; the UI then says how to build it</li>
 </ul>
 <p>Only needed to regenerate code (<code>task generate</code>), installed with <code>task tools</code>:</p>
 <ul>
@@ -4820,7 +4849,7 @@
 </tr>
 <tr>
 <td><code>task ci</code> / <code>task ci:lint</code> / <code>task ci:test</code> / <code>task ci:containers</code> / <code>task ci:envtest</code> / <code>task ci:ui</code> / <code>task ci:docs</code></td>
-<td>What the CI workflows run: the pinned golangci-lint and govulncheck (<code>ci:lint</code>), unit and end-to-end tests without the broker packages (<code>ci:test</code>), the broker tests against containers (<code>ci:containers</code>), the operator, manager and web UI tests against a real API server (<code>ci:envtest</code>), linting, type-checking and building the web UI (<code>ci:ui</code>), and building the documentation site (<code>ci:docs</code>)</td>
+<td>What the CI workflows run: the pinned golangci-lint and govulncheck (<code>ci:lint</code>), unit and end-to-end tests without the broker packages (<code>ci:test</code>), the broker tests against containers (<code>ci:containers</code>), the operator, dispatcher and web UI tests against a real API server (<code>ci:envtest</code>), linting, type-checking and building the web UI (<code>ci:ui</code>), and building the documentation site (<code>ci:docs</code>)</td>
 </tr>
 <tr>
 <td><code>task vuln</code></td>
@@ -4880,7 +4909,7 @@
 </tr>
 <tr>
 <td><code>task ui:build</code> / <code>task ui:dev</code> / <code>task ui:lint</code></td>
-<td>Build the web UI of <code>tram manager</code> into the binary (build tram afterwards), serve it with hot reload against <code>tram manager --ui-address=127.0.0.1:8443 --ui-auth=none</code>, or lint it with ESLint, including the cognitive complexity of functions</td>
+<td>Build the web UI of <code>tram dispatch</code> into the binary (build tram afterwards), serve it with hot reload against <code>tram dispatch --ui-address=127.0.0.1:8443 --ui-auth=none</code>, or lint it with ESLint, including the cognitive complexity of functions</td>
 </tr>
 <tr>
 <td><code>task nats:up</code> / <code>task nats:down</code></td>
@@ -4888,7 +4917,7 @@
 </tr>
 <tr>
 <td><code>task k8s:crd</code></td>
-<td>Install the Stream CRD into the current Kubernetes context</td>
+<td>Install the Line CRD into the current Kubernetes context</td>
 </tr>
 <tr>
 <td><code>task tools</code></td>
@@ -4932,7 +4961,7 @@
 <h2 id="project-structure">Project Structure<a class="headerlink" href="#project-structure" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>tram/
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>├── api/
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>│   ├── proto/tram/v1/                # API definition (stream.proto, tap.proto)
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>│   ├── proto/tram/v1/                # API definition (line.proto, tap.proto)
 <a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>│   └── swagger/                      # Generated OpenAPI description
 <a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>├── cmd/tram/                         # CLI entry point and `tram server`
 <a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>├── internal/                         # Private application code
@@ -4941,18 +4970,18 @@
 <a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a>│   │   ├── broker/                   # Broker driver contract, drivers (nats/, kafka/, amqp/), conformance tests
 <a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>│   │   ├── configsync/               # File sync (--enable-file-sync)
 <a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a>│   │   ├── driver/                   # Resolves the `driver` of a component spec and splits off its options
-<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a>│   │   ├── k8scrd/                   # Kubernetes operator (--enable-k8s-operator), `tram manager` and its web UI (internal/ui/)
+<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a>│   │   ├── k8scrd/                   # Kubernetes operator (--enable-k8s-operator), `tram dispatch` and its web UI (internal/ui/)
 <a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a>│   │   ├── source/                   # Sources, base/ and factory.go
 <a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a>│   │   ├── stage/                    # Stages, base/ and factory.go; filter/ and validation/ with their drivers (cel/)
 <a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a>│   │   └── sink/                     # Sinks, base/ and factory.go
-<a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a>│   ├── core/                         # Builds, runs and stops streams
-<a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a>│   │   └── domain/                   # Events, specs, the stream tree, record filtering
+<a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a>│   ├── core/                         # Builds, runs and stops lines
+<a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a>│   │   └── domain/                   # Events, specs, the line tree, record filtering
 <a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a>│   ├── ports/                        # Interfaces between core and adapters
 <a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a>│   ├── e2e/                          # End-to-end pipeline tests
 <a id="__codelineno-5-20" name="__codelineno-5-20" href="#__codelineno-5-20"></a>│   ├── scenario/                     # End-to-end pipeline benchmarks
 <a id="__codelineno-5-21" name="__codelineno-5-21" href="#__codelineno-5-21"></a>│   └── testutil/                     # Test helpers: OTLP payloads (otlpgen), broker containers (natstest, kafkatest, amqptest), tcpproxy
 <a id="__codelineno-5-22" name="__codelineno-5-22" href="#__codelineno-5-22"></a>├── pkg/gen/go/tram/v1/               # Generated protobuf, gRPC and gateway code
-<a id="__codelineno-5-23" name="__codelineno-5-23" href="#__codelineno-5-23"></a>├── web/                              # Frontend of the manager's web UI (Vue, Vite); its own go.mod keeps node_modules out of the Go module
+<a id="__codelineno-5-23" name="__codelineno-5-23" href="#__codelineno-5-23"></a>├── web/                              # Frontend of the dispatcher's web UI (Vue, Vite); its own go.mod keeps node_modules out of the Go module
 <a id="__codelineno-5-24" name="__codelineno-5-24" href="#__codelineno-5-24"></a>├── examples/                            # Example configurations: config/, k8s/, nats/
 <a id="__codelineno-5-25" name="__codelineno-5-25" href="#__codelineno-5-25"></a>├── tools/benchreport/                # Generates BENCHMARK.md
 <a id="__codelineno-5-26" name="__codelineno-5-26" href="#__codelineno-5-26"></a>├── docs/adr/                         # Architecture Decision Records
@@ -4965,8 +4994,8 @@
 <p>TRAM is designed to be easily extensible. Each component is a package in <code>internal/adapters/{source|stage|sink}/&lt;name&gt;/</code> that embeds the matching base type and is registered in the factory next to it.</p>
 <h3 id="common-patterns">Common Patterns<a class="headerlink" href="#common-patterns" title="Permanent link">&para;</a></h3>
 <ol>
-<li><strong>Define a <code>Spec</code> type</strong> for the configuration. <code>base.New</code> decodes the stream's <code>spec</code> into it and checks its <code>validate</code> tags (<a href="https://github.com/go-playground/validator">go-playground/validator</a>); there is no <code>Validate()</code> method</li>
-<li><strong>Implement the component</strong> by embedding <code>base.Source[Spec]</code>, <code>base.Stage[Spec]</code> or <code>base.Sink[Spec]</code>. Checks the tags cannot express, like parsing durations, belong into <code>New</code>, so an invalid spec fails when the stream is created</li>
+<li><strong>Define a <code>Spec</code> type</strong> for the configuration. <code>base.New</code> decodes the line's <code>spec</code> into it and checks its <code>validate</code> tags (<a href="https://github.com/go-playground/validator">go-playground/validator</a>); there is no <code>Validate()</code> method</li>
+<li><strong>Implement the component</strong> by embedding <code>base.Source[Spec]</code>, <code>base.Stage[Spec]</code> or <code>base.Sink[Spec]</code>. Checks the tags cannot express, like parsing durations, belong into <code>New</code>, so an invalid spec fails when the line is created</li>
 <li><strong>Register it</strong> in the <code>switch</code> of <code>factory.go</code> in a new branch</li>
 <li><strong>Document it</strong> in <a href="../../components/">COMPONENTS.md</a></li>
 </ol>
@@ -4975,7 +5004,7 @@
 <li><strong>Events are read-only.</strong> One event is passed to all branches concurrently. To change data, build a new event, e.g. with <code>domain.FilterLogs</code>, <code>FilterMetrics</code> and <code>FilterSpans</code>, which share unchanged records instead of copying them</li>
 <li><strong><code>Notify</code> returns the delivery result.</strong> Return an error wrapping <code>domain.ErrEventRejected</code> when retrying the same data cannot succeed; sources then reject it (OTLP: HTTP 422, broker: reject the message). Any other error is treated as temporary (OTLP: HTTP 503, broker: redelivery)</li>
 <li><strong><code>Notify</code> may block</strong> while it delivers the event downstream, or when waiting is its documented purpose (<code>batch</code>, <code>delay</code>). It has to return when <code>ctx</code> is done</li>
-<li><strong>Lifecycle:</strong> <code>New</code> may acquire resources such as connections. <code>Stop</code> is called exactly once and must release them; it may be called without <code>Run</code>, e.g. when building the stream failed. The core stops the source first, waits for its <code>Run</code> to return, and then stops stages and sinks from the root down</li>
+<li><strong>Lifecycle:</strong> <code>New</code> may acquire resources such as connections. <code>Stop</code> is called exactly once and must release them; it may be called without <code>Run</code>, e.g. when building the line failed. The core stops the source first, waits for its <code>Run</code> to return, and then stops stages and sinks from the root down</li>
 <li><strong>Updates:</strong> when an update changes only stages or sinks, the source keeps running. The core builds the new stages and sinks, switches the source over with <code>SetSubscribers</code>, which waits until no event is delivered to the old ones anymore, and then stops the old stages and sinks. Stages and sinks therefore have to be independent of a particular source instance</li>
 </ul>
 <h3 id="adding-a-new-source">Adding a New Source<a class="headerlink" href="#adding-a-new-source" title="Permanent link">&para;</a></h3>
@@ -5026,7 +5055,7 @@
 <a id="__codelineno-7-34" name="__codelineno-7-34" href="#__codelineno-7-34"></a><span class="w">    </span><span class="p">}</span>
 <a id="__codelineno-7-35" name="__codelineno-7-35" href="#__codelineno-7-35"></a>
 <a id="__codelineno-7-36" name="__codelineno-7-36" href="#__codelineno-7-36"></a><span class="w">    </span><span class="c1">// Checks the tags cannot express belong here too, so an invalid spec</span>
-<a id="__codelineno-7-37" name="__codelineno-7-37" href="#__codelineno-7-37"></a><span class="w">    </span><span class="c1">// fails when the stream is created.</span>
+<a id="__codelineno-7-37" name="__codelineno-7-37" href="#__codelineno-7-37"></a><span class="w">    </span><span class="c1">// fails when the line is created.</span>
 <a id="__codelineno-7-38" name="__codelineno-7-38" href="#__codelineno-7-38"></a><span class="w">    </span><span class="nx">interval</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">time</span><span class="p">.</span><span class="nx">ParseDuration</span><span class="p">(</span><span class="nx">base</span><span class="p">.</span><span class="nx">Spec</span><span class="p">().</span><span class="nx">Interval</span><span class="p">)</span>
 <a id="__codelineno-7-39" name="__codelineno-7-39" href="#__codelineno-7-39"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">nil</span><span class="w"> </span><span class="p">{</span>
 <a id="__codelineno-7-40" name="__codelineno-7-40" href="#__codelineno-7-40"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="kc">nil</span><span class="p">,</span><span class="w"> </span><span class="nx">fmt</span><span class="p">.</span><span class="nx">Errorf</span><span class="p">(</span><span class="s">"invalid interval: %w"</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="p">)</span>
@@ -5069,7 +5098,7 @@
 <a id="__codelineno-7-77" name="__codelineno-7-77" href="#__codelineno-7-77"></a><span class="p">}</span>
 <a id="__codelineno-7-78" name="__codelineno-7-78" href="#__codelineno-7-78"></a>
 <a id="__codelineno-7-79" name="__codelineno-7-79" href="#__codelineno-7-79"></a><span class="c1">// Stop makes Run return. It may be called without Run, e.g. when building</span>
-<a id="__codelineno-7-80" name="__codelineno-7-80" href="#__codelineno-7-80"></a><span class="c1">// the stream failed, and must release everything New acquired.</span>
+<a id="__codelineno-7-80" name="__codelineno-7-80" href="#__codelineno-7-80"></a><span class="c1">// the line failed, and must release everything New acquired.</span>
 <a id="__codelineno-7-81" name="__codelineno-7-81" href="#__codelineno-7-81"></a><span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">h</span><span class="w"> </span><span class="o">*</span><span class="nx">Heartbeat</span><span class="p">)</span><span class="w"> </span><span class="nx">Stop</span><span class="p">()</span><span class="w"> </span><span class="kt">error</span><span class="w"> </span><span class="p">{</span>
 <a id="__codelineno-7-82" name="__codelineno-7-82" href="#__codelineno-7-82"></a><span class="w">    </span><span class="nx">h</span><span class="p">.</span><span class="nx">stopOnce</span><span class="p">.</span><span class="nx">Do</span><span class="p">(</span><span class="kd">func</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nb">close</span><span class="p">(</span><span class="nx">h</span><span class="p">.</span><span class="nx">shutdown</span><span class="p">)</span><span class="w"> </span><span class="p">})</span>
 <a id="__codelineno-7-83" name="__codelineno-7-83" href="#__codelineno-7-83"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="kc">nil</span>
@@ -5378,7 +5407,7 @@
 <a id="__codelineno-22-23" name="__codelineno-22-23" href="#__codelineno-22-23"></a><span class="p">}</span>
 </code></pre></div>
 <h3 id="end-to-end-tests">End-to-End Tests<a class="headerlink" href="#end-to-end-tests" title="Permanent link">&para;</a></h3>
-<p><code>internal/e2e</code> tests complete pipelines without external dependencies: streams are built by the core from the real source and stage factories, OTLP data is sent over HTTP, and capturing sinks record exactly which records arrive where. They cover batching, splitting, cancelled requests, the status codes clients receive, and updates under load, and run with <code>go test ./...</code>.</p>
+<p><code>internal/e2e</code> tests complete pipelines without external dependencies: lines are built by the core from the real source and stage factories, OTLP data is sent over HTTP, and capturing sinks record exactly which records arrive where. They cover batching, splitting, cancelled requests, the status codes clients receive, and updates under load, and run with <code>go test ./...</code>.</p>
 <p><code>TestBrokerNATS</code> in the same package runs pipelines against a NATS server in a container (see <code>internal/testutil/natstest</code>) and checks what actually ends up in JetStream: subjects, plain OTLP bodies without headers, and records with their resource and scope. It also sends data from the broker sink through the broker source, reads plain OTLP that another producer published, and checks partitioning, buffering and the answers clients get. <code>TestBrokerKafka</code> and <code>TestBrokerAMQP</code> do the same against Kafka and against ActiveMQ Artemis over AMQP 1.0 (see <code>internal/testutil/kafkatest</code> and <code>amqptest</code>). They are skipped without Docker or Podman; with Podman on macOS, set the variables described under <a href="#benchmarks">Benchmarks</a>.</p>
 <p>When adding a stage or changing how events flow, add a case there that checks which records arrive in which sink.</p>
 <h3 id="broker-drivers">Broker Drivers<a class="headerlink" href="#broker-drivers" title="Permanent link">&para;</a></h3>
@@ -5392,7 +5421,7 @@
 </ul>
 <p>Each stage is laid out like the broker components: the contract package (<code>rules</code>, <code>persist</code>), one package per driver (<code>cel</code>, <code>sqlite</code>) that knows only the contract, and a <code>drivers</code> package, the only one that knows the concrete drivers. The stage creates its <code>drivers</code> factory itself in <code>New</code>; <code>stage/factory.go</code> knows no drivers. To add a driver, e.g. OTTL, create <code>stage/filter/ottl</code> next to <code>stage/filter/cel</code> with a <code>Name</code> and a <code>Driver</code> and register it in <code>stage/filter/drivers</code>. Test it through the stage as <code>filter/cel</code> does, so the rules are checked with the stage's pruning and rejection. The depguard rules in <code>.golangci.yml</code> enforce the layout: factories import no drivers, and only a <code>drivers</code> package imports concrete drivers (tests excepted).</p>
 <h3 id="kubernetes-operator-tests">Kubernetes Operator Tests<a class="headerlink" href="#kubernetes-operator-tests" title="Permanent link">&para;</a></h3>
-<p>The <code>TestOperator*</code> tests in <code>internal/adapters/k8scrd</code> run the operator against a real kube-apiserver and etcd from <a href="https://book.kubebuilder.io/reference/envtest">envtest</a>, one per test. They check which <code>Stream</code> resources an instance runs with <code>--watch-namespace</code> and <code>--engine</code>, and that the generated RBAC role works with a namespaced <code>RoleBinding</code>. They are skipped unless <code>KUBEBUILDER_ASSETS</code> is set; <code>task test:envtest</code> downloads the binaries with <code>setup-envtest</code> and sets it.</p>
+<p>The <code>TestOperator*</code> tests in <code>internal/adapters/k8scrd</code> run the operator against a real kube-apiserver and etcd from <a href="https://book.kubebuilder.io/reference/envtest">envtest</a>, one per test. They check which <code>Line</code> resources an instance runs with <code>--watch-namespace</code> and <code>--depot</code>, and that the generated RBAC role works with a namespaced <code>RoleBinding</code>. They are skipped unless <code>KUBEBUILDER_ASSETS</code> is set; <code>task test:envtest</code> downloads the binaries with <code>setup-envtest</code> and sets it.</p>
 <h3 id="integration-tests">Integration Tests<a class="headerlink" href="#integration-tests" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Use test containers for external dependencies (NATS, etc.), see <code>internal/testutil/natstest</code></li>
@@ -5417,7 +5446,7 @@
 <tr>
 <td><code>BenchmarkPipeline</code></td>
 <td><code>core</code></td>
-<td>A full stream with real stages, in records/s</td>
+<td>A full line with real stages, in records/s</td>
 </tr>
 <tr>
 <td><code>BenchmarkCELValidator</code></td>
@@ -5465,9 +5494,9 @@
 <td>Complete pipelines end to end: throughput, CPU per record, latency (container)</td>
 </tr>
 <tr>
-<td><code>BenchmarkStreams</code></td>
+<td><code>BenchmarkLines</code></td>
 <td><code>scenario</code></td>
-<td>Cost of idle streams for 10 to 1,000 streams per instance: build time, heap, goroutines, NATS connections and requests of the broker sources and sinks, idle CPU (container; each case takes about 20 seconds, run it with <code>-benchtime 1x</code>)</td>
+<td>Cost of idle lines for 10 to 1,000 lines per instance: build time, heap, goroutines, NATS connections and requests of the broker sources and sinks, idle CPU (container; each case takes about 20 seconds, run it with <code>-benchtime 1x</code>)</td>
 </tr>
 </tbody>
 </table>
@@ -5529,7 +5558,7 @@
 <p>The CI workflow (<code>.github/workflows/ci.yml</code>) runs on GitHub-hosted runners (<code>ubuntu-latest</code>) for every pull request and every push to main, as five parallel jobs: <code>task ci:lint</code> runs golangci-lint in the version pinned in <code>Taskfile.yml</code> and govulncheck, <code>task ci:test</code> the unit and end-to-end tests, <code>task ci:containers</code> the tests of the NATS, Kafka and AMQP broker packages and the end-to-end broker tests against containers, which take the longest, <code>task ci:envtest</code> the operator tests against kube-apiserver and etcd from setup-envtest, and <code>task ci:chart</code> checks the Helm chart. That job regenerates the CRDs and roles with controller-gen and fails if they differ from the ones committed in <code>manifests/</code> and <code>charts/tram</code>, then runs <code>task chart:lint</code>: <code>helm lint --strict</code>, and the chart rendered with the default and other values validated against the Kubernetes schemas with kubeconform.</p>
 <p>Each job caches the Go modules and builds, and the lint job golangci-lint's results, under a key of its own. Pushes to main save a new cache per run; pull requests and the release workflow only restore the latest one, so they stay fast without filling the cache storage.</p>
 <p>The actions the workflows use are pinned to the commit of a release, with the version in a comment; update both together.</p>
-<p><strong>Upgrade test.</strong> Pull requests that change the operator, the chart, the manifests, the image or the test itself also run <code>.github/workflows/upgrade.yml</code>. In a kind cluster, it installs the latest release, creates an Engine with storage whose streams buffer records for a receiver that does not exist yet, upgrades to the chart and image of the pull request, and checks that the Engine runs the new image, its streams are mounted again, the CRDs match the repository, and every buffered record reaches the receiver once it exists. The release workflow runs it from the previous release before it publishes. Run it locally with <code>task test:upgrade</code>; the steps are in <code>test/upgrade/run.sh</code>.</p>
+<p><strong>Upgrade test.</strong> Pull requests that change the operator, the chart, the manifests, the image or the test itself also run <code>.github/workflows/upgrade.yml</code>. In a kind cluster, it installs the latest release, creates a Depot with storage whose lines buffer records for a receiver that does not exist yet, upgrades to the chart and image of the pull request, and checks that the Depot runs the new image, its lines are mounted again, the CRDs match the repository, and every buffered record reaches the receiver once it exists. The release workflow runs it from the previous release before it publishes. Run it locally with <code>task test:upgrade</code>; the steps are in <code>test/upgrade/run.sh</code>.</p>
 <h3 id="releases">Releases<a class="headerlink" href="#releases" title="Permanent link">&para;</a></h3>
 <p>A release is a version tag on main. The release workflow (<code>.github/workflows/release.yml</code>) refuses tags that are not on main, runs the same lint, test, containers and chart jobs and the upgrade test from the previous release, and then builds the image with Docker Buildx for <code>linux/amd64</code> and <code>linux/arm64</code> and pushes it to <code>ghcr.io/go-tram/tram</code> as the version without the leading <code>v</code> (e.g. <code>0.1.0</code>) and as <code>latest</code>. Then it publishes the Helm chart <code>charts/tram</code> to <code>oci://ghcr.io/go-tram/charts/tram</code> with that version as chart and app version, renders <code>manifests/</code> with the image of that version into <code>tram.yaml</code>, and attaches both to the GitHub Release of the tag, which it creates if it does not exist. The image gets an SBOM and a provenance attestation, and image and chart are signed with cosign, keyless through the workflow's GitHub OIDC token; <a href="https://github.com/go-tram/tram/blob/main/SECURITY.md#verifying-releases">SECURITY.md</a> shows how to verify them. It also pushes <code>charts/artifacthub-repo.yml</code> as the tag <code>artifacthub.io</code> of the chart's repository, from which <a href="https://artifacthub.io">Artifact Hub</a> reads the repository ID and owners. In the repository the chart keeps the version <code>0.0.0</code> and the manifests the image tag <code>latest</code>; do not bump them.</p>
 <p>Tag releases with the release tasks rather than by hand. They use <a href="https://github.com/caarlos0/svu">svu</a> to compute the version from the existing tags, check that you are on main, that it matches <code>origin/main</code> and has no uncommitted changes, run <code>task check</code>, and then create and push the annotated tag:</p>
@@ -5538,7 +5567,7 @@
 <a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a>task<span class="w"> </span>release:minor<span class="w">   </span><span class="c1"># v0.1.0 → v0.2.0</span>
 <a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a>task<span class="w"> </span>release:major<span class="w">   </span><span class="c1"># v0.1.0 → v1.0.0</span>
 </code></pre></div>
-<p>A breaking change is a pull request title with <code>!</code> before the colon, e.g. <code>feat(api)!: remove the v1alpha1 Stream API</code>, or a <code>BREAKING CHANGE:</code> line in its description, which becomes the body of the squashed commit. While the version is <code>0.x</code>, <code>release:next</code> bumps the minor version for a breaking change instead of the major one, so <code>v1.0.0</code> is only tagged on purpose, with <code>release:major</code>.</p>
+<p>A breaking change is a pull request title with <code>!</code> before the colon, e.g. <code>feat(api)!: remove the v1alpha1 Line API</code>, or a <code>BREAKING CHANGE:</code> line in its description, which becomes the body of the squashed commit. While the version is <code>0.x</code>, <code>release:next</code> bumps the minor version for a breaking change instead of the major one, so <code>v1.0.0</code> is only tagged on purpose, with <code>release:major</code>.</p>
 <h2 id="getting-help">Getting Help<a class="headerlink" href="#getting-help" title="Permanent link">&para;</a></h2>
 <p>If you have questions or need help:</p>
 <ol>

@@ -609,14 +609,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../guide/streams/" class="md-nav__link">
+      <a href="../../../guide/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -643,7 +643,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1785,14 +1785,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/kubernetes/engines/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1866,14 +1866,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/kubernetes/streams/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -1959,14 +1959,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/examples/streams/" class="md-nav__link">
+      <a href="../../../deployment/examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2261,14 +2261,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../streams/" class="md-nav__link">
+      <a href="../lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2295,7 +2295,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2322,7 +2322,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2555,6 +2555,8 @@
       
         
           
+        
+      
         
       
         
@@ -3304,6 +3306,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3371,23 +3400,23 @@
 <h1 id="where-the-cli-connects">Where the CLI Connects<a class="headerlink" href="#where-the-cli-connects" title="Permanent link">&para;</a></h1>
 <p>A command that talks to a server finds its target in this order; the CLI has no configuration of its own:</p>
 <ol>
-<li><code>--kube</code>, <code>--engine &lt;name&gt;</code> or <code>--selector &lt;labels&gt;</code>: TRAM pods in Kubernetes, see below</li>
+<li><code>--kube</code>, <code>--depot &lt;name&gt;</code> or <code>--selector &lt;labels&gt;</code>: TRAM pods in Kubernetes, see below</li>
 <li><code>--admin-endpoint &lt;host:port&gt;</code></li>
 <li><code>TRAM_KUBE=1</code> (Kubernetes) or <code>TRAM_ADMIN_ENDPOINT</code></li>
 <li><code>localhost:50052</code></li>
 </ol>
 <p><strong>Kubernetes</strong>: the CLI reaches the pods itself, as <code>kubectl port-forward</code> does, through the kubeconfig: its current context and namespace, or the flags of kubectl, like <code>--context</code>, <code>-n</code>, <code>--kubeconfig</code>, <code>--cluster</code> and <code>--user</code>. Which pods:</p>
 <ul>
-<li><code>--kube</code>: the pods of the Engines that run the stream. The CLI reads the stream's <code>Stream</code> resource and takes the Engines of its <code>spec.engineRefs</code>. A command about no stream, like <code>tram stream list</code>, takes the only Engine of the namespace</li>
-<li><code>--engine &lt;name&gt;</code>: the pods of that Engine</li>
-<li><code>--selector &lt;labels&gt;</code>: the pods with those labels, e.g. TRAM pods without an Engine</li>
+<li><code>--kube</code>: the pods of the Depots that run the line. The CLI reads the line's <code>Line</code> resource and takes the Depots of its <code>spec.depotRefs</code>. A command about no line, like <code>tram line list</code>, takes the only Depot of the namespace</li>
+<li><code>--depot &lt;name&gt;</code>: the pods of that Depot</li>
+<li><code>--selector &lt;labels&gt;</code>: the pods with those labels, e.g. TRAM pods without a Depot</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>tram<span class="w"> </span>tap<span class="w"> </span>logs<span class="w"> </span>--kube<span class="w"> </span>-n<span class="w"> </span>observability<span class="w">     </span><span class="c1"># the Engines of the Stream resource logs</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>tram<span class="w"> </span>stream<span class="w"> </span>list<span class="w"> </span>--kube<span class="w"> </span>-n<span class="w"> </span>observability<span class="w">  </span><span class="c1"># the only Engine of the namespace</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>tram<span class="w"> </span>tap<span class="w"> </span>logs<span class="w"> </span>--kube<span class="w"> </span>-n<span class="w"> </span>observability<span class="w">     </span><span class="c1"># the Depots of the Line resource logs</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>tram<span class="w"> </span>line<span class="w"> </span>list<span class="w"> </span>--kube<span class="w"> </span>-n<span class="w"> </span>observability<span class="w">  </span><span class="c1"># the only Depot of the namespace</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nb">export</span><span class="w"> </span><span class="nv">TRAM_KUBE</span><span class="o">=</span><span class="m">1</span><span class="w">                        </span><span class="c1"># --kube for every command</span>
 </code></pre></div>
-<p>The core names the stream of a <code>Stream</code> resource <code>&lt;namespace&gt;.&lt;name&gt;</code>. In Kubernetes, the CLI takes the name of the resource, as kubectl does, in the namespace of <code>-n</code> or the kubeconfig: <code>tram tap logs -n observability</code> taps <code>observability.logs</code>. A name with a dot is the full name.</p>
-<p>The CLI takes the admin port of each Engine's spec, and for a selector <code>--admin-port</code> (default <code>50052</code>). It needs the permissions of a port forward: <code>get</code> and <code>list</code> on <code>pods</code>, <code>create</code> on <code>pods/portforward</code>, and <code>get</code> and <code>list</code> on <code>engines</code> and <code>streams</code>. Every pod runs every stream, so reading commands ask one of them, and <code>tram tap</code> taps all of them. Commands that change streams are refused there: the streams of those pods come from <code>Stream</code> resources or the file sync, which would undo a change, and a change through the API would reach one pod only.</p>
+<p>The core names the line of a <code>Line</code> resource <code>&lt;namespace&gt;.&lt;name&gt;</code>. In Kubernetes, the CLI takes the name of the resource, as kubectl does, in the namespace of <code>-n</code> or the kubeconfig: <code>tram tap logs -n observability</code> taps <code>observability.logs</code>. A name with a dot is the full name.</p>
+<p>The CLI takes the admin port of each Depot's spec, and for a selector <code>--admin-port</code> (default <code>50052</code>). It needs the permissions of a port forward: <code>get</code> and <code>list</code> on <code>pods</code>, <code>create</code> on <code>pods/portforward</code>, and <code>get</code> and <code>list</code> on <code>depots</code> and <code>lines</code>. Every pod runs every line, so reading commands ask one of them, and <code>tram tap</code> taps all of them. Commands that change lines are refused there: the lines of those pods come from <code>Line</code> resources or the file sync, which would undo a change, and a change through the API would reach one pod only.</p>
 
 
 

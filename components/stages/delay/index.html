@@ -607,14 +607,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../guide/streams/" class="md-nav__link">
+      <a href="../../../guide/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -641,7 +641,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1800,14 +1800,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/kubernetes/engines/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1881,14 +1881,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/kubernetes/streams/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -1974,14 +1974,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/examples/streams/" class="md-nav__link">
+      <a href="../../../deployment/examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2259,14 +2259,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../operations/cli/streams/" class="md-nav__link">
+      <a href="../../../operations/cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2293,7 +2293,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2320,7 +2320,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2553,6 +2553,8 @@
       
         
           
+        
+      
         
       
         
@@ -3302,6 +3304,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3406,7 +3435,7 @@
 <details class="note">
 <summary>Behavior</summary>
 <ul>
-<li>Behind an OTLP source, the delay counts toward the source's <code>delivery_timeout</code> (8s by default). A stream in which the <code>delay</code> and <code>batch</code> stages on the way to a sink add up to the <code>delivery_timeout</code> or more is rejected, see <a href="../../../guide/streams/#hold-times">Hold Times</a>. Raise the <code>delivery_timeout</code> for longer delays</li>
+<li>Behind an OTLP source, the delay counts toward the source's <code>delivery_timeout</code> (8s by default). A line in which the <code>delay</code> and <code>batch</code> stages on the way to a sink add up to the <code>delivery_timeout</code> or more is rejected, see <a href="../../../guide/lines/#hold-times">Hold Times</a>. Raise the <code>delivery_timeout</code> for longer delays</li>
 </ul>
 </details>
 

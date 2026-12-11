@@ -612,14 +612,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../streams/" class="md-nav__link">
+      <a href="../lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -646,7 +646,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1798,14 +1798,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/kubernetes/engines/" class="md-nav__link">
+      <a href="../../deployment/kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1879,14 +1879,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/kubernetes/streams/" class="md-nav__link">
+      <a href="../../deployment/kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -1972,14 +1972,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/examples/streams/" class="md-nav__link">
+      <a href="../../deployment/examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2257,14 +2257,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../operations/cli/streams/" class="md-nav__link">
+      <a href="../../operations/cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2291,7 +2291,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2318,7 +2318,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2551,6 +2551,8 @@
       
         
           
+        
+      
         
       
         
@@ -3300,6 +3302,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3365,15 +3394,15 @@
 
 
 <h1 id="security">Security<a class="headerlink" href="#security" title="Permanent link">&para;</a></h1>
-<p>TRAM has no authentication or authorization of its own. Whoever can create a stream decides which ports TRAM opens and where it sends data, so treat access to every configuration source like access to the TRAM process:</p>
+<p>TRAM has no authentication or authorization of its own. Whoever can create a line decides which ports TRAM opens and where it sends data, so treat access to every configuration source like access to the TRAM process:</p>
 <ul>
 <li><strong>API</strong>: the gRPC and HTTP APIs accept every request. They listen on <code>localhost</code> by default; if you bind them to other interfaces with <code>--grpc-endpoint</code> and <code>--http-endpoint</code>, restrict access, e.g. with a network policy or an authenticating proxy in front</li>
-<li><strong>Admin API</strong>: hands out the events of every stream to whoever taps them, see <a href="../api/#admin-api">Admin API</a>. It listens on <code>localhost:50052</code> by default, so on Kubernetes only those allowed to port-forward to the pod reach it. Do not bind it to other interfaces where people reach it who must not read the data; <code>--admin-endpoint=""</code> turns it off</li>
+<li><strong>Admin API</strong>: hands out the events of every line to whoever taps them, see <a href="../api/#admin-api">Admin API</a>. It listens on <code>localhost:50052</code> by default, so on Kubernetes only those allowed to port-forward to the pod reach it. Do not bind it to other interfaces where people reach it who must not read the data; <code>--admin-endpoint=""</code> turns it off</li>
 <li><strong>Profiling</strong>: <code>--pprof-endpoint</code> serves the Go profiles under <code>/debug/pprof/</code> on their own endpoint, without authentication; it is off by default. Profiles reveal internals such as stack traces and command-line arguments, so bind it to <code>localhost</code> or a port that is not exposed, and reach it with <code>kubectl port-forward</code>. It also turns on mutex and block profiling, which costs a little on contended locks</li>
-<li><strong>OTLP source</strong>: listens on the configured port on all network interfaces, without TLS or authentication. Anyone who can reach the port can send data into the stream. Restrict it on the network level, or terminate TLS and authenticate in a proxy in front of it</li>
+<li><strong>OTLP source</strong>: listens on the configured port on all network interfaces, without TLS or authentication. Anyone who can reach the port can send data into the line. Restrict it on the network level, or terminate TLS and authenticate in a proxy in front of it</li>
 <li><strong>Sinks</strong>: an OTLP sink sends data to any URL in its spec, and <code>insecure: true</code> turns off certificate checks. Keep credentials in sink specs, e.g. in <code>headers</code> or NATS URLs, out of version control; the file sync writes new files readable only by their owner</li>
-<li><strong>Kubernetes operator</strong>: watches <code>Stream</code> resources in all namespaces unless <code>--watch-namespace</code> is set, so everyone allowed to create a <code>Stream</code> in a watched namespace can open ports on the TRAM pod and send data anywhere TRAM can reach. A <code>Stream</code> can also refer to secrets and config maps in its namespace, which TRAM reads and passes to the stream, so its author can send their values anywhere. Grant <code>create</code> on <code>streams.io.tram.core</code> only to users you would also trust with the TRAM deployment and with the secrets and config maps of that namespace. <code>spec.engineRefs</code> is no access control either: anyone who can create a <code>Stream</code> in an Engine's namespace can run it on that Engine</li>
-<li><strong>Web UI of the manager</strong>: with OIDC, the manager impersonates the signed-in users, so its service account may act as any user and group; protect the manager's pods and namespace accordingly, and serve the UI over HTTPS. <code>--ui-auth=none</code> lets whoever may port-forward to the manager use the UI with the manager's permissions plus those the chart adds for it; keep it to development clusters. See <a href="../../deployment/kubernetes/ui/">the operator documentation</a></li>
+<li><strong>Kubernetes operator</strong>: watches <code>Line</code> resources in all namespaces unless <code>--watch-namespace</code> is set, so everyone allowed to create a <code>Line</code> in a watched namespace can open ports on the TRAM pod and send data anywhere TRAM can reach. A <code>Line</code> can also refer to secrets and config maps in its namespace, which TRAM reads and passes to the line, so its author can send their values anywhere. Grant <code>create</code> on <code>lines.io.tram.core</code> only to users you would also trust with the TRAM deployment and with the secrets and config maps of that namespace. <code>spec.depotRefs</code> is no access control either: anyone who can create a <code>Line</code> in a Depot's namespace can run it on that Depot</li>
+<li><strong>Web UI of the dispatcher</strong>: with OIDC, the dispatcher impersonates the signed-in users, so its service account may act as any user and group; protect the dispatcher's pods and namespace accordingly, and serve the UI over HTTPS. <code>--ui-auth=none</code> lets whoever may port-forward to the dispatcher use the UI with the dispatcher's permissions plus those the chart adds for it; keep it to development clusters. See <a href="../../deployment/kubernetes/ui/">the operator documentation</a></li>
 </ul>
 
 

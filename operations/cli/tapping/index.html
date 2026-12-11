@@ -31,7 +31,7 @@
     
     
       
-        <title>Tapping a Stream - TRAM</title>
+        <title>Tapping a Line - TRAM</title>
       
     
     
@@ -121,7 +121,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Tapping a Stream
+              Tapping a Line
             
           </span>
         </div>
@@ -609,14 +609,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../guide/streams/" class="md-nav__link">
+      <a href="../../../guide/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -643,7 +643,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1785,14 +1785,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/kubernetes/engines/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1866,14 +1866,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/kubernetes/streams/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -1959,14 +1959,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/examples/streams/" class="md-nav__link">
+      <a href="../../../deployment/examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2251,14 +2251,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../streams/" class="md-nav__link">
+      <a href="../lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2285,7 +2285,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2321,7 +2321,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2555,6 +2555,8 @@
       
         
           
+        
+      
         
       
         
@@ -3304,6 +3306,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3368,13 +3397,13 @@
   
 
 
-<h1 id="tapping-a-stream">Tapping a Stream<a class="headerlink" href="#tapping-a-stream" title="Permanent link">&para;</a></h1>
-<p><code>tram tap</code> shows the events passing a running stream, to see what a source receives, what a stage makes of it, or why a sink fails:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>tram<span class="w"> </span>tap<span class="w"> </span>my-stream<span class="w">                                </span><span class="c1"># every component</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>tram<span class="w"> </span>tap<span class="w"> </span>my-stream<span class="w"> </span>--component<span class="w"> </span>loki<span class="w"> </span>--rate<span class="w"> </span><span class="m">10</span><span class="w">     </span><span class="c1"># one component, at most 10 events per second</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>tram<span class="w"> </span>tap<span class="w"> </span>my-stream<span class="w"> </span>-o<span class="w"> </span>json<span class="w"> </span>--limit<span class="w"> </span><span class="m">100</span><span class="w"> </span>&gt;<span class="w"> </span>events.ndjson
+<h1 id="tapping-a-line">Tapping a Line<a class="headerlink" href="#tapping-a-line" title="Permanent link">&para;</a></h1>
+<p><code>tram tap</code> shows the events passing a running line, to see what a source receives, what a stage makes of it, or why a sink fails:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>tram<span class="w"> </span>tap<span class="w"> </span>my-line<span class="w">                                </span><span class="c1"># every component</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>tram<span class="w"> </span>tap<span class="w"> </span>my-line<span class="w"> </span>--component<span class="w"> </span>loki<span class="w"> </span>--rate<span class="w"> </span><span class="m">10</span><span class="w">     </span><span class="c1"># one component, at most 10 events per second</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>tram<span class="w"> </span>tap<span class="w"> </span>my-line<span class="w"> </span>-o<span class="w"> </span>json<span class="w"> </span>--limit<span class="w"> </span><span class="m">100</span><span class="w"> </span>&gt;<span class="w"> </span>events.ndjson
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>tram<span class="w"> </span>tap<span class="w"> </span>logs<span class="w"> </span>--kube<span class="w"> </span>-n<span class="w"> </span>observability<span class="w">                    </span><span class="c1"># every pod that runs it</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>tram<span class="w"> </span>tap<span class="w"> </span>my-stream<span class="w"> </span>--fields<span class="w"> </span><span class="s1">'record.body,resource.attributes["service.name"]'</span><span class="w">  </span><span class="c1"># chosen fields per record</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>tram<span class="w"> </span>tap<span class="w"> </span>my-line<span class="w"> </span>--fields<span class="w"> </span><span class="s1">'record.body,resource.attributes["service.name"]'</span><span class="w">  </span><span class="c1"># chosen fields per record</span>
 </code></pre></div>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>10:00:00.120  source otlp  logs 2
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>    ERROR disk full host=web-1
@@ -3386,11 +3415,11 @@
 </code></pre></div>
 <ul>
 <li><strong>What it shows</strong>: a copy of each event at the source and every stage, as they passed it on, and at every sink, as it received it, with whether the sink took it, its error otherwise, and how long it took. <code>--component</code> taps one of them</li>
-<li><strong>It never changes or slows down the stream</strong>: the tap is not part of the stream's spec, so no stream is rebuilt and no configuration source sees a change. Events the tap cannot take in time, or beyond <code>--rate</code>, are dropped and reported on stderr (<code>dropped 12 events</code>), never held</li>
-<li><strong>Chosen fields</strong>: <code>--fields</code> shows the named fields of each log record, metric or span as <code>label=value</code> pairs instead of the usual line, e.g. <code>body="disk full" service.name=api</code>. Fields are named like the variables of <a href="../../../components/#cel-expressions">CEL expressions</a>: <code>record.body</code>, <code>record.severity_text</code>, <code>record.attributes["http.route"]</code>, <code>resource.attributes["service.name"]</code>, <code>scope.name</code>, <code>span.name</code>, <code>span.status</code>, <code>metric.name</code>, and <code>pod</code> for the pod an event came from. The tap view of the manager's web UI offers the same fields as columns</li>
-<li><strong>It follows the stream</strong>: the tap keeps running when the stream is updated or restarts, and ends when the stream is deleted or the tapped component is removed</li>
-<li><strong>It taps every pod</strong>: with several replicas, e.g. of an Engine, every pod runs every stream and gets its share of the data. With <code>--kube</code>, <code>--engine</code> or <code>--selector</code>, <code>tram tap</code> taps all pods, shows the pod of every event (<code>"pod"</code> in JSON), and follows scaling and rollouts; <code>--rate</code> and <code>--limit</code> count for all of them together. A tap through <code>kubectl port-forward deploy/...</code> sees only the pod the forward picked</li>
-<li><strong>Where it connects</strong>: the <a href="../../../guide/api/#admin-api">admin API</a> of the server over gRPC, see <a href="../connecting/">Where the CLI Connects</a>. <code>-o json</code> writes one <code>TapStreamResponse</code> per line, in the JSON mapping of Protobuf: like OTLP/JSON, but with trace and span IDs in base64 instead of hex</li>
+<li><strong>It never changes or slows down the line</strong>: the tap is not part of the line's spec, so no line is rebuilt and no configuration source sees a change. Events the tap cannot take in time, or beyond <code>--rate</code>, are dropped and reported on stderr (<code>dropped 12 events</code>), never held</li>
+<li><strong>Chosen fields</strong>: <code>--fields</code> shows the named fields of each log record, metric or span as <code>label=value</code> pairs instead of the usual line, e.g. <code>body="disk full" service.name=api</code>. Fields are named like the variables of <a href="../../../components/#cel-expressions">CEL expressions</a>: <code>record.body</code>, <code>record.severity_text</code>, <code>record.attributes["http.route"]</code>, <code>resource.attributes["service.name"]</code>, <code>scope.name</code>, <code>span.name</code>, <code>span.status</code>, <code>metric.name</code>, and <code>pod</code> for the pod an event came from. The tap view of the dispatcher's web UI offers the same fields as columns</li>
+<li><strong>It follows the line</strong>: the tap keeps running when the line is updated or restarts, and ends when the line is deleted or the tapped component is removed</li>
+<li><strong>It taps every pod</strong>: with several replicas, e.g. of a Depot, every pod runs every line and gets its share of the data. With <code>--kube</code>, <code>--depot</code> or <code>--selector</code>, <code>tram tap</code> taps all pods, shows the pod of every event (<code>"pod"</code> in JSON), and follows scaling and rollouts; <code>--rate</code> and <code>--limit</code> count for all of them together. A tap through <code>kubectl port-forward deploy/...</code> sees only the pod the forward picked</li>
+<li><strong>Where it connects</strong>: the <a href="../../../guide/api/#admin-api">admin API</a> of the server over gRPC, see <a href="../connecting/">Where the CLI Connects</a>. <code>-o json</code> writes one <code>TapLineResponse</code> per line, in the JSON mapping of Protobuf: like OTLP/JSON, but with trace and span IDs in base64 instead of hex</li>
 </ul>
 <p>Over HTTP, the admin API streams the same events, one JSON object per line:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>curl<span class="w"> </span>-N<span class="w"> </span><span class="s1">'http://localhost:50052/v1/streams/my-stream/tap?component=loki&amp;rate=5'</span>
@@ -3432,7 +3461,7 @@
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../checking/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Checking Stream Files">
+          <a href="../checking/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Checking Line Files">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -3442,7 +3471,7 @@
                 Previous
               </span>
               <div class="md-ellipsis">
-                Checking Stream Files
+                Checking Line Files
               </div>
             </div>
           </a>

@@ -20,7 +20,7 @@
         <link rel="prev" href="../getting-started/">
       
       
-        <link rel="next" href="../streams/">
+        <link rel="next" href="../lines/">
       
       
         
@@ -677,10 +677,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#build-a-stream" class="md-nav__link">
+  <a href="#build-a-line" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Build a Stream
+        Build a Line
       </span>
     </span>
   </a>
@@ -725,14 +725,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../streams/" class="md-nav__link">
+      <a href="../lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -759,7 +759,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1901,14 +1901,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/kubernetes/engines/" class="md-nav__link">
+      <a href="../../deployment/kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1982,14 +1982,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/kubernetes/streams/" class="md-nav__link">
+      <a href="../../deployment/kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -2075,14 +2075,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/examples/streams/" class="md-nav__link">
+      <a href="../../deployment/examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2360,14 +2360,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../operations/cli/streams/" class="md-nav__link">
+      <a href="../../operations/cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2394,7 +2394,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2421,7 +2421,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2654,6 +2654,8 @@
       
         
           
+        
+      
         
       
         
@@ -3403,6 +3405,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3494,10 +3523,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#build-a-stream" class="md-nav__link">
+  <a href="#build-a-line" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Build a Stream
+        Build a Line
       </span>
     </span>
   </a>
@@ -3547,7 +3576,7 @@
 
 
 <h1 id="try-tram-in-kubernetes">Try TRAM in Kubernetes<a class="headerlink" href="#try-tram-in-kubernetes" title="Permanent link">&para;</a></h1>
-<p>One script sets up TRAM in a local <a href="https://kind.sigs.k8s.io">kind</a> cluster: the manager with its web UI, an Engine and a first Stream. Then build your own Streams in the UI, send data to them and watch it pass, in a few minutes and without an account anywhere.</p>
+<p>One script sets up TRAM in a local <a href="https://kind.sigs.k8s.io">kind</a> cluster: the dispatcher with its web UI, a Depot and a first Line. Then build your own Lines in the UI, send data to them and watch it pass, in a few minutes and without an account anywhere.</p>
 <h2 id="what-you-need">What You Need<a class="headerlink" href="#what-you-need" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="https://taskfile.dev/installation/">Task</a>, <a href="https://github.com/tilt-dev/ctlptl#how-do-i-install-it">ctlptl</a>, <a href="https://kind.sigs.k8s.io/docs/user/quick-start/#installation">kind</a>, <a href="https://kubernetes.io/docs/tasks/tools/">kubectl</a> and <a href="https://helm.sh/docs/intro/install/">Helm</a>; on macOS all with <code>brew install go-task tilt-dev/tap/ctlptl kind kubectl helm</code></li>
@@ -3558,36 +3587,36 @@
 <p>From the root of the repository:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>task<span class="w"> </span>quickstart:up
 </code></pre></div>
-<p>It creates the kind cluster <code>tram-quickstart</code> with a local registry on <code>localhost:5005</code> through <a href="https://github.com/tilt-dev/ctlptl">ctlptl</a>, builds the image of the repository and pushes it there, installs the <a href="https://github.com/go-tram/tram/blob/main/charts/tram">Helm chart</a> with the web UI and no sign-in, and creates the Engine <code>quickstart</code> and the Stream <code>hello</code>. The first run takes a few minutes, most of it for the image; later runs reuse the cluster and update TRAM, e.g. after a change to the code. To try a <a href="https://github.com/go-tram/tram/releases">released version</a> instead of building one, set it without the <code>v</code>, e.g. <code>TRAM_VERSION=1.2.3 task quickstart:up</code>. It needs a release with the web UI, which 0.4.0 and earlier do not have.</p>
-<p>At the end it forwards the web UI and the Stream's port to your machine and prints what to open: <a href="http://localhost:8443">http://localhost:8443</a>. It keeps forwarding until Ctrl-C; to forward again later, e.g. after closing the terminal:</p>
+<p>It creates the kind cluster <code>tram-quickstart</code> with a local registry on <code>localhost:5005</code> through <a href="https://github.com/tilt-dev/ctlptl">ctlptl</a>, builds the image of the repository and pushes it there, installs the <a href="https://github.com/go-tram/tram/blob/main/charts/tram">Helm chart</a> with the web UI and no sign-in, and creates the Depot <code>quickstart</code> and the Line <code>hello</code>. The first run takes a few minutes, most of it for the image; later runs reuse the cluster and update TRAM, e.g. after a change to the code. To try a <a href="https://github.com/go-tram/tram/releases">released version</a> instead of building one, set it without the <code>v</code>, e.g. <code>TRAM_VERSION=1.2.3 task quickstart:up</code>. It needs a release with the web UI, which 0.4.0 and earlier do not have.</p>
+<p>At the end it forwards the web UI and the Line's port to your machine and prints what to open: <a href="http://localhost:8443">http://localhost:8443</a>. It keeps forwarding until Ctrl-C; to forward again later, e.g. after closing the terminal:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>task<span class="w"> </span>quickstart:open
 </code></pre></div>
 <h2 id="send-data">Send Data<a class="headerlink" href="#send-data" title="Permanent link">&para;</a></h2>
-<p>The Stream <code>hello</code> receives OTLP over HTTP on port 4318, sets the attribute <code>processed.by</code> with a <a href="../../components/stages/transform/">transform stage</a> and logs every record with the <a href="../../components/sinks/debug/">debug sink</a>. In a second terminal, send it a log record:</p>
+<p>The Line <code>hello</code> receives OTLP over HTTP on port 4318, sets the attribute <code>processed.by</code> with a <a href="../../components/stages/transform/">transform stage</a> and logs every record with the <a href="../../components/sinks/debug/">debug sink</a>. In a second terminal, send it a log record:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>task<span class="w"> </span>quickstart:send
 </code></pre></div>
-<p>It posts <a href="https://github.com/go-tram/tram/blob/main/examples/quickstart/log.json"><code>log.json</code></a> and shows the last line the Engine logged; by hand, that is:</p>
+<p>It posts <a href="https://github.com/go-tram/tram/blob/main/examples/quickstart/log.json"><code>log.json</code></a> and shows the last line the Depot logged; by hand, that is:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>localhost:4318/v1/logs<span class="w"> </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span>-d<span class="w"> </span>@examples/quickstart/log.json
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>kubectl<span class="w"> </span>--context<span class="w"> </span>kind-tram-quickstart<span class="w"> </span>logs<span class="w"> </span>deployment/tram-engine-quickstart<span class="w"> </span>--tail<span class="o">=</span><span class="m">1</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>kubectl<span class="w"> </span>--context<span class="w"> </span>kind-tram-quickstart<span class="w"> </span>logs<span class="w"> </span>deployment/tram-depot-quickstart<span class="w"> </span>--tail<span class="o">=</span><span class="m">1</span>
 </code></pre></div>
-<p>The log shows the record with <code>processed.by: tram</code>. To watch records in the UI instead, open the Stream <code>hello</code>, click a component in its graph, choose <strong>Tap</strong> in the panel below and send again. For a steady flow, e.g. to watch the tap and the records per second on the graph, send a record every second until Ctrl-C:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>task<span class="w"> </span>quickstart:stream<span class="w">               </span><span class="c1"># INTERVAL=0.2 task quickstart:stream sends five per second</span>
+<p>The log shows the record with <code>processed.by: tram</code>. To watch records in the UI instead, open the Line <code>hello</code>, click a component in its graph, choose <strong>Tap</strong> in the panel below and send again. For a steady flow, e.g. to watch the tap and the records per second on the graph, send a record every second until Ctrl-C:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>task<span class="w"> </span>quickstart:line<span class="w">               </span><span class="c1"># INTERVAL=0.2 task quickstart:line sends five per second</span>
 </code></pre></div>
 <p>The records differ in a counter, severity and <code>service.name</code>, so a filter or transform has something to tell apart. Any OTLP exporter works too, e.g. an OpenTelemetry SDK or Collector that exports to <code>http://localhost:4318</code>.</p>
-<h2 id="build-a-stream">Build a Stream<a class="headerlink" href="#build-a-stream" title="Permanent link">&para;</a></h2>
-<p>In the UI, open <strong>New Stream</strong>:</p>
+<h2 id="build-a-line">Build a Line<a class="headerlink" href="#build-a-line" title="Permanent link">&para;</a></h2>
+<p>In the UI, open <strong>New Line</strong>:</p>
 <ol>
-<li>Choose the source <code>otlp</code>; in the panel below the graph, set its <code>http_port</code> to <code>4319</code>: the Engine has the ports 4319 and 4320 free for your Streams</li>
-<li>Above the graph, give the Stream a name and choose the Engine <code>quickstart</code></li>
+<li>Choose the source <code>otlp</code>; in the panel below the graph, set its <code>http_port</code> to <code>4319</code>: the Depot has the ports 4319 and 4320 free for your Lines</li>
+<li>Above the graph, give the Line a name and choose the Depot <code>quickstart</code></li>
 <li>Add stages and sinks with the <strong>+</strong> right of a component, e.g. a <code>filter</code> that keeps only errors before a <code>debug</code> sink. Each component starts with a valid example spec</li>
-<li>The tag next to <strong>Create</strong> shows what TRAM and Kubernetes think of the Stream as you type; <strong>Test</strong> runs test cases against it without creating it</li>
+<li>The tag next to <strong>Create</strong> shows what TRAM and Kubernetes think of the Line as you type; <strong>Test</strong> runs test cases against it without creating it</li>
 <li><strong>Create</strong>, then tap it on its page</li>
 </ol>
-<p>Existing Streams change the same way on their page: the changes are kept as a draft until <strong>Apply</strong>.</p>
-<p>To send to the new Stream, forward its port in another terminal and send to <code>localhost:4319</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>kubectl<span class="w"> </span>--context<span class="w"> </span>kind-tram-quickstart<span class="w"> </span>port-forward<span class="w"> </span>deployment/tram-engine-quickstart<span class="w"> </span><span class="m">4319</span>
+<p>Existing Lines change the same way on their page: the changes are kept as a draft until <strong>Apply</strong>.</p>
+<p>To send to the new Line, forward its port in another terminal and send to <code>localhost:4319</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>kubectl<span class="w"> </span>--context<span class="w"> </span>kind-tram-quickstart<span class="w"> </span>port-forward<span class="w"> </span>deployment/tram-depot-quickstart<span class="w"> </span><span class="m">4319</span>
 </code></pre></div>
-<p>Sinks that send elsewhere need a destination in the cluster, e.g. an OpenTelemetry Collector or NATS; the <a href="https://github.com/go-tram/tram/blob/main/examples/k8s">Kubernetes examples</a> have Streams for them. Secrets go into a <code>Secret</code> in the namespace <code>default</code>, see <a href="../../deployment/kubernetes/streams/#secrets">Secrets</a>.</p>
+<p>Sinks that send elsewhere need a destination in the cluster, e.g. an OpenTelemetry Collector or NATS; the <a href="https://github.com/go-tram/tram/blob/main/examples/k8s">Kubernetes examples</a> have Lines for them. Secrets go into a <code>Secret</code> in the namespace <code>default</code>, see <a href="../../deployment/kubernetes/lines/#secrets">Secrets</a>.</p>
 <h2 id="clean-up">Clean Up<a class="headerlink" href="#clean-up" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>task<span class="w"> </span>quickstart:down
 </code></pre></div>
@@ -3603,7 +3632,7 @@
 <tbody>
 <tr>
 <td><a href="https://github.com/go-tram/tram/blob/main/examples/quickstart/Taskfile.yml"><code>Taskfile.yml</code></a></td>
-<td>The tasks <code>up</code> (which ends with <code>open</code>), <code>open</code>, <code>send</code>, <code>stream</code> and <code>down</code>; the Taskfile of the repository includes them as <code>quickstart:…</code></td>
+<td>The tasks <code>up</code> (which ends with <code>open</code>), <code>open</code>, <code>send</code>, <code>line</code> and <code>down</code>; the Taskfile of the repository includes them as <code>quickstart:…</code></td>
 </tr>
 <tr>
 <td><a href="https://github.com/go-tram/tram/blob/main/examples/quickstart/forward.sh"><code>forward.sh</code></a></td>
@@ -3615,15 +3644,15 @@
 </tr>
 <tr>
 <td><a href="https://github.com/go-tram/tram/blob/main/examples/quickstart/values.yaml"><code>values.yaml</code></a></td>
-<td>Helm values: one manager replica, the web UI without sign-in</td>
+<td>Helm values: one dispatcher replica, the web UI without sign-in</td>
 </tr>
 <tr>
-<td><a href="https://github.com/go-tram/tram/blob/main/examples/quickstart/engine.yaml"><code>engine.yaml</code></a></td>
-<td>The Engine <code>quickstart</code> with the ports 4318 to 4320</td>
+<td><a href="https://github.com/go-tram/tram/blob/main/examples/quickstart/depot.yaml"><code>depot.yaml</code></a></td>
+<td>The Depot <code>quickstart</code> with the ports 4318 to 4320</td>
 </tr>
 <tr>
-<td><a href="https://github.com/go-tram/tram/blob/main/examples/quickstart/stream.yaml"><code>stream.yaml</code></a></td>
-<td>The Stream <code>hello</code>: OTLP, transform, debug</td>
+<td><a href="https://github.com/go-tram/tram/blob/main/examples/quickstart/line.yaml"><code>line.yaml</code></a></td>
+<td>The Line <code>hello</code>: OTLP, transform, debug</td>
 </tr>
 <tr>
 <td><a href="https://github.com/go-tram/tram/blob/main/examples/quickstart/log.json"><code>log.json</code></a></td>
@@ -3631,7 +3660,7 @@
 </tr>
 </tbody>
 </table>
-<p>The UI without sign-in uses the manager's own permissions, which is fine for a local cluster only. For a real cluster, sign in with OIDC, see <a href="../../deployment/kubernetes/ui/">The Web UI</a>.</p>
+<p>The UI without sign-in uses the dispatcher's own permissions, which is fine for a local cluster only. For a real cluster, sign in with OIDC, see <a href="../../deployment/kubernetes/ui/">The Web UI</a>.</p>
 
 
 
@@ -3686,13 +3715,13 @@
         
         
           
-          <a href="../streams/" class="md-footer__link md-footer__link--next" aria-label="Next: Streams">
+          <a href="../lines/" class="md-footer__link md-footer__link--next" aria-label="Next: Lines">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Streams
+                Lines
               </div>
             </div>
             <div class="md-footer__button md-icon">

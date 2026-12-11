@@ -639,10 +639,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#create-a-first-stream" class="md-nav__link">
+  <a href="#create-a-first-line" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Create a First Stream
+        Create a First Line
       </span>
     </span>
   </a>
@@ -692,14 +692,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../streams/" class="md-nav__link">
+      <a href="../lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -726,7 +726,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1868,14 +1868,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/kubernetes/engines/" class="md-nav__link">
+      <a href="../../deployment/kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1949,14 +1949,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/kubernetes/streams/" class="md-nav__link">
+      <a href="../../deployment/kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -2042,14 +2042,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/examples/streams/" class="md-nav__link">
+      <a href="../../deployment/examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2327,14 +2327,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../operations/cli/streams/" class="md-nav__link">
+      <a href="../../operations/cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2361,7 +2361,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2388,7 +2388,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2621,6 +2621,8 @@
       
         
           
+        
+      
         
       
         
@@ -3370,6 +3372,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3450,10 +3479,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#create-a-first-stream" class="md-nav__link">
+  <a href="#create-a-first-line" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Create a First Stream
+        Create a First Line
       </span>
     </span>
   </a>
@@ -3481,7 +3510,7 @@
 
 
 <h1 id="getting-started">Getting Started<a class="headerlink" href="#getting-started" title="Permanent link">&para;</a></h1>
-<p>To try TRAM in Kubernetes with its web UI, <code>task quickstart:up</code> sets up a local kind cluster with the manager, an Engine and a first Stream in a few minutes; see <a href="../kubernetes-quickstart/">Try TRAM in Kubernetes</a>. To run TRAM on its own:</p>
+<p>To try TRAM in Kubernetes with its web UI, <code>task quickstart:up</code> sets up a local kind cluster with the dispatcher, a Depot and a first Line in a few minutes; see <a href="../kubernetes-quickstart/">Try TRAM in Kubernetes</a>. To run TRAM on its own:</p>
 <h2 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/go-tram/tram.git<span class="w"> </span>tram
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nb">cd</span><span class="w"> </span>tram
@@ -3494,12 +3523,12 @@
 </code></pre></div>
 <p>The container image starts the server with both APIs listening on all interfaces of the container: <code>docker run --rm -p 8080:8080 -p 50051:50051 tram:dev</code>.</p>
 <p>By default the HTTP API listens on <code>localhost:8080</code>, the gRPC API on <code>localhost:50051</code> and the <a href="../api/#admin-api">admin API</a> on <code>localhost:50052</code>. <code>--log-level</code> sets the log level (<code>debug</code>, <code>info</code>, <code>warn</code> or <code>error</code>; default <code>info</code>). See <code>./tram server --help</code> for all flags.</p>
-<h2 id="create-a-first-stream">Create a First Stream<a class="headerlink" href="#create-a-first-stream" title="Permanent link">&para;</a></h2>
-<p>Create a stream whose <code>generator</code> source emits an event every 5 seconds and whose <code>debug</code> sink logs it to stdout:</p>
+<h2 id="create-a-first-line">Create a First Line<a class="headerlink" href="#create-a-first-line" title="Permanent link">&para;</a></h2>
+<p>Create a line whose <code>generator</code> source emits an event every 5 seconds and whose <code>debug</code> sink logs it to stdout:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>PUT<span class="w"> </span>http://localhost:8080/v1/streams/my-pipeline<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="s1">    "stream": {</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="s1">    "line": {</span>
 <a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="s1">      "name": "my-pipeline",</span>
 <a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="s1">      "source": {</span>
 <a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="s1">        "name": "event-generator",</span>
@@ -3518,8 +3547,8 @@
 <a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a><span class="s1">    }</span>
 <a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="s1">  }'</span>
 </code></pre></div>
-<p>Or with the <a href="../../operations/cli/">CLI</a>, from the stream as a file, and watch its events pass:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>tram<span class="w"> </span>stream<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>my-pipeline.json<span class="w">   </span><span class="c1"># the "stream" object above</span>
+<p>Or with the <a href="../../operations/cli/">CLI</a>, from the line as a file, and watch its events pass:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>tram<span class="w"> </span>line<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>my-pipeline.json<span class="w">   </span><span class="c1"># the "line" object above</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>tram<span class="w"> </span>tap<span class="w"> </span>my-pipeline
 </code></pre></div>
 <p>More examples are under <a href="../api/">Example API Usage</a>.</p>

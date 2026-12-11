@@ -20,7 +20,7 @@
         <link rel="prev" href="../connecting/">
       
       
-        <link rel="next" href="../streams/">
+        <link rel="next" href="../lines/">
       
       
         
@@ -609,14 +609,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../guide/streams/" class="md-nav__link">
+      <a href="../../../guide/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -643,7 +643,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1785,14 +1785,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/kubernetes/engines/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1866,14 +1866,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/kubernetes/streams/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -1959,14 +1959,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/examples/streams/" class="md-nav__link">
+      <a href="../../../deployment/examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2261,14 +2261,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../streams/" class="md-nav__link">
+      <a href="../lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2295,7 +2295,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2322,7 +2322,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2555,6 +2555,8 @@
       
         
           
+        
+      
         
       
         
@@ -3304,6 +3306,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3369,10 +3398,10 @@
 
 
 <h1 id="as-a-kubectl-plugin">As a kubectl Plugin<a class="headerlink" href="#as-a-kubectl-plugin" title="Permanent link">&para;</a></h1>
-<p>Named <code>kubectl-tram</code>, the binary is a kubectl plugin: <code>kubectl tram</code> runs it. Then Kubernetes is the default target, <code>--kube</code> is implied, and it has only the commands of the CLI, not <code>server</code>, <code>manager</code> or <code>drain</code>:</p>
+<p>Named <code>kubectl-tram</code>, the binary is a kubectl plugin: <code>kubectl tram</code> runs it. Then Kubernetes is the default target, <code>--kube</code> is implied, and it has only the commands of the CLI, not <code>server</code>, <code>dispatcher</code> or <code>drain</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>ln<span class="w"> </span>-s<span class="w"> </span><span class="s2">"</span><span class="k">$(</span><span class="nb">command</span><span class="w"> </span>-v<span class="w"> </span>tram<span class="k">)</span><span class="s2">"</span><span class="w"> </span>/usr/local/bin/kubectl-tram
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>kubectl<span class="w"> </span>tram<span class="w"> </span>tap<span class="w"> </span>logs<span class="w"> </span>-n<span class="w"> </span>observability
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>kubectl<span class="w"> </span>tram<span class="w"> </span>stream<span class="w"> </span>list<span class="w"> </span>-n<span class="w"> </span>observability<span class="w"> </span>--context<span class="w"> </span>prod
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>kubectl<span class="w"> </span>tram<span class="w"> </span>line<span class="w"> </span>list<span class="w"> </span>-n<span class="w"> </span>observability<span class="w"> </span>--context<span class="w"> </span>prod
 </code></pre></div>
 <p><code>--admin-endpoint</code> or <code>TRAM_ADMIN_ENDPOINT</code> still choose an address. For completion, kubectl calls <code>kubectl_complete-tram</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nb">printf</span><span class="w"> </span><span class="s1">'#!/bin/sh\nkubectl tram __complete "$@"\n'</span><span class="w"> </span>&gt;<span class="w"> </span>/usr/local/bin/kubectl_complete-tram
@@ -3432,13 +3461,13 @@
         
         
           
-          <a href="../streams/" class="md-footer__link md-footer__link--next" aria-label="Next: Managing Streams">
+          <a href="../lines/" class="md-footer__link md-footer__link--next" aria-label="Next: Managing Lines">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Managing Streams
+                Managing Lines
               </div>
             </div>
             <div class="md-footer__button md-icon">

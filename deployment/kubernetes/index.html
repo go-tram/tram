@@ -607,14 +607,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../guide/streams/" class="md-nav__link">
+      <a href="../../guide/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -641,7 +641,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1790,14 +1790,14 @@
   
   
     <li class="md-nav__item">
-      <a href="./engines/" class="md-nav__link">
+      <a href="./depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1871,14 +1871,14 @@
   
   
     <li class="md-nav__item">
-      <a href="./streams/" class="md-nav__link">
+      <a href="./lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -1964,14 +1964,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../examples/streams/" class="md-nav__link">
+      <a href="../examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2249,14 +2249,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../operations/cli/streams/" class="md-nav__link">
+      <a href="../../operations/cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2283,7 +2283,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2310,7 +2310,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2543,6 +2543,8 @@
       
         
           
+        
+      
         
       
         
@@ -3292,6 +3294,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3361,10 +3390,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#selecting-streams" class="md-nav__link">
+  <a href="#selecting-lines" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Selecting Streams
+        Selecting Lines
       </span>
     </span>
   </a>
@@ -3403,12 +3432,12 @@
 
 
 <h1 id="kubernetes-operator">Kubernetes Operator<a class="headerlink" href="#kubernetes-operator" title="Permanent link">&para;</a></h1>
-<p>Lets TRAM run streams described by <code>Stream</code> custom resources (<code>io.tram.core/v1</code>). The operator is part of the TRAM binary and starts together with the server; it is not deployed separately.</p>
+<p>Lets TRAM run lines described by <code>Line</code> custom resources (<code>io.tram.core/v1</code>). The operator is part of the TRAM binary and starts together with the server; it is not deployed separately.</p>
 <h2 id="running">Running<a class="headerlink" href="#running" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Install the custom resource definition:</li>
 </ol>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>manifests/crds/io.tram.core_streams.yaml
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>manifests/crds/io.tram.core_lines.yaml
 </code></pre></div>
 <ol>
 <li>Start TRAM with the operator enabled:</li>
@@ -3417,13 +3446,13 @@
 </code></pre></div>
 <p>TRAM connects with the in-cluster configuration when it runs in a pod, otherwise with the <code>KUBECONFIG</code> environment variable or <code>~/.kube/config</code>. <code>--kubeconfig &lt;file&gt;</code> selects a specific file.</p>
 <ol>
-<li>Create a <code>Stream</code>, e.g. the example in <code>examples/k8s/</code>:</li>
+<li>Create a <code>Line</code>, e.g. the example in <code>examples/k8s/</code>:</li>
 </ol>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>examples/k8s/examples/otlp_basic.yaml
 </code></pre></div>
-<p>When TRAM runs in a cluster, its service account needs the permissions in <a href="https://github.com/go-tram/tram/blob/main/manifests/tram-manager/rbac/engine/role.yaml"><code>manifests/tram-manager/rbac/engine/role.yaml</code></a> (a <code>ClusterRole</code> named <code>manager-role</code>), bound with a <code>ClusterRoleBinding</code>. With <code>--watch-namespace</code>, a <code>RoleBinding</code> to that <code>ClusterRole</code> in each watched namespace is enough. The role includes reading <code>Secret</code> and <code>ConfigMap</code> resources, for <a href="streams/#secrets">references to secrets</a> and <a href="streams/#config-maps">config maps</a>.</p>
-<h2 id="selecting-streams">Selecting Streams<a class="headerlink" href="#selecting-streams" title="Permanent link">&para;</a></h2>
-<p>By default every TRAM instance with the operator enabled runs every <code>Stream</code> resource in the cluster. Two flags limit an instance to some of them; when both are set, a resource has to match both:</p>
+<p>When TRAM runs in a cluster, its service account needs the permissions in <a href="https://github.com/go-tram/tram/blob/main/manifests/tram-dispatcher/rbac/depot/role.yaml"><code>manifests/tram-dispatcher/rbac/depot/role.yaml</code></a> (a <code>ClusterRole</code> named <code>tram-depot</code>), bound with a <code>ClusterRoleBinding</code>. With <code>--watch-namespace</code>, a <code>RoleBinding</code> to that <code>ClusterRole</code> in each watched namespace is enough. The role includes reading <code>Secret</code> and <code>ConfigMap</code> resources, for <a href="lines/#secrets">references to secrets</a> and <a href="lines/#config-maps">config maps</a>.</p>
+<h2 id="selecting-lines">Selecting Lines<a class="headerlink" href="#selecting-lines" title="Permanent link">&para;</a></h2>
+<p>By default every TRAM instance with the operator enabled runs every <code>Line</code> resource in the cluster. Two flags limit an instance to some of them; when both are set, a resource has to match both:</p>
 <table>
 <thead>
 <tr>
@@ -3434,18 +3463,18 @@
 <tbody>
 <tr>
 <td><code>--watch-namespace</code></td>
-<td>Comma-separated namespaces whose <code>Stream</code> resources the instance runs, e.g. <code>tram-validation,tram-bridge</code></td>
+<td>Comma-separated namespaces whose <code>Line</code> resources the instance runs, e.g. <code>tram-validation,tram-bridge</code></td>
 </tr>
 <tr>
-<td><code>--engine</code></td>
-<td><a href="engines/">Engine</a> whose <code>Stream</code> resources the instance runs: those whose <code>spec.engineRefs</code> name it. <code>tram manager</code> sets it on the instances of each Engine</td>
+<td><code>--depot</code></td>
+<td><a href="depots/">Depot</a> whose <code>Line</code> resources the instance runs: those whose <code>spec.depotRefs</code> name it. <code>tram dispatch</code> sets it on the instances of each Depot</td>
 </tr>
 </tbody>
 </table>
 <ul>
 <li>A resource that no instance selects runs nowhere, and its <code>status.mounted</code> is not set</li>
-<li>With <code>--engine</code>, the instance watches only the resources labeled <code>engine.tram.io/&lt;engine&gt;</code>, which <code>tram manager</code> derives from <code>spec.engineRefs</code>, and runs only those whose <code>spec.engineRefs</code> still name the engine. Removing the reference stops the stream on the engine's instances; adding it starts the stream</li>
-<li><code>--engine</code> only assigns streams to instances, it is no access control. Anyone who can create a <code>Stream</code> in a watched namespace can name any engine. Use <code>--watch-namespace</code> and RBAC to restrict who can run streams on an instance</li>
+<li>With <code>--depot</code>, the instance watches only the resources labeled <code>depot.tram.io/&lt;depot&gt;</code>, which <code>tram dispatch</code> derives from <code>spec.depotRefs</code>, and runs only those whose <code>spec.depotRefs</code> still name the depot. Removing the reference stops the line on the depot's instances; adding it starts the line</li>
+<li><code>--depot</code> only assigns lines to instances, it is no access control. Anyone who can create a <code>Line</code> in a watched namespace can name any depot. Use <code>--watch-namespace</code> and RBAC to restrict who can run lines on an instance</li>
 </ul>
 <h2 id="development">Development<a class="headerlink" href="#development" title="Permanent link">&para;</a></h2>
 <table>
@@ -3457,40 +3486,40 @@
 </thead>
 <tbody>
 <tr>
-<td><code>api/v1/stream_types.go</code></td>
-<td>The <code>Stream</code> type and its kubebuilder markers</td>
+<td><code>api/v1/line_types.go</code></td>
+<td>The <code>Line</code> type and its kubebuilder markers</td>
 </tr>
 <tr>
 <td><code>api/v1/zz_generated.deepcopy.go</code></td>
 <td>Generated</td>
 </tr>
 <tr>
-<td><code>api/v1/engine_labels.go</code></td>
-<td>The engine labels derived from <code>spec.engineRefs</code></td>
+<td><code>api/v1/depot_labels.go</code></td>
+<td>The depot labels derived from <code>spec.depotRefs</code></td>
 </tr>
 <tr>
-<td><code>internal/controller/stream_controller.go</code></td>
+<td><code>internal/controller/line_controller.go</code></td>
 <td>Reconciliation and the RBAC markers</td>
 </tr>
 <tr>
-<td><code>api/v1alpha1/engine_types.go</code></td>
-<td>The <code>Engine</code> type and its kubebuilder markers</td>
+<td><code>api/v1alpha1/depot_types.go</code></td>
+<td>The <code>Depot</code> type and its kubebuilder markers</td>
 </tr>
 <tr>
-<td><code>internal/engines/</code></td>
-<td>The controllers of <code>tram manager</code>: <code>engine_controller.go</code> runs Engines, <code>resources.go</code> builds their resources, <code>stream_controller.go</code> derives engine labels and <code>status.engines</code>; with their RBAC markers</td>
+<td><code>internal/depots/</code></td>
+<td>The controllers of <code>tram dispatch</code>: <code>depot_controller.go</code> runs Depots, <code>resources.go</code> builds their resources, <code>line_controller.go</code> derives depot labels and <code>status.depots</code>; with their RBAC markers</td>
 </tr>
 <tr>
 <td><code>operator.go</code></td>
-<td>Starts the controller manager inside TRAM</td>
+<td>Starts the controller dispatcher inside TRAM</td>
 </tr>
 <tr>
-<td><code>manager.go</code></td>
-<td>Starts the controller manager of <code>tram manager</code>, with leader election; caches only the resources it generates</td>
+<td><code>dispatcher.go</code></td>
+<td>Starts the controller dispatcher of <code>tram dispatch</code>, with leader election; caches only the resources it generates</td>
 </tr>
 <tr>
 <td><code>ui.go</code>, <code>internal/ui/</code></td>
-<td>The web UI of <code>tram manager</code>: sign-in, impersonated clients, the HTTP API for the frontend, the tap, and the built frontend it embeds (<code>dist/</code>, gitignored)</td>
+<td>The web UI of <code>tram dispatch</code>: sign-in, impersonated clients, the HTTP API for the frontend, the tap, and the built frontend it embeds (<code>dist/</code>, gitignored)</td>
 </tr>
 <tr>
 <td><code>podforward/</code></td>
@@ -3498,11 +3527,11 @@
 </tr>
 <tr>
 <td><code>../../../web/</code></td>
-<td>The frontend of the UI, Vue and Vite; <code>task ui:build</code> builds it into <code>internal/ui/dist/</code>, <code>task ui:dev</code> serves it with hot reload against a manager with <code>--ui-address=127.0.0.1:8443 --ui-auth=none</code></td>
+<td>The frontend of the UI, Vue and Vite; <code>task ui:build</code> builds it into <code>internal/ui/dist/</code>, <code>task ui:dev</code> serves it with hot reload against a dispatcher with <code>--ui-address=127.0.0.1:8443 --ui-auth=none</code></td>
 </tr>
 </tbody>
 </table>
-<p>After changing types or markers, regenerate the deepcopy code and the manifests with <a href="https://book.kubebuilder.io/reference/controller-gen">controller-gen</a> v0.22.0. They write the CRDs to <code>manifests/crds/</code> and the roles to <code>manifests/tram-manager/rbac/</code> at the repository root, and the same files to the Helm chart <code>charts/tram</code>, the CRDs to its <code>crds/</code> directory and the roles to <code>templates/tram-manager/rbac/</code>:</p>
+<p>After changing types or markers, regenerate the deepcopy code and the manifests with <a href="https://book.kubebuilder.io/reference/controller-gen">controller-gen</a> v0.22.0. They write the CRDs to <code>manifests/crds/</code> and the roles to <code>manifests/tram-dispatcher/rbac/</code> at the repository root, and the same files to the Helm chart <code>charts/tram</code>, the CRDs to its <code>crds/</code> directory and the roles to <code>templates/tram-dispatcher/rbac/</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>go<span class="w"> </span>generate<span class="w"> </span>./internal/adapters/k8scrd/...
 </code></pre></div>
 

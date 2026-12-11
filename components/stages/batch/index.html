@@ -607,14 +607,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../guide/streams/" class="md-nav__link">
+      <a href="../../../guide/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -641,7 +641,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1848,14 +1848,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/kubernetes/engines/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1929,14 +1929,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/kubernetes/streams/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -2022,14 +2022,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/examples/streams/" class="md-nav__link">
+      <a href="../../../deployment/examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2307,14 +2307,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../operations/cli/streams/" class="md-nav__link">
+      <a href="../../../operations/cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2341,7 +2341,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2368,7 +2368,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2601,6 +2601,8 @@
       
         
           
+        
+      
         
       
         
@@ -3350,6 +3352,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3495,7 +3524,7 @@
 <ul>
 <li>Batching happens in memory only. Each caller waits until its batch has been delivered and receives the delivery result, so sources keep acknowledging or rejecting exactly what was delivered, and a slow downstream slows the sources down instead of growing the buffer</li>
 <li>Batching only helps when events arrive concurrently, e.g. parallel OTLP requests or a Broker Source with several <code>workers</code>. A source that sends one event at a time only adds <code>timeout</code> to its latency</li>
-<li>Behind an OTLP source, <code>timeout</code> has to stay below the source's <code>delivery_timeout</code> (8s by default), together with the other <code>batch</code> and <code>delay</code> stages on the way to a sink; otherwise the stream is rejected, see <a href="../../../guide/streams/#hold-times">Hold Times</a></li>
+<li>Behind an OTLP source, <code>timeout</code> has to stay below the source's <code>delivery_timeout</code> (8s by default), together with the other <code>batch</code> and <code>delay</code> stages on the way to a sink; otherwise the line is rejected, see <a href="../../../guide/lines/#hold-times">Hold Times</a></li>
 <li>If a caller's context is cancelled (e.g. the OTLP client disconnects or the OTLP source's <code>delivery_timeout</code> expires) before the batch flushes, its event is withdrawn and not delivered. Once the flush has started, the event is delivered and the caller waits for the result</li>
 <li>A delivery error, including a rejection by a later stage, applies to every event in the batch. Place <code>validation</code> stages with <code>on_mismatch: reject</code> before the batch, so one invalid event does not reject the others</li>
 <li><code>max_bytes</code> keeps batches below a limit downstream, e.g. the NATS server's <code>max_payload</code> (1 MB by default) or the request size a destination accepts. It counts the protobuf encoding of the data, which is what the NATS and OTLP sinks send uncompressed. An event that is larger by itself is sent alone, since events are never split, so the limit downstream can still be exceeded by single large requests. Measuring costs a pass over every event, so it is only done with <code>max_bytes</code> set</li>

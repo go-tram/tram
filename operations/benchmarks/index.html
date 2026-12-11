@@ -609,14 +609,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../guide/streams/" class="md-nav__link">
+      <a href="../../guide/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -643,7 +643,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1785,14 +1785,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/kubernetes/engines/" class="md-nav__link">
+      <a href="../../deployment/kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1866,14 +1866,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/kubernetes/streams/" class="md-nav__link">
+      <a href="../../deployment/kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -1959,14 +1959,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/examples/streams/" class="md-nav__link">
+      <a href="../../deployment/examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2249,14 +2249,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../cli/streams/" class="md-nav__link">
+      <a href="../cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2283,7 +2283,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2310,7 +2310,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2546,10 +2546,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#streams-per-instance" class="md-nav__link">
+  <a href="#lines-per-instance" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Streams per Instance
+        Lines per Instance
       </span>
     </span>
   </a>
@@ -2750,6 +2750,8 @@
       
         
           
+        
+      
         
       
         
@@ -3499,6 +3501,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3651,10 +3680,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#streams-per-instance" class="md-nav__link">
+  <a href="#lines-per-instance" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Streams per Instance
+        Lines per Instance
       </span>
     </span>
   </a>
@@ -3791,14 +3820,14 @@
 </tr>
 <tr>
 <td>Runs</td>
-<td>3 per benchmark, medians shown; scenarios <code>-benchtime=1s</code>, streams <code>-benchtime=1x</code>, components <code>-benchtime=300ms</code></td>
+<td>3 per benchmark, medians shown; scenarios <code>-benchtime=1s</code>, lines <code>-benchtime=1x</code>, components <code>-benchtime=300ms</code></td>
 </tr>
 </tbody>
 </table>
 <!-- END benchreport:environment -->
 
 <h2 id="pipeline-scenarios">Pipeline Scenarios<a class="headerlink" href="#pipeline-scenarios" title="Permanent link">&para;</a></h2>
-<p>Complete streams, built by the core from the real components, as <code>tram server</code> does. OTLP data is sent over HTTP; NATS runs in a local container. Each scenario runs with 1, 4 and 8 concurrent callers (for the broker source: workers) and with events of 1, 100 and 1,000 records.</p>
+<p>Complete lines, built by the core from the real components, as <code>tram server</code> does. OTLP data is sent over HTTP; NATS runs in a local container. Each scenario runs with 1, 4 and 8 concurrent callers (for the broker source: workers) and with events of 1, 100 and 1,000 records.</p>
 <p>Configuration used in all scenarios:</p>
 <ul>
 <li><strong>Broker sink (NATS driver):</strong> one subject per service (<code>'&lt;stream&gt;.' + ...get_attr('service.name')</code>), so events with 10 services are published as 10 messages</li>
@@ -4375,23 +4404,23 @@
 <li><strong>Broker source:</strong> set <code>durable</code>, so the pods share one consumer and split the messages. Without it, every pod receives every message</li>
 <li><strong>NATS server:</strong> all pods publish to the same JetStream streams. A stream is written by one NATS node, so at very high load NATS, not TRAM, becomes the limit; spread the data over several streams</li>
 </ul>
-<h2 id="streams-per-instance">Streams per Instance<a class="headerlink" href="#streams-per-instance" title="Permanent link">&para;</a></h2>
-<p>The cost of processing data is shared by the replicas, but the cost of a stream itself is not: every replica that runs a stream holds its connections, goroutines and memory, and its broker sources keep asking the NATS server for messages even when there are none. This section measures that cost, so you can tell when to shard streams over several deployments with <code>--watch-namespace</code> or <code>--engine</code> (see <a href="../../deployment/kubernetes/#selecting-streams">the operator documentation</a>) instead of running every stream on every replica.</p>
-<p><code>BenchmarkStreams</code> builds 10, 100 and 1,000 streams of one shape in one TRAM core and observes them for 10 seconds without data. Values are per stream, measured against the process before the streams were built:</p>
+<h2 id="lines-per-instance">Lines per Instance<a class="headerlink" href="#lines-per-instance" title="Permanent link">&para;</a></h2>
+<p>The cost of processing data is shared by the replicas, but the cost of a line itself is not: every replica that runs a line holds its connections, goroutines and memory, and its broker sources keep asking the NATS server for messages even when there are none. This section measures that cost, so you can tell when to shard lines over several deployments with <code>--watch-namespace</code> or <code>--depot</code> (see <a href="../../deployment/kubernetes/#selecting-lines">the operator documentation</a>) instead of running every line on every replica.</p>
+<p><code>BenchmarkLines</code> builds 10, 100 and 1,000 lines of one shape in one TRAM core and observes them for 10 seconds without data. Values are per line, measured against the process before the lines were built:</p>
 <ul>
-<li><strong>Build:</strong> time to create the stream through the core, including connecting to NATS</li>
+<li><strong>Build:</strong> time to create the line through the core, including connecting to NATS</li>
 <li><strong>Heap:</strong> live heap after a garbage collection. RSS is higher; see <a href="#sizing">Sizing</a></li>
 <li><strong>NATS connections:</strong> client connections the NATS server sees. Every broker source and sink has its own</li>
-<li><strong>NATS messages/s, idle:</strong> messages the NATS server receives from the idle stream, mostly the pull requests of the broker source, which renews its request every 5 seconds</li>
-<li><strong>Idle CPU:</strong> CPU the process uses for the idle stream, as a share of one core</li>
+<li><strong>NATS messages/s, idle:</strong> messages the NATS server receives from the idle line, mostly the pull requests of the broker source, which renews its request every 5 seconds</li>
+<li><strong>Idle CPU:</strong> CPU the process uses for the idle line, as a share of one core</li>
 </ul>
-<p>Idle CPU is shown for 1,000 streams only; for fewer streams it is below the noise of the process.</p>
-<!-- BEGIN benchreport:streams -->
+<p>Idle CPU is shown for 1,000 lines only; for fewer lines it is below the noise of the process.</p>
+<!-- BEGIN benchreport:lines -->
 <table>
 <thead>
 <tr>
-<th>Stream</th>
-<th>Streams</th>
+<th>Line</th>
+<th>Lines</th>
 <th>Build</th>
 <th>Heap</th>
 <th>Goroutines</th>
@@ -4493,15 +4522,15 @@
 </tr>
 </tbody>
 </table>
-<!-- END benchreport:streams -->
+<!-- END benchreport:lines -->
 
-<p>What a number of streams costs when every replica runs all of them, projected from the 1,000-stream rows. Heap and CPU are per replica; connections and messages add up on the NATS server over all replicas:</p>
-<!-- BEGIN benchreport:streams-fleet -->
+<p>What a number of lines costs when every replica runs all of them, projected from the 1,000-line rows. Heap and CPU are per replica; connections and messages add up on the NATS server over all replicas:</p>
+<!-- BEGIN benchreport:lines-fleet -->
 <table>
 <thead>
 <tr>
-<th>Stream</th>
-<th>Streams</th>
+<th>Line</th>
+<th>Lines</th>
 <th>Replicas</th>
 <th>Heap per replica</th>
 <th>Idle CPU per replica, of a core</th>
@@ -4647,12 +4676,12 @@
 </tr>
 </tbody>
 </table>
-<!-- END benchreport:streams-fleet -->
+<!-- END benchreport:lines-fleet -->
 
 <p>How to read it:</p>
 <ul>
-<li><strong>Memory limits the streams per replica first.</strong> Most of a stream's heap are the buffers of its NATS connections. Plan the memory request of a replica from the streams it runs, not only from its data rate</li>
-<li><strong>Replicas multiply the load on NATS.</strong> Doubling the replicas of a deployment that runs every stream doubles the connections and idle requests the NATS server handles, while each replica still holds all streams. Shard the streams when the per-replica heap or the NATS totals get too high, and scale replicas within a shard for the data rate</li>
+<li><strong>Memory limits the lines per replica first.</strong> Most of a line's heap are the buffers of its NATS connections. Plan the memory request of a replica from the lines it runs, not only from its data rate</li>
+<li><strong>Replicas multiply the load on NATS.</strong> Doubling the replicas of a deployment that runs every line doubles the connections and idle requests the NATS server handles, while each replica still holds all lines. Shard the lines when the per-replica heap or the NATS totals get too high, and scale replicas within a shard for the data rate</li>
 <li><strong>Workers cost only while messages are in flight.</strong> A broker source has one pending pull request however many workers it has, and runs a goroutine per message being processed</li>
 </ul>
 <h2 id="where-the-time-goes">Where the Time Goes<a class="headerlink" href="#where-the-time-goes" title="Permanent link">&para;</a></h2>
@@ -5084,7 +5113,7 @@
 </tr>
 <tr>
 <td>TRAM</td>
-<td>operator mode, 553 streams on every replica, 1 replica, CPU request 1 core without limit, <code>GOMEMLIMIT=1600MiB</code></td>
+<td>operator mode, 553 lines on every replica, 1 replica, CPU request 1 core without limit, <code>GOMEMLIMIT=1600MiB</code></td>
 </tr>
 <tr>
 <td>NATS</td>
@@ -5092,7 +5121,7 @@
 </tr>
 <tr>
 <td>Topology</td>
-<td>OTLP → batch → NATS stream <code>telemetry</code>; 500 links, one per tenant, each a consumer filtering <code>telemetry</code> and publishing to the stream <code>router</code>; 50 routers delivering to OpenObserve; 2 consumers delivering audit logs and metrics. All batch stages 200 ms; both streams <code>retention: interest</code></td>
+<td>OTLP → batch → NATS stream <code>telemetry</code>; 500 links, one per tenant, each a consumer filtering <code>telemetry</code> and publishing to the stream <code>router</code>; 50 routers delivering to OpenObserve; 2 consumers delivering audit logs and metrics. All batch stages 200 ms; both lines <code>retention: interest</code></td>
 </tr>
 <tr>
 <td>Load</td>
@@ -5164,7 +5193,7 @@
 </table>
 <p>What it shows:</p>
 <ul>
-<li><strong>TRAM needs about 0.32 cores per 100 requests/s, and its memory hardly grows with load.</strong> About 450 MB of the heap are the 553 streams alone (see <a href="#streams-per-instance">Streams per Instance</a>); load adds a few hundred MB. Scale TRAM on CPU</li>
+<li><strong>TRAM needs about 0.32 cores per 100 requests/s, and its memory hardly grows with load.</strong> About 450 MB of the heap are the 553 lines alone (see <a href="#lines-per-instance">Lines per Instance</a>); load adds a few hundred MB. Scale TRAM on CPU</li>
 <li><strong>NATS sets the limit of the system, at about 650 to 700 requests/s.</strong> NATS used only 2 of its 4 cores: half of its CPU went to the 500 link consumers searching <code>telemetry</code> for their next message, 15% to writing consumer state on acknowledgements. Publishes compete with that, so their latency jumps from 140 ms to 1.7 s. More TRAM replicas do not move this limit, as they share the same consumers</li>
 <li><strong>NATS needs fast storage when many consumers filter one stream.</strong> On block storage with 500 IOPS, the same setup collapsed at 100 requests/s: NATS kept re-reading blocks from disk for the filtered consumers, publishes took up to 7 s, and NATS grew to its 8 GB memory limit. With 60,000 IOPS, 100 requests/s took 47 ms per publish</li>
 <li><strong><code>retention: interest</code> made NATS' work lighter.</strong> At 100 requests/s, the streams stayed at a few MB instead of 2.6 GB with <code>limits</code> and 5 minutes of retention; NATS publishes took 7 to 9 ms instead of 47 ms</li>
@@ -5174,15 +5203,15 @@
 <ul>
 <li>NATS ran in a container on the same machine. Over a real network, every acknowledgement takes longer, which affects small events and many subjects most</li>
 <li>The OTLP scenarios generate load from the same process and machine, which competes with TRAM for CPU</li>
-<li>The generated benchmarks measure one TRAM instance; they do not cover several pods sharing a NATS server. The fleet table under <a href="#streams-per-instance">Streams per Instance</a> multiplies the per-stream costs instead, assuming the NATS server's cost grows linearly with connections and requests. <a href="#load-test-on-kubernetes">Load Test on Kubernetes</a> measured one replica against a shared NATS server; scaling out to several replicas under load is not measured yet</li>
-<li><code>BenchmarkStreams</code> measures idle streams. It does not measure how idle streams slow down a busy one, beyond the idle CPU they use</li>
+<li>The generated benchmarks measure one TRAM instance; they do not cover several pods sharing a NATS server. The fleet table under <a href="#lines-per-instance">Lines per Instance</a> multiplies the per-line costs instead, assuming the NATS server's cost grows linearly with connections and requests. <a href="#load-test-on-kubernetes">Load Test on Kubernetes</a> measured one replica against a shared NATS server; scaling out to several replicas under load is not measured yet</li>
+<li><code>BenchmarkLines</code> measures idle lines. It does not measure how idle lines slow down a busy one, beyond the idle CPU they use</li>
 </ul>
 <h2 id="regenerating">Regenerating<a class="headerlink" href="#regenerating" title="Permanent link">&para;</a></h2>
 <p>The scenario and broker benchmarks need Docker or Podman, which run NATS, Kafka and ActiveMQ Artemis in containers; without them they are skipped and their rows show <code>n/a</code>. With Podman on macOS, point Testcontainers to the socket inside the Podman VM first:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE</span><span class="o">=</span>/run/podman/podman.sock
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">TESTCONTAINERS_RYUK_CONTAINER_PRIVILEGED</span><span class="o">=</span><span class="nb">true</span>
 </code></pre></div>
-<p>Then run all benchmarks and update this page (takes about 25 minutes, of which the streams benchmarks take about 9):</p>
+<p>Then run all benchmarks and update this page (takes about 25 minutes, of which the lines benchmarks take about 9):</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>go<span class="w"> </span>run<span class="w"> </span>./tools/benchreport<span class="w"> </span>-raw<span class="w"> </span>bench.txt
 </code></pre></div>
 <p>The benchmarks run one package at a time, as parallel packages would distort each other. Keep the machine otherwise idle. To change only the text around the tables, regenerate from the saved output without measuring again:</p>

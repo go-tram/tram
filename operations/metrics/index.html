@@ -609,14 +609,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../guide/streams/" class="md-nav__link">
+      <a href="../../guide/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -643,7 +643,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1785,14 +1785,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/kubernetes/engines/" class="md-nav__link">
+      <a href="../../deployment/kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1866,14 +1866,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/kubernetes/streams/" class="md-nav__link">
+      <a href="../../deployment/kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -1959,14 +1959,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/examples/streams/" class="md-nav__link">
+      <a href="../../deployment/examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2249,14 +2249,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../cli/streams/" class="md-nav__link">
+      <a href="../cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2283,7 +2283,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2310,7 +2310,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2425,10 +2425,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#choosing-the-metrics-of-a-stream" class="md-nav__link">
+  <a href="#choosing-the-metrics-of-a-line" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Choosing the metrics of a stream
+        Choosing the metrics of a line
       </span>
     </span>
   </a>
@@ -2601,6 +2601,8 @@
       
         
           
+        
+      
         
       
         
@@ -3350,6 +3352,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3408,10 +3437,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#choosing-the-metrics-of-a-stream" class="md-nav__link">
+  <a href="#choosing-the-metrics-of-a-line" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Choosing the metrics of a stream
+        Choosing the metrics of a line
       </span>
     </span>
   </a>
@@ -3439,7 +3468,7 @@
 
 
 <h1 id="metrics">Metrics<a class="headerlink" href="#metrics" title="Permanent link">&para;</a></h1>
-<p><code>GET /metrics</code> on the HTTP API serves TRAM's metrics in the Prometheus format, for Prometheus or any other scraper. By default the source and the sinks of every stream are measured, whatever their type, and the stages are not; see <a href="#choosing-the-metrics-of-a-stream">Choosing the metrics of a stream</a>:</p>
+<p><code>GET /metrics</code> on the HTTP API serves TRAM's metrics in the Prometheus format, for Prometheus or any other scraper. By default the source and the sinks of every line are measured, whatever their type, and the stages are not; see <a href="#choosing-the-metrics-of-a-line">Choosing the metrics of a line</a>:</p>
 <table>
 <thead>
 <tr>
@@ -3453,47 +3482,47 @@
 <tr>
 <td><code>tram_node_records_total</code></td>
 <td>Counter</td>
-<td><code>stream</code>, <code>node</code>, <code>kind</code>, <code>signal</code></td>
+<td><code>line</code>, <code>node</code>, <code>kind</code>, <code>signal</code></td>
 <td>Records the node received: log records, metric data points and spans. <code>kind</code> is <code>source</code>, <code>stage</code> or <code>sink</code>, <code>signal</code> is <code>logs</code>, <code>metrics</code> or <code>traces</code></td>
 </tr>
 <tr>
 <td><code>tram_node_records_out_total</code></td>
 <td>Counter</td>
-<td><code>stream</code>, <code>node</code>, <code>kind</code>, <code>signal</code></td>
+<td><code>line</code>, <code>node</code>, <code>kind</code>, <code>signal</code></td>
 <td>Records a source or stage passed on: log records, metric data points and spans. With several children, each record counts once, not once per child. Sinks pass nothing on</td>
 </tr>
 <tr>
 <td><code>tram_node_duration_seconds</code></td>
 <td>Histogram</td>
-<td><code>stream</code>, <code>node</code>, <code>kind</code>, <code>outcome</code></td>
+<td><code>line</code>, <code>node</code>, <code>kind</code>, <code>outcome</code></td>
 <td>Time the node took to handle an event. <code>outcome</code> is <code>ok</code>, <code>rejected</code> (the event was refused for good, e.g. by a <code>validation</code> stage), <code>cancelled</code> (the caller gave up, e.g. an OTLP client that closed its connection) or <code>error</code>. An expired <code>delivery_timeout</code> counts as <code>error</code>, since then TRAM took too long</td>
 </tr>
 <tr>
 <td><code>tram_source_request_size_bytes</code></td>
 <td>Histogram</td>
-<td><code>stream</code>, <code>node</code>, <code>kind</code>, <code>encoding</code>, <code>body</code></td>
+<td><code>line</code>, <code>node</code>, <code>kind</code>, <code>encoding</code>, <code>body</code></td>
 <td>Size of the requests a source decoded events from, such as the OTLP source. <code>body</code> is <code>received</code> (as sent, e.g. gzip-compressed) or <code>decoded</code> (after undoing the content encoding), <code>encoding</code> is <code>gzip</code> or <code>identity</code>. Sources that consume messages, like the broker source, report nothing</td>
 </tr>
 </tbody>
 </table>
 <p>The endpoint also serves the Go runtime (<code>go_*</code>) and process (<code>process_*</code>) metrics.</p>
-<p>For a source, the records are what it accepted and passed on, each counted once however many branches the stream has, and the outcome is the result its client gets: an event a single branch fails fails for the client. Events a source refuses before passing them on, such as an OTLP request that cannot be decoded, are not counted.</p>
-<p>Events pass through a stream synchronously, so the duration of a source or stage includes the stages and sinks below it, and for a <code>batch</code> stage the time an event waits for its batch to be flushed. The duration of a source is the time its client waits for TRAM. Only the duration of a sink is its own.</p>
-<p>So the time a stream's stages take, including the wait of a <code>batch</code> stage, is the duration of its source minus that of its sinks, without measuring the stages themselves.</p>
-<p>A stage's input minus its output is what it dropped, so the share each stage drops, for streams that measure the records of their stages, is:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="mi">1</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">stream</span><span class="p">,</span><span class="w"> </span><span class="nv">node</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">rate</span><span class="o">(</span><span class="nv">tram_node_records_out_total</span><span class="p">{</span><span class="nl">kind</span><span class="o">=</span><span class="p">"</span><span class="s">stage</span><span class="p">"}[</span><span class="s">5m</span><span class="p">]</span><span class="o">))</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="o">/</span><span class="w"> </span><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">stream</span><span class="p">,</span><span class="w"> </span><span class="nv">node</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">rate</span><span class="o">(</span><span class="nv">tram_node_records_total</span><span class="p">{</span><span class="nl">kind</span><span class="o">=</span><span class="p">"</span><span class="s">stage</span><span class="p">"}[</span><span class="s">5m</span><span class="p">]</span><span class="o">))</span>
+<p>For a source, the records are what it accepted and passed on, each counted once however many branches the line has, and the outcome is the result its client gets: an event a single branch fails fails for the client. Events a source refuses before passing them on, such as an OTLP request that cannot be decoded, are not counted.</p>
+<p>Events pass through a line synchronously, so the duration of a source or stage includes the stages and sinks below it, and for a <code>batch</code> stage the time an event waits for its batch to be flushed. The duration of a source is the time its client waits for TRAM. Only the duration of a sink is its own.</p>
+<p>So the time a line's stages take, including the wait of a <code>batch</code> stage, is the duration of its source minus that of its sinks, without measuring the stages themselves.</p>
+<p>A stage's input minus its output is what it dropped, so the share each stage drops, for lines that measure the records of their stages, is:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="mi">1</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">line</span><span class="p">,</span><span class="w"> </span><span class="nv">node</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">rate</span><span class="o">(</span><span class="nv">tram_node_records_out_total</span><span class="p">{</span><span class="nl">kind</span><span class="o">=</span><span class="p">"</span><span class="s">stage</span><span class="p">"}[</span><span class="s">5m</span><span class="p">]</span><span class="o">))</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="o">/</span><span class="w"> </span><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">line</span><span class="p">,</span><span class="w"> </span><span class="nv">node</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">rate</span><span class="o">(</span><span class="nv">tram_node_records_total</span><span class="p">{</span><span class="nl">kind</span><span class="o">=</span><span class="p">"</span><span class="s">stage</span><span class="p">"}[</span><span class="s">5m</span><span class="p">]</span><span class="o">))</span>
 </code></pre></div>
 <p>The average size of the requests a source received, compressed as sent and decoded, and the share of requests above 1 MB, half of a common 2 MB ingress limit:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">stream</span><span class="p">,</span><span class="w"> </span><span class="nv">body</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">rate</span><span class="o">(</span><span class="nv">tram_source_request_size_bytes_sum</span><span class="p">[</span><span class="s">5m</span><span class="p">]</span><span class="o">))</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="o">/</span><span class="w"> </span><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">stream</span><span class="p">,</span><span class="w"> </span><span class="nv">body</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">rate</span><span class="o">(</span><span class="nv">tram_source_request_size_bytes_count</span><span class="p">[</span><span class="s">5m</span><span class="p">]</span><span class="o">))</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">line</span><span class="p">,</span><span class="w"> </span><span class="nv">body</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">rate</span><span class="o">(</span><span class="nv">tram_source_request_size_bytes_sum</span><span class="p">[</span><span class="s">5m</span><span class="p">]</span><span class="o">))</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="o">/</span><span class="w"> </span><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">line</span><span class="p">,</span><span class="w"> </span><span class="nv">body</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">rate</span><span class="o">(</span><span class="nv">tram_source_request_size_bytes_count</span><span class="p">[</span><span class="s">5m</span><span class="p">]</span><span class="o">))</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="mi">1</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">stream</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">rate</span><span class="o">(</span><span class="nv">tram_source_request_size_bytes_bucket</span><span class="p">{</span><span class="nl">body</span><span class="o">=</span><span class="p">"</span><span class="s">received</span><span class="p">",</span><span class="nl">le</span><span class="o">=</span><span class="p">"</span><span class="s">1.048576e+06</span><span class="p">"}[</span><span class="s">5m</span><span class="p">]</span><span class="o">))</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">  </span><span class="o">/</span><span class="w"> </span><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">stream</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">rate</span><span class="o">(</span><span class="nv">tram_source_request_size_bytes_count</span><span class="p">{</span><span class="nl">body</span><span class="o">=</span><span class="p">"</span><span class="s">received</span><span class="p">"}[</span><span class="s">5m</span><span class="p">]</span><span class="o">))</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="mi">1</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">line</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">rate</span><span class="o">(</span><span class="nv">tram_source_request_size_bytes_bucket</span><span class="p">{</span><span class="nl">body</span><span class="o">=</span><span class="p">"</span><span class="s">received</span><span class="p">",</span><span class="nl">le</span><span class="o">=</span><span class="p">"</span><span class="s">1.048576e+06</span><span class="p">"}[</span><span class="s">5m</span><span class="p">]</span><span class="o">))</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">  </span><span class="o">/</span><span class="w"> </span><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">line</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">rate</span><span class="o">(</span><span class="nv">tram_source_request_size_bytes_count</span><span class="p">{</span><span class="nl">body</span><span class="o">=</span><span class="p">"</span><span class="s">received</span><span class="p">"}[</span><span class="s">5m</span><span class="p">]</span><span class="o">))</span>
 </code></pre></div>
 <p>A stage that drops every record of a signal, such as a <code>filter</code> whose CEL expression for it is <code>"false"</code>, has no output series for that signal, so drop the <code>signal</code> label or use <code>or vector(0)</code> when comparing per signal.</p>
-<h2 id="choosing-the-metrics-of-a-stream">Choosing the metrics of a stream<a class="headerlink" href="#choosing-the-metrics-of-a-stream" title="Permanent link">&para;</a></h2>
-<p>Every node is a series of its own per metric, so many streams with several stages each add up to many series. The optional <code>metrics</code> field of a stream turns each metric on or off per kind of node; fields left out keep their defaults:</p>
+<h2 id="choosing-the-metrics-of-a-line">Choosing the metrics of a line<a class="headerlink" href="#choosing-the-metrics-of-a-line" title="Permanent link">&para;</a></h2>
+<p>Every node is a series of its own per metric, so many lines with several stages each add up to many series. The optional <code>metrics</code> field of a line turns each metric on or off per kind of node; fields left out keep their defaults:</p>
 <table>
 <thead>
 <tr>
@@ -3530,13 +3559,13 @@
 </tr>
 </tbody>
 </table>
-<p>To see what each stage of a stream drops and how long it takes:</p>
+<p>To see what each stage of a line drops and how long it takes:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">"metrics"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">"records"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"stages"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">},</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="nt">"duration"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"stages"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">}</span>
 <a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="p">}</span>
 </code></pre></div>
-<p>The field is part of the stream in the API, in the files of the file sync and in the <code>Stream</code> resource of the Kubernetes operator (<code>spec.metrics</code>). Changing it rewires the stream's stages and sinks but keeps its source running. Series of a node that stops being measured stay at their last value until TRAM restarts.</p>
+<p>The field is part of the line in the API, in the files of the file sync and in the <code>Line</code> resource of the Kubernetes operator (<code>spec.metrics</code>). Changing it rewires the line's stages and sinks but keeps its source running. Series of a node that stops being measured stay at their last value until TRAM restarts.</p>
 
 
 

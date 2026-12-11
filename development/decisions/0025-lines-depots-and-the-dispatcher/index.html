@@ -12,38 +12,36 @@
       
       
       
-        <link rel="canonical" href="https://gotram.dev/guide/streams/">
+        <link rel="canonical" href="https://gotram.dev/development/decisions/0025-lines-depots-and-the-dispatcher/">
       
       
       
       
-        <link rel="prev" href="../kubernetes-quickstart/">
+        <link rel="prev" href="../0024-value-map-drivers-and-fan-out/">
       
-      
-        <link rel="next" href="../testing/">
       
       
         
       
       
-      <link rel="icon" href="../../assets/TRAM.svg">
+      <link rel="icon" href="../../../assets/TRAM.svg">
       <meta name="generator" content="zensical-0.1.6">
     
     
       
-        <title>Streams - TRAM</title>
+        <title>0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher - TRAM</title>
       
     
     
       
         
       
-      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.66234c7e.min.css">
+      <link rel="stylesheet" href="../../../assets/stylesheets/modern/main.66234c7e.min.css">
       
         
           
         
-        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.b60ce83d.min.css">
+        <link rel="stylesheet" href="../../../assets/stylesheets/modern/palette.b60ce83d.min.css">
       
       
       
@@ -63,9 +61,9 @@
       
     
     
-      <link rel="stylesheet" href="../../stylesheets/extra.css">
+      <link rel="stylesheet" href="../../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce((e,t)=>(e<<5)-e+t.charCodeAt(0),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    <script>__md_scope=new URL("../../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce((e,t)=>(e<<5)-e+t.charCodeAt(0),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
 
@@ -101,9 +99,9 @@
 
 <header class="md-header" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../.." title="TRAM" class="md-header__button md-logo" aria-label="TRAM" data-md-component="logo">
+    <a href="../../.." title="TRAM" class="md-header__button md-logo" aria-label="TRAM" data-md-component="logo">
       
-  <img src="../../assets/TRAM.png" alt="TRAM">
+  <img src="../../../assets/TRAM.png" alt="TRAM">
 
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -121,7 +119,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Streams
+              0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
             
           </span>
         </div>
@@ -206,7 +204,7 @@
   
   
     <li class="md-tabs__item">
-      <a href="../.." class="md-tabs__link">
+      <a href="../../.." class="md-tabs__link">
         
   
   Home
@@ -220,8 +218,6 @@
   
   
   
-    
-  
   
     
       
@@ -244,8 +240,8 @@
     
     
     
-      <li class="md-tabs__item md-tabs__item--active">
-        <a href="../getting-started/" class="md-tabs__link">
+      <li class="md-tabs__item">
+        <a href="../../../guide/getting-started/" class="md-tabs__link">
           
   
   Guide
@@ -279,7 +275,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../components/" class="md-tabs__link">
+        <a href="../../../components/" class="md-tabs__link">
           
   
   Components
@@ -309,7 +305,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../deployment/container/" class="md-tabs__link">
+        <a href="../../../deployment/container/" class="md-tabs__link">
           
   
   Deployment
@@ -367,7 +363,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../operations/cli/" class="md-tabs__link">
+        <a href="../../../operations/cli/" class="md-tabs__link">
           
   
   Operations
@@ -385,6 +381,8 @@
   
   
   
+    
+  
   
     
       
@@ -399,8 +397,8 @@
     
     
     
-      <li class="md-tabs__item">
-        <a href="../../development/contributing/" class="md-tabs__link">
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../../contributing/" class="md-tabs__link">
           
   
   Development
@@ -433,9 +431,9 @@
 
 <nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../.." title="TRAM" class="md-nav__button md-logo" aria-label="TRAM" data-md-component="logo">
+    <a href="../../.." title="TRAM" class="md-nav__button md-logo" aria-label="TRAM" data-md-component="logo">
       
-  <img src="../../assets/TRAM.png" alt="TRAM">
+  <img src="../../../assets/TRAM.png" alt="TRAM">
 
     </a>
     TRAM
@@ -462,7 +460,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../.." class="md-nav__link">
+      <a href="../../.." class="md-nav__link">
         
   
   
@@ -485,10 +483,8 @@
       
   
   
-    
   
   
-  
     
     
       
@@ -510,20 +506,17 @@
     
     
       
-        
-        
-      
       
     
     
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
         
           
-          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
             
   
   
@@ -541,7 +534,7 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
             <label class="md-nav__title" for="__nav_2">
               <span class="md-nav__icon md-icon"></span>
               
@@ -558,7 +551,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../getting-started/" class="md-nav__link">
+      <a href="../../../guide/getting-started/" class="md-nav__link">
         
   
   
@@ -585,7 +578,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../kubernetes-quickstart/" class="md-nav__link">
+      <a href="../../../guide/kubernetes-quickstart/" class="md-nav__link">
         
   
   
@@ -609,218 +602,17 @@
                   
   
   
-    
-  
-  
-  
-    <li class="md-nav__item md-nav__item--active">
-      
-      
-      
-      
-        
-      
-      
-        <label class="md-nav__link md-nav__link--active" for="__toc">
-          
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Streams
-
-    
-  </span>
-  
-  
-
-          <span class="md-nav__icon md-icon"></span>
-        </label>
-      
-      <a href="././" class="md-nav__link md-nav__link--active">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Streams
-
-    
-  </span>
-  
-  
-
-      </a>
-      
-        
-
-
-<nav class="md-nav md-nav--secondary" aria-label="On this page">
-  
-  
-  
-    
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      On this page
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#pipeline-structure" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Pipeline Structure
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#data-flow" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Data Flow
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#available-components" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Available Components
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#fan-out-pattern" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Fan-out Pattern
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#chained-stages" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Chained Stages
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#example-setup" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Example Setup
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#updating-a-stream" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Updating a Stream
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#stream-behavior" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Stream Behavior
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Stream Behavior">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#buffers" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Buffers
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#suspended-streams" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Suspended Streams
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#hold-times" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Hold Times
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-    </ul>
-  
-</nav>
-      
-    </li>
-  
-
-                
-              
-                
-                  
-  
-  
   
   
     <li class="md-nav__item">
-      <a href="../testing/" class="md-nav__link">
+      <a href="../../../guide/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Lines
 
     
   </span>
@@ -840,7 +632,34 @@
   
   
     <li class="md-nav__item">
-      <a href="../sending-data/" class="md-nav__link">
+      <a href="../../../guide/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Testing Lines
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guide/sending-data/" class="md-nav__link">
         
   
   
@@ -867,7 +686,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/" class="md-nav__link">
+      <a href="../../../guide/api/" class="md-nav__link">
         
   
   
@@ -894,7 +713,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../security/" class="md-nav__link">
+      <a href="../../../guide/security/" class="md-nav__link">
         
   
   
@@ -956,7 +775,7 @@
         
           
           <div class="md-nav__link md-nav__container">
-            <a href="../../components/" class="md-nav__link ">
+            <a href="../../../components/" class="md-nav__link ">
               
   
   
@@ -1028,7 +847,7 @@
         
           
           <div class="md-nav__link md-nav__container">
-            <a href="../../components/sources/" class="md-nav__link ">
+            <a href="../../../components/sources/" class="md-nav__link ">
               
   
   
@@ -1071,7 +890,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../components/sources/broker/" class="md-nav__link">
+      <a href="../../../components/sources/broker/" class="md-nav__link">
         
   
   
@@ -1098,7 +917,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../components/sources/buffer/" class="md-nav__link">
+      <a href="../../../components/sources/buffer/" class="md-nav__link">
         
   
   
@@ -1125,7 +944,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../components/sources/generator/" class="md-nav__link">
+      <a href="../../../components/sources/generator/" class="md-nav__link">
         
   
   
@@ -1152,7 +971,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../components/sources/otlp/" class="md-nav__link">
+      <a href="../../../components/sources/otlp/" class="md-nav__link">
         
   
   
@@ -1227,7 +1046,7 @@
         
           
           <div class="md-nav__link md-nav__container">
-            <a href="../../components/stages/" class="md-nav__link ">
+            <a href="../../../components/stages/" class="md-nav__link ">
               
   
   
@@ -1270,7 +1089,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../components/stages/batch/" class="md-nav__link">
+      <a href="../../../components/stages/batch/" class="md-nav__link">
         
   
   
@@ -1297,7 +1116,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../components/stages/decryption/" class="md-nav__link">
+      <a href="../../../components/stages/decryption/" class="md-nav__link">
         
   
   
@@ -1324,7 +1143,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../components/stages/delay/" class="md-nav__link">
+      <a href="../../../components/stages/delay/" class="md-nav__link">
         
   
   
@@ -1351,7 +1170,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../components/stages/encryption/" class="md-nav__link">
+      <a href="../../../components/stages/encryption/" class="md-nav__link">
         
   
   
@@ -1378,7 +1197,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../components/stages/filter/" class="md-nav__link">
+      <a href="../../../components/stages/filter/" class="md-nav__link">
         
   
   
@@ -1405,7 +1224,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../components/stages/no-op/" class="md-nav__link">
+      <a href="../../../components/stages/no-op/" class="md-nav__link">
         
   
   
@@ -1432,7 +1251,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../components/stages/validation/" class="md-nav__link">
+      <a href="../../../components/stages/validation/" class="md-nav__link">
         
   
   
@@ -1459,7 +1278,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../components/stages/value-map/" class="md-nav__link">
+      <a href="../../../components/stages/value-map/" class="md-nav__link">
         
   
   
@@ -1486,7 +1305,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../components/stages/transform/" class="md-nav__link">
+      <a href="../../../components/stages/transform/" class="md-nav__link">
         
   
   
@@ -1555,7 +1374,7 @@
         
           
           <div class="md-nav__link md-nav__container">
-            <a href="../../components/sinks/" class="md-nav__link ">
+            <a href="../../../components/sinks/" class="md-nav__link ">
               
   
   
@@ -1598,7 +1417,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../components/sinks/broker/" class="md-nav__link">
+      <a href="../../../components/sinks/broker/" class="md-nav__link">
         
   
   
@@ -1625,7 +1444,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../components/sinks/buffer/" class="md-nav__link">
+      <a href="../../../components/sinks/buffer/" class="md-nav__link">
         
   
   
@@ -1652,7 +1471,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../components/sinks/debug/" class="md-nav__link">
+      <a href="../../../components/sinks/debug/" class="md-nav__link">
         
   
   
@@ -1679,7 +1498,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../components/sinks/no-op/" class="md-nav__link">
+      <a href="../../../components/sinks/no-op/" class="md-nav__link">
         
   
   
@@ -1706,7 +1525,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../components/sinks/object-storage/" class="md-nav__link">
+      <a href="../../../components/sinks/object-storage/" class="md-nav__link">
         
   
   
@@ -1733,7 +1552,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../components/sinks/otlp/" class="md-nav__link">
+      <a href="../../../components/sinks/otlp/" class="md-nav__link">
         
   
   
@@ -1834,7 +1653,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/container/" class="md-nav__link">
+      <a href="../../../deployment/container/" class="md-nav__link">
         
   
   
@@ -1892,7 +1711,7 @@
         
           
           <div class="md-nav__link md-nav__container">
-            <a href="../../deployment/kubernetes/" class="md-nav__link ">
+            <a href="../../../deployment/kubernetes/" class="md-nav__link ">
               
   
   
@@ -1935,7 +1754,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/kubernetes/helm/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/helm/" class="md-nav__link">
         
   
   
@@ -1962,14 +1781,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/kubernetes/engines/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1989,7 +1808,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/kubernetes/storage/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/storage/" class="md-nav__link">
         
   
   
@@ -2016,7 +1835,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/kubernetes/ui/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/ui/" class="md-nav__link">
         
   
   
@@ -2043,14 +1862,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/kubernetes/streams/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -2136,14 +1955,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/examples/streams/" class="md-nav__link">
+      <a href="../../../deployment/examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2163,7 +1982,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/examples/kubernetes/" class="md-nav__link">
+      <a href="../../../deployment/examples/kubernetes/" class="md-nav__link">
         
   
   
@@ -2190,7 +2009,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/examples/tests/" class="md-nav__link">
+      <a href="../../../deployment/examples/tests/" class="md-nav__link">
         
   
   
@@ -2324,7 +2143,7 @@
         
           
           <div class="md-nav__link md-nav__container">
-            <a href="../../operations/cli/" class="md-nav__link ">
+            <a href="../../../operations/cli/" class="md-nav__link ">
               
   
   
@@ -2367,7 +2186,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../operations/cli/connecting/" class="md-nav__link">
+      <a href="../../../operations/cli/connecting/" class="md-nav__link">
         
   
   
@@ -2394,7 +2213,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../operations/cli/kubectl-plugin/" class="md-nav__link">
+      <a href="../../../operations/cli/kubectl-plugin/" class="md-nav__link">
         
   
   
@@ -2421,14 +2240,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../operations/cli/streams/" class="md-nav__link">
+      <a href="../../../operations/cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2448,14 +2267,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../operations/cli/checking/" class="md-nav__link">
+      <a href="../../../operations/cli/checking/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2475,14 +2294,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../operations/cli/tapping/" class="md-nav__link">
+      <a href="../../../operations/cli/tapping/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2502,7 +2321,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../operations/cli/reference/" class="md-nav__link">
+      <a href="../../../operations/cli/reference/" class="md-nav__link">
         
   
   
@@ -2538,7 +2357,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../operations/metrics/" class="md-nav__link">
+      <a href="../../../operations/metrics/" class="md-nav__link">
         
   
   
@@ -2565,7 +2384,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../operations/benchmarks/" class="md-nav__link">
+      <a href="../../../operations/benchmarks/" class="md-nav__link">
         
   
   
@@ -2597,8 +2416,10 @@
       
   
   
+    
   
   
+  
     
     
       
@@ -2612,17 +2433,20 @@
     
     
       
+        
+        
+      
       
     
     
-    <li class="md-nav__item md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
         
           
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
             
   
   
@@ -2640,7 +2464,7 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
             <label class="md-nav__title" for="__nav_6">
               <span class="md-nav__icon md-icon"></span>
               
@@ -2657,7 +2481,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/contributing/" class="md-nav__link">
+      <a href="../../contributing/" class="md-nav__link">
         
   
   
@@ -2684,7 +2508,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/releases/" class="md-nav__link">
+      <a href="../../releases/" class="md-nav__link">
         
   
   
@@ -2708,6 +2532,8 @@
                   
   
   
+    
+  
   
   
     
@@ -2765,6 +2591,8 @@
       
         
       
+        
+      
     
     
     
@@ -2772,15 +2600,15 @@
       
     
     
-    <li class="md-nav__item md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_3" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6_3" checked>
         
           
           <div class="md-nav__link md-nav__container">
-            <a href="../../development/decisions/" class="md-nav__link ">
+            <a href="../" class="md-nav__link ">
               
   
   
@@ -2804,7 +2632,7 @@
           </div>
         
         
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_3_label" aria-expanded="false">
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_3_label" aria-expanded="true">
             <label class="md-nav__title" for="__nav_6_3">
               <span class="md-nav__icon md-icon"></span>
               
@@ -2823,7 +2651,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/decisions/0001-record-architecture-decisions/" class="md-nav__link">
+      <a href="../0001-record-architecture-decisions/" class="md-nav__link">
         
   
   
@@ -2850,7 +2678,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/decisions/0002-otlp-as-the-data-model/" class="md-nav__link">
+      <a href="../0002-otlp-as-the-data-model/" class="md-nav__link">
         
   
   
@@ -2877,7 +2705,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/decisions/0003-ports-and-adapters/" class="md-nav__link">
+      <a href="../0003-ports-and-adapters/" class="md-nav__link">
         
   
   
@@ -2904,7 +2732,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/decisions/0004-components-as-concept-and-driver/" class="md-nav__link">
+      <a href="../0004-components-as-concept-and-driver/" class="md-nav__link">
         
   
   
@@ -2931,7 +2759,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/decisions/0005-events-are-read-only/" class="md-nav__link">
+      <a href="../0005-events-are-read-only/" class="md-nav__link">
         
   
   
@@ -2958,7 +2786,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/decisions/0006-at-least-once-delivery/" class="md-nav__link">
+      <a href="../0006-at-least-once-delivery/" class="md-nav__link">
         
   
   
@@ -2985,7 +2813,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/decisions/0007-synchronous-delivery-and-backpressure/" class="md-nav__link">
+      <a href="../0007-synchronous-delivery-and-backpressure/" class="md-nav__link">
         
   
   
@@ -3012,7 +2840,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/decisions/0008-requests-accepted-or-refused-as-a-whole/" class="md-nav__link">
+      <a href="../0008-requests-accepted-or-refused-as-a-whole/" class="md-nav__link">
         
   
   
@@ -3039,7 +2867,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/decisions/0009-no-authentication-in-tram/" class="md-nav__link">
+      <a href="../0009-no-authentication-in-tram/" class="md-nav__link">
         
   
   
@@ -3066,7 +2894,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/decisions/0010-one-stream-state-last-write-wins/" class="md-nav__link">
+      <a href="../0010-one-stream-state-last-write-wins/" class="md-nav__link">
         
   
   
@@ -3093,7 +2921,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/decisions/0011-transform-stage/" class="md-nav__link">
+      <a href="../0011-transform-stage/" class="md-nav__link">
         
   
   
@@ -3120,7 +2948,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/decisions/0012-object-storage-sink/" class="md-nav__link">
+      <a href="../0012-object-storage-sink/" class="md-nav__link">
         
   
   
@@ -3147,7 +2975,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/decisions/0013-value-map-driver/" class="md-nav__link">
+      <a href="../0013-value-map-driver/" class="md-nav__link">
         
   
   
@@ -3174,7 +3002,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/decisions/0014-releases-from-conventional-commits/" class="md-nav__link">
+      <a href="../0014-releases-from-conventional-commits/" class="md-nav__link">
         
   
   
@@ -3201,7 +3029,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/decisions/0015-persistence-between-streams/" class="md-nav__link">
+      <a href="../0015-persistence-between-streams/" class="md-nav__link">
         
   
   
@@ -3228,7 +3056,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/decisions/0016-request-size-limit-at-the-source/" class="md-nav__link">
+      <a href="../0016-request-size-limit-at-the-source/" class="md-nav__link">
         
   
   
@@ -3255,7 +3083,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/decisions/0017-parallel-stream-operations/" class="md-nav__link">
+      <a href="../0017-parallel-stream-operations/" class="md-nav__link">
         
   
   
@@ -3282,7 +3110,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/decisions/0018-resources-own-their-streams/" class="md-nav__link">
+      <a href="../0018-resources-own-their-streams/" class="md-nav__link">
         
   
   
@@ -3309,7 +3137,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/decisions/0019-tap-running-streams/" class="md-nav__link">
+      <a href="../0019-tap-running-streams/" class="md-nav__link">
         
   
   
@@ -3336,7 +3164,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/decisions/0020-manager-web-ui/" class="md-nav__link">
+      <a href="../0020-manager-web-ui/" class="md-nav__link">
         
   
   
@@ -3363,7 +3191,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/decisions/0021-ui-proxies-the-kubernetes-api/" class="md-nav__link">
+      <a href="../0021-ui-proxies-the-kubernetes-api/" class="md-nav__link">
         
   
   
@@ -3390,7 +3218,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/decisions/0022-oauth2-proxy-signs-in-to-the-ui/" class="md-nav__link">
+      <a href="../0022-oauth2-proxy-signs-in-to-the-ui/" class="md-nav__link">
         
   
   
@@ -3417,7 +3245,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/decisions/0023-component-reference-from-go/" class="md-nav__link">
+      <a href="../0023-component-reference-from-go/" class="md-nav__link">
         
   
   
@@ -3444,7 +3272,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../development/decisions/0024-value-map-drivers-and-fan-out/" class="md-nav__link">
+      <a href="../0024-value-map-drivers-and-fan-out/" class="md-nav__link">
         
   
   
@@ -3459,6 +3287,124 @@
   
 
       </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#context" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Context
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#decision" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Decision
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#consequences" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Consequences
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#alternatives" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Alternatives
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
     </li>
   
 
@@ -3522,10 +3468,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#pipeline-structure" class="md-nav__link">
+  <a href="#context" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Pipeline Structure
+        Context
       </span>
     </span>
   </a>
@@ -3533,10 +3479,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#data-flow" class="md-nav__link">
+  <a href="#decision" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Data Flow
+        Decision
       </span>
     </span>
   </a>
@@ -3544,10 +3490,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#available-components" class="md-nav__link">
+  <a href="#consequences" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Available Components
+        Consequences
       </span>
     </span>
   </a>
@@ -3555,96 +3501,13 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#fan-out-pattern" class="md-nav__link">
+  <a href="#alternatives" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Fan-out Pattern
+        Alternatives
       </span>
     </span>
   </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#chained-stages" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Chained Stages
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#example-setup" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Example Setup
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#updating-a-stream" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Updating a Stream
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#stream-behavior" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Stream Behavior
-      </span>
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Stream Behavior">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#buffers" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Buffers
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#suspended-streams" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Suspended Streams
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#hold-times" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Hold Times
-      </span>
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -3668,257 +3531,40 @@
   
 
 
-<h1 id="streams">Streams<a class="headerlink" href="#streams" title="Permanent link">&para;</a></h1>
-<h2 id="pipeline-structure">Pipeline Structure<a class="headerlink" href="#pipeline-structure" title="Permanent link">&para;</a></h2>
-<p>Streams follow a <strong>tree structure</strong> with these rules:</p>
-<ol>
-<li>Each pipeline has <strong>exactly one source</strong> (root)</li>
-<li><strong>Stages</strong> can be connected to the source or other stages</li>
-<li><strong>Sinks</strong> must be connected to either the source or a stage</li>
-<li><strong>All leaves must be sinks</strong> (no dangling stages)</li>
-</ol>
-<pre class="mermaid"><code>flowchart LR
-    subgraph stream["Stream"]
-        source(["Source"]) --&gt; stage["Stage"]
-        stage --&gt; sink(["Sink"])
-        source --&gt; sink
-        stage --&gt; stage
-    end</code></pre>
-<h2 id="data-flow">Data Flow<a class="headerlink" href="#data-flow" title="Permanent link">&para;</a></h2>
-<p>A stream processes events <strong>in memory and synchronously</strong>. The source hands each event to its stages and sinks and answers only once every sink has accepted it. Nothing is written to disk on the way, so a stream adds no storage and little latency:</p>
-<pre class="mermaid"><code>sequenceDiagram
-    participant C as Client
-    participant S as OTLP source
-    participant F as filter stage
-    participant K1 as OTLP sink
-    participant K2 as debug sink
-    C-&gt;&gt;S: Export request
-    par to every branch
-        S-&gt;&gt;F: event
-        F-&gt;&gt;K1: event
-        K1--&gt;&gt;F: accepted by the backend
-        F--&gt;&gt;S: done
-    and
-        S-&gt;&gt;K2: event
-        K2--&gt;&gt;S: done
-    end
-    S--&gt;&gt;C: 200 OK
-    Note over C,K2: If a sink fails, or the delivery takes longer than the source's delivery_timeout,&lt;br/&gt;the client gets 503 and sends the data again (at-least-once).</code></pre>
-<p>Until the source has answered, an event exists only in memory. If the process stops, a client that retries, as OTLP exporters do, sends the events in flight again, since it got no answer. To answer clients before the destination has the data, e.g. to ride out an outage of the destination, write events ahead to disk with <strong>two streams and a buffer between them</strong>; see <a href="#buffers">Buffers</a>.</p>
-<h2 id="available-components">Available Components<a class="headerlink" href="#available-components" title="Permanent link">&para;</a></h2>
-<table>
-<thead>
-<tr>
-<th>Type</th>
-<th>Components</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><strong>Sources</strong></td>
-<td><code>broker</code>, <code>buffer</code>, <code>generator</code>, <code>otlp</code></td>
-</tr>
-<tr>
-<td><strong>Stages</strong></td>
-<td><code>batch</code>, <code>decryption</code>, <code>delay</code>, <code>encryption</code>, <code>filter</code>, <code>noop</code>, <code>transform</code>, <code>validation</code>, <code>value_map</code></td>
-</tr>
-<tr>
-<td><strong>Sinks</strong></td>
-<td><code>broker</code>, <code>buffer</code>, <code>debug</code>, <code>otlp</code></td>
-</tr>
-</tbody>
-</table>
-<p>For detailed documentation on each component and its configuration, see <a href="../../components/">COMPONENTS.md</a>.</p>
-<pre class="mermaid"><code>flowchart LR
-    otlp_src(["otlp source&lt;br&gt;OTLP/HTTP, OTLP/gRPC"]) --&gt; tram(["TRAM"])
-    broker_src(["broker source"]) --&gt; tram
-    generator(["generator source"]) --&gt; tram
-    tram --&gt; otlp_sink(["otlp sink"])
-    tram --&gt; broker_sink(["broker sink"])
-    tram --&gt; debug(["debug sink"])</code></pre>
-<h2 id="fan-out-pattern">Fan-out Pattern<a class="headerlink" href="#fan-out-pattern" title="Permanent link">&para;</a></h2>
-<p>Route data from a single source to multiple sinks. Every sink receives every event:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>PUT<span class="w"> </span>http://localhost:8080/v1/streams/fanout-example<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>--data-binary<span class="w"> </span>@-<span class="w"> </span><span class="s">&lt;&lt;'EOF'</span>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="s">{</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="s">  "stream": {</span>
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="s">    "name": "fanout-example",</span>
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="s">    "source": {</span>
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="s">      "name": "otlp-in",</span>
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="s">      "type": "otlp",</span>
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="s">      "spec": { "http_port": 4318 }</span>
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="s">    },</span>
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="s">    "sinks": [</span>
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="s">      {</span>
-<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="s">        "name": "console",</span>
-<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="s">        "type": "debug",</span>
-<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="s">        "from": "otlp-in"</span>
-<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="s">      },</span>
-<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="s">      {</span>
-<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="s">        "name": "archive",</span>
-<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="s">        "type": "broker",</span>
-<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="s">        "from": "otlp-in",</span>
-<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="s">        "spec": {</span>
-<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="s">          "driver": "nats",</span>
-<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="s">          "nats": { "url": "nats://localhost:4222" },</span>
-<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a><span class="s">          "destination": {</span>
-<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a><span class="s">            "logs": "'logs.' + logs.resource_logs[0].resource.attributes.get_attr('service.name')"</span>
-<a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a><span class="s">          }</span>
-<a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a><span class="s">        }</span>
-<a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a><span class="s">      }</span>
-<a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a><span class="s">    ]</span>
-<a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a><span class="s">  }</span>
-<a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a><span class="s">}</span>
-<a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a><span class="s">EOF</span>
-</code></pre></div>
-<p>The <code>broker</code> sink with <code>driver: nats</code> needs a NATS server with JetStream enabled, e.g. <code>docker compose -f examples/nats/docker-compose.yaml up -d</code>, and a stream for its subjects, which TRAM does not create: <code>nats stream add telemetry --subjects 'logs.&gt;' --defaults</code>.</p>
-<h2 id="chained-stages">Chained Stages<a class="headerlink" href="#chained-stages" title="Permanent link">&para;</a></h2>
-<p>Process data through multiple stages before reaching sinks:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>PUT<span class="w"> </span>http://localhost:8080/v1/streams/chained-pipeline<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="s1">    "stream": {</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="s1">      "name": "chained-pipeline",</span>
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="s1">      "source": {</span>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="s1">        "name": "source",</span>
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="s1">        "type": "generator",</span>
-<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="s1">        "spec": { "interval": "1s" }</span>
-<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="s1">      },</span>
-<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="s1">      "stages": [</span>
-<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="s1">        {</span>
-<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="s1">          "name": "stage1",</span>
-<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="s1">          "type": "noop",</span>
-<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="s1">          "from": "source"</span>
-<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="s1">        },</span>
-<a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="s1">        {</span>
-<a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="s1">          "name": "stage2",</span>
-<a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="s1">          "type": "noop",</span>
-<a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="s1">          "from": "stage1"</span>
-<a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="s1">        }</span>
-<a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a><span class="s1">      ],</span>
-<a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="s1">      "sinks": [</span>
-<a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a><span class="s1">        {</span>
-<a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a><span class="s1">          "name": "output",</span>
-<a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a><span class="s1">          "type": "debug",</span>
-<a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a><span class="s1">          "from": "stage2"</span>
-<a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a><span class="s1">        }</span>
-<a id="__codelineno-1-29" name="__codelineno-1-29" href="#__codelineno-1-29"></a><span class="s1">      ]</span>
-<a id="__codelineno-1-30" name="__codelineno-1-30" href="#__codelineno-1-30"></a><span class="s1">    }</span>
-<a id="__codelineno-1-31" name="__codelineno-1-31" href="#__codelineno-1-31"></a><span class="s1">  }'</span>
-</code></pre></div>
-<h2 id="example-setup">Example Setup<a class="headerlink" href="#example-setup" title="Permanent link">&para;</a></h2>
-<p>Two streams read a NATS topic and forward the data, one to an OTLP endpoint and one to the debug log; a third stream receives OTLP data and publishes it to NATS:</p>
-<pre class="mermaid"><code>flowchart LR
-    nats(["NATS"]) --&gt; src1["broker source&lt;br&gt;topic 1"]
-    nats --&gt; src2["broker source&lt;br&gt;topic 2"]
-    otlp_in(["otlp source"])
-
-    src1 --&gt; val1["validation"]
-    src2 --&gt; val2["validation"]
-    otlp_in --&gt; val3["validation"]
-
-    val1 --&gt; sink1(["otlp sink"])
-    val2 --&gt; sink2(["debug sink"])
-    val3 --&gt; sink3(["broker sink"])
-    sink3 --&gt; nats
-
-    subgraph tram["TRAM"]
-        src1
-        val1
-        sink1
-        src2
-        val2
-        sink2
-        otlp_in
-        val3
-        sink3
-    end</code></pre>
-<h2 id="updating-a-stream">Updating a Stream<a class="headerlink" href="#updating-a-stream" title="Permanent link">&para;</a></h2>
-<p>A <code>PUT</code> to an existing stream changes as little as possible:</p>
-<table>
-<thead>
-<tr>
-<th>Change</th>
-<th>Effect</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>None</td>
-<td>Nothing happens; the running stream is kept</td>
-</tr>
-<tr>
-<td>Stages, sinks or <code>metrics</code> only</td>
-<td>The new stages and sinks are created, events still in flight finish in the old ones, and the source switches over. The source keeps running, e.g. an OTLP source keeps its port open, and no event is lost</td>
-</tr>
-<tr>
-<td>Source</td>
-<td>The stream is stopped and created again. An OTLP source closes its port in between, so clients briefly cannot connect</td>
-</tr>
-</tbody>
-</table>
-<p>If an update fails, e.g. because of an invalid component spec, the request returns an error and the previous version of the stream keeps running. Delete and create a stream to restart it completely.</p>
-<p>If the source of a stream stops on its own, e.g. because the NATS stream of a broker source does not exist yet, TRAM restarts the stream after a delay that grows from 1 second to 1 minute while it keeps failing. A <code>PUT</code> of the unchanged stream restarts it right away.</p>
-<p>Check an update before applying it with a <a href="../testing/#dry-run">dry run</a>.</p>
-<h2 id="stream-behavior">Stream Behavior<a class="headerlink" href="#stream-behavior" title="Permanent link">&para;</a></h2>
+<h1 id="0025-streams-become-lines-engines-depots-and-the-manager-the-dispatcher">0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher<a class="headerlink" href="#0025-streams-become-lines-engines-depots-and-the-manager-the-dispatcher" title="Permanent link">&para;</a></h1>
 <ul>
-<li><strong>Component Type vs Name:</strong> The <code>type</code> field in configuration refers to the component implementation type (e.g., <code>generator</code>, <code>validation</code>), while the <code>name</code> field is a user-defined identifier for the component instance within a stream.</li>
-<li><strong>Connections:</strong> The <code>from</code> field in stages and sinks specifies which component they receive data from.</li>
-<li><strong>Tree Structure:</strong> Pipelines form a tree with the source as root, stages as intermediate nodes, and sinks as leaves.</li>
-<li><strong>Delivery Guarantee:</strong> Delivery is at-least-once, and TRAM does not deduplicate. A sink can receive the same data again, e.g. when a client retries after a <code>503</code> although some sinks had already accepted the data, when a broker message is redelivered after one branch of its stream failed, or when a publish succeeded but its acknowledgement was lost. Deduplicate at the destination where duplicates matter.</li>
+<li><strong>Status:</strong> Accepted</li>
+<li><strong>Date:</strong> 2026-12-11</li>
 </ul>
-<h3 id="buffers">Buffers<a class="headerlink" href="#buffers" title="Permanent link">&para;</a></h3>
-<p>A stream processes events <strong>only in memory</strong>: it answers its source once every sink accepted an event, and keeps nothing on disk. A stream therefore cannot write events ahead by itself. A buffer does that with <strong>two streams</strong>: one writes events to a queue on the instance's disk with a <a href="../../components/sinks/buffer/">Buffer Sink</a>, the other reads them with a <a href="../../components/sources/buffer/">Buffer Source</a> and delivers them. The queue name connects the two. Both streams stay synchronous and in memory; the queue between them is a broker embedded in the instance, and the Buffer Source handles deliveries like the Broker Source.</p>
-<pre class="mermaid"><code>flowchart LR
-    clients([OTLP clients]) --&gt; otlp
-    subgraph instance["TRAM instance"]
-        subgraph writer["stream otlp-to-buffer, in memory"]
-            otlp([OTLP source]) --&gt; bufsink([buffer sink])
-        end
-        queue[("queue outbox&lt;br/&gt;in the data directory")]
-        subgraph reader["stream buffer-to-otlp, in memory"]
-            bufsource([buffer source]) --&gt; batch[batch] --&gt; otlpsink([OTLP sink])
-        end
-        bufsink -- "store, sync to disk" --&gt; queue
-        queue -- "deliver, retry until max_age" --&gt; bufsource
-    end
-    otlpsink --&gt; backend([destination])</code></pre>
-<p>This is a write-ahead log for a pipeline: the writing stream answers its clients as soon as an event is on disk, and the reading stream delivers it later, retrying while the destination is down:</p>
-<pre class="mermaid"><code>sequenceDiagram
-    participant C as Client
-    participant W as stream otlp-to-buffer
-    participant Q as queue on disk
-    participant R as stream buffer-to-otlp
-    participant D as destination
-    C-&gt;&gt;W: Export request
-    W-&gt;&gt;Q: store event
-    Q--&gt;&gt;W: synced to disk
-    W--&gt;&gt;C: 200 OK
-    Note over C,W: The client is done, the event is safe on disk.
-    Q-&gt;&gt;R: deliver event
-    R-&gt;&gt;D: send
-    D--&gt;&gt;R: 503, destination down
-    Note over Q,R: back off and retry, until max_age
-    Q-&gt;&gt;R: deliver event again
-    R-&gt;&gt;D: send
-    D--&gt;&gt;R: 200 OK
-    R--&gt;&gt;Q: delivered, remove event</code></pre>
+<h2 id="context">Context<a class="headerlink" href="#context" title="Permanent link">&para;</a></h2>
+<p>TRAM is named after the tram: it carries data as reliably as a tram carries people through a city. Its platform objects had generic names that carried none of that, and collided with the systems around it:</p>
 <ul>
-<li><strong>The queue is local.</strong> A Buffer Source reads only the queue of its own instance. Run both streams on the same instance, on Kubernetes on the same Engine; every instance then has a queue of its own</li>
-<li><strong>Data directory.</strong> Queues live in <code>tram server --data-dir</code>, which has to be on a volume that outlives the process. Without it, streams with a buffer sink or source fail to build. On Kubernetes, an <a href="../../deployment/kubernetes/storage/">Engine with storage</a> gives every instance a volume and sets it</li>
-<li><strong>One process per queue.</strong> A queue file is locked by the instance that uses it; another process cannot open it</li>
-<li><strong>Retention.</strong> The writing sink sets <code>max_age</code>, which the queue keeps. Deleting or suspending the reading stream discards nothing: the events wait until a reader comes back or they expire, like messages of a broker without a consumer. A full queue refuses events, unless its sink drops the oldest entries with <code>overflow: drop_oldest</code>, see <a href="../../components/sinks/buffer/#overflow">Overflow</a></li>
-<li><strong>Draining a buffer.</strong> <a href="#suspended-streams">Suspend</a> the writing stream and keep the reading one running until the queue is empty. On Kubernetes, the volumes of instances that go are drained by Jobs through the reading streams, also suspended ones; to remove an Engine's storage, suspend the writing streams first, see <a href="../../deployment/kubernetes/storage/#removing-storage">Removing storage</a></li>
-<li><strong>Throughput.</strong> Every commit is synced to disk, so the latency of the volume limits the throughput. Size the volume above <code>max_bytes</code>, which counts the payloads only, for the write-ahead log and space not yet returned to the file system</li>
+<li><strong>Stream</strong> is also a NATS JetStream stream, a Kafka stream, an OpenObserve stream and a gRPC stream. A routing setup runs TRAM Streams and JetStream streams side by side, and <code>kubectl get streams</code> or "the stream of the broker source" needs a second look to tell them apart</li>
+<li><strong>Engine</strong> and <strong>Manager</strong> say nothing about what they do in TRAM; "manager" is also controller-runtime's manager, which the operator runs</li>
 </ul>
-<h3 id="suspended-streams">Suspended Streams<a class="headerlink" href="#suspended-streams" title="Permanent link">&para;</a></h3>
-<p>A stream with <code>"suspended": true</code> stays defined but does not run: its source is not started, and its stages and sinks are not built, so it opens no port and reads from no broker or buffer. Setting it back to <code>false</code> starts the stream again. Use it to pause a stream, e.g. during maintenance of a destination, or to drain a buffer.</p>
-<h3 id="hold-times">Hold Times<a class="headerlink" href="#hold-times" title="Permanent link">&para;</a></h3>
-<p>A source like OTLP waits for a delivery only for a limited time, its <code>delivery_timeout</code>, and then answers with <code>503</code>. <code>batch</code> stages can hold an event back for up to their <code>timeout</code>, <code>delay</code> stages for their <code>delay</code>. When a stream is created or updated, TRAM adds up these hold times on the way from the source to each sink and rejects the stream if the sum reaches the source's limit: every event that does not fill its batch would be cancelled, so the stream would fail as soon as traffic gets low. The error names the stages:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>stream spec is invalid: on the way to sink openobserve-traces, batch-traces (10s) can hold an event for 10s, but source otlp cancels deliveries after 8s
-</code></pre></div>
-<p>An update that is rejected leaves the running stream unchanged. Shorten the <code>timeout</code> or <code>delay</code>, or raise the source's <code>delivery_timeout</code>, and keep that below the time the clients wait. Sources without such a limit, like the Broker Source, are not checked.</p>
+<h2 id="decision">Decision<a class="headerlink" href="#decision" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Stream → Line.</strong> A tram line runs from its first stop through stops to its ends and can branch, like a pipeline from its source through stages to its sinks. The <code>Line</code> resource, the core, the HTTP and gRPC API (<code>/v1/lines</code>, <code>LineService</code>), the file sync (<code>{"line": {...}}</code>), the CLI (<code>tram line</code>, <code>tram tap &lt;line&gt;</code>), the UI and the metric label <code>line</code> all use it</li>
+<li><strong>Engine → Depot.</strong> A depot houses the trams and runs the lines assigned to it, as a Depot runs the Lines that name it in <code>spec.depotRefs</code>. Its workloads, Service and labels follow: <code>tram-depot-&lt;name&gt;</code>, <code>tram.io/depot</code>, <code>depot.tram.io/&lt;name&gt;</code>, <code>--depot</code></li>
+<li><strong>Manager → Dispatcher.</strong> The control center that assigns lines to depots and keeps them running: the command is <code>tram dispatch</code>, the deployment and its role <code>tram-dispatcher</code>, the chart's values <code>dispatcher</code>. The Depots' ClusterRole, until now kubebuilder's default <code>manager-role</code>, is <code>tram-depot</code></li>
+<li><strong>Sources, stages and sinks keep their names</strong>, like the component types: they are the terms of Vector, Flink and Kafka Connect, and OpenTelemetry's receivers, processors and exporters map onto them one to one. Metaphors like stops or termini would make every spec and error message harder to read for little gain</li>
+<li><strong>A hard break, no transition.</strong> The old kinds are not served next to the new ones; serving both would mean two sets of types, controllers, CRDs and roles to keep in sync. Moving from 0.11 is a migration, described in the operator's README</li>
+<li><strong>External names stay:</strong> a JetStream stream, the NATS option <code>stream</code>, an OpenObserve stream and controller-runtime's manager keep their names</li>
+</ul>
+<h2 id="consequences">Consequences<a class="headerlink" href="#consequences" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Breaking for every user: manifests, API clients, file sync files, CLI scripts, Helm values, Services that clients send to, and dashboards and alerts on the <code>stream</code> label. Before 1.0 that is a minor version</li>
+<li>A Depot's volumes are new ones, so buffers have to be emptied before migrating</li>
+<li>The upgrade test skips releases before the rename, which it cannot upgrade from</li>
+<li>Earlier decision records keep their wording; "stream" there means a line, "engine" a depot and "manager" the dispatcher</li>
+</ul>
+<h2 id="alternatives">Alternatives<a class="headerlink" href="#alternatives" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Rename the Kubernetes resources only.</strong> Smallest change, but the code, API and docs would speak of streams while the resources speak of lines</li>
+<li><strong>Serve the old kinds for a release.</strong> Gentler, but every user would still migrate, a release later, and the transition costs duplicate controllers</li>
+<li><strong>Keep the metric label <code>stream</code>.</strong> Would keep dashboards working, but leave the old name in every query</li>
+<li><strong>Metaphors for sources, stages and sinks</strong> (boarding, stops, termini): rejected, see above</li>
+</ul>
 
 
 
@@ -3956,7 +3602,7 @@
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../kubernetes-quickstart/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Try TRAM in Kubernetes">
+          <a href="../0024-value-map-drivers-and-fan-out/" class="md-footer__link md-footer__link--prev" aria-label="Previous: 0024: value_map Gets Drivers and Maps a Key to a List of Values">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -3966,27 +3612,11 @@
                 Previous
               </span>
               <div class="md-ellipsis">
-                Try TRAM in Kubernetes
+                0024: value_map Gets Drivers and Maps a Key to a List of Values
               </div>
             </div>
           </a>
         
-        
-          
-          <a href="../testing/" class="md-footer__link md-footer__link--next" aria-label="Next: Testing Streams">
-            <div class="md-footer__title">
-              <span class="md-footer__direction">
-                Next
-              </span>
-              <div class="md-ellipsis">
-                Testing Streams
-              </div>
-            </div>
-            <div class="md-footer__button md-icon">
-              
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-            </div>
-          </a>
         
       </nav>
     
@@ -4033,13 +3663,13 @@
       
         
         
-      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["navigation.instant","navigation.tracking","navigation.tabs","navigation.indexes","navigation.top","navigation.footer","search.highlight","search.suggest","toc.follow","content.code.copy"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+      <script id="__config" type="application/json">{"annotate":null,"base":"../../..","features":["navigation.instant","navigation.tracking","navigation.tabs","navigation.indexes","navigation.top","navigation.footer","search.highlight","search.suggest","toc.follow","content.code.copy"],"redirect":null,"search":"../../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
     
     
-      <script src="../../assets/javascripts/bundle.6e080b7b.min.js"></script>
+      <script src="../../../assets/javascripts/bundle.6e080b7b.min.js"></script>
       
       
-        <script src="../../javascripts/sortable-tables.js"></script>
+        <script src="../../../javascripts/sortable-tables.js"></script>
       
     
   </body>

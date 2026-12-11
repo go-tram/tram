@@ -12,12 +12,12 @@
       
       
       
-        <link rel="canonical" href="https://gotram.dev/deployment/examples/streams/">
+        <link rel="canonical" href="https://gotram.dev/deployment/examples/lines/">
       
       
       
       
-        <link rel="prev" href="../../kubernetes/streams/">
+        <link rel="prev" href="../../kubernetes/lines/">
       
       
         <link rel="next" href="../kubernetes/">
@@ -31,7 +31,7 @@
     
     
       
-        <title>Streams - TRAM</title>
+        <title>Lines - TRAM</title>
       
     
     
@@ -121,7 +121,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Streams
+              Lines
             
           </span>
         </div>
@@ -607,14 +607,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../guide/streams/" class="md-nav__link">
+      <a href="../../../guide/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -641,7 +641,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1788,14 +1788,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../kubernetes/engines/" class="md-nav__link">
+      <a href="../../kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1869,14 +1869,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../kubernetes/streams/" class="md-nav__link">
+      <a href="../../kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -1980,7 +1980,7 @@
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -1997,7 +1997,7 @@
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2718,14 +2718,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../operations/cli/streams/" class="md-nav__link">
+      <a href="../../../operations/cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2752,7 +2752,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2779,7 +2779,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -3012,6 +3012,8 @@
       
         
           
+        
+      
         
       
         
@@ -3761,6 +3763,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -4260,8 +4289,8 @@
   
 
 
-<h1 id="stream-examples">Stream Examples<a class="headerlink" href="#stream-examples" title="Permanent link">&para;</a></h1>
-<p>This directory contains example JSON configurations for TRAM streams. The examples demonstrate various pipeline patterns including OTLP sinks, broker sources over NATS, and benchmark scenarios.</p>
+<h1 id="line-examples">Line Examples<a class="headerlink" href="#line-examples" title="Permanent link">&para;</a></h1>
+<p>This directory contains example JSON configurations for TRAM lines. The examples demonstrate various pipeline patterns including OTLP sinks, broker sources over NATS, and benchmark scenarios.</p>
 <h2 id="quick-start">Quick Start<a class="headerlink" href="#quick-start" title="Permanent link">&para;</a></h2>
 <p>All examples in this directory have corresponding Kubernetes YAML configurations in the <code>../k8s/</code> directory with the same base filename. For example:</p>
 <ul>
@@ -4288,7 +4317,7 @@
 - Keeps requests and batches below NATS' default <code>max_payload</code> of 1 MB with <code>max_request_bytes</code> and the batch's <code>max_bytes</code>, so no message is too large for the server
 - <strong>Kubernetes version</strong>: <a href="https://github.com/go-tram/tram/blob/main/examples/k8s/examples/otlp_tenant_routing.yaml">../k8s/examples/otlp_tenant_routing.yaml</a></p>
 <h4 id="otlp_grpcjson"><a href="https://github.com/go-tram/tram/blob/main/examples/config/otlp_grpc.json"><code>otlp_grpc.json</code></a><a class="headerlink" href="#otlp_grpcjson" title="Permanent link">&para;</a></h4>
-<p><strong>Purpose</strong>: Receive OTLP over gRPC and HTTP in one stream.
+<p><strong>Purpose</strong>: Receive OTLP over gRPC and HTTP in one line.
 - Receives OTLP/gRPC on port 4317, the default of most OpenTelemetry SDKs, and OTLP/HTTP on port 4329
 - Forwards both to another OTLP endpoint
 - Send to it e.g. with <code>OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317</code>, or from an OpenTelemetry Collector with the <code>otlp</code> exporter and <code>tls.insecure: true</code>
@@ -4313,11 +4342,11 @@
 - 200ms timeout for batch flush
 - <strong>Kubernetes version</strong>: <a href="https://github.com/go-tram/tram/blob/main/examples/k8s/examples/otlp_batch.yaml">../k8s/examples/otlp_batch.yaml</a></p>
 <h4 id="otlp_to_bufferjson-and-buffer_to_otlpjson"><a href="https://github.com/go-tram/tram/blob/main/examples/config/otlp_to_buffer.json"><code>otlp_to_buffer.json</code></a> and <a href="https://github.com/go-tram/tram/blob/main/examples/config/buffer_to_otlp.json"><code>buffer_to_otlp.json</code></a><a class="headerlink" href="#otlp_to_bufferjson-and-buffer_to_otlpjson" title="Permanent link">&para;</a></h4>
-<p><strong>Purpose</strong>: OTLP forwarding that rides out outages of the destination, with two streams around a buffer queue.
+<p><strong>Purpose</strong>: OTLP forwarding that rides out outages of the destination, with two lines around a buffer queue.
 - <code>otlp_to_buffer</code> stores every request in the queue <code>outbox</code> before answering the client
 - <code>buffer_to_otlp</code> delivers the queue to the destination, retrying for up to the queue's <code>max_age</code> (24 hours)
 - Both run on the same instance, with <code>tram server --data-dir</code> on a persistent volume
-- <strong>Kubernetes version</strong>: <a href="https://github.com/go-tram/tram/blob/main/examples/k8s/examples/otlp_to_buffer.yaml">../k8s/examples/otlp_to_buffer.yaml</a> and <a href="https://github.com/go-tram/tram/blob/main/examples/k8s/examples/buffer_to_otlp.yaml">../k8s/examples/buffer_to_otlp.yaml</a>, on an Engine with <code>storage</code></p>
+- <strong>Kubernetes version</strong>: <a href="https://github.com/go-tram/tram/blob/main/examples/k8s/examples/otlp_to_buffer.yaml">../k8s/examples/otlp_to_buffer.yaml</a> and <a href="https://github.com/go-tram/tram/blob/main/examples/k8s/examples/buffer_to_otlp.yaml">../k8s/examples/buffer_to_otlp.yaml</a>, on a Depot with <code>storage</code></p>
 <h4 id="otlp_with_filtersjson"><a href="https://github.com/go-tram/tram/blob/main/examples/tests/otlp_with_filters.json"><code>otlp_with_filters.json</code></a><a class="headerlink" href="#otlp_with_filtersjson" title="Permanent link">&para;</a></h4>
 <p><strong>Purpose</strong>: OTLP forwarding with CEL filtering. Lives in <code>../tests/</code> because it carries test cases.
 - Filters logs based on customer attribute
@@ -4339,7 +4368,7 @@
 <h3 id="multi-sink-examples">Multi-Sink Examples<a class="headerlink" href="#multi-sink-examples" title="Permanent link">&para;</a></h3>
 <h4 id="otlp_multi_sinkjson"><a href="https://github.com/go-tram/tram/blob/main/examples/config/otlp_multi_sink.json"><code>otlp_multi_sink.json</code></a><a class="headerlink" href="#otlp_multi_sinkjson" title="Permanent link">&para;</a></h4>
 <p><strong>Purpose</strong>: Multiple OTLP sinks from a single source (fan-out architecture).
-- Splits data into different streams using filters
+- Splits data into different lines using filters
 - Sends error/warn logs to one endpoint
 - Sends all data to another endpoint
 - <strong>Kubernetes version</strong>: <a href="https://github.com/go-tram/tram/blob/main/examples/k8s/examples/otlp_multi_sink.yaml">../k8s/examples/otlp_multi_sink.yaml</a></p>
@@ -4358,7 +4387,7 @@
 - Short batch timeout (100ms)
 - <strong>Kubernetes version</strong>: <a href="https://github.com/go-tram/tram/blob/main/examples/k8s/examples/otlp_benchmark.yaml">../k8s/examples/otlp_benchmark.yaml</a></p>
 <h3 id="benchmark-configurations">Benchmark Configurations<a class="headerlink" href="#benchmark-configurations" title="Permanent link">&para;</a></h3>
-<p>These configurations match the exact scenarios used in the TRAM benchmarks (see <a href="../../../operations/benchmarks/">BENCHMARK.md</a>). They demonstrate pipelines with OTLP sources, various processing stages, and broker sinks over NATS. The JetStream streams have to exist, since TRAM creates none.</p>
+<p>These configurations match the exact scenarios used in the TRAM benchmarks (see <a href="../../../operations/benchmarks/">BENCHMARK.md</a>). They demonstrate pipelines with OTLP sources, various processing stages, and broker sinks over NATS. The JetStream lines have to exist, since TRAM creates none.</p>
 <h4 id="benchmark_otlp_natsjson"><a href="https://github.com/go-tram/tram/blob/main/examples/config/benchmark_otlp_nats.json"><code>benchmark_otlp_nats.json</code></a><a class="headerlink" href="#benchmark_otlp_natsjson" title="Permanent link">&para;</a></h4>
 <p><strong>Purpose</strong>: Exact configuration for the <code>otlp-nats</code> benchmark scenario: <strong>OTLP → NATS</strong>
 - Uses the same configuration as the official benchmarks
@@ -4396,7 +4425,7 @@ The OTLP sink automatically uses the correct paths:
 - Nil events are handled gracefully
 - Empty events (no logs/metrics/traces) result in errors</p>
 <h3 id="broker-sourcesink-reference-nats-driver">Broker Source/Sink Reference (NATS driver)<a class="headerlink" href="#broker-sourcesink-reference-nats-driver" title="Permanent link">&para;</a></h3>
-<p>TRAM creates no streams: set them up before the stream starts, e.g. <code>nats stream add input-stream --subjects 'telemetry.&gt;' --defaults</code>. See <a href="../../../components/sources/broker/">COMPONENTS.md</a> for all fields.</p>
+<p>TRAM creates no NATS streams: set them up before the line starts, e.g. <code>nats stream add input-stream --subjects 'telemetry.&gt;' --defaults</code>. See <a href="../../../components/sources/broker/">COMPONENTS.md</a> for all fields.</p>
 <p><strong>Broker Source Fields:</strong>
 - <code>driver</code>: <code>nats</code>
 - <code>signal</code>: <code>logs</code>, <code>metrics</code> or <code>traces</code>; every message of the subject holds this signal
@@ -4534,7 +4563,7 @@ The OTLP sink automatically uses the correct paths:
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../../kubernetes/streams/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Stream Resources">
+          <a href="../../kubernetes/lines/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Line Resources">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -4544,7 +4573,7 @@ The OTLP sink automatically uses the correct paths:
                 Previous
               </span>
               <div class="md-ellipsis">
-                Stream Resources
+                Line Resources
               </div>
             </div>
           </a>

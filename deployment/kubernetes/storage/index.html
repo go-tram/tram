@@ -17,7 +17,7 @@
       
       
       
-        <link rel="prev" href="../engines/">
+        <link rel="prev" href="../depots/">
       
       
         <link rel="next" href="../ui/">
@@ -607,14 +607,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../guide/streams/" class="md-nav__link">
+      <a href="../../../guide/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -641,7 +641,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1790,14 +1790,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../engines/" class="md-nav__link">
+      <a href="../depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1929,14 +1929,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../streams/" class="md-nav__link">
+      <a href="../lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -2022,14 +2022,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../examples/streams/" class="md-nav__link">
+      <a href="../../examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2307,14 +2307,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../operations/cli/streams/" class="md-nav__link">
+      <a href="../../../operations/cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2341,7 +2341,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2368,7 +2368,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2601,6 +2601,8 @@
       
         
           
+        
+      
         
       
         
@@ -3350,6 +3352,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3439,8 +3468,8 @@
 
 
 <h1 id="storage-for-buffers">Storage for Buffers<a class="headerlink" href="#storage-for-buffers" title="Permanent link">&para;</a></h1>
-<p>The <a href="../../../guide/streams/#buffers">buffer sink and source</a> keep their queues on the instance's disk. With <code>spec.storage</code>, the manager runs the Engine as a StatefulSet in which every instance has a volume of its own (<code>ReadWriteOnce</code>, claim <code>data-tram-engine-&lt;engine&gt;-&lt;ordinal&gt;</code>) mounted as its data directory. Without it, the Engine runs as a Deployment, and Streams with a buffer sink or source do not run on it. Every such Stream reports per Engine in <code>status.engines[].conditions</code> whether it can: <code>StorageAvailable</code> is <code>True</code>, or <code>False</code> with reason <code>EngineHasNoStorage</code>, or <code>StorageMigrating</code> while the instances move to a StatefulSet.</p>
-<p><strong>Rule: buffered events are never discarded before their <code>max_age</code> because of a change in Kubernetes.</strong> The manager keeps every volume either with a running instance or with a drain Job, and deletes a volume only when its drain Job finished, or once everything on it has expired.</p>
+<p>The <a href="../../../guide/lines/#buffers">buffer sink and source</a> keep their queues on the instance's disk. With <code>spec.storage</code>, the dispatcher runs the Depot as a StatefulSet in which every instance has a volume of its own (<code>ReadWriteOnce</code>, claim <code>data-tram-depot-&lt;depot&gt;-&lt;ordinal&gt;</code>) mounted as its data directory. Without it, the Depot runs as a Deployment, and Lines with a buffer sink or source do not run on it. Every such Line reports per Depot in <code>status.depots[].conditions</code> whether it can: <code>StorageAvailable</code> is <code>True</code>, or <code>False</code> with reason <code>DepotHasNoStorage</code>, or <code>StorageMigrating</code> while the instances move to a StatefulSet.</p>
+<p><strong>Rule: buffered events are never discarded before their <code>max_age</code> because of a change in Kubernetes.</strong> The dispatcher keeps every volume either with a running instance or with a drain Job, and deletes a volume only when its drain Job finished, or once everything on it has expired.</p>
 <p>The life of a volume:</p>
 <pre class="mermaid"><code>stateDiagram-v2
     direction LR
@@ -3448,19 +3477,19 @@
     state "Drained by a Job" as draining
     state "Kept, drain failed" as failed
     [*] --&gt; used: instance starts
-    used --&gt; draining: instance goes, by scale-down, removed storage or a deleted Engine
+    used --&gt; draining: instance goes, by scale-down, removed storage or a deleted Depot
     draining --&gt; used: scale-up stops the Job
     draining --&gt; failed: Job fails after its retries
     failed --&gt; draining: Job deleted by hand
     draining --&gt; [*]: queues empty or expired, VolumeDrained
     draining --&gt; [*]: Job older than largest max_age plus 1h, VolumeExpired
-    used --&gt; [*]: instance goes while the Engine has the discard annotation, VolumeDiscarded
+    used --&gt; [*]: instance goes while the Depot has the discard annotation, VolumeDiscarded
     draining --&gt; [*]: discard annotation set, VolumeDiscarded</code></pre>
 <table>
 <thead>
 <tr>
 <th>What happens</th>
-<th>What the manager does</th>
+<th>What the dispatcher does</th>
 </tr>
 </thead>
 <tbody>
@@ -3470,7 +3499,7 @@
 </tr>
 <tr>
 <td><code>storage</code> is removed</td>
-<td>Waits while Streams still write to buffers on the Engine, i.e. have a buffer sink and are not suspended: <code>Reconciled</code> is <code>False</code> with reason <code>StorageInUse</code>, naming them. Once none writes any more, starts a Deployment, and when it is ready, deletes the StatefulSet; its volumes stay and are drained through the reading Streams, see <a href="#removing-storage">Removing storage</a></td>
+<td>Waits while Lines still write to buffers on the Depot, i.e. have a buffer sink and are not suspended: <code>Reconciled</code> is <code>False</code> with reason <code>StorageInUse</code>, naming them. Once none writes any more, starts a Deployment, and when it is ready, deletes the StatefulSet; its volumes stay and are drained through the reading Lines, see <a href="#removing-storage">Removing storage</a></td>
 </tr>
 <tr>
 <td>Scaling down, also by the autoscaler</td>
@@ -3481,31 +3510,31 @@
 <td>Stops the drain Job; the instance continues with its volume</td>
 </tr>
 <tr>
-<td>The Engine is deleted</td>
+<td>The Depot is deleted</td>
 <td>Keeps it (finalizer <code>tram.io/drain-buffers</code>) until all its volumes are drained, after stopping its instances</td>
 </tr>
 </tbody>
 </table>
-<p>A <strong>drain Job</strong> (<code>tram-drain-&lt;random&gt;</code>, labels <code>tram.io/drain=&lt;engine&gt;</code> and <code>tram.io/ordinal=&lt;n&gt;</code>) runs <code>tram drain</code> with the volume mounted: it loads the Engine's Streams and runs only those that read from a buffer, also suspended ones, and treats all others as suspended, so nothing writes to the volume any more. It ends once every queue is empty or holds only expired events, also queues no Stream reads any more, so it takes at most about the largest <code>max_age</code> after the instance stopped. Its pod is not selected by the Engine's Service or disruption budget and uses <code>storage.drainResources</code>. When it is done, the volume is deleted, and the Job stays for an hour, so its logs show what it delivered (<code>kubectl logs -l tram.io/drain=&lt;engine&gt;</code>). Its finished pod still uses the volume, so the claim stays <code>Terminating</code> until the Job goes; if an instance needs a volume of the same name before, because storage was added back or the Engine scaled up, the manager deletes the Job, and with it its logs, right away. If a drain Job fails after its retries, the volume is kept and the Engine's <code>Draining</code> condition says so; delete the Job to try again. If a drain Job never finishes, e.g. because its volume cannot be attached, the volume is deleted once the Job is older than the largest <code>max_age</code> of the Engine's buffer sinks (at least 24 hours) plus one hour, since everything on it has expired by then.</p>
-<p>Deleting or suspending a Stream discards nothing: what its buffer sink wrote waits in the queue until a reading Stream delivers it or it expires, like messages of a broker without a consumer.</p>
+<p>A <strong>drain Job</strong> (<code>tram-drain-&lt;random&gt;</code>, labels <code>tram.io/drain=&lt;depot&gt;</code> and <code>tram.io/ordinal=&lt;n&gt;</code>) runs <code>tram drain</code> with the volume mounted: it loads the Depot's Lines and runs only those that read from a buffer, also suspended ones, and treats all others as suspended, so nothing writes to the volume any more. It ends once every queue is empty or holds only expired events, also queues no Line reads any more, so it takes at most about the largest <code>max_age</code> after the instance stopped. Its pod is not selected by the Depot's Service or disruption budget and uses <code>storage.drainResources</code>. When it is done, the volume is deleted, and the Job stays for an hour, so its logs show what it delivered (<code>kubectl logs -l tram.io/drain=&lt;depot&gt;</code>). Its finished pod still uses the volume, so the claim stays <code>Terminating</code> until the Job goes; if an instance needs a volume of the same name before, because storage was added back or the Depot scaled up, the dispatcher deletes the Job, and with it its logs, right away. If a drain Job fails after its retries, the volume is kept and the Depot's <code>Draining</code> condition says so; delete the Job to try again. If a drain Job never finishes, e.g. because its volume cannot be attached, the volume is deleted once the Job is older than the largest <code>max_age</code> of the Depot's buffer sinks (at least 24 hours) plus one hour, since everything on it has expired by then.</p>
+<p>Deleting or suspending a Line discards nothing: what its buffer sink wrote waits in the queue until a reading Line delivers it or it expires, like messages of a broker without a consumer.</p>
 <h2 id="removing-storage">Removing storage<a class="headerlink" href="#removing-storage" title="Permanent link">&para;</a></h2>
-<p>Removing storage ends the buffers on the Engine, so the manager asks the Streams' authors to stop writing first, and delivers what the volumes still hold through the reading Streams:</p>
+<p>Removing storage ends the buffers on the Depot, so the dispatcher asks the Lines' authors to stop writing first, and delivers what the volumes still hold through the reading Lines:</p>
 <ol>
-<li>Suspend the Streams that write to buffers (<code>spec.suspended: true</code>), or remove their buffer sinks. Their sources stop, so their clients can no longer send to them. Keep the Streams that read from the buffers</li>
-<li>Remove <code>spec.storage</code> from the Engine. The manager starts a Deployment; once it is ready, it deletes the StatefulSet</li>
-<li>A drain Job per volume runs the reading Streams against it and delivers through their sinks. A volume is deleted once its queues are empty, or their events expired because the destination stayed down</li>
-<li>Delete the reading Streams, or keep them for when the Engine gets storage again</li>
+<li>Suspend the Lines that write to buffers (<code>spec.suspended: true</code>), or remove their buffer sinks. Their sources stop, so their clients can no longer send to them. Keep the Lines that read from the buffers</li>
+<li>Remove <code>spec.storage</code> from the Depot. The dispatcher starts a Deployment; once it is ready, it deletes the StatefulSet</li>
+<li>A drain Job per volume runs the reading Lines against it and delivers through their sinks. A volume is deleted once its queues are empty, or their events expired because the destination stayed down</li>
+<li>Delete the reading Lines, or keep them for when the Depot gets storage again</li>
 </ol>
-<p>On instances without storage, Streams with a buffer sink or source do not run: they are not mounted (<code>status.mounted</code> is <code>false</code>), and report <code>StorageAvailable=False</code> per Engine.</p>
-<p>The manager records events on the Engine (<code>kubectl describe engine &lt;name&gt;</code>): <code>VolumeDraining</code> when a drain Job starts, <code>VolumeDrained</code> when it is done, <code>VolumeExpired</code> when a volume was deleted after the drain deadline, and <code>VolumeDiscarded</code> when the discard annotation deleted it, and <code>VolumeReleased</code> when it deleted a kept drain Job early so an instance gets its volume.</p>
-<p>The Engine's status shows the workload (<code>status.workload</code>), the number of volumes (<code>status.volumes</code>) and of volumes being drained (<code>status.drainingVolumes</code>), and the conditions <code>Migrating</code> and <code>Draining</code>.</p>
-<p>To give up buffered events on purpose, annotate the Engine with <code>tram.io/discard-buffers: "true"</code> before or while deleting it; its volumes are deleted at once.</p>
+<p>On instances without storage, Lines with a buffer sink or source do not run: they are not mounted (<code>status.mounted</code> is <code>false</code>), and report <code>StorageAvailable=False</code> per Depot.</p>
+<p>The dispatcher records events on the Depot (<code>kubectl describe depot &lt;name&gt;</code>): <code>VolumeDraining</code> when a drain Job starts, <code>VolumeDrained</code> when it is done, <code>VolumeExpired</code> when a volume was deleted after the drain deadline, and <code>VolumeDiscarded</code> when the discard annotation deleted it, and <code>VolumeReleased</code> when it deleted a kept drain Job early so an instance gets its volume.</p>
+<p>The Depot's status shows the workload (<code>status.workload</code>), the number of volumes (<code>status.volumes</code>) and of volumes being drained (<code>status.drainingVolumes</code>), and the conditions <code>Migrating</code> and <code>Draining</code>.</p>
+<p>To give up buffered events on purpose, annotate the Depot with <code>tram.io/discard-buffers: "true"</code> before or while deleting it; its volumes are deleted at once.</p>
 <p>Limits:</p>
 <ul>
-<li><strong>Deleting a namespace discards buffered events.</strong> Kubernetes deletes everything in it, and nothing can be created in it any more, so no drain Job can run. Delete the Streams and Engines first and wait until they are gone</li>
+<li><strong>Deleting a namespace discards buffered events.</strong> Kubernetes deletes everything in it, and nothing can be created in it any more, so no drain Job can run. Delete the Lines and Depots first and wait until they are gone</li>
 <li><code>size</code> and <code>storageClassName</code> cannot be changed; resize the volumes by hand if the storage class allows it</li>
 <li>When a node fails, the StatefulSet does not start its instance elsewhere until the pod is gone; the volume is delivered once the instance runs again</li>
-<li>PVCs need Kubernetes 1.32 or later for <code>persistentVolumeClaimRetentionPolicy</code>; older clusters ignore it, and the manager's drains still delete volumes only when they are done</li>
+<li>PVCs need Kubernetes 1.32 or later for <code>persistentVolumeClaimRetentionPolicy</code>; older clusters ignore it, and the dispatcher's drains still delete volumes only when they are done</li>
 </ul>
 
 
@@ -3544,7 +3573,7 @@
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../engines/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Engines">
+          <a href="../depots/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Depots">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -3554,7 +3583,7 @@
                 Previous
               </span>
               <div class="md-ellipsis">
-                Engines
+                Depots
               </div>
             </div>
           </a>

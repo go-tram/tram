@@ -607,14 +607,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../guide/streams/" class="md-nav__link">
+      <a href="../../../guide/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -641,7 +641,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1848,14 +1848,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/kubernetes/engines/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1929,14 +1929,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/kubernetes/streams/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -2022,14 +2022,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/examples/streams/" class="md-nav__link">
+      <a href="../../../deployment/examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2307,14 +2307,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../operations/cli/streams/" class="md-nav__link">
+      <a href="../../../operations/cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2341,7 +2341,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2368,7 +2368,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2601,6 +2601,8 @@
       
         
           
+        
+      
         
       
         
@@ -3350,6 +3352,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3439,7 +3468,7 @@
 
 
 <h1 id="decryption-stage">Decryption Stage<a class="headerlink" href="#decryption-stage" title="Permanent link">&para;</a></h1>
-<p>Decrypts the body of every encrypted log record and the record attributes listed in <code>attributes</code>, and removes the encryption marker attributes the <a href="../encryption/">Encryption Stage</a> sets. Records without a marker attribute pass through unchanged, so the stage is idempotent and can sit in a branch that also receives plaintext. Metrics and traces pass through unchanged. The <code>driver</code> and key have to match the records' <code>tram.encryption.key_id</code> marker, no matter which stream or producer encrypted them: <code>local</code> (the raw AES-256 key, in a Kubernetes <code>Stream</code> resource via <code>secretKeyRef</code>) or <code>stackit-kms</code> (the STACKIT KMS key that wrapped the per-record data key, which the stage unwraps).</p>
+<p>Decrypts the body of every encrypted log record and the record attributes listed in <code>attributes</code>, and removes the encryption marker attributes the <a href="../encryption/">Encryption Stage</a> sets. Records without a marker attribute pass through unchanged, so the stage is idempotent and can sit in a branch that also receives plaintext. Metrics and traces pass through unchanged. The <code>driver</code> and key have to match the records' <code>tram.encryption.key_id</code> marker, no matter which line or producer encrypted them: <code>local</code> (the raw AES-256 key, in a Kubernetes <code>Line</code> resource via <code>secretKeyRef</code>) or <code>stackit-kms</code> (the STACKIT KMS key that wrapped the per-record data key, which the stage unwraps).</p>
 <p><strong>Type:</strong> <code>decryption</code></p>
 <!-- reference: stage/decryption -->
 <p><strong>Configuration:</strong></p>
@@ -3610,7 +3639,7 @@
 <a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">  </span><span class="p">}</span>
 <a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="p">}</span>
 </code></pre></div>
-<p>In a Kubernetes <code>Stream</code> resource, the key can come from a secret instead of the spec:</p>
+<p>In a Kubernetes <code>Line</code> resource, the key can come from a secret instead of the spec:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">spec</span><span class="p">:</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">stages</span><span class="p">:</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">decrypt</span>
@@ -3623,7 +3652,7 @@
 <a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">            </span><span class="nt">secretKeyRef</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">tram-encryption-key</span><span class="p p-Indicator">,</span><span class="nt"> key</span><span class="p">:</span><span class="w"> </span><span class="nv">key</span><span class="w"> </span><span class="p p-Indicator">}</span>
 <a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">        </span><span class="nt">attributes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"user.email"</span><span class="p p-Indicator">]</span>
 </code></pre></div>
-<p>With the <code>stackit-kms</code> driver, the stage unwraps the wrapped data key of each record via the KMS (cached in memory) and decrypts locally. Point it at the KMS key named in the records' <code>tram.encryption.key_id</code> marker — the encrypted records may well come from a different stream:</p>
+<p>With the <code>stackit-kms</code> driver, the stage unwraps the wrapped data key of each record via the KMS (cached in memory) and decrypts locally. Point it at the KMS key named in the records' <code>tram.encryption.key_id</code> marker — the encrypted records may well come from a different line:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="p">{</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"decrypt"</span><span class="p">,</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"decryption"</span><span class="p">,</span>
@@ -3642,7 +3671,7 @@
 <a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">  </span><span class="p">}</span>
 <a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="p">}</span>
 </code></pre></div>
-<p>In a Kubernetes <code>Stream</code> resource, the token can come from a secret instead of the spec:</p>
+<p>In a Kubernetes <code>Line</code> resource, the token can come from a secret instead of the spec:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">spec</span><span class="p">:</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">stages</span><span class="p">:</span>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">decrypt</span>
@@ -3668,7 +3697,7 @@
 <li>A record whose <code>tram.encryption.algorithm</code> differs from the stage's <code>algorithm</code>, or whose <code>tram.encryption.key_id</code> differs from the driver's key (e.g. after a key rotation), rejects the event (the OTLP source answers with 422). A listed attribute with a non-string value, or a body that is neither string nor bytes, rejects the event as well</li>
 <li>With <code>stackit-kms</code>, the wrapped data key of each record is unwrapped via KMS <code>Decrypt</code> and cached in memory, so repeated records do not call the KMS again</li>
 <li>The stage never modifies the incoming event; it forwards a copy, so sibling branches see the ciphertext</li>
-<li>The stage holds no events back and does not count toward the <a href="../../../guide/streams/#hold-times">Hold Times</a></li>
+<li>The stage holds no events back and does not count toward the <a href="../../../guide/lines/#hold-times">Hold Times</a></li>
 </ul>
 </details>
 <h2 id="performance">Performance<a class="headerlink" href="#performance" title="Permanent link">&para;</a></h2>

@@ -607,14 +607,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../guide/streams/" class="md-nav__link">
+      <a href="../../../guide/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -641,7 +641,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1848,14 +1848,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/kubernetes/engines/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1929,14 +1929,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/kubernetes/streams/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -2022,14 +2022,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/examples/streams/" class="md-nav__link">
+      <a href="../../../deployment/examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2307,14 +2307,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../operations/cli/streams/" class="md-nav__link">
+      <a href="../../../operations/cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2341,7 +2341,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2368,7 +2368,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2601,6 +2601,8 @@
       
         
           
+        
+      
         
       
         
@@ -3350,6 +3352,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3439,7 +3468,7 @@
 
 
 <h1 id="otlp-source">OTLP Source<a class="headerlink" href="#otlp-source" title="Permanent link">&para;</a></h1>
-<p>Receives OpenTelemetry Protocol data over HTTP (OTLP/HTTP), over gRPC (OTLP/gRPC), or both. Set <code>http_port</code>, <code>grpc_port</code> or both; a stream that uses both gets the data of either protocol.</p>
+<p>Receives OpenTelemetry Protocol data over HTTP (OTLP/HTTP), over gRPC (OTLP/gRPC), or both. Set <code>http_port</code>, <code>grpc_port</code> or both; a line that uses both gets the data of either protocol.</p>
 <p><strong>Type:</strong> <code>otlp</code></p>
 <!-- reference: source/otlp -->
 <p><strong>Configuration:</strong></p>
@@ -3510,7 +3539,7 @@
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">  </span><span class="p">}</span>
 <a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="p">}</span>
 </code></pre></div>
-<p><strong>Header attributes:</strong> a proxy in front of TRAM, e.g. one ingress per tenant, can tell TRAM something about a request that the client must not choose, such as the tenant or the router its data belongs to, by setting a header. <code>header_attributes</code> makes that part of the data: the source sets the attribute on every resource of the request, where stages and sinks read it, e.g. a broker sink's destination <code>'router.' + resource.attributes.get_attr('tram.router.id') + '.logs'</code>, and where it survives a broker between streams, since broker messages carry no headers.</p>
+<p><strong>Header attributes:</strong> a proxy in front of TRAM, e.g. one ingress per tenant, can tell TRAM something about a request that the client must not choose, such as the tenant or the router its data belongs to, by setting a header. <code>header_attributes</code> makes that part of the data: the source sets the attribute on every resource of the request, where stages and sinks read it, e.g. a broker sink's destination <code>'router.' + resource.attributes.get_attr('tram.router.id') + '.logs'</code>, and where it survives a broker between lines, since broker messages carry no headers.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p">{</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"customer-in"</span><span class="p">,</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"otlp"</span><span class="p">,</span>
@@ -3522,7 +3551,7 @@
 <a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="p">}</span>
 </code></pre></div>
 <p>The header decides the attribute alone: a value the client put into the attribute itself is replaced, and removed when the header is missing or empty. A header with several values is refused (<code>422</code>, <code>InvalidArgument</code> over gRPC), since it is unclear which one the proxy meant, e.g. when it appended its value to a header the client sent instead of replacing it. The header is only as trustworthy as the way to TRAM: let only the proxy reach the source's port, e.g. with a network policy, and have it replace the header rather than add to it.</p>
-<p><strong>Request size:</strong> <code>max_request_bytes</code> keeps requests below what the stream can pass on. A <a href="../../sinks/broker/">Broker Sink</a> rejects an event with a message larger than the broker accepts (NATS: <code>max_payload</code>, 1 MB by default), but only after it has sent the event's other messages (with <code>oversize: split</code>, it splits such a message instead, see Oversize under the Broker Sink), and a <a href="../../sinks/buffer/">Buffer Sink</a> rejects an event larger than its <code>max_bytes</code>. Refusing such requests at the source answers the client with <code>413</code> before anything is decoded or sent, so nothing is delivered in part. The limit counts the request's encoding, protobuf or JSON; JSON is larger than the protobuf a sink sends, so without a <a href="../../stages/batch/">Batch Stage</a> in between, every message a sink builds from the request stays below it. A batch stage merges requests, so keep its <code>max_bytes</code> below the limit downstream as well:</p>
+<p><strong>Request size:</strong> <code>max_request_bytes</code> keeps requests below what the line can pass on. A <a href="../../sinks/broker/">Broker Sink</a> rejects an event with a message larger than the broker accepts (NATS: <code>max_payload</code>, 1 MB by default), but only after it has sent the event's other messages (with <code>oversize: split</code>, it splits such a message instead, see Oversize under the Broker Sink), and a <a href="../../sinks/buffer/">Buffer Sink</a> rejects an event larger than its <code>max_bytes</code>. Refusing such requests at the source answers the client with <code>413</code> before anything is decoded or sent, so nothing is delivered in part. The limit counts the request's encoding, protobuf or JSON; JSON is larger than the protobuf a sink sends, so without a <a href="../../stages/batch/">Batch Stage</a> in between, every message a sink builds from the request stays below it. A batch stage merges requests, so keep its <code>max_bytes</code> below the limit downstream as well:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="p">{</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"otlp-receiver"</span><span class="p">,</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"otlp"</span><span class="p">,</span>
@@ -3577,9 +3606,9 @@
 <li>Each request becomes one event and is passed on as a whole</li>
 <li>A request in which a key appears twice in the same key-value list is refused with <code>422</code>: the attributes of a resource, scope, log record, span, span event, span link, data point or exemplar, a metric's metadata, and key-value lists nested in values or log bodies. OTLP requires unique keys; with a key twice, a stage could check one value while a sink routes by the other. The same key in different lists, e.g. on the resource and on a record, is allowed</li>
 <li>A rejection is answered with <code>422</code> wherever it comes from, including a sink whose destination refuses the data permanently, e.g. an <a href="../../sinks/otlp/">OTLP Sink</a> whose destination answers <code>401</code>, <code>403</code> or <code>404</code> because of its own configuration. The client then drops data it did not cause to be refused</li>
-<li>The default <code>delivery_timeout</code> is below the 10s that OpenTelemetry SDK exporters wait by default, so they get the <code>503</code> before they give up. <code>batch</code> and <code>delay</code> stages have to leave time for it, see <a href="../../../guide/streams/#hold-times">Hold Times</a>. Raise it for pipelines that take longer, e.g. with a <code>delay</code> stage or slow sinks, and for clients that wait longer, like the OpenTelemetry Collector (30s by default). A batch that is already being sent when the timeout expires is still awaited, since it holds data of other requests too</li>
+<li>The default <code>delivery_timeout</code> is below the 10s that OpenTelemetry SDK exporters wait by default, so they get the <code>503</code> before they give up. <code>batch</code> and <code>delay</code> stages have to leave time for it, see <a href="../../../guide/lines/#hold-times">Hold Times</a>. Raise it for pipelines that take longer, e.g. with a <code>delay</code> stage or slow sinks, and for clients that wait longer, like the OpenTelemetry Collector (30s by default). A batch that is already being sent when the timeout expires is still awaited, since it holds data of other requests too</li>
 <li>A request may take up to 1 minute to send, which leaves time for large bodies on slow connections</li>
-<li>The ports are opened when the stream is created, so a port that is already in use fails the stream creation. An update that keeps the source keeps its ports open</li>
+<li>The ports are opened when the line is created, so a port that is already in use fails the line creation. An update that keeps the source keeps its ports open</li>
 <li>Over gRPC, it serves the OTLP <code>LogsService</code>, <code>MetricsService</code> and <code>TraceService</code>, without TLS. Messages may be compressed with gzip or zstd; <code>max_request_bytes</code> applies to the decompressed message</li>
 <li>Partial success is not used: a request is accepted or refused as a whole, over both protocols</li>
 <li>Header names in <code>header_attributes</code> are matched regardless of case. Two headers may not set the same attribute</li>

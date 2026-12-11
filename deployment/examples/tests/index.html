@@ -607,14 +607,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../guide/streams/" class="md-nav__link">
+      <a href="../../../guide/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -641,7 +641,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1788,14 +1788,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../kubernetes/engines/" class="md-nav__link">
+      <a href="../../kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1869,14 +1869,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../kubernetes/streams/" class="md-nav__link">
+      <a href="../../kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -1964,14 +1964,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../streams/" class="md-nav__link">
+      <a href="../lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2259,14 +2259,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../operations/cli/streams/" class="md-nav__link">
+      <a href="../../../operations/cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2293,7 +2293,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2320,7 +2320,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2553,6 +2553,8 @@
       
         
           
+        
+      
         
       
         
@@ -3302,6 +3304,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3367,10 +3396,10 @@
 
 
 <h1 id="test-examples">Test Examples<a class="headerlink" href="#test-examples" title="Permanent link">&para;</a></h1>
-<p>Every stream file in this directory carries test cases in the <code>tests</code> field of its stream. They are never run by loading the stream; run them explicitly:</p>
+<p>Every line file in this directory carries test cases in the <code>tests</code> field of its line. They are never run by loading the line; run them explicitly:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>tram<span class="w"> </span><span class="nb">test</span><span class="w"> </span>examples/tests/otlp_with_filters.json
 </code></pre></div>
-<p>See <a href="../../../guide/testing/">Testing a Stream</a> for the format of test cases, and for running them in CI. The corresponding Kubernetes manifests of the examples live in <a href="../kubernetes/">../k8s/examples/</a>.</p>
+<p>See <a href="../../../guide/testing/">Testing a Line</a> for the format of test cases, and for running them in CI. The corresponding Kubernetes manifests of the examples live in <a href="../kubernetes/">../k8s/examples/</a>.</p>
 
 
 

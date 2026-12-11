@@ -607,14 +607,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../guide/streams/" class="md-nav__link">
+      <a href="../guide/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -641,7 +641,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1788,14 +1788,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../deployment/kubernetes/engines/" class="md-nav__link">
+      <a href="../deployment/kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1869,14 +1869,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../deployment/kubernetes/streams/" class="md-nav__link">
+      <a href="../deployment/kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -1962,14 +1962,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../deployment/examples/streams/" class="md-nav__link">
+      <a href="../deployment/examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2247,14 +2247,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../operations/cli/streams/" class="md-nav__link">
+      <a href="../operations/cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2281,7 +2281,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2308,7 +2308,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2541,6 +2541,8 @@
       
         
           
+        
+      
         
       
         
@@ -3290,6 +3292,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3436,7 +3465,7 @@
 <h1 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h1>
 <p>This document provides detailed documentation for all implemented sources, stages, and sinks in TRAM.</p>
 <h2 id="how-components-fit-together">How Components Fit Together<a class="headerlink" href="#how-components-fit-together" title="Permanent link">&para;</a></h2>
-<p>A stream is a tree of components: exactly one <strong>source</strong> at the root, which receives or produces events, any number of <strong>stages</strong>, which filter, check, change or merge them, and <strong>sinks</strong> as the leaves, which deliver them. Every component names the one it receives from in <code>from</code>, so a stream can branch: each branch gets the same events and handles them on its own. See <a href="../guide/streams/">Streams</a> for how a stream runs.</p>
+<p>A line is a tree of components: exactly one <strong>source</strong> at the root, which receives or produces events, any number of <strong>stages</strong>, which filter, check, change or merge them, and <strong>sinks</strong> as the leaves, which deliver them. Every component names the one it receives from in <code>from</code>, so a line can branch: each branch gets the same events and handles them on its own. See <a href="../guide/lines/">Lines</a> for how a line runs.</p>
 <pre class="mermaid"><code>flowchart LR
     src(["source&lt;br/&gt;otlp, broker, buffer, generator"]) --&gt; s1["stage&lt;br/&gt;validation"]
     s1 --&gt; s2["stage&lt;br/&gt;filter"] --&gt; s3["stage&lt;br/&gt;value_map, encryption"] --&gt; s4["stage&lt;br/&gt;batch"] --&gt; k1(["sink&lt;br/&gt;broker"])
@@ -3612,9 +3641,9 @@
 </tbody>
 </table>
 <ul>
-<li><strong>Holds events back:</strong> the caller waits while the stage holds an event, which counts toward the <a href="../guide/streams/#hold-times">Hold Times</a> a stream may add up.</li>
-<li><strong>State on disk:</strong> everything else works in memory; only a buffer keeps events on the instance's disk, between two streams. See <a href="../guide/streams/#buffers">Buffers</a>.</li>
-<li><strong>Performance:</strong> the component's page shows its measured costs; see <a href="../operations/benchmarks/">Benchmarks</a> for complete streams.</li>
+<li><strong>Holds events back:</strong> the caller waits while the stage holds an event, which counts toward the <a href="../guide/lines/#hold-times">Hold Times</a> a line may add up.</li>
+<li><strong>State on disk:</strong> everything else works in memory; only a buffer keeps events on the instance's disk, between two lines. See <a href="../guide/lines/#buffers">Buffers</a>.</li>
+<li><strong>Performance:</strong> the component's page shows its measured costs; see <a href="../operations/benchmarks/">Benchmarks</a> for complete lines.</li>
 </ul>
 <h2 id="which-component-for-what">Which Component for What<a class="headerlink" href="#which-component-for-what" title="Permanent link">&para;</a></h2>
 <table>
@@ -3635,7 +3664,7 @@
 </tr>
 <tr>
 <td>ride out an outage of a destination</td>
-<td>a <a href="sinks/buffer/"><code>buffer</code> sink</a> in one stream and a <a href="sources/buffer/"><code>buffer</code> source</a> in another; see <a href="../guide/streams/#buffers">Buffers</a></td>
+<td>a <a href="sinks/buffer/"><code>buffer</code> sink</a> in one line and a <a href="sources/buffer/"><code>buffer</code> source</a> in another; see <a href="../guide/lines/#buffers">Buffers</a></td>
 </tr>
 <tr>
 <td>accept or refuse whole requests</td>
@@ -3666,11 +3695,11 @@
 <td>the <code>destination</code> expressions of the <a href="sinks/broker/"><code>broker</code> sink</a>, or <code>url_expression</code> of the <a href="sinks/otlp/"><code>otlp</code> sink</a></td>
 </tr>
 <tr>
-<td>see what a stream does</td>
-<td><a href="sinks/debug/"><code>debug</code> sink</a>, or <code>tram test</code> with test cases; see <a href="../guide/testing/">Testing a Stream</a></td>
+<td>see what a line does</td>
+<td><a href="sinks/debug/"><code>debug</code> sink</a>, or <code>tram test</code> with test cases; see <a href="../guide/testing/">Testing a Line</a></td>
 </tr>
 <tr>
-<td>try out how a stream is wired</td>
+<td>try out how a line is wired</td>
 <td><a href="sources/generator/"><code>generator</code> source</a> and <a href="stages/no-op/"><code>noop</code> stage</a></td>
 </tr>
 </tbody>
@@ -3806,7 +3835,7 @@
 <li>Sizes and limits count what is sent or stored: <code>max_payload_bytes</code> and <code>oversize</code> of the broker and OTLP sinks measure the compressed body, <code>max_bytes</code> of a buffer the compressed payloads. A message that is too large uncompressed may fit</li>
 <li>Readers bound what a body unpacks to: the OTLP source by <code>max_request_bytes</code>, the broker and buffer sources by 256 MiB. A larger or broken body is refused like other invalid data</li>
 <li>Messages and buffer entries use the fastest level of each method: they are compressed once and read once. Objects in object storage use the default level of gzip, since they are kept</li>
-<li>Compression costs CPU in the sink and saves it where the data is written or sent: in a load test, a broker that persisted everything was limited by the ~1 GB/s it wrote, and a quarter of the data raised the throughput by more than a third. Watch the CPU of the sink's Engine when turning it on</li>
+<li>Compression costs CPU in the sink and saves it where the data is written or sent: in a load test, a broker that persisted everything was limited by the ~1 GB/s it wrote, and a quarter of the data raised the throughput by more than a third. Watch the CPU of the sink's Depot when turning it on</li>
 </ul>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">broker</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">spec</span><span class="p">:</span>

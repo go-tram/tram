@@ -607,14 +607,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../guide/streams/" class="md-nav__link">
+      <a href="../../guide/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -641,7 +641,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1902,14 +1902,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../kubernetes/engines/" class="md-nav__link">
+      <a href="../kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1983,14 +1983,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../kubernetes/streams/" class="md-nav__link">
+      <a href="../kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -2076,14 +2076,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../examples/streams/" class="md-nav__link">
+      <a href="../examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2361,14 +2361,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../operations/cli/streams/" class="md-nav__link">
+      <a href="../../operations/cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2395,7 +2395,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2422,7 +2422,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2655,6 +2655,8 @@
       
         
           
+        
+      
         
       
         
@@ -3404,6 +3406,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3553,7 +3582,7 @@
 <p>Every release publishes a multi-architecture image (<code>linux/amd64</code>, <code>linux/arm64</code>) as <code>ghcr.io/go-tram/tram:&lt;version&gt;</code>, e.g. <code>0.0.19</code>, and as <code>latest</code>. It is signed with cosign and carries an SBOM; see <a href="https://github.com/go-tram/tram/blob/main/SECURITY.md#verifying-releases">Verifying Releases</a>. It holds only the <code>tram</code> binary on a distroless base, runs as the non-root user <code>65532</code> and starts <code>tram server</code> with both APIs listening on all interfaces of the container:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-p<span class="w"> </span><span class="m">8080</span>:8080<span class="w"> </span>-p<span class="w"> </span><span class="m">50051</span>:50051<span class="w"> </span>-p<span class="w"> </span><span class="m">4317</span>:4317<span class="w"> </span>-p<span class="w"> </span><span class="m">4318</span>:4318<span class="w"> </span>ghcr.io/go-tram/tram:latest
 </code></pre></div>
-<p>Publish the ports the sources of your streams listen on as well, e.g. <code>4317</code> and <code>4318</code> for an OTLP source with gRPC and HTTP. Arguments replace the default command, so repeat the endpoints when adding flags, e.g. for file sync and buffers:</p>
+<p>Publish the ports the sources of your lines listen on as well, e.g. <code>4317</code> and <code>4318</code> for an OTLP source with gRPC and HTTP. Arguments replace the default command, so repeat the endpoints when adding flags, e.g. for file sync and buffers:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-p<span class="w"> </span><span class="m">8080</span>:8080<span class="w"> </span>-p<span class="w"> </span><span class="m">4318</span>:4318<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>-v<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/config:/config"</span><span class="w"> </span>-v<span class="w"> </span>tram-data:/data<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span>ghcr.io/go-tram/tram:latest<span class="w"> </span><span class="se">\</span>
@@ -3561,30 +3590,30 @@
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">  </span>--enable-file-sync<span class="w"> </span>--config-dir<span class="w"> </span>/config<span class="w"> </span>--data-dir<span class="w"> </span>/data
 </code></pre></div>
 <h3 id="shutdown">Shutdown<a class="headerlink" href="#shutdown" title="Permanent link">&para;</a></h3>
-<p>On <code>SIGTERM</code> or <code>SIGINT</code>, TRAM stops taking changes to streams, waits for the changes in progress, and stops all streams in parallel. Each source stops accepting data and waits for the deliveries in progress; an OTLP source waits up to 5 seconds for its requests and then closes the connections that are left. Then the stages deliver what they still hold, e.g. a batch, and the sinks stop. TRAM waits up to 25 seconds for all of that and then exits.</p>
+<p>On <code>SIGTERM</code> or <code>SIGINT</code>, TRAM stops taking changes to lines, waits for the changes in progress, and stops all lines in parallel. Each source stops accepting data and waits for the deliveries in progress; an OTLP source waits up to 5 seconds for its requests and then closes the connections that are left. Then the stages deliver what they still hold, e.g. a batch, and the sinks stop. TRAM waits up to 25 seconds for all of that and then exits.</p>
 <p>Give TRAM at least that long before it is killed: Kubernetes' default <code>terminationGracePeriodSeconds</code> of 30 seconds is enough, and so is <code>docker stop -t 30</code>; Docker's default of 10 seconds is not. A delivery that is cut off is not lost for clients that retry, since they got no answer, but it may reach some sinks twice.</p>
 <p>The directories have to be writable by the user <code>65532</code>. The image has no shell; debug from another container in the same network.</p>
 <h2 id="configuration-sources">Configuration Sources<a class="headerlink" href="#configuration-sources" title="Permanent link">&para;</a></h2>
-<p>Besides the API, streams can be managed from files and, on Kubernetes, from <code>Stream</code> resources through the <a href="../kubernetes/">operator</a>. All of them change the same set of streams.</p>
+<p>Besides the API, lines can be managed from files and, on Kubernetes, from <code>Line</code> resources through the <a href="../kubernetes/">operator</a>. All of them change the same set of lines.</p>
 <h3 id="file-sync">File Sync<a class="headerlink" href="#file-sync" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>./tram<span class="w"> </span>server<span class="w"> </span>--enable-file-sync<span class="w"> </span>--config-dir<span class="w"> </span>config
 </code></pre></div>
-<p>Every <code>&lt;name&gt;.json</code> file in the directory describes one stream, in the same format as the API request body (<code>{"stream": {...}}</code>); see <code>examples/config/</code> for examples. The file name, without <code>.json</code>, is the stream name. The sync works in both directions:</p>
+<p>Every <code>&lt;name&gt;.json</code> file in the directory describes one line, in the same format as the API request body (<code>{"line": {...}}</code>); see <code>examples/config/</code> for examples. The file name, without <code>.json</code>, is the line name. The sync works in both directions:</p>
 <ul>
-<li>Adding, changing or deleting a file creates, updates or deletes the stream</li>
-<li>Streams created or changed through the API or the Kubernetes operator are written to files (new files are readable only by the owner, mode <code>0600</code>), and deleted streams have their file removed</li>
-<li>Streams without a file are deleted when the directory is synced</li>
-<li>Up to 8 streams are created, updated or deleted at once, in no particular order, so a directory with many streams loads quickly even when their sinks take long to connect</li>
-<li>A stream that cannot be created or updated, e.g. because NATS is not reachable yet when TRAM starts, is tried again without its file changing: after 1 second, then with a delay that doubles up to 30 seconds, until every stream is applied. Changing a file starts over with the shortest delay. A stream that keeps failing is logged once a minute; one that is applied after failing is logged once more. A file that is invalid for good is tried again as well, so fix or remove it</li>
+<li>Adding, changing or deleting a file creates, updates or deletes the line</li>
+<li>Lines created or changed through the API or the Kubernetes operator are written to files (new files are readable only by the owner, mode <code>0600</code>), and deleted lines have their file removed</li>
+<li>Lines without a file are deleted when the directory is synced</li>
+<li>Up to 8 lines are created, updated or deleted at once, in no particular order, so a directory with many lines loads quickly even when their sinks take long to connect</li>
+<li>A line that cannot be created or updated, e.g. because NATS is not reachable yet when TRAM starts, is tried again without its file changing: after 1 second, then with a delay that doubles up to 30 seconds, until every line is applied. Changing a file starts over with the shortest delay. A line that keeps failing is logged once a minute; one that is applied after failing is logged once more. A file that is invalid for good is tried again as well, so fix or remove it</li>
 </ul>
 <h3 id="conflicts-between-configuration-sources">Conflicts Between Configuration Sources<a class="headerlink" href="#conflicts-between-configuration-sources" title="Permanent link">&para;</a></h3>
-<p>TRAM holds one set of streams, and the API, the file sync and the operator all write to it. A stream of a <code>Stream</code> resource belongs to the resource: the operator undoes any change to it from another source right away. Any other stream belongs to no source, and whatever changed it last decides what runs, until a source writes it again. When each source writes decides how a change from another source lasts:</p>
+<p>TRAM holds one set of lines, and the API, the file sync and the operator all write to it. A line of a <code>Line</code> resource belongs to the resource: the operator undoes any change to it from another source right away. Any other line belongs to no source, and whatever changed it last decides what runs, until a source writes it again. When each source writes decides how a change from another source lasts:</p>
 <table>
 <thead>
 <tr>
 <th>Source</th>
-<th>Writes a stream</th>
-<th>Removes a stream</th>
+<th>Writes a line</th>
+<th>Removes a line</th>
 </tr>
 </thead>
 <tbody>
@@ -3595,28 +3624,28 @@
 </tr>
 <tr>
 <td>File sync</td>
-<td>When a file in the directory changes, for every file that differs from its running stream; while streams fail, again after each retry delay</td>
-<td>Every running stream without a file, when the directory is synced, whichever source created it</td>
+<td>When a file in the directory changes, for every file that differs from its running line; while lines fail, again after each retry delay</td>
+<td>Every running line without a file, when the directory is synced, whichever source created it</td>
 </tr>
 <tr>
 <td>Operator</td>
-<td>When the <code>Stream</code> resource's <code>spec</code>, a secret it refers to or a config map it selects changes, when the instance starts, and when another source changed or deleted the stream of a resource</td>
+<td>When the <code>Line</code> resource's <code>spec</code>, a secret it refers to or a config map it selects changes, when the instance starts, and when another source changed or deleted the line of a resource</td>
 <td>When the resource is deleted</td>
 </tr>
 </tbody>
 </table>
-<p>The file sync writes changes of the API and the operator back to the files, so a stream changed elsewhere keeps its file. The operator does not write back to resources. That means:</p>
+<p>The file sync writes changes of the API and the operator back to the files, so a line changed elsewhere keeps its file. The operator does not write back to resources. That means:</p>
 <ul>
-<li><strong>API change, file change, deleted file or API <code>DELETE</code> of a stream of a <code>Stream</code> resource:</strong> the operator applies the resource again right away, and with file sync, its file follows. The change has an effect only for that moment, e.g. it may restart the stream's source</li>
-<li><strong>API change to a stream with a file:</strong> written to the file, so it survives a restart. A change to the file afterwards wins over it</li>
-<li><strong>Changes of the same stream at the same moment:</strong> applied one after the other, in no defined order; the last one wins, and for a stream of a resource the operator applies the resource afterwards</li>
+<li><strong>API change, file change, deleted file or API <code>DELETE</code> of a line of a <code>Line</code> resource:</strong> the operator applies the resource again right away, and with file sync, its file follows. The change has an effect only for that moment, e.g. it may restart the line's source</li>
+<li><strong>API change to a line with a file:</strong> written to the file, so it survives a restart. A change to the file afterwards wins over it</li>
+<li><strong>Changes of the same line at the same moment:</strong> applied one after the other, in no defined order; the last one wins, and for a line of a resource the operator applies the resource afterwards</li>
 </ul>
-<p>A stream belongs to a resource on an instance if the instance runs the resource: its namespace is watched (<code>--watch-namespace</code>) and, with <code>--engine</code>, its <code>spec.engineRefs</code> name the engine. Streams under a name like <code>&lt;namespace&gt;.&lt;name&gt;</code> without such a resource, e.g. in a namespace the instance does not watch, are left alone.</p>
-<p>Give every stream one source that owns it and change it only there:</p>
+<p>A line belongs to a resource on an instance if the instance runs the resource: its namespace is watched (<code>--watch-namespace</code>) and, with <code>--depot</code>, its <code>spec.depotRefs</code> name the depot. Lines under a name like <code>&lt;namespace&gt;.&lt;name&gt;</code> without such a resource, e.g. in a namespace the instance does not watch, are left alone.</p>
+<p>Give every line one source that owns it and change it only there:</p>
 <ul>
-<li>With the operator, change streams only through <code>Stream</code> resources, and use the API and the files to read them</li>
-<li>Use file sync together with the operator only to keep a copy of the streams on disk</li>
-<li>The operator names its streams <code>&lt;namespace&gt;.&lt;name&gt;</code>; do not create streams with the name of a resource through the API or a file, or the operator replaces them</li>
+<li>With the operator, change lines only through <code>Line</code> resources, and use the API and the files to read them</li>
+<li>Use file sync together with the operator only to keep a copy of the lines on disk</li>
+<li>The operator names its lines <code>&lt;namespace&gt;.&lt;name&gt;</code>; do not create lines with the name of a resource through the API or a file, or the operator replaces them</li>
 </ul>
 
 

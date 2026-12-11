@@ -20,7 +20,7 @@
         <link rel="prev" href="../storage/">
       
       
-        <link rel="next" href="../streams/">
+        <link rel="next" href="../lines/">
       
       
         
@@ -607,14 +607,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../guide/streams/" class="md-nav__link">
+      <a href="../../../guide/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -641,7 +641,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1790,14 +1790,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../engines/" class="md-nav__link">
+      <a href="../depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1940,14 +1940,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../streams/" class="md-nav__link">
+      <a href="../lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -2033,14 +2033,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../examples/streams/" class="md-nav__link">
+      <a href="../../examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2318,14 +2318,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../operations/cli/streams/" class="md-nav__link">
+      <a href="../../../operations/cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2352,7 +2352,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2379,7 +2379,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2612,6 +2612,8 @@
       
         
           
+        
+      
         
       
         
@@ -3361,6 +3363,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3461,21 +3490,21 @@
 
 
 <h1 id="web-ui">Web UI<a class="headerlink" href="#web-ui" title="Permanent link">&para;</a></h1>
-<p><code>tram manager --ui-address=127.0.0.1:8443</code> serves a web UI on every replica, also on those that wait for the leader election. It offers what the <a href="../../../operations/cli/">CLI</a> does for streams, and the Engines on top:</p>
+<p><code>tram dispatch --ui-address=127.0.0.1:8443</code> serves a web UI on every replica, also on those that wait for the leader election. It offers what the <a href="../../../operations/cli/">CLI</a> does for lines, and the Depots on top:</p>
 <ul>
-<li><strong>Overview</strong>: Engines, ready instances, mounted and suspended Streams, draining volumes, and the Engines and Streams whose conditions need attention</li>
-<li><strong>Engines</strong>: their status and conditions, the version of their instances, pods, volumes and drain Jobs, the Streams that name them, events, and their YAML. Scale an Engine without autoscaling, add or remove its <a href="../storage/">storage</a>, or set the <a href="../storage/#removing-storage">discard annotation</a>. Removing storage names the Streams that still write to buffers and suspends them on request</li>
-<li><strong>Streams</strong>: the pipeline as a graph with the records per second of each component, read from the <code>/metrics</code> of the Engines' pods; a row of the list opens to it, too. The status per Engine, events, suspending and resuming, and the YAML. Validate a change like <code>tram validate</code> plus a dry run on the API server, look at the diff, apply it, or export the stream as a stream file. Next to the YAML, the fields of the component the cursor is in, as this document lists them, with a skeleton to copy</li>
-<li><strong>Editing in the graph</strong>: on a Stream's page, add, insert, rewire and remove stages and sinks in the graph, choose the Engines above it, and edit a component's name, type, driver and spec in the panel below it. The changes stay a draft, marked in the graph, until <em>Apply</em> puts the whole Stream; the UI checks the draft as you type and shows its diff. <strong>New Stream</strong> builds one the same way from its source, with specs that start from a valid example, and creates it, suspended if you like; the browser keeps the draft until then. Secrets in the examples refer to a <code>Secret</code> of the namespace (see <a href="../streams/#secrets">Secrets</a>). For Streams that a GitOps tool rolls out, take the YAML into their repository: the UI warns that the tool would overwrite a change made here</li>
-<li><strong>Tests</strong>: run <a href="../../../guide/testing/">test cases</a> against the Stream in the editor, before it is applied, like <code>tram test</code></li>
-<li><strong>Tap</strong>: the events passing a Stream, from every pod of its Engines, like <code>tram tap --kube</code></li>
+<li><strong>Overview</strong>: Depots, ready instances, mounted and suspended Lines, draining volumes, and the Depots and Lines whose conditions need attention</li>
+<li><strong>Depots</strong>: their status and conditions, the version of their instances, pods, volumes and drain Jobs, the Lines that name them, events, and their YAML. Scale a Depot without autoscaling, add or remove its <a href="../storage/">storage</a>, or set the <a href="../storage/#removing-storage">discard annotation</a>. Removing storage names the Lines that still write to buffers and suspends them on request</li>
+<li><strong>Lines</strong>: the pipeline as a graph with the records per second of each component, read from the <code>/metrics</code> of the Depots' pods; a row of the list opens to it, too. The status per Depot, events, suspending and resuming, and the YAML. Validate a change like <code>tram validate</code> plus a dry run on the API server, look at the diff, apply it, or export the line as a line file. Next to the YAML, the fields of the component the cursor is in, as this document lists them, with a skeleton to copy</li>
+<li><strong>Editing in the graph</strong>: on a Line's page, add, insert, rewire and remove stages and sinks in the graph, choose the Depots above it, and edit a component's name, type, driver and spec in the panel below it. The changes stay a draft, marked in the graph, until <em>Apply</em> puts the whole Line; the UI checks the draft as you type and shows its diff. <strong>New Line</strong> builds one the same way from its source, with specs that start from a valid example, and creates it, suspended if you like; the browser keeps the draft until then. Secrets in the examples refer to a <code>Secret</code> of the namespace (see <a href="../lines/#secrets">Secrets</a>). For Lines that a GitOps tool rolls out, take the YAML into their repository: the UI warns that the tool would overwrite a change made here</li>
+<li><strong>Tests</strong>: run <a href="../../../guide/testing/">test cases</a> against the Line in the editor, before it is applied, like <code>tram test</code></li>
+<li><strong>Tap</strong>: the events passing a Line, from every pod of its Depots, like <code>tram tap --kube</code></li>
 <li><strong>Components</strong>: the sources, stages and sinks of this TRAM version with their drivers, like <code>tram components</code>, and the fields of each</li>
 </ul>
-<p>The bottom of the sidebar names the version of the manager's image, which its build bakes into the UI; the Engines page names the version of each Engine's instances, from the image of their pods.</p>
-<p>It changes Engines and Streams only through their resources, never through the API of the instances, which would undo the change right away (<a href="../../../development/decisions/0018-resources-own-their-streams/">ADR 0018</a>). A change carries the <code>resourceVersion</code> it was made from, so a change by someone else in between is reported as a conflict, not overwritten; unknown fields are refused, not dropped. Stream resources hold no test cases, so the UI keeps them in the browser; load them from a stream file.</p>
+<p>The bottom of the sidebar names the version of the dispatcher's image, which its build bakes into the UI; the Depots page names the version of each Depot's instances, from the image of their pods.</p>
+<p>It changes Depots and Lines only through their resources, never through the API of the instances, which would undo the change right away (<a href="../../../development/decisions/0018-resources-own-their-streams/">ADR 0018</a>). A change carries the <code>resourceVersion</code> it was made from, so a change by someone else in between is reported as a conflict, not overwritten; unknown fields are refused, not dropped. Line resources hold no test cases, so the UI keeps them in the browser; load them from a line file.</p>
 <h2 id="signing-in">Signing In<a class="headerlink" href="#signing-in" title="Permanent link">&para;</a></h2>
-<p>The UI does not sign users in itself (<a href="../../../development/decisions/0022-oauth2-proxy-signs-in-to-the-ui/">ADR 0022</a>): an <a href="https://oauth2-proxy.github.io/oauth2-proxy/">oauth2-proxy</a> in front signs them in at an OpenID Connect provider and forwards to the UI with the user in <code>X-Forwarded-User</code> and the groups in <code>X-Forwarded-Groups</code>. With <code>--ui-auth=proxy</code>, the default, the UI sends every request to the Kubernetes API as that user, through <a href="https://kubernetes.io/docs/reference/access-authn-authz/authentication/#user-impersonation">impersonation</a>: the cluster's RBAC decides what each user sees and changes, not the manager's role.</p>
-<p>The UI listens on a loopback address only, so only a proxy in the same pod reaches it, and that is what makes the headers trustworthy: the manager refuses <code>--ui-auth=proxy</code> on any other address. The <a href="../helm/">Helm chart</a> runs oauth2-proxy as a sidecar of the manager and configures it from <code>ui.oidc</code>. Without the chart, run it next to the manager with an upstream of <code>http://127.0.0.1:8443</code> and inject the headers from the token's claims, e.g. with its alpha configuration:</p>
+<p>The UI does not sign users in itself (<a href="../../../development/decisions/0022-oauth2-proxy-signs-in-to-the-ui/">ADR 0022</a>): an <a href="https://oauth2-proxy.github.io/oauth2-proxy/">oauth2-proxy</a> in front signs them in at an OpenID Connect provider and forwards to the UI with the user in <code>X-Forwarded-User</code> and the groups in <code>X-Forwarded-Groups</code>. With <code>--ui-auth=proxy</code>, the default, the UI sends every request to the Kubernetes API as that user, through <a href="https://kubernetes.io/docs/reference/access-authn-authz/authentication/#user-impersonation">impersonation</a>: the cluster's RBAC decides what each user sees and changes, not the dispatcher's role.</p>
+<p>The UI listens on a loopback address only, so only a proxy in the same pod reaches it, and that is what makes the headers trustworthy: the dispatcher refuses <code>--ui-auth=proxy</code> on any other address. The <a href="../helm/">Helm chart</a> runs oauth2-proxy as a sidecar of the dispatcher and configures it from <code>ui.oidc</code>. Without the chart, run it next to the dispatcher with an upstream of <code>http://127.0.0.1:8443</code> and inject the headers from the token's claims, e.g. with its alpha configuration:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">injectRequestHeaders</span><span class="p">:</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">X-Forwarded-User</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="nt">values</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[{</span><span class="nt">claimSource</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">claim</span><span class="p">:</span><span class="w"> </span><span class="nv">email</span><span class="p p-Indicator">,</span><span class="nt"> prefix</span><span class="p">:</span><span class="w"> </span><span class="s">"oidc:"</span><span class="p p-Indicator">}}]</span>
@@ -3497,7 +3526,7 @@
 </tr>
 <tr>
 <td><code>--ui-auth</code></td>
-<td><code>proxy</code>, the default, or <code>none</code> (see below). <code>oidc</code>, the manager's own sign-in, is gone; it fails with a hint to <code>proxy</code></td>
+<td><code>proxy</code>, the default, or <code>none</code> (see below). <code>oidc</code>, the dispatcher's own sign-in, is gone; it fails with a hint to <code>proxy</code></td>
 </tr>
 </tbody>
 </table>
@@ -3512,8 +3541,8 @@
 </thead>
 <tbody>
 <tr>
-<td>See Engines and Streams</td>
-<td><code>get</code>, <code>list</code>, <code>watch</code> on <code>engines</code> and <code>streams</code> of <code>io.tram.core</code>; without <code>watch</code>, the UI reads them on an interval instead of following the cluster</td>
+<td>See Depots and Lines</td>
+<td><code>get</code>, <code>list</code>, <code>watch</code> on <code>depots</code> and <code>lines</code> of <code>io.tram.core</code>; without <code>watch</code>, the UI reads them on an interval instead of following the cluster</td>
 </tr>
 <tr>
 <td>Change them</td>
@@ -3524,12 +3553,12 @@
 <td><code>get</code>, <code>list</code>, <code>watch</code> on <code>pods</code>, <code>persistentvolumeclaims</code>, <code>jobs</code> (<code>batch</code>) and <code>events</code></td>
 </tr>
 <tr>
-<td>Validate and test Streams that refer to secrets or config maps</td>
+<td>Validate and test Lines that refer to secrets or config maps</td>
 <td><code>get</code> on those <code>secrets</code>, <code>list</code> on <code>configmaps</code></td>
 </tr>
 <tr>
-<td>Tap, and the records per second of a Stream</td>
-<td><code>create</code> on <code>pods/portforward</code>, as for <code>kubectl tram tap</code>: the UI reads <code>/metrics</code> of the Engines' pods through a port forward</td>
+<td>Tap, and the records per second of a Line</td>
+<td><code>create</code> on <code>pods/portforward</code>, as for <code>kubectl tram tap</code>: the UI reads <code>/metrics</code> of the Depots' pods through a port forward</td>
 </tr>
 <tr>
 <td>Offer the storage classes when adding storage</td>
@@ -3537,13 +3566,13 @@
 </tr>
 <tr>
 <td>Choose a namespace</td>
-<td><code>get</code>, <code>list</code>, <code>watch</code> on <code>namespaces</code>, optional: without it, the UI offers the namespaces of the Engines and Streams the user sees</td>
+<td><code>get</code>, <code>list</code>, <code>watch</code> on <code>namespaces</code>, optional: without it, the UI offers the namespaces of the Depots and Lines the user sees</td>
 </tr>
 </tbody>
 </table>
-<p>The UI resolves the references of a Stream as the user, so a user who may not read a secret cannot validate or test a Stream that refers to it.</p>
+<p>The UI resolves the references of a Line as the user, so a user who may not read a secret cannot validate or test a Line that refers to it.</p>
 <h2 id="without-sign-in">Without Sign-In<a class="headerlink" href="#without-sign-in" title="Permanent link">&para;</a></h2>
-<p><code>--ui-auth=none</code> has no sign-in, and the UI acts as the manager's service account, which then needs the permissions above on top of its role. Like <code>proxy</code>, it needs a loopback address, so it is reached through a port forward, and whoever may port-forward to the manager's pods uses the UI with these permissions. It is meant for development clusters:</p>
+<p><code>--ui-auth=none</code> has no sign-in, and the UI acts as the dispatcher's service account, which then needs the permissions above on top of its role. Like <code>proxy</code>, it needs a loopback address, so it is reached through a port forward, and whoever may port-forward to the dispatcher's pods uses the UI with these permissions. It is meant for development clusters:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>kubectl<span class="w"> </span>-n<span class="w"> </span>tram-system<span class="w"> </span>port-forward<span class="w"> </span>deploy/tram<span class="w"> </span><span class="m">8443</span>
 </code></pre></div>
 
@@ -3600,13 +3629,13 @@
         
         
           
-          <a href="../streams/" class="md-footer__link md-footer__link--next" aria-label="Next: Stream Resources">
+          <a href="../lines/" class="md-footer__link md-footer__link--next" aria-label="Next: Line Resources">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Stream Resources
+                Line Resources
               </div>
             </div>
             <div class="md-footer__button md-icon">

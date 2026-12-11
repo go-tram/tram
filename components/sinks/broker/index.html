@@ -607,14 +607,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../guide/streams/" class="md-nav__link">
+      <a href="../../../guide/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -641,7 +641,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1881,14 +1881,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/kubernetes/engines/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1962,14 +1962,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/kubernetes/streams/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -2055,14 +2055,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/examples/streams/" class="md-nav__link">
+      <a href="../../../deployment/examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2340,14 +2340,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../operations/cli/streams/" class="md-nav__link">
+      <a href="../../../operations/cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2374,7 +2374,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2401,7 +2401,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2634,6 +2634,8 @@
       
         
           
+        
+      
         
       
         
@@ -3383,6 +3385,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3505,7 +3534,7 @@
 
 
 <h1 id="broker-sink">Broker Sink<a class="headerlink" href="#broker-sink" title="Permanent link">&para;</a></h1>
-<p>Sends OTLP data to a message broker chosen by <code>driver</code> (driver options under <code>nats:</code>, <code>kafka:</code>, <code>amqp:</code>). A CEL expression per signal computes each record's destination; the records of one signal and destination become one message, optionally compressed (see <a href="#broker-compression">Compression</a>). The broker is set up outside TRAM: the sink creates no streams, topics or queues.</p>
+<p>Sends OTLP data to a message broker chosen by <code>driver</code> (driver options under <code>nats:</code>, <code>kafka:</code>, <code>amqp:</code>). A CEL expression per signal computes each record's destination; the records of one signal and destination become one message, optionally compressed (see <a href="#broker-compression">Compression</a>). The broker is set up outside TRAM: the sink creates no lines, topics or queues.</p>
 <p><strong>Type:</strong> <code>broker</code></p>
 <!-- reference: sink/broker -->
 <p><strong>Configuration:</strong></p>
@@ -3693,14 +3722,14 @@
 <td>string</td>
 <td>With <code>password</code></td>
 <td>-</td>
-<td>User name for SASL PLAIN, together with <code>password</code>; without both, the connection uses SASL ANONYMOUS. In a <code>Stream</code> resource, take it from a secret with <code>valueFrom.secretKeyRef</code></td>
+<td>User name for SASL PLAIN, together with <code>password</code>; without both, the connection uses SASL ANONYMOUS. In a <code>Line</code> resource, take it from a secret with <code>valueFrom.secretKeyRef</code></td>
 </tr>
 <tr>
 <td><code>password</code></td>
 <td>string</td>
 <td>With <code>username</code></td>
 <td>-</td>
-<td>Password for SASL PLAIN, together with <code>username</code>. In a <code>Stream</code> resource, take it from a secret with <code>valueFrom.secretKeyRef</code></td>
+<td>Password for SASL PLAIN, together with <code>username</code>. In a <code>Line</code> resource, take it from a secret with <code>valueFrom.secretKeyRef</code></td>
 </tr>
 <tr>
 <td><code>insecure_skip_verify</code></td>
@@ -3812,14 +3841,14 @@
 <td>string</td>
 <td>Yes</td>
 <td>-</td>
-<td>User name. In a <code>Stream</code> resource, take it from a secret with <code>valueFrom.secretKeyRef</code></td>
+<td>User name. In a <code>Line</code> resource, take it from a secret with <code>valueFrom.secretKeyRef</code></td>
 </tr>
 <tr>
 <td><code>password</code></td>
 <td>string</td>
 <td>Yes</td>
 <td>-</td>
-<td>Password. In a <code>Stream</code> resource, take it from a secret with <code>valueFrom.secretKeyRef</code></td>
+<td>Password. In a <code>Line</code> resource, take it from a secret with <code>valueFrom.secretKeyRef</code></td>
 </tr>
 </tbody>
 </table>
@@ -3908,7 +3937,7 @@
 </ul>
 </details>
 <h2 id="broker-partitioning">Broker Partitioning<a class="headerlink" href="#broker-partitioning" title="Permanent link">&para;</a></h2>
-<p>With <code>partition</code>, the sink computes a partition per record from a key, e.g. the tenant, and gives it to the destination expressions as <code>partition</code>. Put it into the destination, e.g. <code>'audit.' + string(partition) + '.' + ...</code>, and set up one stream per partition, so each stream holds a part of the data and the streams can be led by different servers.</p>
+<p>With <code>partition</code>, the sink computes a partition per record from a key, e.g. the tenant, and gives it to the destination expressions as <code>partition</code>. Put it into the destination, e.g. <code>'audit.' + string(partition) + '.' + ...</code>, and set up one line per partition, so each line holds a part of the data and the lines can be led by different servers.</p>
 <p>Its fields are above, under <code>partition</code>.</p>
 <ul>
 <li>The partition of a key is its 32-bit FNV-1a hash modulo <code>count</code>, the same as the former NATS sink's. It never changes, so consumers can compute which partition holds a key; the <a href="../../sources/broker/">Broker Source</a> does so with its <code>partition</code> field</li>
@@ -3935,13 +3964,13 @@
 <a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="p">}</span>
 </code></pre></div>
 <h2 id="broker-compression">Broker Compression<a class="headerlink" href="#broker-compression" title="Permanent link">&para;</a></h2>
-<p>With <code>compression: zstd</code> or <code>gzip</code>, the sink compresses every message body, see <a href="../../#compression">Compression</a>. The body carries no header or property naming it; the <a href="../../sources/broker/">Broker Source</a> recognizes it by its first bytes. Consumers other than TRAM have to decompress themselves: the body is a gzip stream or a zstd frame of the OTLP protobuf.</p>
+<p>With <code>compression: zstd</code> or <code>gzip</code>, the sink compresses every message body, see <a href="../../#compression">Compression</a>. The body carries no header or property naming it; the <a href="../../sources/broker/">Broker Source</a> recognizes it by its first bytes. Consumers other than TRAM have to decompress themselves: the body is a gzip line or a zstd frame of the OTLP protobuf.</p>
 <ul>
 <li><code>max_payload_bytes</code>, the broker's limit and <code>oversize: split</code> measure the compressed body</li>
 <li><strong>Kafka</strong> can compress batches itself (producer option); compressing in the sink as well gains little there</li>
 </ul>
 <h2 id="performance">Performance<a class="headerlink" href="#performance" title="Permanent link">&para;</a></h2>
-<p>Every message waits for the broker's acknowledgement, which dominates small events; put a batch stage before the sink, so fewer, larger messages are published. The drivers differ most there; in the benchmarks, a single Kafka publish waits much longer than one to NATS or AMQP, so with Kafka a batch stage or many concurrent callers matter even more. Up to about ten destinations per event change the cost per record little; with hundreds, e.g. when a stream routes a batch to many tenants, messages get small and the cost per record grows several times, up to a message per record. Batch per destination where possible, or route to fewer, coarser destinations first.</p>
+<p>Every message waits for the broker's acknowledgement, which dominates small events; put a batch stage before the sink, so fewer, larger messages are published. The drivers differ most there; in the benchmarks, a single Kafka publish waits much longer than one to NATS or AMQP, so with Kafka a batch stage or many concurrent callers matter even more. Up to about ten destinations per event change the cost per record little; with hundreds, e.g. when a line routes a batch to many tenants, messages get small and the cost per record grows several times, up to a message per record. Batch per destination where possible, or route to fewer, coarser destinations first.</p>
 <!-- BEGIN benchreport:component:broker-sink -->
 <table>
 <thead>

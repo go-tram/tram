@@ -612,14 +612,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../streams/" class="md-nav__link">
+      <a href="../lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -646,7 +646,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -791,10 +791,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#get-stream-configuration" class="md-nav__link">
+  <a href="#get-line-configuration" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Get Stream Configuration
+        Get Line Configuration
       </span>
     </span>
   </a>
@@ -802,10 +802,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#delete-a-stream" class="md-nav__link">
+  <a href="#delete-a-line" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Delete a Stream
+        Delete a Line
       </span>
     </span>
   </a>
@@ -1896,14 +1896,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/kubernetes/engines/" class="md-nav__link">
+      <a href="../../deployment/kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1977,14 +1977,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/kubernetes/streams/" class="md-nav__link">
+      <a href="../../deployment/kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -2070,14 +2070,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/examples/streams/" class="md-nav__link">
+      <a href="../../deployment/examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2355,14 +2355,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../operations/cli/streams/" class="md-nav__link">
+      <a href="../../operations/cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2389,7 +2389,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2416,7 +2416,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2649,6 +2649,8 @@
       
         
           
+        
+      
         
       
         
@@ -3398,6 +3400,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3495,10 +3524,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#get-stream-configuration" class="md-nav__link">
+  <a href="#get-line-configuration" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Get Stream Configuration
+        Get Line Configuration
       </span>
     </span>
   </a>
@@ -3506,10 +3535,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#delete-a-stream" class="md-nav__link">
+  <a href="#delete-a-line" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Delete a Stream
+        Delete a Line
       </span>
     </span>
   </a>
@@ -3550,23 +3579,23 @@
 <tbody>
 <tr>
 <td>GET</td>
-<td><code>/v1/streams</code></td>
-<td>List all streams, ordered by name</td>
+<td><code>/v1/lines</code></td>
+<td>List all lines, ordered by name</td>
 </tr>
 <tr>
 <td>PUT</td>
-<td><code>/v1/streams/{name}</code></td>
-<td>Create or update a stream</td>
+<td><code>/v1/lines/{name}</code></td>
+<td>Create or update a line</td>
 </tr>
 <tr>
 <td>GET</td>
-<td><code>/v1/streams/{name}</code></td>
-<td>Get a stream configuration</td>
+<td><code>/v1/lines/{name}</code></td>
+<td>Get a line configuration</td>
 </tr>
 <tr>
 <td>DELETE</td>
-<td><code>/v1/streams/{name}</code></td>
-<td>Delete a stream</td>
+<td><code>/v1/lines/{name}</code></td>
+<td>Delete a line</td>
 </tr>
 <tr>
 <td>GET</td>
@@ -3575,9 +3604,9 @@
 </tr>
 </tbody>
 </table>
-<p>The stream name is taken from the URL; a <code>name</code> in the request body is replaced by it.</p>
+<p>The line name is taken from the URL; a <code>name</code> in the request body is replaced by it.</p>
 <h3 id="admin-api">Admin API<a class="headerlink" href="#admin-api" title="Permanent link">&para;</a></h3>
-<p>The admin API is the API of the <code>tram</code> CLI: everything the stream API serves, without <code>/metrics</code>, and what looks into the running TRAM, like taps. It hands out the data of the streams, so it has an endpoint of its own, <code>--admin-endpoint</code> (default <code>localhost:50052</code>; empty disables it), which serves gRPC and HTTP on the same port. On <code>localhost</code>, only the host itself or <code>kubectl port-forward</code> reaches it, which on Kubernetes needs the <code>pods/portforward</code> permission; open it to more on the network level only where everyone who reaches it may read the data. The stream API stays the one for automation, e.g. CI applying streams, and for Prometheus.</p>
+<p>The admin API is the API of the <code>tram</code> CLI: everything the line API serves, without <code>/metrics</code>, and what looks into the running TRAM, like taps. It hands out the data of the lines, so it has an endpoint of its own, <code>--admin-endpoint</code> (default <code>localhost:50052</code>; empty disables it), which serves gRPC and HTTP on the same port. On <code>localhost</code>, only the host itself or <code>kubectl port-forward</code> reaches it, which on Kubernetes needs the <code>pods/portforward</code> permission; open it to more on the network level only where everyone who reaches it may read the data. The line API stays the one for automation, e.g. CI applying lines, and for Prometheus.</p>
 <table>
 <thead>
 <tr>
@@ -3589,13 +3618,13 @@
 <tbody>
 <tr>
 <td></td>
-<td><code>/v1/streams...</code></td>
-<td>The endpoints of the stream API above</td>
+<td><code>/v1/lines...</code></td>
+<td>The endpoints of the line API above</td>
 </tr>
 <tr>
 <td>GET</td>
-<td><code>/v1/streams/{name}/tap</code></td>
-<td>Stream the events of a running stream, one JSON object per line, see <a href="../../operations/cli/tapping/">Tapping a Stream</a></td>
+<td><code>/v1/lines/{name}/tap</code></td>
+<td>Line the events of a running line, one JSON object per line, see <a href="../../operations/cli/tapping/">Tapping a Line</a></td>
 </tr>
 </tbody>
 </table>
@@ -3604,7 +3633,7 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>PUT<span class="w"> </span>http://localhost:8080/v1/streams/processing-pipeline<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{</span>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="s1">    "stream": {</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="s1">    "line": {</span>
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="s1">      "name": "processing-pipeline",</span>
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="s1">      "source": {</span>
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="s1">        "name": "events-source",</span>
@@ -3630,10 +3659,10 @@
 <a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a><span class="s1">    }</span>
 <a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a><span class="s1">  }'</span>
 </code></pre></div>
-<h2 id="get-stream-configuration">Get Stream Configuration<a class="headerlink" href="#get-stream-configuration" title="Permanent link">&para;</a></h2>
+<h2 id="get-line-configuration">Get Line Configuration<a class="headerlink" href="#get-line-configuration" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>http://localhost:8080/v1/streams/my-pipeline
 </code></pre></div>
-<h2 id="delete-a-stream">Delete a Stream<a class="headerlink" href="#delete-a-stream" title="Permanent link">&para;</a></h2>
+<h2 id="delete-a-line">Delete a Line<a class="headerlink" href="#delete-a-line" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>DELETE<span class="w"> </span>http://localhost:8080/v1/streams/my-pipeline
 </code></pre></div>
 

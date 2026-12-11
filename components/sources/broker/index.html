@@ -607,14 +607,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../guide/streams/" class="md-nav__link">
+      <a href="../../../guide/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -641,7 +641,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1848,14 +1848,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/kubernetes/engines/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1929,14 +1929,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/kubernetes/streams/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -2022,14 +2022,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/examples/streams/" class="md-nav__link">
+      <a href="../../../deployment/examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2307,14 +2307,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../operations/cli/streams/" class="md-nav__link">
+      <a href="../../../operations/cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2341,7 +2341,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2368,7 +2368,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2601,6 +2601,8 @@
       
         
           
+        
+      
         
       
         
@@ -3350,6 +3352,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3557,14 +3586,14 @@
 <td>string</td>
 <td>With <code>password</code></td>
 <td>-</td>
-<td>User name for SASL PLAIN, together with <code>password</code>; without both, the connection uses SASL ANONYMOUS. In a <code>Stream</code> resource, take it from a secret with <code>valueFrom.secretKeyRef</code></td>
+<td>User name for SASL PLAIN, together with <code>password</code>; without both, the connection uses SASL ANONYMOUS. In a <code>Line</code> resource, take it from a secret with <code>valueFrom.secretKeyRef</code></td>
 </tr>
 <tr>
 <td><code>password</code></td>
 <td>string</td>
 <td>With <code>username</code></td>
 <td>-</td>
-<td>Password for SASL PLAIN, together with <code>username</code>. In a <code>Stream</code> resource, take it from a secret with <code>valueFrom.secretKeyRef</code></td>
+<td>Password for SASL PLAIN, together with <code>username</code>. In a <code>Line</code> resource, take it from a secret with <code>valueFrom.secretKeyRef</code></td>
 </tr>
 <tr>
 <td><code>insecure_skip_verify</code></td>
@@ -3676,14 +3705,14 @@
 <td>string</td>
 <td>Yes</td>
 <td>-</td>
-<td>User name. In a <code>Stream</code> resource, take it from a secret with <code>valueFrom.secretKeyRef</code></td>
+<td>User name. In a <code>Line</code> resource, take it from a secret with <code>valueFrom.secretKeyRef</code></td>
 </tr>
 <tr>
 <td><code>password</code></td>
 <td>string</td>
 <td>Yes</td>
 <td>-</td>
-<td>Password. In a <code>Stream</code> resource, take it from a secret with <code>valueFrom.secretKeyRef</code></td>
+<td>Password. In a <code>Line</code> resource, take it from a secret with <code>valueFrom.secretKeyRef</code></td>
 </tr>
 </tbody>
 </table>
@@ -3770,11 +3799,11 @@
 <li>With <code>partition</code>, the source computes the partition of <code>key</code> like the <a href="../../sinks/broker/#broker-partitioning">Broker Sink</a> and replaces <code>{partition}</code> in every option of the driver. Without <code>partition</code>, the options must not contain it; with it, at least one must</li>
 <li><strong>NATS:</strong> the consumer starts at the beginning of the stream. A durable consumer continues where it stopped. Its <code>MaxAckPending</code> is twice <code>workers</code>, at least 1,000, the JetStream default; the limit applies across all TRAM replicas that share a durable consumer</li>
 <li><strong>NATS:</strong> with large messages and many workers, NATS can have a lot of data to send to the source at once. If that exceeds what the server buffers for one connection (<code>max_pending</code>, 64 MB by default), the server disconnects the source as a slow consumer, and the messages it had sent come again after their acknowledgement deadline. Lower <code>workers</code>, or raise <code>max_pending</code> above <code>workers</code> × message size</li>
-<li><strong>NATS:</strong> a lost connection is retried every 2 seconds, with up to 1 second of jitter, for as long as the source runs. A stream that does not exist when the source starts fails the TRAM stream, which is retried</li>
+<li><strong>NATS:</strong> a lost connection is retried every 2 seconds, with up to 1 second of jitter, for as long as the source runs. A stream that does not exist when the source starts fails the TRAM line, which is retried</li>
 <li><strong>Kafka:</strong> offsets are committed per partition, every second and when the source stops, and only up to the first message that is not done yet, so messages finished out of order are never skipped by a restart. A message that is retried comes again after the delay from the same source; its offset stays uncommitted until it is done, so a restart reads it again. A rejected message counts as done; TRAM writes no dead-letter topic</li>
-<li><strong>Kafka:</strong> a topic that does not exist when the source starts fails the TRAM stream, which is retried. A group rebalance hands partitions to other sources; messages of those partitions that were not done yet are read again by their new owner</li>
+<li><strong>Kafka:</strong> a topic that does not exist when the source starts fails the TRAM line, which is retried. A group rebalance hands partitions to other sources; messages of those partitions that were not done yet are read again by their new owner</li>
 <li><strong>AMQP:</strong> the source has credit for twice <code>workers</code> messages. AMQP 1.0 has no delayed redelivery: a retried message is held for the delay and then returned as a failed delivery, which counts towards the broker's limit of attempts before it dead-letters the message; it keeps its credit while held. A rejected message is settled as rejected, and the broker's policy decides what happens to it, usually a dead-letter address</li>
-<li><strong>AMQP:</strong> a lost connection is opened again with growing delays, up to 5 seconds; messages not settled on the lost connection are delivered again by the broker. An address the broker does not have fails the TRAM stream when it starts, unless the broker creates addresses on demand</li>
+<li><strong>AMQP:</strong> a lost connection is opened again with growing delays, up to 5 seconds; messages not settled on the lost connection are delivered again by the broker. An address the broker does not have fails the TRAM line when it starts, unless the broker creates addresses on demand</li>
 </ul>
 </details>
 <h2 id="performance">Performance<a class="headerlink" href="#performance" title="Permanent link">&para;</a></h2>

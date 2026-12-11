@@ -609,14 +609,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../guide/streams/" class="md-nav__link">
+      <a href="../../../guide/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -643,7 +643,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1785,14 +1785,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/kubernetes/engines/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1866,14 +1866,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/kubernetes/streams/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -1959,14 +1959,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/examples/streams/" class="md-nav__link">
+      <a href="../../../deployment/examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2251,14 +2251,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../streams/" class="md-nav__link">
+      <a href="../lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2285,7 +2285,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2312,7 +2312,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2424,6 +2424,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#tram-dispatch" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        tram dispatch
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#tram-drain" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2435,10 +2446,65 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#tram-manager" class="md-nav__link">
+  <a href="#tram-line" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        tram manager
+        tram line
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tram-line-apply" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        tram line apply
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tram-line-delete" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        tram line delete
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tram-line-diff" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        tram line diff
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tram-line-get" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        tram line get
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tram-line-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        tram line list
       </span>
     </span>
   </a>
@@ -2450,72 +2516,6 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         tram server
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#tram-stream" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        tram stream
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#tram-stream-apply" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        tram stream apply
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#tram-stream-delete" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        tram stream delete
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#tram-stream-diff" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        tram stream diff
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#tram-stream-get" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        tram stream get
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#tram-stream-list" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        tram stream list
       </span>
     </span>
   </a>
@@ -2757,6 +2757,8 @@
       
         
           
+        
+      
         
       
         
@@ -3506,6 +3508,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3597,6 +3626,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#tram-dispatch" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        tram dispatch
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#tram-drain" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3608,10 +3648,65 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#tram-manager" class="md-nav__link">
+  <a href="#tram-line" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        tram manager
+        tram line
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tram-line-apply" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        tram line apply
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tram-line-delete" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        tram line delete
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tram-line-diff" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        tram line diff
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tram-line-get" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        tram line get
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tram-line-list" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        tram line list
       </span>
     </span>
   </a>
@@ -3623,72 +3718,6 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         tram server
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#tram-stream" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        tram stream
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#tram-stream-apply" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        tram stream apply
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#tram-stream-delete" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        tram stream delete
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#tram-stream-diff" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        tram stream diff
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#tram-stream-get" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        tram stream get
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#tram-stream-list" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        tram stream list
       </span>
     </span>
   </a>
@@ -3753,24 +3782,24 @@
      task generate after changing a command. Do not edit. -->
 
 <p>Every command of the <code>tram</code> binary with its flags, as <code>--help</code> shows them. As the
-kubectl plugin <code>kubectl tram</code>, the binary has the commands that work with streams
-and stream files, and Kubernetes is their default target; see
+kubectl plugin <code>kubectl tram</code>, the binary has the commands that work with lines
+and line files, and Kubernetes is their default target; see
 <a href="../">The tram CLI</a>.</p>
 <h2 id="tram">tram<a class="headerlink" href="#tram" title="Permanent link">&para;</a></h2>
 <p>TRAM receives, processes and forwards OpenTelemetry logs, metrics and traces</p>
 <p>TRAM receives, processes and forwards OpenTelemetry logs, metrics and traces
-in streams: a source, stages and sinks, configured through an API, files or
+in lines: a source, stages and sinks, configured through an API, files or
 Kubernetes resources.</p>
-<p>The binary runs TRAM, and is the CLI to work with its streams: tap and
-manage the streams of a running instance through its admin API, or check
-stream files without one.</p>
+<p>The binary runs TRAM, and is the CLI to work with its lines: tap and
+manage the lines of a running instance through its admin API, or check
+line files without one.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>tram [flags]
 </code></pre></div>
 <p><strong>Flags</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>  -h, --help[=true|false]   help for tram
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>      --log-level string    Log level: debug, info, warn or error (default "info")
 </code></pre></div>
-<p><strong>Commands:</strong> <a href="#tram-completion">tram completion</a>, <a href="#tram-components">tram components</a>, <a href="#tram-drain">tram drain</a>, <a href="#tram-manager">tram manager</a>, <a href="#tram-server">tram server</a>, <a href="#tram-stream">tram stream</a>, <a href="#tram-tap">tram tap</a>, <a href="#tram-test">tram test</a>, <a href="#tram-validate">tram validate</a></p>
+<p><strong>Commands:</strong> <a href="#tram-completion">tram completion</a>, <a href="#tram-components">tram components</a>, <a href="#tram-dispatch">tram dispatch</a>, <a href="#tram-drain">tram drain</a>, <a href="#tram-line">tram line</a>, <a href="#tram-server">tram server</a>, <a href="#tram-tap">tram tap</a>, <a href="#tram-test">tram test</a>, <a href="#tram-validate">tram validate</a></p>
 <h2 id="tram-completion">tram completion<a class="headerlink" href="#tram-completion" title="Permanent link">&para;</a></h2>
 <p>Generate the autocompletion script for the specified shell</p>
 <p>Generate the autocompletion script for tram for the specified shell.
@@ -3794,130 +3823,143 @@ of those that have them. COMPONENTS.md documents their specs.</p>
 <p><strong>Inherited flags</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>      --log-level string   Log level: debug, info, warn or error (default "info")
 </code></pre></div>
-<h2 id="tram-drain">tram drain<a class="headerlink" href="#tram-drain" title="Permanent link">&para;</a></h2>
-<p>Deliver what the buffer queues of an Engine's volume hold, then exit</p>
-<p>Drain runs only the Streams of an Engine that read from a buffer: their sources
-deliver what the queue files in the data directory hold, to the sinks of those
-streams. Every other Stream is treated as suspended, so nothing is written to
-the volume any more. Drain exits once every queue file is empty or holds only
-entries older than their max_age, so a volume without an instance can be
-removed without losing data. tram manager runs it as a Job for such volumes.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>tram drain [flags]
+<h2 id="tram-dispatch">tram dispatch<a class="headerlink" href="#tram-dispatch" title="Permanent link">&para;</a></h2>
+<p>Run the Kubernetes dispatcher of TRAM Depots</p>
+<p>Run the Kubernetes dispatcher of Tram depots</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>tram dispatch [flags]
 </code></pre></div>
 <p><strong>Flags</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>      --data-dir string           Directory holding the buffer queue files
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>      --engine string             Engine whose Stream resources are drained
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>  -h, --help[=true|false]         help for drain
-<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>      --kubeconfig string         Kubernetes config file
-<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>      --watch-namespace strings   Namespaces whose Stream resources are drained, comma-separated (default all)
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>      --depot-cluster-role string          ClusterRole bound to the service account of every Depot in its namespace; the dispatcher needs the bind verb on it (default "tram-depot")
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>      --depot-image string                 Tram image of the Depots that set no spec.image, usually the dispatcher's own image
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>  -h, --help[=true|false]                  help for dispatch
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>      --kubeconfig string                  Kubernetes config file
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>      --leader-elect[=true|false]          Let only one of several dispatcher replicas work at a time (default true)
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>      --leader-election-namespace string   Namespace of the leader election lease (default the pod's namespace; required outside a cluster)
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>      --ui-address string                  Address of the web UI, e.g. :8443 (default off)
+<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a>      --ui-auth string                     Authentication of the web UI: proxy trusts the oauth2-proxy in front and impersonates the user its headers name; none uses the dispatcher's own credentials. Both need a loopback --ui-address (default "proxy")
+<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a>      --watch-namespace strings            Namespaces whose Line resources the dispatcher labels, comma-separated (default all)
 </code></pre></div>
 <p><strong>Inherited flags</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>      --log-level string   Log level: debug, info, warn or error (default "info")
 </code></pre></div>
-<h2 id="tram-manager">tram manager<a class="headerlink" href="#tram-manager" title="Permanent link">&para;</a></h2>
-<p>Run the Kubernetes manager of TRAM Engines</p>
-<p>Run the Kubernetes manager of Tram engines</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>tram manager [flags]
+<h2 id="tram-drain">tram drain<a class="headerlink" href="#tram-drain" title="Permanent link">&para;</a></h2>
+<p>Deliver what the buffer queues of a Depot's volume hold, then exit</p>
+<p>Drain runs only the Lines of a Depot that read from a buffer: their sources
+deliver what the queue files in the data directory hold, to the sinks of those
+lines. Every other Line is treated as suspended, so nothing is written to
+the volume any more. Drain exits once every queue file is empty or holds only
+entries older than their max_age, so a volume without an instance can be
+removed without losing data. tram dispatch runs it as a Job for such volumes.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>tram drain [flags]
 </code></pre></div>
 <p><strong>Flags</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>      --engine-cluster-role string         ClusterRole bound to the service account of every Engine in its namespace; the manager needs the bind verb on it (default "manager-role")
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>      --engine-image string                Tram image of the Engines that set no spec.image, usually the manager's own image
-<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>  -h, --help[=true|false]                  help for manager
-<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>      --kubeconfig string                  Kubernetes config file
-<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>      --leader-elect[=true|false]          Let only one of several manager replicas work at a time (default true)
-<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>      --leader-election-namespace string   Namespace of the leader election lease (default the pod's namespace; required outside a cluster)
-<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a>      --ui-address string                  Address of the web UI, e.g. :8443 (default off)
-<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a>      --ui-auth string                     Authentication of the web UI: proxy trusts the oauth2-proxy in front and impersonates the user its headers name; none uses the manager's own credentials. Both need a loopback --ui-address (default "proxy")
-<a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a>      --watch-namespace strings            Namespaces whose Stream resources the manager labels, comma-separated (default all)
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>      --data-dir string           Directory holding the buffer queue files
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>      --depot string              Depot whose Line resources are drained
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>  -h, --help[=true|false]         help for drain
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>      --kubeconfig string         Kubernetes config file
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>      --watch-namespace strings   Namespaces whose Line resources are drained, comma-separated (default all)
 </code></pre></div>
 <p><strong>Inherited flags</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>      --log-level string   Log level: debug, info, warn or error (default "info")
 </code></pre></div>
-<h2 id="tram-server">tram server<a class="headerlink" href="#tram-server" title="Permanent link">&para;</a></h2>
-<p>Run a TRAM instance: its streams, its APIs and its configuration sources</p>
-<p>Start the gRPC Gateway HTTP server that proxies requests to the gRPC backend.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>tram server [flags]
-</code></pre></div>
-<p><strong>Flags</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>      --admin-endpoint string              Endpoint of the admin API (gRPC and HTTP), which shows the events of running streams, e.g. to tram tap; empty disables it (default "localhost:50052")
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>  -c, --config-dir string                  Configuration directory (default "config")
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>      --data-dir string                    Directory the buffer sink and source keep their queues in, e.g. on a persistent volume (default none: streams with a buffer fail to build)
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>      --enable-file-sync[=true|false]      Enable the file sync
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>      --enable-k8s-operator[=true|false]   Enable the Kubernetes operator
-<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>      --engine string                      Engine whose Stream resources the operator runs
-<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>      --grpc-endpoint string               gRPC server endpoint (default "localhost:50051")
-<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a>  -h, --help[=true|false]                  help for server
-<a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a>      --http-endpoint string               HTTP server endpoint (default "localhost:8080")
-<a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a>      --kubeconfig string                  Kubernetes config file
-<a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a>      --pprof-endpoint string              Endpoint serving the Go profiles under /debug/pprof/, e.g. localhost:6060 (default disabled)
-<a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a>      --watch-namespace strings            Namespaces whose Stream resources the operator runs, comma-separated (default all)
-</code></pre></div>
-<p><strong>Inherited flags</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>      --log-level string   Log level: debug, info, warn or error (default "info")
-</code></pre></div>
-<h2 id="tram-stream">tram stream<a class="headerlink" href="#tram-stream" title="Permanent link">&para;</a></h2>
-<p>List, get, apply, diff and delete the streams of a running instance</p>
-<p>List, get, apply, diff and delete the streams of a TRAM server through its
-admin API. Stream files are the files of the file sync and tram test: a bare
-stream object or {"stream": {...}}; tram stream get writes one.</p>
-<p>In Kubernetes, with --kube, --engine or --selector, they read from one of
-the pods, which all run the same streams; apply and delete are refused
-there, since the streams come from Stream resources. The stream of a Stream
+<h2 id="tram-line">tram line<a class="headerlink" href="#tram-line" title="Permanent link">&para;</a></h2>
+<p>List, get, apply, diff and delete the lines of a running instance</p>
+<p>List, get, apply, diff and delete the lines of a TRAM server through its
+admin API. Line files are the files of the file sync and tram test: a bare
+line object or {"line": {...}}; tram line get writes one.</p>
+<p>In Kubernetes, with --kube, --depot or --selector, they read from one of
+the pods, which all run the same lines; apply and delete are refused
+there, since the lines come from Line resources. The line of a Line
 resource is its name, in the namespace of -n or the kubeconfig, or
 <namespace>.<name>.</p>
 <p><strong>Flags</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>      --admin-endpoint string                   Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
-<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>      --as string                               Username to impersonate for the operation
-<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>      --as-group stringArray                    Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
-<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>      --as-uid string                           UID to impersonate for the operation
-<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>      --certificate-authority string            Path to a cert file for the certificate authority
-<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a>      --client-certificate string               Path to a client certificate file for TLS
-<a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a>      --client-key string                       Path to a client key file for TLS
-<a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a>      --cluster string                          The name of the kubeconfig cluster to use
-<a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a>      --context string                          The name of the kubeconfig context to use
-<a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a>      --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
-<a id="__codelineno-16-12" name="__codelineno-16-12" href="#__codelineno-16-12"></a>      --engine string                           Kubernetes: talk to the pods of this Engine
-<a id="__codelineno-16-13" name="__codelineno-16-13" href="#__codelineno-16-13"></a>  -h, --help[=true|false]                       help for stream
-<a id="__codelineno-16-14" name="__codelineno-16-14" href="#__codelineno-16-14"></a>      --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
-<a id="__codelineno-16-15" name="__codelineno-16-15" href="#__codelineno-16-15"></a>      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
-<a id="__codelineno-16-16" name="__codelineno-16-16" href="#__codelineno-16-16"></a>      --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
-<a id="__codelineno-16-17" name="__codelineno-16-17" href="#__codelineno-16-17"></a>  -n, --namespace string                        If present, the namespace scope for this CLI request
-<a id="__codelineno-16-18" name="__codelineno-16-18" href="#__codelineno-16-18"></a>      --password string                         Password for basic authentication to the API server
-<a id="__codelineno-16-19" name="__codelineno-16-19" href="#__codelineno-16-19"></a>      --proxy-url string                        If provided, this URL will be used to connect via proxy
-<a id="__codelineno-16-20" name="__codelineno-16-20" href="#__codelineno-16-20"></a>      --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
-<a id="__codelineno-16-21" name="__codelineno-16-21" href="#__codelineno-16-21"></a>  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
-<a id="__codelineno-16-22" name="__codelineno-16-22" href="#__codelineno-16-22"></a>      --server string                           The address and port of the Kubernetes API server
-<a id="__codelineno-16-23" name="__codelineno-16-23" href="#__codelineno-16-23"></a>      --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
-<a id="__codelineno-16-24" name="__codelineno-16-24" href="#__codelineno-16-24"></a>      --token string                            Bearer token for authentication to the API server
-<a id="__codelineno-16-25" name="__codelineno-16-25" href="#__codelineno-16-25"></a>      --user string                             The name of the kubeconfig user to use
-<a id="__codelineno-16-26" name="__codelineno-16-26" href="#__codelineno-16-26"></a>      --username string                         Username for basic authentication to the API server
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>      --admin-endpoint string                   Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Depot's, or 50052)
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>      --as string                               Username to impersonate for the operation
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>      --as-group stringArray                    Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>      --as-uid string                           UID to impersonate for the operation
+<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a>      --certificate-authority string            Path to a cert file for the certificate authority
+<a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a>      --client-certificate string               Path to a client certificate file for TLS
+<a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a>      --client-key string                       Path to a client key file for TLS
+<a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a>      --cluster string                          The name of the kubeconfig cluster to use
+<a id="__codelineno-13-10" name="__codelineno-13-10" href="#__codelineno-13-10"></a>      --context string                          The name of the kubeconfig context to use
+<a id="__codelineno-13-11" name="__codelineno-13-11" href="#__codelineno-13-11"></a>      --depot string                            Kubernetes: talk to the pods of this Depot
+<a id="__codelineno-13-12" name="__codelineno-13-12" href="#__codelineno-13-12"></a>      --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
+<a id="__codelineno-13-13" name="__codelineno-13-13" href="#__codelineno-13-13"></a>  -h, --help[=true|false]                       help for line
+<a id="__codelineno-13-14" name="__codelineno-13-14" href="#__codelineno-13-14"></a>      --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
+<a id="__codelineno-13-15" name="__codelineno-13-15" href="#__codelineno-13-15"></a>      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the line: the Depots its Line resource names (env TRAM_KUBE)
+<a id="__codelineno-13-16" name="__codelineno-13-16" href="#__codelineno-13-16"></a>      --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
+<a id="__codelineno-13-17" name="__codelineno-13-17" href="#__codelineno-13-17"></a>  -n, --namespace string                        If present, the namespace scope for this CLI request
+<a id="__codelineno-13-18" name="__codelineno-13-18" href="#__codelineno-13-18"></a>      --password string                         Password for basic authentication to the API server
+<a id="__codelineno-13-19" name="__codelineno-13-19" href="#__codelineno-13-19"></a>      --proxy-url string                        If provided, this URL will be used to connect via proxy
+<a id="__codelineno-13-20" name="__codelineno-13-20" href="#__codelineno-13-20"></a>      --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
+<a id="__codelineno-13-21" name="__codelineno-13-21" href="#__codelineno-13-21"></a>  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of a Depot
+<a id="__codelineno-13-22" name="__codelineno-13-22" href="#__codelineno-13-22"></a>      --server string                           The address and port of the Kubernetes API server
+<a id="__codelineno-13-23" name="__codelineno-13-23" href="#__codelineno-13-23"></a>      --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
+<a id="__codelineno-13-24" name="__codelineno-13-24" href="#__codelineno-13-24"></a>      --token string                            Bearer token for authentication to the API server
+<a id="__codelineno-13-25" name="__codelineno-13-25" href="#__codelineno-13-25"></a>      --user string                             The name of the kubeconfig user to use
+<a id="__codelineno-13-26" name="__codelineno-13-26" href="#__codelineno-13-26"></a>      --username string                         Username for basic authentication to the API server
 </code></pre></div>
 <p><strong>Inherited flags</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>      --log-level string   Log level: debug, info, warn or error (default "info")
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>      --log-level string   Log level: debug, info, warn or error (default "info")
 </code></pre></div>
-<p><strong>Commands:</strong> <a href="#tram-stream-apply">tram stream apply</a>, <a href="#tram-stream-delete">tram stream delete</a>, <a href="#tram-stream-diff">tram stream diff</a>, <a href="#tram-stream-get">tram stream get</a>, <a href="#tram-stream-list">tram stream list</a></p>
-<h2 id="tram-stream-apply">tram stream apply<a class="headerlink" href="#tram-stream-apply" title="Permanent link">&para;</a></h2>
-<p>Create or update streams from stream files</p>
-<p>Create or update the streams of stream files. Every file is planned first:
-an unchanged stream is left alone, and the output says whether the stream
+<p><strong>Commands:</strong> <a href="#tram-line-apply">tram line apply</a>, <a href="#tram-line-delete">tram line delete</a>, <a href="#tram-line-diff">tram line diff</a>, <a href="#tram-line-get">tram line get</a>, <a href="#tram-line-list">tram line list</a></p>
+<h2 id="tram-line-apply">tram line apply<a class="headerlink" href="#tram-line-apply" title="Permanent link">&para;</a></h2>
+<p>Create or update lines from line files</p>
+<p>Create or update the lines of line files. Every file is planned first:
+an unchanged line is left alone, and the output says whether the line
 was created, had its stages and sinks replaced below its running source, or
 was rebuilt. --dry-run only shows the plan. A directory is read like the
 file sync reads it, its *.json files.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>tram stream apply -f &lt;file or directory&gt;... [flags]
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>tram line apply -f &lt;file or directory&gt;... [flags]
 </code></pre></div>
 <p><strong>Examples</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>  tram stream apply -f config/
-<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>  tram stream apply -f stream.json --dry-run
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>  tram line apply -f config/
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>  tram line apply -f line.json --dry-run
 </code></pre></div>
 <p><strong>Flags</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>      --dry-run[=true|false]   Only show what applying would do
-<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>  -f, --filename strings       Stream files or directories of them
-<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>  -h, --help[=true|false]      help for apply
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>      --dry-run[=true|false]   Only show what applying would do
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>  -f, --filename strings       Line files or directories of them
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>  -h, --help[=true|false]      help for apply
+</code></pre></div>
+<p><strong>Inherited flags</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>      --admin-endpoint string                   Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
+<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Depot's, or 50052)
+<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>      --as string                               Username to impersonate for the operation
+<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a>      --as-group stringArray                    Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
+<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a>      --as-uid string                           UID to impersonate for the operation
+<a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a>      --certificate-authority string            Path to a cert file for the certificate authority
+<a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a>      --client-certificate string               Path to a client certificate file for TLS
+<a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a>      --client-key string                       Path to a client key file for TLS
+<a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a>      --cluster string                          The name of the kubeconfig cluster to use
+<a id="__codelineno-18-10" name="__codelineno-18-10" href="#__codelineno-18-10"></a>      --context string                          The name of the kubeconfig context to use
+<a id="__codelineno-18-11" name="__codelineno-18-11" href="#__codelineno-18-11"></a>      --depot string                            Kubernetes: talk to the pods of this Depot
+<a id="__codelineno-18-12" name="__codelineno-18-12" href="#__codelineno-18-12"></a>      --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
+<a id="__codelineno-18-13" name="__codelineno-18-13" href="#__codelineno-18-13"></a>      --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
+<a id="__codelineno-18-14" name="__codelineno-18-14" href="#__codelineno-18-14"></a>      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the line: the Depots its Line resource names (env TRAM_KUBE)
+<a id="__codelineno-18-15" name="__codelineno-18-15" href="#__codelineno-18-15"></a>      --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
+<a id="__codelineno-18-16" name="__codelineno-18-16" href="#__codelineno-18-16"></a>      --log-level string                        Log level: debug, info, warn or error (default "info")
+<a id="__codelineno-18-17" name="__codelineno-18-17" href="#__codelineno-18-17"></a>  -n, --namespace string                        If present, the namespace scope for this CLI request
+<a id="__codelineno-18-18" name="__codelineno-18-18" href="#__codelineno-18-18"></a>      --password string                         Password for basic authentication to the API server
+<a id="__codelineno-18-19" name="__codelineno-18-19" href="#__codelineno-18-19"></a>      --proxy-url string                        If provided, this URL will be used to connect via proxy
+<a id="__codelineno-18-20" name="__codelineno-18-20" href="#__codelineno-18-20"></a>      --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
+<a id="__codelineno-18-21" name="__codelineno-18-21" href="#__codelineno-18-21"></a>  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of a Depot
+<a id="__codelineno-18-22" name="__codelineno-18-22" href="#__codelineno-18-22"></a>      --server string                           The address and port of the Kubernetes API server
+<a id="__codelineno-18-23" name="__codelineno-18-23" href="#__codelineno-18-23"></a>      --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
+<a id="__codelineno-18-24" name="__codelineno-18-24" href="#__codelineno-18-24"></a>      --token string                            Bearer token for authentication to the API server
+<a id="__codelineno-18-25" name="__codelineno-18-25" href="#__codelineno-18-25"></a>      --user string                             The name of the kubeconfig user to use
+<a id="__codelineno-18-26" name="__codelineno-18-26" href="#__codelineno-18-26"></a>      --username string                         Username for basic authentication to the API server
+</code></pre></div>
+<h2 id="tram-line-delete">tram line delete<a class="headerlink" href="#tram-line-delete" title="Permanent link">&para;</a></h2>
+<p>Delete lines</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>tram line delete &lt;name&gt;... [flags]
+</code></pre></div>
+<p><strong>Flags</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>  -h, --help[=true|false]   help for delete
 </code></pre></div>
 <p><strong>Inherited flags</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a>      --admin-endpoint string                   Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
-<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
+<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Depot's, or 50052)
 <a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a>      --as string                               Username to impersonate for the operation
 <a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a>      --as-group stringArray                    Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
 <a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a>      --as-uid string                           UID to impersonate for the operation
@@ -3926,33 +3968,36 @@ file sync reads it, its *.json files.</p>
 <a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a>      --client-key string                       Path to a client key file for TLS
 <a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a>      --cluster string                          The name of the kubeconfig cluster to use
 <a id="__codelineno-21-10" name="__codelineno-21-10" href="#__codelineno-21-10"></a>      --context string                          The name of the kubeconfig context to use
-<a id="__codelineno-21-11" name="__codelineno-21-11" href="#__codelineno-21-11"></a>      --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
-<a id="__codelineno-21-12" name="__codelineno-21-12" href="#__codelineno-21-12"></a>      --engine string                           Kubernetes: talk to the pods of this Engine
+<a id="__codelineno-21-11" name="__codelineno-21-11" href="#__codelineno-21-11"></a>      --depot string                            Kubernetes: talk to the pods of this Depot
+<a id="__codelineno-21-12" name="__codelineno-21-12" href="#__codelineno-21-12"></a>      --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
 <a id="__codelineno-21-13" name="__codelineno-21-13" href="#__codelineno-21-13"></a>      --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
-<a id="__codelineno-21-14" name="__codelineno-21-14" href="#__codelineno-21-14"></a>      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
+<a id="__codelineno-21-14" name="__codelineno-21-14" href="#__codelineno-21-14"></a>      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the line: the Depots its Line resource names (env TRAM_KUBE)
 <a id="__codelineno-21-15" name="__codelineno-21-15" href="#__codelineno-21-15"></a>      --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
 <a id="__codelineno-21-16" name="__codelineno-21-16" href="#__codelineno-21-16"></a>      --log-level string                        Log level: debug, info, warn or error (default "info")
 <a id="__codelineno-21-17" name="__codelineno-21-17" href="#__codelineno-21-17"></a>  -n, --namespace string                        If present, the namespace scope for this CLI request
 <a id="__codelineno-21-18" name="__codelineno-21-18" href="#__codelineno-21-18"></a>      --password string                         Password for basic authentication to the API server
 <a id="__codelineno-21-19" name="__codelineno-21-19" href="#__codelineno-21-19"></a>      --proxy-url string                        If provided, this URL will be used to connect via proxy
 <a id="__codelineno-21-20" name="__codelineno-21-20" href="#__codelineno-21-20"></a>      --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
-<a id="__codelineno-21-21" name="__codelineno-21-21" href="#__codelineno-21-21"></a>  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
+<a id="__codelineno-21-21" name="__codelineno-21-21" href="#__codelineno-21-21"></a>  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of a Depot
 <a id="__codelineno-21-22" name="__codelineno-21-22" href="#__codelineno-21-22"></a>      --server string                           The address and port of the Kubernetes API server
 <a id="__codelineno-21-23" name="__codelineno-21-23" href="#__codelineno-21-23"></a>      --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
 <a id="__codelineno-21-24" name="__codelineno-21-24" href="#__codelineno-21-24"></a>      --token string                            Bearer token for authentication to the API server
 <a id="__codelineno-21-25" name="__codelineno-21-25" href="#__codelineno-21-25"></a>      --user string                             The name of the kubeconfig user to use
 <a id="__codelineno-21-26" name="__codelineno-21-26" href="#__codelineno-21-26"></a>      --username string                         Username for basic authentication to the API server
 </code></pre></div>
-<h2 id="tram-stream-delete">tram stream delete<a class="headerlink" href="#tram-stream-delete" title="Permanent link">&para;</a></h2>
-<p>Delete streams</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>tram stream delete &lt;name&gt;... [flags]
+<h2 id="tram-line-diff">tram line diff<a class="headerlink" href="#tram-line-diff" title="Permanent link">&para;</a></h2>
+<p>Show how line files differ from the running lines</p>
+<p>Show how the lines of line files differ from the running ones, as a
+unified diff of their line files, and what applying them would do.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>tram line diff -f &lt;file or directory&gt;... [flags]
 </code></pre></div>
 <p><strong>Flags</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>  -h, --help[=true|false]   help for delete
+<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>  -f, --filename strings    Line files or directories of them
+<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a>  -h, --help[=true|false]   help for diff
 </code></pre></div>
 <p><strong>Inherited flags</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a>      --admin-endpoint string                   Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
-<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a>      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
+<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a>      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Depot's, or 50052)
 <a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a>      --as string                               Username to impersonate for the operation
 <a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a>      --as-group stringArray                    Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
 <a id="__codelineno-24-5" name="__codelineno-24-5" href="#__codelineno-24-5"></a>      --as-uid string                           UID to impersonate for the operation
@@ -3961,36 +4006,33 @@ file sync reads it, its *.json files.</p>
 <a id="__codelineno-24-8" name="__codelineno-24-8" href="#__codelineno-24-8"></a>      --client-key string                       Path to a client key file for TLS
 <a id="__codelineno-24-9" name="__codelineno-24-9" href="#__codelineno-24-9"></a>      --cluster string                          The name of the kubeconfig cluster to use
 <a id="__codelineno-24-10" name="__codelineno-24-10" href="#__codelineno-24-10"></a>      --context string                          The name of the kubeconfig context to use
-<a id="__codelineno-24-11" name="__codelineno-24-11" href="#__codelineno-24-11"></a>      --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
-<a id="__codelineno-24-12" name="__codelineno-24-12" href="#__codelineno-24-12"></a>      --engine string                           Kubernetes: talk to the pods of this Engine
+<a id="__codelineno-24-11" name="__codelineno-24-11" href="#__codelineno-24-11"></a>      --depot string                            Kubernetes: talk to the pods of this Depot
+<a id="__codelineno-24-12" name="__codelineno-24-12" href="#__codelineno-24-12"></a>      --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
 <a id="__codelineno-24-13" name="__codelineno-24-13" href="#__codelineno-24-13"></a>      --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
-<a id="__codelineno-24-14" name="__codelineno-24-14" href="#__codelineno-24-14"></a>      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
+<a id="__codelineno-24-14" name="__codelineno-24-14" href="#__codelineno-24-14"></a>      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the line: the Depots its Line resource names (env TRAM_KUBE)
 <a id="__codelineno-24-15" name="__codelineno-24-15" href="#__codelineno-24-15"></a>      --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
 <a id="__codelineno-24-16" name="__codelineno-24-16" href="#__codelineno-24-16"></a>      --log-level string                        Log level: debug, info, warn or error (default "info")
 <a id="__codelineno-24-17" name="__codelineno-24-17" href="#__codelineno-24-17"></a>  -n, --namespace string                        If present, the namespace scope for this CLI request
 <a id="__codelineno-24-18" name="__codelineno-24-18" href="#__codelineno-24-18"></a>      --password string                         Password for basic authentication to the API server
 <a id="__codelineno-24-19" name="__codelineno-24-19" href="#__codelineno-24-19"></a>      --proxy-url string                        If provided, this URL will be used to connect via proxy
 <a id="__codelineno-24-20" name="__codelineno-24-20" href="#__codelineno-24-20"></a>      --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
-<a id="__codelineno-24-21" name="__codelineno-24-21" href="#__codelineno-24-21"></a>  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
+<a id="__codelineno-24-21" name="__codelineno-24-21" href="#__codelineno-24-21"></a>  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of a Depot
 <a id="__codelineno-24-22" name="__codelineno-24-22" href="#__codelineno-24-22"></a>      --server string                           The address and port of the Kubernetes API server
 <a id="__codelineno-24-23" name="__codelineno-24-23" href="#__codelineno-24-23"></a>      --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
 <a id="__codelineno-24-24" name="__codelineno-24-24" href="#__codelineno-24-24"></a>      --token string                            Bearer token for authentication to the API server
 <a id="__codelineno-24-25" name="__codelineno-24-25" href="#__codelineno-24-25"></a>      --user string                             The name of the kubeconfig user to use
 <a id="__codelineno-24-26" name="__codelineno-24-26" href="#__codelineno-24-26"></a>      --username string                         Username for basic authentication to the API server
 </code></pre></div>
-<h2 id="tram-stream-diff">tram stream diff<a class="headerlink" href="#tram-stream-diff" title="Permanent link">&para;</a></h2>
-<p>Show how stream files differ from the running streams</p>
-<p>Show how the streams of stream files differ from the running ones, as a
-unified diff of their stream files, and what applying them would do.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a>tram stream diff -f &lt;file or directory&gt;... [flags]
+<h2 id="tram-line-get">tram line get<a class="headerlink" href="#tram-line-get" title="Permanent link">&para;</a></h2>
+<p>Write a line as a line file</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a>tram line get &lt;name&gt; [flags]
 </code></pre></div>
 <p><strong>Flags</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a>  -f, --filename strings    Stream files or directories of them
-<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a>  -h, --help[=true|false]   help for diff
+<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a>  -h, --help[=true|false]   help for get
 </code></pre></div>
 <p><strong>Inherited flags</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a>      --admin-endpoint string                   Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
-<a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a>      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
+<a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a>      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Depot's, or 50052)
 <a id="__codelineno-27-3" name="__codelineno-27-3" href="#__codelineno-27-3"></a>      --as string                               Username to impersonate for the operation
 <a id="__codelineno-27-4" name="__codelineno-27-4" href="#__codelineno-27-4"></a>      --as-group stringArray                    Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
 <a id="__codelineno-27-5" name="__codelineno-27-5" href="#__codelineno-27-5"></a>      --as-uid string                           UID to impersonate for the operation
@@ -3999,33 +4041,34 @@ unified diff of their stream files, and what applying them would do.</p>
 <a id="__codelineno-27-8" name="__codelineno-27-8" href="#__codelineno-27-8"></a>      --client-key string                       Path to a client key file for TLS
 <a id="__codelineno-27-9" name="__codelineno-27-9" href="#__codelineno-27-9"></a>      --cluster string                          The name of the kubeconfig cluster to use
 <a id="__codelineno-27-10" name="__codelineno-27-10" href="#__codelineno-27-10"></a>      --context string                          The name of the kubeconfig context to use
-<a id="__codelineno-27-11" name="__codelineno-27-11" href="#__codelineno-27-11"></a>      --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
-<a id="__codelineno-27-12" name="__codelineno-27-12" href="#__codelineno-27-12"></a>      --engine string                           Kubernetes: talk to the pods of this Engine
+<a id="__codelineno-27-11" name="__codelineno-27-11" href="#__codelineno-27-11"></a>      --depot string                            Kubernetes: talk to the pods of this Depot
+<a id="__codelineno-27-12" name="__codelineno-27-12" href="#__codelineno-27-12"></a>      --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
 <a id="__codelineno-27-13" name="__codelineno-27-13" href="#__codelineno-27-13"></a>      --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
-<a id="__codelineno-27-14" name="__codelineno-27-14" href="#__codelineno-27-14"></a>      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
+<a id="__codelineno-27-14" name="__codelineno-27-14" href="#__codelineno-27-14"></a>      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the line: the Depots its Line resource names (env TRAM_KUBE)
 <a id="__codelineno-27-15" name="__codelineno-27-15" href="#__codelineno-27-15"></a>      --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
 <a id="__codelineno-27-16" name="__codelineno-27-16" href="#__codelineno-27-16"></a>      --log-level string                        Log level: debug, info, warn or error (default "info")
 <a id="__codelineno-27-17" name="__codelineno-27-17" href="#__codelineno-27-17"></a>  -n, --namespace string                        If present, the namespace scope for this CLI request
 <a id="__codelineno-27-18" name="__codelineno-27-18" href="#__codelineno-27-18"></a>      --password string                         Password for basic authentication to the API server
 <a id="__codelineno-27-19" name="__codelineno-27-19" href="#__codelineno-27-19"></a>      --proxy-url string                        If provided, this URL will be used to connect via proxy
 <a id="__codelineno-27-20" name="__codelineno-27-20" href="#__codelineno-27-20"></a>      --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
-<a id="__codelineno-27-21" name="__codelineno-27-21" href="#__codelineno-27-21"></a>  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
+<a id="__codelineno-27-21" name="__codelineno-27-21" href="#__codelineno-27-21"></a>  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of a Depot
 <a id="__codelineno-27-22" name="__codelineno-27-22" href="#__codelineno-27-22"></a>      --server string                           The address and port of the Kubernetes API server
 <a id="__codelineno-27-23" name="__codelineno-27-23" href="#__codelineno-27-23"></a>      --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
 <a id="__codelineno-27-24" name="__codelineno-27-24" href="#__codelineno-27-24"></a>      --token string                            Bearer token for authentication to the API server
 <a id="__codelineno-27-25" name="__codelineno-27-25" href="#__codelineno-27-25"></a>      --user string                             The name of the kubeconfig user to use
 <a id="__codelineno-27-26" name="__codelineno-27-26" href="#__codelineno-27-26"></a>      --username string                         Username for basic authentication to the API server
 </code></pre></div>
-<h2 id="tram-stream-get">tram stream get<a class="headerlink" href="#tram-stream-get" title="Permanent link">&para;</a></h2>
-<p>Write a stream as a stream file</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a>tram stream get &lt;name&gt; [flags]
+<h2 id="tram-line-list">tram line list<a class="headerlink" href="#tram-line-list" title="Permanent link">&para;</a></h2>
+<p>List the lines</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a>tram line list [flags]
 </code></pre></div>
 <p><strong>Flags</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a>  -h, --help[=true|false]   help for get
+<div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a>  -h, --help[=true|false]   help for list
+<a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a>  -o, --output string       Output: text, or json with the lines as in line files (default "text")
 </code></pre></div>
 <p><strong>Inherited flags</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a>      --admin-endpoint string                   Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
-<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a>      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
+<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a>      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Depot's, or 50052)
 <a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a>      --as string                               Username to impersonate for the operation
 <a id="__codelineno-30-4" name="__codelineno-30-4" href="#__codelineno-30-4"></a>      --as-group stringArray                    Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
 <a id="__codelineno-30-5" name="__codelineno-30-5" href="#__codelineno-30-5"></a>      --as-uid string                           UID to impersonate for the operation
@@ -4034,74 +4077,60 @@ unified diff of their stream files, and what applying them would do.</p>
 <a id="__codelineno-30-8" name="__codelineno-30-8" href="#__codelineno-30-8"></a>      --client-key string                       Path to a client key file for TLS
 <a id="__codelineno-30-9" name="__codelineno-30-9" href="#__codelineno-30-9"></a>      --cluster string                          The name of the kubeconfig cluster to use
 <a id="__codelineno-30-10" name="__codelineno-30-10" href="#__codelineno-30-10"></a>      --context string                          The name of the kubeconfig context to use
-<a id="__codelineno-30-11" name="__codelineno-30-11" href="#__codelineno-30-11"></a>      --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
-<a id="__codelineno-30-12" name="__codelineno-30-12" href="#__codelineno-30-12"></a>      --engine string                           Kubernetes: talk to the pods of this Engine
+<a id="__codelineno-30-11" name="__codelineno-30-11" href="#__codelineno-30-11"></a>      --depot string                            Kubernetes: talk to the pods of this Depot
+<a id="__codelineno-30-12" name="__codelineno-30-12" href="#__codelineno-30-12"></a>      --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
 <a id="__codelineno-30-13" name="__codelineno-30-13" href="#__codelineno-30-13"></a>      --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
-<a id="__codelineno-30-14" name="__codelineno-30-14" href="#__codelineno-30-14"></a>      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
+<a id="__codelineno-30-14" name="__codelineno-30-14" href="#__codelineno-30-14"></a>      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the line: the Depots its Line resource names (env TRAM_KUBE)
 <a id="__codelineno-30-15" name="__codelineno-30-15" href="#__codelineno-30-15"></a>      --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
 <a id="__codelineno-30-16" name="__codelineno-30-16" href="#__codelineno-30-16"></a>      --log-level string                        Log level: debug, info, warn or error (default "info")
 <a id="__codelineno-30-17" name="__codelineno-30-17" href="#__codelineno-30-17"></a>  -n, --namespace string                        If present, the namespace scope for this CLI request
 <a id="__codelineno-30-18" name="__codelineno-30-18" href="#__codelineno-30-18"></a>      --password string                         Password for basic authentication to the API server
 <a id="__codelineno-30-19" name="__codelineno-30-19" href="#__codelineno-30-19"></a>      --proxy-url string                        If provided, this URL will be used to connect via proxy
 <a id="__codelineno-30-20" name="__codelineno-30-20" href="#__codelineno-30-20"></a>      --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
-<a id="__codelineno-30-21" name="__codelineno-30-21" href="#__codelineno-30-21"></a>  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
+<a id="__codelineno-30-21" name="__codelineno-30-21" href="#__codelineno-30-21"></a>  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of a Depot
 <a id="__codelineno-30-22" name="__codelineno-30-22" href="#__codelineno-30-22"></a>      --server string                           The address and port of the Kubernetes API server
 <a id="__codelineno-30-23" name="__codelineno-30-23" href="#__codelineno-30-23"></a>      --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
 <a id="__codelineno-30-24" name="__codelineno-30-24" href="#__codelineno-30-24"></a>      --token string                            Bearer token for authentication to the API server
 <a id="__codelineno-30-25" name="__codelineno-30-25" href="#__codelineno-30-25"></a>      --user string                             The name of the kubeconfig user to use
 <a id="__codelineno-30-26" name="__codelineno-30-26" href="#__codelineno-30-26"></a>      --username string                         Username for basic authentication to the API server
 </code></pre></div>
-<h2 id="tram-stream-list">tram stream list<a class="headerlink" href="#tram-stream-list" title="Permanent link">&para;</a></h2>
-<p>List the streams</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a>tram stream list [flags]
+<h2 id="tram-server">tram server<a class="headerlink" href="#tram-server" title="Permanent link">&para;</a></h2>
+<p>Run a TRAM instance: its lines, its APIs and its configuration sources</p>
+<p>Start the gRPC Gateway HTTP server that proxies requests to the gRPC backend.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a>tram server [flags]
 </code></pre></div>
 <p><strong>Flags</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a>  -h, --help[=true|false]   help for list
-<a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a>  -o, --output string       Output: text, or json with the streams as in stream files (default "text")
+<div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a>      --admin-endpoint string              Endpoint of the admin API (gRPC and HTTP), which shows the events of running lines, e.g. to tram tap; empty disables it (default "localhost:50052")
+<a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a>  -c, --config-dir string                  Configuration directory (default "config")
+<a id="__codelineno-32-3" name="__codelineno-32-3" href="#__codelineno-32-3"></a>      --data-dir string                    Directory the buffer sink and source keep their queues in, e.g. on a persistent volume (default none: lines with a buffer fail to build)
+<a id="__codelineno-32-4" name="__codelineno-32-4" href="#__codelineno-32-4"></a>      --depot string                       Depot whose Line resources the operator runs
+<a id="__codelineno-32-5" name="__codelineno-32-5" href="#__codelineno-32-5"></a>      --enable-file-sync[=true|false]      Enable the file sync
+<a id="__codelineno-32-6" name="__codelineno-32-6" href="#__codelineno-32-6"></a>      --enable-k8s-operator[=true|false]   Enable the Kubernetes operator
+<a id="__codelineno-32-7" name="__codelineno-32-7" href="#__codelineno-32-7"></a>      --grpc-endpoint string               gRPC server endpoint (default "localhost:50051")
+<a id="__codelineno-32-8" name="__codelineno-32-8" href="#__codelineno-32-8"></a>  -h, --help[=true|false]                  help for server
+<a id="__codelineno-32-9" name="__codelineno-32-9" href="#__codelineno-32-9"></a>      --http-endpoint string               HTTP server endpoint (default "localhost:8080")
+<a id="__codelineno-32-10" name="__codelineno-32-10" href="#__codelineno-32-10"></a>      --kubeconfig string                  Kubernetes config file
+<a id="__codelineno-32-11" name="__codelineno-32-11" href="#__codelineno-32-11"></a>      --pprof-endpoint string              Endpoint serving the Go profiles under /debug/pprof/, e.g. localhost:6060 (default disabled)
+<a id="__codelineno-32-12" name="__codelineno-32-12" href="#__codelineno-32-12"></a>      --watch-namespace strings            Namespaces whose Line resources the operator runs, comma-separated (default all)
 </code></pre></div>
 <p><strong>Inherited flags</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a>      --admin-endpoint string                   Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
-<a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a>      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
-<a id="__codelineno-33-3" name="__codelineno-33-3" href="#__codelineno-33-3"></a>      --as string                               Username to impersonate for the operation
-<a id="__codelineno-33-4" name="__codelineno-33-4" href="#__codelineno-33-4"></a>      --as-group stringArray                    Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
-<a id="__codelineno-33-5" name="__codelineno-33-5" href="#__codelineno-33-5"></a>      --as-uid string                           UID to impersonate for the operation
-<a id="__codelineno-33-6" name="__codelineno-33-6" href="#__codelineno-33-6"></a>      --certificate-authority string            Path to a cert file for the certificate authority
-<a id="__codelineno-33-7" name="__codelineno-33-7" href="#__codelineno-33-7"></a>      --client-certificate string               Path to a client certificate file for TLS
-<a id="__codelineno-33-8" name="__codelineno-33-8" href="#__codelineno-33-8"></a>      --client-key string                       Path to a client key file for TLS
-<a id="__codelineno-33-9" name="__codelineno-33-9" href="#__codelineno-33-9"></a>      --cluster string                          The name of the kubeconfig cluster to use
-<a id="__codelineno-33-10" name="__codelineno-33-10" href="#__codelineno-33-10"></a>      --context string                          The name of the kubeconfig context to use
-<a id="__codelineno-33-11" name="__codelineno-33-11" href="#__codelineno-33-11"></a>      --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
-<a id="__codelineno-33-12" name="__codelineno-33-12" href="#__codelineno-33-12"></a>      --engine string                           Kubernetes: talk to the pods of this Engine
-<a id="__codelineno-33-13" name="__codelineno-33-13" href="#__codelineno-33-13"></a>      --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
-<a id="__codelineno-33-14" name="__codelineno-33-14" href="#__codelineno-33-14"></a>      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
-<a id="__codelineno-33-15" name="__codelineno-33-15" href="#__codelineno-33-15"></a>      --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
-<a id="__codelineno-33-16" name="__codelineno-33-16" href="#__codelineno-33-16"></a>      --log-level string                        Log level: debug, info, warn or error (default "info")
-<a id="__codelineno-33-17" name="__codelineno-33-17" href="#__codelineno-33-17"></a>  -n, --namespace string                        If present, the namespace scope for this CLI request
-<a id="__codelineno-33-18" name="__codelineno-33-18" href="#__codelineno-33-18"></a>      --password string                         Password for basic authentication to the API server
-<a id="__codelineno-33-19" name="__codelineno-33-19" href="#__codelineno-33-19"></a>      --proxy-url string                        If provided, this URL will be used to connect via proxy
-<a id="__codelineno-33-20" name="__codelineno-33-20" href="#__codelineno-33-20"></a>      --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
-<a id="__codelineno-33-21" name="__codelineno-33-21" href="#__codelineno-33-21"></a>  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
-<a id="__codelineno-33-22" name="__codelineno-33-22" href="#__codelineno-33-22"></a>      --server string                           The address and port of the Kubernetes API server
-<a id="__codelineno-33-23" name="__codelineno-33-23" href="#__codelineno-33-23"></a>      --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
-<a id="__codelineno-33-24" name="__codelineno-33-24" href="#__codelineno-33-24"></a>      --token string                            Bearer token for authentication to the API server
-<a id="__codelineno-33-25" name="__codelineno-33-25" href="#__codelineno-33-25"></a>      --user string                             The name of the kubeconfig user to use
-<a id="__codelineno-33-26" name="__codelineno-33-26" href="#__codelineno-33-26"></a>      --username string                         Username for basic authentication to the API server
+<div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a>      --log-level string   Log level: debug, info, warn or error (default "info")
 </code></pre></div>
 <h2 id="tram-tap">tram tap<a class="headerlink" href="#tram-tap" title="Permanent link">&para;</a></h2>
-<p>Show the events passing a running stream</p>
-<p>Show the events passing a running stream of a TRAM server.</p>
+<p>Show the events passing a running line</p>
+<p>Show the events passing a running line of a TRAM server.</p>
 <p>The server hands out copies of the events at the source, at every stage and
 at every sink, or at the one component --component names: what a source or
-stage passed on, and what a sink received and whether it took it. The stream
+stage passed on, and what a sink received and whether it took it. The line
 is not changed and never waits for the tap: events the tap cannot take in
 time, or beyond --rate, are dropped and reported.</p>
-<p>The tap keeps running when the stream is replaced, and ends when the stream
+<p>The tap keeps running when the line is replaced, and ends when the line
 is deleted or the tapped component is removed. It talks to the admin API of
 the server (tram server --admin-endpoint, localhost:50052 by default).</p>
-<p>In Kubernetes, the stream of a Stream resource is its name, in the namespace
+<p>In Kubernetes, the line of a Line resource is its name, in the namespace
 of -n or the kubeconfig, or <namespace>.<name>. --kube taps every pod of the
-Engines the stream's Stream resource names, from the kubeconfig's current context; --engine or
---selector name the pods instead. Every pod runs the stream with its share
+Depots the line's Line resource names, from the kubeconfig's current context; --depot or
+--selector name the pods instead. Every pod runs the line with its share
 of the data. The CLI forwards a port to each pod, as kubectl port-forward
 does, follows scaling and rollouts, and shows the pod of every event.
 --rate and --limit count for all pods together.</p>
@@ -4112,19 +4141,19 @@ record.attributes["http.route"], resource.attributes["service.name"],
 scope.name, span.name, span.status, metric.name, and pod for the pod an
 event came from. An item none of the fields applies to, e.g. a span for
 only record fields, keeps its usual line.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a>tram tap &lt;stream&gt; [flags]
+<div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a>tram tap &lt;line&gt; [flags]
 </code></pre></div>
 <p><strong>Examples</strong></p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a>  tram tap my-stream
-<a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a>  tram tap my-stream --component loki --rate 10
-<a id="__codelineno-35-3" name="__codelineno-35-3" href="#__codelineno-35-3"></a>  tram tap my-stream --output json --limit 100 &gt; events.ndjson
-<a id="__codelineno-35-4" name="__codelineno-35-4" href="#__codelineno-35-4"></a>  tram tap logs --kube -n observability      # the Stream resource logs
-<a id="__codelineno-35-5" name="__codelineno-35-5" href="#__codelineno-35-5"></a>  tram tap my-stream --engine telemetry -n observability
-<a id="__codelineno-35-6" name="__codelineno-35-6" href="#__codelineno-35-6"></a>  tram tap my-stream --fields 'record.severity_text,record.body,resource.attributes["service.name"]'
+<div class="highlight"><pre><span></span><code><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a>  tram tap my-line
+<a id="__codelineno-35-2" name="__codelineno-35-2" href="#__codelineno-35-2"></a>  tram tap my-line --component loki --rate 10
+<a id="__codelineno-35-3" name="__codelineno-35-3" href="#__codelineno-35-3"></a>  tram tap my-line --output json --limit 100 &gt; events.ndjson
+<a id="__codelineno-35-4" name="__codelineno-35-4" href="#__codelineno-35-4"></a>  tram tap logs --kube -n observability      # the Line resource logs
+<a id="__codelineno-35-5" name="__codelineno-35-5" href="#__codelineno-35-5"></a>  tram tap my-line --depot telemetry -n observability
+<a id="__codelineno-35-6" name="__codelineno-35-6" href="#__codelineno-35-6"></a>  tram tap my-line --fields 'record.severity_text,record.body,resource.attributes["service.name"]'
 </code></pre></div>
 <p><strong>Flags</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a>      --admin-endpoint string                   Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
-<a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a>      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
+<a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a>      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Depot's, or 50052)
 <a id="__codelineno-36-3" name="__codelineno-36-3" href="#__codelineno-36-3"></a>      --as string                               Username to impersonate for the operation
 <a id="__codelineno-36-4" name="__codelineno-36-4" href="#__codelineno-36-4"></a>      --as-group stringArray                    Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
 <a id="__codelineno-36-5" name="__codelineno-36-5" href="#__codelineno-36-5"></a>      --as-uid string                           UID to impersonate for the operation
@@ -4134,12 +4163,12 @@ only record fields, keeps its usual line.</p>
 <a id="__codelineno-36-9" name="__codelineno-36-9" href="#__codelineno-36-9"></a>      --cluster string                          The name of the kubeconfig cluster to use
 <a id="__codelineno-36-10" name="__codelineno-36-10" href="#__codelineno-36-10"></a>      --component string                        Source, stage or sink to tap (default all)
 <a id="__codelineno-36-11" name="__codelineno-36-11" href="#__codelineno-36-11"></a>      --context string                          The name of the kubeconfig context to use
-<a id="__codelineno-36-12" name="__codelineno-36-12" href="#__codelineno-36-12"></a>      --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
-<a id="__codelineno-36-13" name="__codelineno-36-13" href="#__codelineno-36-13"></a>      --engine string                           Kubernetes: talk to the pods of this Engine
+<a id="__codelineno-36-12" name="__codelineno-36-12" href="#__codelineno-36-12"></a>      --depot string                            Kubernetes: talk to the pods of this Depot
+<a id="__codelineno-36-13" name="__codelineno-36-13" href="#__codelineno-36-13"></a>      --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
 <a id="__codelineno-36-14" name="__codelineno-36-14" href="#__codelineno-36-14"></a>      --fields stringArray                      Fields to show for each log record, metric or span, separated by commas, e.g. record.body,record.attributes["http.route"],pod
 <a id="__codelineno-36-15" name="__codelineno-36-15" href="#__codelineno-36-15"></a>  -h, --help[=true|false]                       help for tap
 <a id="__codelineno-36-16" name="__codelineno-36-16" href="#__codelineno-36-16"></a>      --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
-<a id="__codelineno-36-17" name="__codelineno-36-17" href="#__codelineno-36-17"></a>      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
+<a id="__codelineno-36-17" name="__codelineno-36-17" href="#__codelineno-36-17"></a>      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the line: the Depots its Line resource names (env TRAM_KUBE)
 <a id="__codelineno-36-18" name="__codelineno-36-18" href="#__codelineno-36-18"></a>      --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
 <a id="__codelineno-36-19" name="__codelineno-36-19" href="#__codelineno-36-19"></a>      --limit int                               Stop after this many events (default no limit)
 <a id="__codelineno-36-20" name="__codelineno-36-20" href="#__codelineno-36-20"></a>  -n, --namespace string                        If present, the namespace scope for this CLI request
@@ -4148,7 +4177,7 @@ only record fields, keeps its usual line.</p>
 <a id="__codelineno-36-23" name="__codelineno-36-23" href="#__codelineno-36-23"></a>      --proxy-url string                        If provided, this URL will be used to connect via proxy
 <a id="__codelineno-36-24" name="__codelineno-36-24" href="#__codelineno-36-24"></a>      --rate float                              Most events per second to show; more are dropped (default no limit)
 <a id="__codelineno-36-25" name="__codelineno-36-25" href="#__codelineno-36-25"></a>      --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
-<a id="__codelineno-36-26" name="__codelineno-36-26" href="#__codelineno-36-26"></a>  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
+<a id="__codelineno-36-26" name="__codelineno-36-26" href="#__codelineno-36-26"></a>  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of a Depot
 <a id="__codelineno-36-27" name="__codelineno-36-27" href="#__codelineno-36-27"></a>      --server string                           The address and port of the Kubernetes API server
 <a id="__codelineno-36-28" name="__codelineno-36-28" href="#__codelineno-36-28"></a>      --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
 <a id="__codelineno-36-29" name="__codelineno-36-29" href="#__codelineno-36-29"></a>      --token string                            Bearer token for authentication to the API server
@@ -4159,16 +4188,16 @@ only record fields, keeps its usual line.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a>      --log-level string   Log level: debug, info, warn or error (default "info")
 </code></pre></div>
 <h2 id="tram-test">tram test<a class="headerlink" href="#tram-test" title="Permanent link">&para;</a></h2>
-<p>Run the test cases of a stream file locally</p>
-<p>Run the test cases of a stream file locally.</p>
-<p>The file holds either a bare stream object or a file sync file that wraps it
-in {"stream": {...}}, like the examples in examples/config/.</p>
-<p>The stream is loaded into its own in-memory tree: the source is replaced by
+<p>Run the test cases of a line file locally</p>
+<p>Run the test cases of a line file locally.</p>
+<p>The file holds either a bare line object or a file sync file that wraps it
+in {"line": {...}}, like the examples in examples/config/.</p>
+<p>The line is loaded into its own in-memory tree: the source is replaced by
 a test source that emits the test inputs and every sink by a capture sink, so
 no external system is contacted. Stages are the real stages and process the
 events. References in stage specs are resolved from the secrets file, keyed
 "<name>/<key>".</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a>tram test &lt;stream.json&gt; [flags]
+<div class="highlight"><pre><span></span><code><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a>tram test &lt;line.json&gt; [flags]
 </code></pre></div>
 <p><strong>Flags</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a>  -h, --help[=true|false]   help for test
@@ -4178,22 +4207,22 @@ events. References in stage specs are resolved from the secrets file, keyed
 <div class="highlight"><pre><span></span><code><a id="__codelineno-40-1" name="__codelineno-40-1" href="#__codelineno-40-1"></a>      --log-level string   Log level: debug, info, warn or error (default "info")
 </code></pre></div>
 <h2 id="tram-validate">tram validate<a class="headerlink" href="#tram-validate" title="Permanent link">&para;</a></h2>
-<p>Check stream files without running them</p>
-<p>Check stream files without running them: their format, the stream name,
-that the stream is a tree, and the spec of every component.</p>
+<p>Check line files without running them</p>
+<p>Check line files without running them: their format, the line name,
+that the line is a tree, and the spec of every component.</p>
 <p>Sources and sinks are checked without contacting anything: a broker
 component checks its options but does not connect, an OTLP source opens no
 port. Stages are built and stopped again, as in tram test, so an encryption
 stage with the stackit-kms driver contacts the KMS. A directory is read like
 the file sync reads it: its *.json files, not its subdirectories. Two files
-with the same stream name are an error.</p>
+with the same line name are an error.</p>
 <p>References like {"valueFrom": {"secretKeyRef": ...}} are resolved from the
 secrets file, keyed "<name>/<key>"; without one, a reference fails the check.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-41-1" name="__codelineno-41-1" href="#__codelineno-41-1"></a>tram validate &lt;file or directory&gt;... [flags]
 </code></pre></div>
 <p><strong>Examples</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-42-1" name="__codelineno-42-1" href="#__codelineno-42-1"></a>  tram validate config/
-<a id="__codelineno-42-2" name="__codelineno-42-2" href="#__codelineno-42-2"></a>  tram validate stream.json --secrets secrets.json
+<a id="__codelineno-42-2" name="__codelineno-42-2" href="#__codelineno-42-2"></a>  tram validate line.json --secrets secrets.json
 </code></pre></div>
 <p><strong>Flags</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-43-1" name="__codelineno-43-1" href="#__codelineno-43-1"></a>  -h, --help[=true|false]   help for validate
@@ -4239,7 +4268,7 @@ secrets file, keyed "<name>/<key>"; without one, a reference fails the check.</p
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../tapping/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Tapping a Stream">
+          <a href="../tapping/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Tapping a Line">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -4249,7 +4278,7 @@ secrets file, keyed "<name>/<key>"; without one, a reference fails the check.</p
                 Previous
               </span>
               <div class="md-ellipsis">
-                Tapping a Stream
+                Tapping a Line
               </div>
             </div>
           </a>

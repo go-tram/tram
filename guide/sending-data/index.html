@@ -612,14 +612,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../streams/" class="md-nav__link">
+      <a href="../lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -646,7 +646,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1846,14 +1846,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/kubernetes/engines/" class="md-nav__link">
+      <a href="../../deployment/kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1927,14 +1927,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/kubernetes/streams/" class="md-nav__link">
+      <a href="../../deployment/kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -2020,14 +2020,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../deployment/examples/streams/" class="md-nav__link">
+      <a href="../../deployment/examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2305,14 +2305,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../operations/cli/streams/" class="md-nav__link">
+      <a href="../../operations/cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2339,7 +2339,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2366,7 +2366,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2599,6 +2599,8 @@
       
         
           
+        
+      
         
       
         
@@ -3348,6 +3350,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3508,12 +3537,12 @@
     b(["Tenant B"]) -- "b.example.com" --&gt; ib["Ingress, sets&lt;br/&gt;X-Tram-Router: b"]
     ia --&gt; src
     ib --&gt; src
-    subgraph stream["one stream"]
+    subgraph line["one line"]
         src(["OTLP source&lt;br/&gt;header_attributes"]) --&gt; batch[batch] --&gt; sink(["broker sink&lt;br/&gt;router. + tram.router.id + .logs"])
     end
     sink --&gt; ra[("router.a.logs")]
     sink --&gt; rb[("router.b.logs")]</code></pre>
-<p>The header decides the attribute: a value a client sends in the attribute itself is replaced or removed. See <a href="../../components/sources/otlp/">the OTLP Source</a> for the rules, and <code>examples/config/otlp_tenant_routing.json</code> for a stream that validates the router ID before the batch. Let only the proxy reach the source's port, and authenticate tenants there.</p>
+<p>The header decides the attribute: a value a client sends in the attribute itself is replaced or removed. See <a href="../../components/sources/otlp/">the OTLP Source</a> for the rules, and <code>examples/config/otlp_tenant_routing.json</code> for a line that validates the router ID before the batch. Let only the proxy reach the source's port, and authenticate tenants there.</p>
 
 
 
@@ -3551,7 +3580,7 @@
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../testing/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Testing Streams">
+          <a href="../testing/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Testing Lines">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -3561,7 +3590,7 @@
                 Previous
               </span>
               <div class="md-ellipsis">
-                Testing Streams
+                Testing Lines
               </div>
             </div>
           </a>

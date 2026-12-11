@@ -79,7 +79,7 @@
         <loc>https://gotram.dev/deployment/examples/kubernetes/</loc>
       </url>
       <url>
-        <loc>https://gotram.dev/deployment/examples/streams/</loc>
+        <loc>https://gotram.dev/deployment/examples/lines/</loc>
       </url>
       <url>
         <loc>https://gotram.dev/deployment/examples/tests/</loc>
@@ -88,16 +88,16 @@
         <loc>https://gotram.dev/deployment/kubernetes/</loc>
       </url>
       <url>
-        <loc>https://gotram.dev/deployment/kubernetes/engines/</loc>
+        <loc>https://gotram.dev/deployment/kubernetes/depots/</loc>
       </url>
       <url>
         <loc>https://gotram.dev/deployment/kubernetes/helm/</loc>
       </url>
       <url>
-        <loc>https://gotram.dev/deployment/kubernetes/storage/</loc>
+        <loc>https://gotram.dev/deployment/kubernetes/lines/</loc>
       </url>
       <url>
-        <loc>https://gotram.dev/deployment/kubernetes/streams/</loc>
+        <loc>https://gotram.dev/deployment/kubernetes/storage/</loc>
       </url>
       <url>
         <loc>https://gotram.dev/deployment/kubernetes/ui/</loc>
@@ -181,6 +181,9 @@
         <loc>https://gotram.dev/development/decisions/0024-value-map-drivers-and-fan-out/</loc>
       </url>
       <url>
+        <loc>https://gotram.dev/development/decisions/0025-lines-depots-and-the-dispatcher/</loc>
+      </url>
+      <url>
         <loc>https://gotram.dev/development/releases/</loc>
       </url>
       <url>
@@ -193,13 +196,13 @@
         <loc>https://gotram.dev/guide/kubernetes-quickstart/</loc>
       </url>
       <url>
+        <loc>https://gotram.dev/guide/lines/</loc>
+      </url>
+      <url>
         <loc>https://gotram.dev/guide/security/</loc>
       </url>
       <url>
         <loc>https://gotram.dev/guide/sending-data/</loc>
-      </url>
-      <url>
-        <loc>https://gotram.dev/guide/streams/</loc>
       </url>
       <url>
         <loc>https://gotram.dev/guide/testing/</loc>
@@ -220,10 +223,10 @@
         <loc>https://gotram.dev/operations/cli/kubectl-plugin/</loc>
       </url>
       <url>
-        <loc>https://gotram.dev/operations/cli/reference/</loc>
+        <loc>https://gotram.dev/operations/cli/lines/</loc>
       </url>
       <url>
-        <loc>https://gotram.dev/operations/cli/streams/</loc>
+        <loc>https://gotram.dev/operations/cli/reference/</loc>
       </url>
       <url>
         <loc>https://gotram.dev/operations/cli/tapping/</loc>

@@ -607,14 +607,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../guide/streams/" class="md-nav__link">
+      <a href="../../../guide/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -641,7 +641,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1848,14 +1848,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/kubernetes/engines/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1929,14 +1929,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/kubernetes/streams/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -2022,14 +2022,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/examples/streams/" class="md-nav__link">
+      <a href="../../../deployment/examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2307,14 +2307,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../operations/cli/streams/" class="md-nav__link">
+      <a href="../../../operations/cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2341,7 +2341,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2368,7 +2368,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2601,6 +2601,8 @@
       
         
           
+        
+      
         
       
         
@@ -3350,6 +3352,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3654,8 +3683,8 @@
 <a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a><span class="w">  </span><span class="p">}</span>
 <a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a><span class="p">}</span>
 </code></pre></div>
-<p><code>examples/tests/otlp_with_transform.json</code> holds this stream with test cases; run them with <code>tram test</code>.</p>
-<p><strong>Metrics:</strong> besides the node metrics of its stream, the stage counts the statements that failed, with the <code>stream</code>, the <code>node</code> of the stage and the <code>signal</code> as labels:</p>
+<p><code>examples/tests/otlp_with_transform.json</code> holds this line with test cases; run them with <code>tram test</code>.</p>
+<p><strong>Metrics:</strong> besides the node metrics of its line, the stage counts the statements that failed, with the <code>line</code>, the <code>node</code> of the stage and the <code>signal</code> as labels:</p>
 <table>
 <thead>
 <tr>
@@ -3669,12 +3698,12 @@
 <tr>
 <td><code>tram_stage_transform_failed_total</code></td>
 <td>Counter</td>
-<td><code>stream</code>, <code>node</code>, <code>signal</code></td>
+<td><code>line</code>, <code>node</code>, <code>signal</code></td>
 <td>Statements that failed on a resource, scope or entry, whatever <code>on_error</code> then did</td>
 </tr>
 </tbody>
 </table>
-<p>The node metrics framework counts records and durations only, not failed statements, which is why the stage adds its own counter, created from the meter provider its factory passes. It is labeled like the node metrics, so every stream and stage has a series of its own. The first failure in a minute is also logged as a warning with its error.</p>
+<p>The node metrics framework counts records and durations only, not failed statements, which is why the stage adds its own counter, created from the meter provider its factory passes. It is labeled like the node metrics, so every line and stage has a series of its own. The first failure in a minute is also logged as a warning with its error.</p>
 <details class="note">
 <summary>Behavior</summary>
 <ul>
@@ -3682,9 +3711,9 @@
 <li>A statement fails when an expression fails, e.g. on a missing attribute (<code>null</code> has no <code>split</code>), or returns a value that is no string, bool, int, double or bytes. With <code>on_error: skip</code>, use <code>when</code> or <code>attr(...) != null</code> to run a statement only where it applies, so the failed metric shows real problems</li>
 <li>A resource or scope that an event does not have is created for statements that set something on it, and left out again otherwise</li>
 <li>With <code>drop</code>, scopes and resources that lose all their entries are removed, and an event that loses all of them is not passed on</li>
-<li>The statements are compiled when the stream is created or updated, so an invalid statement fails the request, also as a <a href="../../../guide/testing/#dry-run">dry run</a>, naming the statement and its signal</li>
+<li>The statements are compiled when the line is created or updated, so an invalid statement fails the request, also as a <a href="../../../guide/testing/#dry-run">dry run</a>, naming the statement and its signal</li>
 <li>Each entry statement costs a CEL evaluation per log record, data point or span; resource and scope statements run once per resource and scope and cost little; prefer resource statements where the value is the same for all entries of a resource</li>
-<li>The stage holds no events back and does not count toward the <a href="../../../guide/streams/#hold-times">Hold Times</a></li>
+<li>The stage holds no events back and does not count toward the <a href="../../../guide/lines/#hold-times">Hold Times</a></li>
 </ul>
 </details>
 <h2 id="performance">Performance<a class="headerlink" href="#performance" title="Permanent link">&para;</a></h2>

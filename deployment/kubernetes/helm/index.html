@@ -20,7 +20,7 @@
         <link rel="prev" href="../">
       
       
-        <link rel="next" href="../engines/">
+        <link rel="next" href="../depots/">
       
       
         
@@ -607,14 +607,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../guide/streams/" class="md-nav__link">
+      <a href="../../../guide/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -641,7 +641,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1914,14 +1914,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../engines/" class="md-nav__link">
+      <a href="../depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1995,14 +1995,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../streams/" class="md-nav__link">
+      <a href="../lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -2088,14 +2088,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../examples/streams/" class="md-nav__link">
+      <a href="../../examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2373,14 +2373,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../operations/cli/streams/" class="md-nav__link">
+      <a href="../../../operations/cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2407,7 +2407,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2434,7 +2434,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2667,6 +2667,8 @@
       
         
           
+        
+      
         
       
         
@@ -3416,6 +3418,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3571,7 +3600,7 @@
 
 
 <h1 id="helm-chart">Helm Chart<a class="headerlink" href="#helm-chart" title="Permanent link">&para;</a></h1>
-<p>Deploys <code>tram manager</code>, which runs every <code>Engine</code> resource as a Deployment (or StatefulSet) of TRAM instances in the Engine's namespace, and the <code>Engine</code> and <code>Stream</code> CRDs. Engines and Streams are resources you create, not part of the chart; see <a href="../engines/">Engines</a> and the examples in <a href="https://github.com/go-tram/tram/blob/main/examples/k8s/examples"><code>examples/k8s/examples/</code></a>.</p>
+<p>Deploys <code>tram dispatch</code>, which runs every <code>Depot</code> resource as a Deployment (or StatefulSet) of TRAM instances in the Depot's namespace, and the <code>Depot</code> and <code>Line</code> CRDs. Depots and Lines are resources you create, not part of the chart; see <a href="../depots/">Depots</a> and the examples in <a href="https://github.com/go-tram/tram/blob/main/examples/k8s/examples"><code>examples/k8s/examples/</code></a>.</p>
 <h2 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h2>
 <p>Every release publishes the chart to <code>oci://ghcr.io/go-tram/charts/tram</code>, with the release's version as both the chart version and the app version:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>helm<span class="w"> </span>install<span class="w"> </span>tram<span class="w"> </span>oci://ghcr.io/go-tram/charts/tram<span class="w"> </span>--namespace<span class="w"> </span>tram-system<span class="w"> </span>--create-namespace
@@ -3580,13 +3609,13 @@
 <p>The chart is attached to the <a href="https://github.com/go-tram/tram/releases">GitHub Release</a> as <code>tram-&lt;version&gt;.tgz</code> as well. From the repository, the chart has the version <code>0.0.0</code> and deploys the image <code>latest</code>, which is the latest release:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>helm<span class="w"> </span>install<span class="w"> </span>tram<span class="w"> </span>charts/tram<span class="w"> </span>--namespace<span class="w"> </span>tram-system<span class="w"> </span>--create-namespace
 </code></pre></div>
-<p>Then create an Engine and a Stream that runs on it:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>examples/k8s/examples/engine.yaml
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>engine/demo<span class="w"> </span>--for<span class="o">=</span><span class="nv">condition</span><span class="o">=</span>Ready
+<p>Then create a Depot and a Line that runs on it:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>examples/k8s/examples/depot.yaml
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>depot/demo<span class="w"> </span>--for<span class="o">=</span><span class="nv">condition</span><span class="o">=</span>Ready
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>examples/k8s/examples/otlp_debug.yaml
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>kubectl<span class="w"> </span>get<span class="w"> </span>engines,streams
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>kubectl<span class="w"> </span>get<span class="w"> </span>depots,lines
 </code></pre></div>
-<p>The chart deploys <code>ghcr.io/go-tram/tram</code> in the chart's <code>appVersion</code>, the release's version, by default. If the package is private, pass a pull secret with <code>imagePullSecrets</code>; for an image of your own, set <code>image.repository</code> and <code>image.tag</code>. The manager runs the Engines' instances, and their drain Jobs, with the same image, unless <code>manager.engineImage</code> names another; an Engine's own <code>image</code> overrides both.</p>
+<p>The chart deploys <code>ghcr.io/go-tram/tram</code> in the chart's <code>appVersion</code>, the release's version, by default. If the package is private, pass a pull secret with <code>imagePullSecrets</code>; for an image of your own, set <code>image.repository</code> and <code>image.tag</code>. The dispatcher runs the Depots' instances, and their drain Jobs, with the same image, unless <code>dispatcher.depotImage</code> names another; a Depot's own <code>image</code> overrides both.</p>
 <h2 id="what-it-creates">What It Creates<a class="headerlink" href="#what-it-creates" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3600,48 +3629,48 @@
 <tr>
 <td>Deployment</td>
 <td><code>&lt;fullname&gt;</code></td>
-<td><code>tram manager</code>, two replicas with leader election by default; the lease is in the release's namespace</td>
+<td><code>tram dispatch</code>, two replicas with leader election by default; the lease is in the release's namespace</td>
 </tr>
 <tr>
 <td>ServiceAccount</td>
 <td><code>&lt;fullname&gt;</code></td>
-<td>The manager's identity</td>
+<td>The dispatcher's identity</td>
 </tr>
 <tr>
 <td>ClusterRole</td>
-<td><code>tram-manager</code></td>
-<td>What the manager may do: run Engines (Deployments, StatefulSets, Services, ServiceAccounts, …) and label Streams</td>
+<td><code>tram-dispatcher</code></td>
+<td>What the dispatcher may do: run Depots (Deployments, StatefulSets, Services, ServiceAccounts, …) and label Lines</td>
 </tr>
 <tr>
 <td>ClusterRoleBinding</td>
 <td><code>&lt;fullname&gt;</code></td>
-<td>Binds <code>tram-manager</code> to the manager's service account. With <code>manager.watchNamespaces</code>, a RoleBinding of the same name in each of these namespaces and in the release's namespace instead, so the manager has no rights elsewhere</td>
+<td>Binds <code>tram-dispatcher</code> to the dispatcher's service account. With <code>dispatcher.watchNamespaces</code>, a RoleBinding of the same name in each of these namespaces and in the release's namespace instead, so the dispatcher has no rights elsewhere</td>
 </tr>
 <tr>
 <td>PodDisruptionBudget</td>
 <td><code>&lt;fullname&gt;</code></td>
-<td>Keeps one replica of the manager running while nodes are drained; only with more than one replica</td>
+<td>Keeps one replica of the dispatcher running while nodes are drained; only with more than one replica</td>
 </tr>
 <tr>
 <td>PodMonitor</td>
-<td><code>&lt;fullname&gt;-engines</code></td>
-<td>Optional: lets the Prometheus operator scrape <code>/metrics</code> of every Engine's instances</td>
+<td><code>&lt;fullname&gt;-depots</code></td>
+<td>Optional: lets the Prometheus operator scrape <code>/metrics</code> of every Depot's instances</td>
 </tr>
 <tr>
 <td>ClusterRole</td>
-<td><code>manager-role</code></td>
-<td>What the Engines' instances may do: read their Streams, Secrets and ConfigMaps. The manager binds it to the service account of every Engine, in the Engine's namespace, and may bind no other role</td>
+<td><code>tram-depot</code></td>
+<td>What the Depots' instances may do: read their Lines, Secrets and ConfigMaps. The dispatcher binds it to the service account of every Depot, in the Depot's namespace, and may bind no other role</td>
 </tr>
 <tr>
 <td>CustomResourceDefinitions</td>
-<td><code>engines.io.tram.core</code>, <code>streams.io.tram.core</code></td>
-<td>The <code>Engine</code> and <code>Stream</code> resources; kept on uninstall</td>
+<td><code>depots.io.tram.core</code>, <code>lines.io.tram.core</code></td>
+<td>The <code>Depot</code> and <code>Line</code> resources; kept on uninstall</td>
 </tr>
 </tbody>
 </table>
 <p><code>&lt;fullname&gt;</code> is the release name, with <code>-tram</code> appended unless the release name contains <code>tram</code>; <code>fullnameOverride</code> replaces it. The ClusterRoles and CRDs are cluster-wide and have fixed names, so install the chart once per cluster.</p>
 <h2 id="generated-templates">Generated Templates<a class="headerlink" href="#generated-templates" title="Permanent link">&para;</a></h2>
-<p>The CRDs in <a href="https://github.com/go-tram/tram/blob/main/charts/tram/crds"><code>crds/</code></a> and the ClusterRoles in <a href="https://github.com/go-tram/tram/blob/main/charts/tram/templates/tram-manager/rbac"><code>templates/tram-manager/rbac/</code></a> are generated by controller-gen from the <code>//go:generate</code> directives in <a href="https://github.com/go-tram/tram/blob/main/internal/adapters/k8scrd/operator.go"><code>internal/adapters/k8scrd/operator.go</code></a>, which write the same files to <a href="https://github.com/go-tram/tram/blob/main/manifests"><code>manifests/</code></a>. Do not edit them by hand; run <code>task generate</code>. The other templates are written by hand.</p>
+<p>The CRDs in <a href="https://github.com/go-tram/tram/blob/main/charts/tram/crds"><code>crds/</code></a> and the ClusterRoles in <a href="https://github.com/go-tram/tram/blob/main/charts/tram/templates/tram-dispatcher/rbac"><code>templates/tram-dispatcher/rbac/</code></a> are generated by controller-gen from the <code>//go:generate</code> directives in <a href="https://github.com/go-tram/tram/blob/main/internal/adapters/k8scrd/operator.go"><code>internal/adapters/k8scrd/operator.go</code></a>, which write the same files to <a href="https://github.com/go-tram/tram/blob/main/manifests"><code>manifests/</code></a>. Do not edit them by hand; run <code>task generate</code>. The other templates are written by hand.</p>
 <h2 id="crds">CRDs<a class="headerlink" href="#crds" title="Permanent link">&para;</a></h2>
 <p>The CRDs are in Helm's <a href="https://github.com/go-tram/tram/blob/main/charts/tram/crds"><code>crds/</code></a> directory, so Helm handles them apart from the templates: <code>helm install</code> creates them if they do not exist yet, while <code>helm upgrade</code> neither creates nor updates them and <code>helm uninstall</code> leaves them. <code>helm template</code> leaves them out unless you pass <code>--include-crds</code>.</p>
 <p>If you manage the CRDs yourself, e.g. from <a href="https://github.com/go-tram/tram/blob/main/manifests/crds"><code>manifests/crds/</code></a>, install the chart without them with <code>--skip-crds</code>, or <code>skipCrds: true</code> in the Helm source of an Argo CD Application.</p>
@@ -3652,13 +3681,13 @@
 <h2 id="uninstall">Uninstall<a class="headerlink" href="#uninstall" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>helm<span class="w"> </span>uninstall<span class="w"> </span>tram<span class="w"> </span>--namespace<span class="w"> </span>tram-system
 </code></pre></div>
-<p>This removes the manager and its RBAC but keeps the CRDs, and with them every Engine and Stream of the cluster and the Engines' Deployments and StatefulSets, which run on without a manager until you install it again. To remove everything, delete the Engines first, so the manager drains their buffers and cleans up, then the CRDs:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>kubectl<span class="w"> </span>delete<span class="w"> </span>engines<span class="w"> </span>--all<span class="w"> </span>-A
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>kubectl<span class="w"> </span>delete<span class="w"> </span>crd<span class="w"> </span>engines.io.tram.core<span class="w"> </span>streams.io.tram.core
+<p>This removes the dispatcher and its RBAC but keeps the CRDs, and with them every Depot and Line of the cluster and the Depots' Deployments and StatefulSets, which run on without a dispatcher until you install it again. To remove everything, delete the Depots first, so the dispatcher drains their buffers and cleans up, then the CRDs:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>kubectl<span class="w"> </span>delete<span class="w"> </span>depots<span class="w"> </span>--all<span class="w"> </span>-A
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>kubectl<span class="w"> </span>delete<span class="w"> </span>crd<span class="w"> </span>depots.io.tram.core<span class="w"> </span>lines.io.tram.core
 </code></pre></div>
 <h2 id="web-ui">Web UI<a class="headerlink" href="#web-ui" title="Permanent link">&para;</a></h2>
-<p>With <code>ui.enabled</code>, every replica of the manager serves a web UI: the Engines with their pods, volumes, drain jobs and events; the Streams with their pipeline, status, YAML editor with validation and diff, test cases and a live tap. Changes go to the Engine and Stream resources only, never to the instances directly.</p>
-<p>With <code>ui.auth: proxy</code>, the default, an <a href="https://oauth2-proxy.github.io/oauth2-proxy/">oauth2-proxy</a> sidecar signs users in at your OIDC provider and passes them on to the UI, which listens on the pod's loopback address only and sends every request to the Kubernetes API as them, through impersonation: the cluster's RBAC decides what each user sees and changes, not the manager's role. Grant users the verbs they need on <code>engines</code> and <code>streams</code> of <code>io.tram.core</code>; tapping a stream and showing its records per second need <code>create</code> on <code>pods/portforward</code> in its namespace, as <code>kubectl tram tap</code> does. The chart binds a ClusterRole that lets the manager's service account impersonate users and groups. The names must match what the API server knows, so set the claims and prefixes like the API server's OIDC flags. oauth2-proxy keeps the session and refreshes its tokens; register <code>https://&lt;host&gt;/oauth2/callback</code> at the provider. <code>ui.auth: oidc</code> is the old name of <code>proxy</code> and works the same; the manager no longer signs users in itself (<a href="../../../development/decisions/0022-oauth2-proxy-signs-in-to-the-ui/">ADR 0022</a>).</p>
+<p>With <code>ui.enabled</code>, every replica of the dispatcher serves a web UI: the Depots with their pods, volumes, drain jobs and events; the Lines with their pipeline, status, YAML editor with validation and diff, test cases and a live tap. Changes go to the Depot and Line resources only, never to the instances directly.</p>
+<p>With <code>ui.auth: proxy</code>, the default, an <a href="https://oauth2-proxy.github.io/oauth2-proxy/">oauth2-proxy</a> sidecar signs users in at your OIDC provider and passes them on to the UI, which listens on the pod's loopback address only and sends every request to the Kubernetes API as them, through impersonation: the cluster's RBAC decides what each user sees and changes, not the dispatcher's role. Grant users the verbs they need on <code>depots</code> and <code>lines</code> of <code>io.tram.core</code>; tapping a line and showing its records per second need <code>create</code> on <code>pods/portforward</code> in its namespace, as <code>kubectl tram tap</code> does. The chart binds a ClusterRole that lets the dispatcher's service account impersonate users and groups. The names must match what the API server knows, so set the claims and prefixes like the API server's OIDC flags. oauth2-proxy keeps the session and refreshes its tokens; register <code>https://&lt;host&gt;/oauth2/callback</code> at the provider. <code>ui.auth: oidc</code> is the old name of <code>proxy</code> and works the same; the dispatcher no longer signs users in itself (<a href="../../../development/decisions/0022-oauth2-proxy-signs-in-to-the-ui/">ADR 0022</a>).</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>helm<span class="w"> </span>upgrade<span class="w"> </span>--install<span class="w"> </span>tram<span class="w"> </span>oci://ghcr.io/go-tram/charts/tram<span class="w"> </span>--namespace<span class="w"> </span>tram-system<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span>--set<span class="w"> </span>ui.enabled<span class="o">=</span><span class="nb">true</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span>--set<span class="w"> </span>ui.oidc.issuerURL<span class="o">=</span>https://idp.example.com<span class="w"> </span><span class="se">\</span>
@@ -3667,7 +3696,7 @@
 <a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">  </span>--set<span class="w"> </span>ui.oidc.redirectURL<span class="o">=</span>https://tram.example.com/oauth2/callback<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">  </span>--set<span class="w"> </span>ui.ingress.enabled<span class="o">=</span><span class="nb">true</span><span class="w"> </span>--set<span class="w"> </span>ui.ingress.host<span class="o">=</span>tram.example.com
 </code></pre></div>
-<p>Without an OIDC provider, <code>ui.auth: none</code> keeps the UI on the pods' loopback address and acts as the manager's service account, which then gets what the UI needs on top of its role: changing Engines and Streams, reading events, secrets and config maps, and port-forwarding to the Engines' pods. Anyone who may port-forward to the manager's pods can use it, so keep it to development clusters:</p>
+<p>Without an OIDC provider, <code>ui.auth: none</code> keeps the UI on the pods' loopback address and acts as the dispatcher's service account, which then gets what the UI needs on top of its role: changing Depots and Lines, reading events, secrets and config maps, and port-forwarding to the Depots' pods. Anyone who may port-forward to the dispatcher's pods can use it, so keep it to development clusters:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>kubectl<span class="w"> </span>-n<span class="w"> </span>tram-system<span class="w"> </span>port-forward<span class="w"> </span>deploy/tram<span class="w"> </span><span class="m">8443</span>
 </code></pre></div>
 <h2 id="values">Values<a class="headerlink" href="#values" title="Permanent link">&para;</a></h2>
@@ -3683,12 +3712,12 @@
 <tr>
 <td><code>replicaCount</code></td>
 <td><code>2</code></td>
-<td>Replicas of the manager; with leader election, one works at a time</td>
+<td>Replicas of the dispatcher; with leader election, one works at a time</td>
 </tr>
 <tr>
 <td><code>image.repository</code></td>
 <td><code>ghcr.io/go-tram/tram</code></td>
-<td>Image of the manager</td>
+<td>Image of the dispatcher</td>
 </tr>
 <tr>
 <td><code>image.tag</code></td>
@@ -3703,7 +3732,7 @@
 <tr>
 <td><code>imagePullSecrets</code></td>
 <td><code>[]</code></td>
-<td>Secrets to pull the manager's image, e.g. <code>[{name: ghcr}]</code></td>
+<td>Secrets to pull the dispatcher's image, e.g. <code>[{name: ghcr}]</code></td>
 </tr>
 <tr>
 <td><code>nameOverride</code></td>
@@ -3716,34 +3745,34 @@
 <td>Replaces the full name of the resources</td>
 </tr>
 <tr>
-<td><code>manager.watchNamespaces</code></td>
+<td><code>dispatcher.watchNamespaces</code></td>
 <td><code>[]</code></td>
-<td>Namespaces whose Engines and Streams the manager handles; empty for all. Set, the manager gets RoleBindings in these namespaces only</td>
+<td>Namespaces whose Depots and Lines the dispatcher handles; empty for all. Set, the dispatcher gets RoleBindings in these namespaces only</td>
 </tr>
 <tr>
-<td><code>manager.engineImage</code></td>
+<td><code>dispatcher.depotImage</code></td>
 <td><code>""</code></td>
-<td>Image of the Engines' instances and drain Jobs; defaults to the manager's image</td>
+<td>Image of the Depots' instances and drain Jobs; defaults to the dispatcher's image</td>
 </tr>
 <tr>
-<td><code>manager.leaderElect</code></td>
+<td><code>dispatcher.leaderElect</code></td>
 <td><code>true</code></td>
 <td>Let only one replica work at a time; leave it on with more than one replica</td>
 </tr>
 <tr>
-<td><code>manager.logLevel</code></td>
+<td><code>dispatcher.logLevel</code></td>
 <td><code>info</code></td>
 <td>Log level: <code>debug</code>, <code>info</code>, <code>warn</code> or <code>error</code></td>
 </tr>
 <tr>
-<td><code>manager.extraArgs</code></td>
+<td><code>dispatcher.extraArgs</code></td>
 <td><code>[]</code></td>
-<td>More arguments for <code>tram manager</code></td>
+<td>More arguments for <code>tram dispatch</code></td>
 </tr>
 <tr>
-<td><code>manager.extraEnv</code></td>
+<td><code>dispatcher.extraEnv</code></td>
 <td><code>[]</code></td>
-<td>Environment variables of the manager's container</td>
+<td>Environment variables of the dispatcher's container</td>
 </tr>
 <tr>
 <td><code>ui.enabled</code></td>
@@ -3753,12 +3782,12 @@
 <tr>
 <td><code>ui.port</code></td>
 <td><code>8443</code></td>
-<td>Port of the UI in the manager's pods</td>
+<td>Port of the UI in the dispatcher's pods</td>
 </tr>
 <tr>
 <td><code>ui.auth</code></td>
 <td><code>proxy</code></td>
-<td><code>proxy</code>: an oauth2-proxy sidecar signs users in and the UI impersonates them; <code>none</code>: the UI uses the manager's credentials, reached with <code>kubectl port-forward</code>. The UI listens on <code>127.0.0.1</code> either way; <code>oidc</code> is the old name of <code>proxy</code></td>
+<td><code>proxy</code>: an oauth2-proxy sidecar signs users in and the UI impersonates them; <code>none</code>: the UI uses the dispatcher's credentials, reached with <code>kubectl port-forward</code>. The UI listens on <code>127.0.0.1</code> either way; <code>oidc</code> is the old name of <code>proxy</code></td>
 </tr>
 <tr>
 <td><code>ui.oidc.issuerURL</code>, <code>ui.oidc.clientID</code>, <code>ui.oidc.redirectURL</code></td>
@@ -3838,7 +3867,7 @@
 <tr>
 <td><code>serviceAccount.create</code></td>
 <td><code>true</code></td>
-<td>Create the manager's service account</td>
+<td>Create the dispatcher's service account</td>
 </tr>
 <tr>
 <td><code>serviceAccount.name</code></td>
@@ -3853,12 +3882,12 @@
 <tr>
 <td><code>podAnnotations</code></td>
 <td><code>{}</code></td>
-<td>Annotations of the manager's pods</td>
+<td>Annotations of the dispatcher's pods</td>
 </tr>
 <tr>
 <td><code>podLabels</code></td>
 <td><code>{}</code></td>
-<td>Labels of the manager's pods, besides the chart's</td>
+<td>Labels of the dispatcher's pods, besides the chart's</td>
 </tr>
 <tr>
 <td><code>podSecurityContext</code></td>
@@ -3888,25 +3917,25 @@
 <tr>
 <td><code>podDisruptionBudget.enabled</code></td>
 <td><code>true</code></td>
-<td>Create a PodDisruptionBudget for the manager when <code>replicaCount</code> is above 1</td>
+<td>Create a PodDisruptionBudget for the dispatcher when <code>replicaCount</code> is above 1</td>
 </tr>
 <tr>
 <td><code>podDisruptionBudget.maxUnavailable</code></td>
 <td><code>1</code></td>
-<td>Replicas of the manager a disruption may take down</td>
+<td>Replicas of the dispatcher a disruption may take down</td>
 </tr>
 <tr>
-<td><code>engineMetrics.podMonitor.enabled</code></td>
+<td><code>depotMetrics.podMonitor.enabled</code></td>
 <td><code>false</code></td>
-<td>Create a PodMonitor for the Engines' instances; needs the Prometheus operator's CRDs</td>
+<td>Create a PodMonitor for the Depots' instances; needs the Prometheus operator's CRDs</td>
 </tr>
 <tr>
-<td><code>engineMetrics.podMonitor.interval</code></td>
+<td><code>depotMetrics.podMonitor.interval</code></td>
 <td><code>30s</code></td>
 <td>Scrape interval</td>
 </tr>
 <tr>
-<td><code>engineMetrics.podMonitor.labels</code></td>
+<td><code>depotMetrics.podMonitor.labels</code></td>
 <td><code>{}</code></td>
 <td>Labels of the PodMonitor, e.g. what your Prometheus selects on</td>
 </tr>
@@ -3966,13 +3995,13 @@
         
         
           
-          <a href="../engines/" class="md-footer__link md-footer__link--next" aria-label="Next: Engines">
+          <a href="../depots/" class="md-footer__link md-footer__link--next" aria-label="Next: Depots">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Engines
+                Depots
               </div>
             </div>
             <div class="md-footer__button md-icon">

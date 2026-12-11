@@ -607,14 +607,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../guide/streams/" class="md-nav__link">
+      <a href="../../../guide/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -641,7 +641,7 @@
   <span class="md-ellipsis">
     
   
-  Testing Streams
+  Testing Lines
 
     
   </span>
@@ -1848,14 +1848,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/kubernetes/engines/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/depots/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Engines
+  Depots
 
     
   </span>
@@ -1929,14 +1929,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/kubernetes/streams/" class="md-nav__link">
+      <a href="../../../deployment/kubernetes/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Stream Resources
+  Line Resources
 
     
   </span>
@@ -2022,14 +2022,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../deployment/examples/streams/" class="md-nav__link">
+      <a href="../../../deployment/examples/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Streams
+  Lines
 
     
   </span>
@@ -2307,14 +2307,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../operations/cli/streams/" class="md-nav__link">
+      <a href="../../../operations/cli/lines/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Managing Streams
+  Managing Lines
 
     
   </span>
@@ -2341,7 +2341,7 @@
   <span class="md-ellipsis">
     
   
-  Checking Stream Files
+  Checking Line Files
 
     
   </span>
@@ -2368,7 +2368,7 @@
   <span class="md-ellipsis">
     
   
-  Tapping a Stream
+  Tapping a Line
 
     
   </span>
@@ -2601,6 +2601,8 @@
       
         
           
+        
+      
         
       
         
@@ -3350,6 +3352,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0025-lines-depots-and-the-dispatcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3439,7 +3468,7 @@
 
 
 <h1 id="buffer-source">Buffer Source<a class="headerlink" href="#buffer-source" title="Permanent link">&para;</a></h1>
-<p>Reads the queue a <a href="../../sinks/buffer/">Buffer Sink</a> of the same instance writes and delivers its events to the stages and sinks of its stream. A delivery that fails is retried with exponential backoff until the queue's <code>max_age</code>; see <a href="../../../guide/streams/#buffers">Buffers</a> for how the two streams work together. Payloads the sink <a href="../../#compression">compressed</a> are decompressed first.</p>
+<p>Reads the queue a <a href="../../sinks/buffer/">Buffer Sink</a> of the same instance writes and delivers its events to the stages and sinks of its line. A delivery that fails is retried with exponential backoff until the queue's <code>max_age</code>; see <a href="../../../guide/lines/#buffers">Buffers</a> for how the two lines work together. Payloads the sink <a href="../../#compression">compressed</a> are decompressed first.</p>
 <p><strong>Type:</strong> <code>buffer</code></p>
 <!-- reference: source/buffer -->
 <p><strong>Configuration:</strong></p>
@@ -3528,7 +3557,7 @@
 <li>Delivery is at-least-once: an event is delivered again if the instance stops during its delivery. The order of deliveries is not guaranteed</li>
 <li>Retries keep their schedule across restarts. An event whose delivery was interrupted by a restart is delivered again right away</li>
 <li>Like the Broker Source, it waits for nothing: its stages and sinks get each event as soon as it is due, and their hold times do not count against any timeout of the source</li>
-<li>Without a data directory (<code>tram server --data-dir</code>), the stream fails to build</li>
+<li>Without a data directory (<code>tram server --data-dir</code>), the line fails to build</li>
 </ul>
 </details>
 <h2 id="performance">Performance<a class="headerlink" href="#performance" title="Permanent link">&para;</a></h2>
