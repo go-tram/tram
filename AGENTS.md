@@ -6,7 +6,7 @@ This file contains project-specific guidelines for AI coding assistants working 
 
 Tram is a cloud-native, in-memory data pipeline framework that:
 - Uses tree-structured pipelines (1 source → N stages → M sinks)
-- Manages streams through the API, optionally synced with JSON files (`configsync`) and Kubernetes custom resources (`k8scrd`); all processing is in memory
+- Manages lines through the API, optionally synced with JSON files (`configsync`) and Kubernetes custom resources (`k8scrd`); all processing is in memory
 - Uses protobuf for API definitions (swagger auto-generated)
 - Follows clean architecture with clear separation between core and adapters
 
@@ -47,9 +47,9 @@ Tram is a cloud-native, in-memory data pipeline framework that:
 
 ### Follow-ups (do in separate PRs, after the branch that introduced them merges)
 
-- **Metric naming contract:** done on `feature/metric_validation`. `internal/metrics` holds the prefix, attribute keys and kind values; `internal/core/metrics.go` and `internal/adapters/stage/valuemap/valuemap.go` build their names and labels from it; docs/content/guide/metrics.md documents the schema; `TestMetricsFollowTheNamingContract` in `internal/e2e/` collects every instrument of a running pipeline and asserts name grammar, label keys, the stream label, and description and unit, so a component that ignores the contract fails a test.
-  Context: introduced with the stream-labeled value_map metrics on the buffer-stage branch.
-- Declarative on/off for the metrics of components: done with ADR 0024. A stream's `metrics` has `lookups` and `tables` for `value_map`, and the factories pass the stream's metrics settings to the components (`domain.StreamContext`); a further component's metrics get a field there.
+- **Metric naming contract:** done on `feature/metric_validation`. `internal/metrics` holds the prefix, attribute keys and kind values; `internal/core/metrics.go` and `internal/adapters/stage/valuemap/valuemap.go` build their names and labels from it; docs/content/guide/metrics.md documents the schema; `TestMetricsFollowTheNamingContract` in `internal/e2e/` collects every instrument of a running pipeline and asserts name grammar, label keys, the line label, and description and unit, so a component that ignores the contract fails a test.
+  Context: introduced with the line-labeled value_map metrics on the buffer-stage branch.
+- Declarative on/off for the metrics of components: done with ADR 0024. A line's `metrics` has `lookups` and `tables` for `value_map`, and the factories pass the line's metrics settings to the components (`domain.LineContext`); a further component's metrics get a field there.
 
 ### Review Focus Areas
 

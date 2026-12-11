@@ -1,10 +1,10 @@
 # otlp_benchmark.yaml - High-performance OTLP benchmark configuration
 apiVersion: io.tram.core/v1
-kind: Stream
+kind: Line
 metadata:
   name: otlp-benchmark
 spec:
-  engineRefs:
+  depotRefs:
     - name: demo
   source:
     type: generator

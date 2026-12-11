@@ -1,5 +1,5 @@
 {
-  "stream": {
+  "line": {
     "name": "buffer_to_otlp",
     "source": {
       "name": "outbox",

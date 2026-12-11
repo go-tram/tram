@@ -1,5 +1,5 @@
 {
-  "stream": {
+  "line": {
     "name": "otlp_tenant_routing",
     "source": {
       "name": "tenant_in",

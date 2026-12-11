@@ -26,29 +26,29 @@ import (
 	"github.com/go-tram/tram/internal/core/domain"
 )
 
-func TestDeletedStreamReleasesItsPort(t *testing.T) {
+func TestDeletedLineReleasesItsPort(t *testing.T) {
 	t.Parallel()
 
 	p := newPipeline(t, nil, []domain.SinkSpec{captureSinkSpec("first", "in")})
 	require.Equal(t, http.StatusOK, p.post(t, request("shop", rec{"r1", "A"}), 10*time.Second))
-	require.NoError(t, p.core.DeleteStream(context.Background(), "e2e"))
+	require.NoError(t, p.core.DeleteLine(context.Background(), "e2e"))
 	assert.Zero(t, p.post(t, request("shop", rec{"r2", "A"}), time.Second), "nothing listens after the delete")
 
-	// A new stream binds the same port at once.
+	// A new line binds the same port at once.
 	p.update(t, nil, []domain.SinkSpec{captureSinkSpec("second", "in")})
 	require.Equal(t, http.StatusOK, p.post(t, request("shop", rec{"r3", "A"}), 10*time.Second))
 	assert.Equal(t, []string{"shop/e2e/r1"}, arrived(p.sinks.sink(t, "first").received()))
 	assert.Equal(t, []string{"shop/e2e/r3"}, arrived(p.sinks.sink(t, "second").received()))
 }
 
-// Creating, updating and deleting streams must not leave goroutines behind:
+// Creating, updating and deleting lines must not leave goroutines behind:
 // a stopped source, stage or sink whose goroutine keeps running also keeps its
 // buffers and connections. The test counts the goroutines of the whole
 // process, so it does not run in parallel; Go runs it while the parallel tests
 // of the package are paused.
 //
 //nolint:paralleltest // Counts the goroutines of the whole process.
-func TestStreamLifecycleLeaksNoGoroutines(t *testing.T) {
+func TestLineLifecycleLeaksNoGoroutines(t *testing.T) {
 	lifecycle := func() {
 		p := newPipeline(t,
 			[]domain.StageSpec{batchStage(10, "5ms")},
@@ -60,7 +60,7 @@ func TestStreamLifecycleLeaksNoGoroutines(t *testing.T) {
 			[]domain.SinkSpec{captureSinkSpec("after", customerA)})
 		require.Equal(t, http.StatusOK, p.post(t, request("shop", rec{"r2", "A"}), 10*time.Second))
 
-		require.NoError(t, p.core.DeleteStream(context.Background(), "e2e"))
+		require.NoError(t, p.core.DeleteLine(context.Background(), "e2e"))
 		require.NoError(t, p.core.Close(context.Background()))
 	}
 
@@ -77,7 +77,7 @@ func TestStreamLifecycleLeaksNoGoroutines(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 		now = settledGoroutines()
 	}
-	assert.LessOrEqual(t, now, baseline, "goroutines before %d stream lifecycles and after", cycles)
+	assert.LessOrEqual(t, now, baseline, "goroutines before %d line lifecycles and after", cycles)
 }
 
 func settledGoroutines() int {
@@ -86,7 +86,7 @@ func settledGoroutines() int {
 	return runtime.NumGoroutine()
 }
 
-// Updating the streams of a long-running core over and over must not keep the
+// Updating the lines of a long-running core over and over must not keep the
 // data of earlier versions. Each cycle sends about 64 KiB; keeping one event
 // per cycle would grow the heap far beyond the limit, which leaves room for
 // the noise of the runtime (about 1 KiB per cycle). The core is created
@@ -94,7 +94,7 @@ func settledGoroutines() int {
 // test ends. Like the goroutine test, it measures the whole process.
 //
 //nolint:paralleltest // Measures the heap of the whole process.
-func TestStreamUpdatesDoNotKeepOldData(t *testing.T) {
+func TestLineUpdatesDoNotKeepOldData(t *testing.T) {
 	const (
 		cycles            = 60
 		requestsPerCycle  = 4
@@ -113,19 +113,19 @@ func TestStreamUpdatesDoNotKeepOldData(t *testing.T) {
 	ports := []int{0, 0}
 
 	cycle := func(i int) {
-		// A new port rebuilds the whole stream, the second update swaps
+		// A new port rebuilds the whole line, the second update swaps
 		// only its stages and sinks.
 		// The port is free between the cycles that use it, so another test
 		// may take it meanwhile; then the cycle moves to a new one.
-		var spec domain.StreamSpec
+		var spec domain.LineSpec
 		port := onFreePort(t, ports[i%2], func(port int) error {
-			spec = domain.StreamSpec{
+			spec = domain.LineSpec{
 				Name:   "e2e",
 				Source: domain.SourceSpec{Name: "in", Type: "otlp", Spec: map[string]any{"http_port": float64(port)}},
 				Stages: []domain.StageSpec{batchStage(50, "5ms")},
 				Sinks:  []domain.SinkSpec{{Name: "out", Type: "noop", From: "batch"}},
 			}
-			_, upsertErr := c.UpsertStream(context.Background(), spec)
+			_, upsertErr := c.UpsertLine(context.Background(), spec)
 			return upsertErr
 		})
 		ports[i%2] = port
@@ -138,7 +138,7 @@ func TestStreamUpdatesDoNotKeepOldData(t *testing.T) {
 		}
 		spec.Stages = append(spec.Stages, customerFilter(customerA, "batch", isCustomerA))
 		spec.Sinks = []domain.SinkSpec{{Name: "filtered", Type: "noop", From: customerA}}
-		_, upsertErr := c.UpsertStream(context.Background(), spec)
+		_, upsertErr := c.UpsertLine(context.Background(), spec)
 		require.NoError(t, upsertErr)
 	}
 

@@ -103,11 +103,11 @@ func (c *cluster) newNamespace(t *testing.T) string {
 	return ns.Name
 }
 
-func (c *cluster) createStream(t *testing.T, namespace, name string) {
+func (c *cluster) createLine(t *testing.T, namespace, name string) {
 	t.Helper()
-	stream := &tramv1.Stream{
+	line := &tramv1.Line{
 		Namespace: namespace, Name: name,
-		Spec: tramv1.StreamSpec{
+		Spec: tramv1.LineSpec{
 			Source: tramv1.Spec{
 				Name: "in",
 				Type: "otlp",
@@ -116,57 +116,57 @@ func (c *cluster) createStream(t *testing.T, namespace, name string) {
 			Sinks: []tramv1.ReceiverSpec{{Name: "out", Type: "debug", From: "in"}},
 		},
 	}
-	require.NoError(t, c.admin.Create(t.Context(), stream))
+	require.NoError(t, c.admin.Create(t.Context(), line))
 }
 
 func (c *cluster) setLabels(t *testing.T, namespace, name string, labels map[string]string) {
 	t.Helper()
-	var stream tramv1.Stream
-	require.NoError(t, c.admin.Get(t.Context(), types.NamespacedName{Namespace: namespace, Name: name}, &stream))
-	base := stream.DeepCopy()
-	stream.Labels = labels
-	require.NoError(t, c.admin.Patch(t.Context(), &stream, client.MergeFrom(base)))
+	var line tramv1.Line
+	require.NoError(t, c.admin.Get(t.Context(), types.NamespacedName{Namespace: namespace, Name: name}, &line))
+	base := line.DeepCopy()
+	line.Labels = labels
+	require.NoError(t, c.admin.Patch(t.Context(), &line, client.MergeFrom(base)))
 }
 
 func (c *cluster) requireActive(t *testing.T, namespace, name string) {
 	t.Helper()
 	require.EventuallyWithT(t, func(collect *assert.CollectT) {
-		var stream tramv1.Stream
+		var line tramv1.Line
 		key := types.NamespacedName{Namespace: namespace, Name: name}
-		assert.NoError(collect, c.admin.Get(t.Context(), key, &stream))
-		assert.True(collect, stream.Status.Mounted)
+		assert.NoError(collect, c.admin.Get(t.Context(), key, &line))
+		assert.True(collect, line.Status.Mounted)
 	}, eventuallyTimeout, pollInterval)
 }
 
 type syncCore struct {
 	mu       sync.Mutex
-	streams  map[string]domain.StreamSpec
-	resolved map[string]domain.StreamSpec
-	// buildTime makes every upsert take that long, like streams whose
+	lines    map[string]domain.LineSpec
+	resolved map[string]domain.LineSpec
+	// buildTime makes every upsert take that long, like lines whose
 	// sinks connect to a broker; inFlight and most count how many ran at
 	// once.
 	buildTime time.Duration
 	inFlight  int
 	most      int
-	// watchers receive a change of a stream, like those of the real core,
-	// which the operator watches to restore streams changed elsewhere.
+	// watchers receive a change of a line, like those of the real core,
+	// which the operator watches to restore lines changed elsewhere.
 	watchers []syncWatcher
 }
 
 type syncWatcher struct {
 	ctx context.Context
-	ch  chan domain.StreamSpecWatchEvent
+	ch  chan domain.LineSpecWatchEvent
 }
 
 func newSyncCore() *syncCore {
-	return &syncCore{streams: map[string]domain.StreamSpec{}, resolved: map[string]domain.StreamSpec{}}
+	return &syncCore{lines: map[string]domain.LineSpec{}, resolved: map[string]domain.LineSpec{}}
 }
 
-func (c *syncCore) UpsertStream(ctx context.Context, s domain.StreamSpec) (*domain.StreamSpec, error) {
-	return c.UpsertResolvedStream(ctx, s, s)
+func (c *syncCore) UpsertLine(ctx context.Context, s domain.LineSpec) (*domain.LineSpec, error) {
+	return c.UpsertResolvedLine(ctx, s, s)
 }
 
-func (c *syncCore) UpsertResolvedStream(_ context.Context, s, resolved domain.StreamSpec) (*domain.StreamSpec, error) {
+func (c *syncCore) UpsertResolvedLine(_ context.Context, s, resolved domain.LineSpec) (*domain.LineSpec, error) {
 	c.mu.Lock()
 	c.inFlight++
 	c.most = max(c.most, c.inFlight)
@@ -175,31 +175,31 @@ func (c *syncCore) UpsertResolvedStream(_ context.Context, s, resolved domain.St
 
 	c.mu.Lock()
 	c.inFlight--
-	old, exists := c.streams[s.Name]
+	old, exists := c.lines[s.Name]
 	changed := !exists || !old.Equal(s) || !c.resolved[s.Name].Equal(resolved)
-	c.streams[s.Name] = s
+	c.lines[s.Name] = s
 	c.resolved[s.Name] = resolved
 	c.mu.Unlock()
-	// Like the real core, an unchanged stream is no change.
+	// Like the real core, an unchanged line is no change.
 	if changed {
-		c.notify(domain.StreamSpecWatchEventTypeUpsert, s)
+		c.notify(domain.LineSpecWatchEventTypeUpsert, s)
 	}
 	return &s, nil
 }
 
-func (c *syncCore) notify(eventType domain.StreamSpecWatchEventType, s domain.StreamSpec) {
+func (c *syncCore) notify(eventType domain.LineSpecWatchEventType, s domain.LineSpec) {
 	c.mu.Lock()
 	watchers := slices.Clone(c.watchers)
 	c.mu.Unlock()
 	for _, w := range watchers {
 		select {
-		case w.ch <- domain.StreamSpecWatchEvent{EventType: eventType, StreamSpec: s}:
+		case w.ch <- domain.LineSpecWatchEvent{EventType: eventType, LineSpec: s}:
 		case <-w.ctx.Done():
 		}
 	}
 }
 
-// resolvedSinkSpec returns the spec the core runs the first sink of a stream
+// resolvedSinkSpec returns the spec the core runs the first sink of a line
 // with.
 func (c *syncCore) resolvedSinkSpec(name string) map[string]any {
 	c.mu.Lock()
@@ -211,55 +211,55 @@ func (c *syncCore) resolvedSinkSpec(name string) map[string]any {
 	return s.Sinks[0].Spec
 }
 
-func (c *syncCore) PlanStream(_ context.Context, s, _ domain.StreamSpec) (*domain.StreamPlan, error) {
-	return &domain.StreamPlan{Stream: s.Name, Action: domain.StreamPlanActionRebuild}, nil
+func (c *syncCore) PlanLine(_ context.Context, s, _ domain.LineSpec) (*domain.LinePlan, error) {
+	return &domain.LinePlan{Line: s.Name, Action: domain.LinePlanActionRebuild}, nil
 }
 
-func (c *syncCore) DeleteStream(_ context.Context, name string) error {
+func (c *syncCore) DeleteLine(_ context.Context, name string) error {
 	c.mu.Lock()
-	s, ok := c.streams[name]
+	s, ok := c.lines[name]
 	if !ok {
 		c.mu.Unlock()
-		return domain.ErrStreamNotFound
+		return domain.ErrLineNotFound
 	}
-	delete(c.streams, name)
+	delete(c.lines, name)
 	c.mu.Unlock()
-	c.notify(domain.StreamSpecWatchEventTypeDelete, s)
+	c.notify(domain.LineSpecWatchEventTypeDelete, s)
 	return nil
 }
 
-func (c *syncCore) GetStream(_ context.Context, name string) (*domain.StreamSpec, error) {
+func (c *syncCore) GetLine(_ context.Context, name string) (*domain.LineSpec, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	s, ok := c.streams[name]
+	s, ok := c.lines[name]
 	if !ok {
-		return nil, domain.ErrStreamNotFound
+		return nil, domain.ErrLineNotFound
 	}
 	return &s, nil
 }
 
-func (c *syncCore) GetStreams(context.Context) ([]domain.StreamSpec, error) { return nil, nil }
+func (c *syncCore) GetLines(context.Context) ([]domain.LineSpec, error) { return nil, nil }
 
-func (c *syncCore) Watch(ctx context.Context, ch chan domain.StreamSpecWatchEvent) error {
+func (c *syncCore) Watch(ctx context.Context, ch chan domain.LineSpecWatchEvent) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.watchers = append(c.watchers, syncWatcher{ctx: ctx, ch: ch})
 	return nil
 }
 
-// spec returns the spec of the stream name, and whether it exists.
-func (c *syncCore) spec(name string) (domain.StreamSpec, bool) {
+// spec returns the spec of the line name, and whether it exists.
+func (c *syncCore) spec(name string) (domain.LineSpec, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	s, ok := c.streams[name]
+	s, ok := c.lines[name]
 	return s, ok
 }
 
 func (c *syncCore) names() []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	names := make([]string, 0, len(c.streams))
-	for name := range c.streams {
+	names := make([]string, 0, len(c.lines))
+	for name := range c.lines {
 		names = append(names, name)
 	}
 	return names
@@ -271,22 +271,22 @@ func (c *syncCore) mostAtOnce() int {
 	return c.most
 }
 
-// testLogger collects the logs of a manager or operator and prints them if
+// testLogger collects the logs of a dispatcher or operator and prints them if
 // the test fails. It writes to a buffer, not to t: controller-runtime keeps
-// the logger of the first manager of the process, which logs on after its
+// the logger of the first dispatcher of the process, which logs on after its
 // test has ended.
 func testLogger(t *testing.T) *slog.Logger {
 	t.Helper()
 	out := &syncBuffer{}
 	t.Cleanup(func() {
 		if t.Failed() {
-			t.Logf("logs of the manager:\n%s", out.String())
+			t.Logf("logs of the dispatcher:\n%s", out.String())
 		}
 	})
 	return slog.New(slog.NewTextHandler(out, nil))
 }
 
-// syncBuffer is a buffer the goroutines of a manager can write to at once.
+// syncBuffer is a buffer the goroutines of a dispatcher can write to at once.
 type syncBuffer struct {
 	mu  sync.Mutex
 	buf bytes.Buffer
@@ -318,7 +318,7 @@ func runOperator(t *testing.T, core *syncCore, opts k8scrd.Options) {
 	})
 }
 
-func requireStreams(t *testing.T, core *syncCore, want ...string) {
+func requireLines(t *testing.T, core *syncCore, want ...string) {
 	t.Helper()
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
 		assert.ElementsMatch(c, want, core.names())
@@ -328,29 +328,29 @@ func requireStreams(t *testing.T, core *syncCore, want ...string) {
 	}, settleTime, pollInterval)
 }
 
-func TestOperatorRunsOnlySelectedStreams(t *testing.T) {
+func TestOperatorRunsOnlySelectedLines(t *testing.T) {
 	t.Parallel()
 	c := startCluster(t)
 
 	watched, other := c.newNamespace(t), c.newNamespace(t)
-	selected := map[string]string{tramv1.EngineLabel("validation"): ""}
-	c.createEngineStream(t, watched, "selected", selected, "validation")
-	c.createEngineStream(t, watched, "unlabeled", nil, "validation")
-	c.createEngineStream(t, other, "selected", selected, "validation")
+	selected := map[string]string{tramv1.DepotLabel("validation"): ""}
+	c.createDepotLine(t, watched, "selected", selected, "validation")
+	c.createDepotLine(t, watched, "unlabeled", nil, "validation")
+	c.createDepotLine(t, other, "selected", selected, "validation")
 
 	core := newSyncCore()
 	runOperator(t, core, k8scrd.Options{
 		Kubeconfig: c.adminKubeconfig(t),
 		Namespaces: []string{watched},
-		Engine:     "validation",
+		Depot:      "validation",
 	})
 
-	requireStreams(t, core, watched+".selected")
+	requireLines(t, core, watched+".selected")
 	c.requireActive(t, watched, "selected")
 
 	c.setLabels(t, watched, "selected", nil)
 	c.setLabels(t, watched, "unlabeled", selected)
-	requireStreams(t, core, watched+".unlabeled")
+	requireLines(t, core, watched+".unlabeled")
 	c.requireActive(t, watched, "unlabeled")
 }
 
@@ -358,7 +358,7 @@ func TestOperatorNeedsOnlyRoleBindingInWatchedNamespace(t *testing.T) {
 	t.Parallel()
 	c := startCluster(t)
 
-	content, err := os.ReadFile(manifest("tram-manager", "rbac", "engine", roleFile))
+	content, err := os.ReadFile(manifest("tram-dispatcher", "rbac", "depot", roleFile))
 	require.NoError(t, err)
 	var role rbacv1.ClusterRole
 	require.NoError(t, yaml.Unmarshal(content, &role))
@@ -371,7 +371,7 @@ func TestOperatorNeedsOnlyRoleBindingInWatchedNamespace(t *testing.T) {
 		RoleRef:  rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "ClusterRole", Name: role.Name},
 		Subjects: []rbacv1.Subject{{APIGroup: rbacv1.GroupName, Kind: rbacv1.UserKind, Name: user}},
 	}))
-	c.createStream(t, ns, "s")
+	c.createLine(t, ns, "s")
 
 	core := newSyncCore()
 	runOperator(t, core, k8scrd.Options{
@@ -379,18 +379,18 @@ func TestOperatorNeedsOnlyRoleBindingInWatchedNamespace(t *testing.T) {
 		Namespaces: []string{ns},
 	})
 
-	requireStreams(t, core, ns+".s")
+	requireLines(t, core, ns+".s")
 	c.requireActive(t, ns, "s")
 }
 
 // The operator reads secrets with a role bound in the watched namespace only,
-// sees secrets without the engine's label, and applies a changed
-// secret to the streams that refer to it.
+// sees secrets without the depot's label, and applies a changed
+// secret to the lines that refer to it.
 func TestOperatorAppliesSecrets(t *testing.T) {
 	t.Parallel()
 	c := startCluster(t)
 
-	content, err := os.ReadFile(manifest("tram-manager", "rbac", "engine", roleFile))
+	content, err := os.ReadFile(manifest("tram-dispatcher", "rbac", "depot", roleFile))
 	require.NoError(t, err)
 	var role rbacv1.ClusterRole
 	require.NoError(t, yaml.Unmarshal(content, &role))
@@ -409,10 +409,10 @@ func TestOperatorAppliesSecrets(t *testing.T) {
 		Data: map[string][]byte{"token": []byte("old")},
 	}
 	require.NoError(t, c.admin.Create(t.Context(), secret))
-	require.NoError(t, c.admin.Create(t.Context(), &tramv1.Stream{
-		Namespace: ns, Name: "s", Labels: map[string]string{tramv1.EngineLabel("validation"): ""},
-		Spec: tramv1.StreamSpec{
-			EngineRefs: engineRefs("validation"),
+	require.NoError(t, c.admin.Create(t.Context(), &tramv1.Line{
+		Namespace: ns, Name: "s", Labels: map[string]string{tramv1.DepotLabel("validation"): ""},
+		Spec: tramv1.LineSpec{
+			DepotRefs: depotRefs("validation"),
 			Source: tramv1.Spec{
 				Name: "in",
 				Type: "otlp",
@@ -430,7 +430,7 @@ func TestOperatorAppliesSecrets(t *testing.T) {
 	runOperator(t, core, k8scrd.Options{
 		Kubeconfig: c.kubeconfig(t, envtest.User{Name: user}),
 		Namespaces: []string{ns},
-		Engine:     "validation",
+		Depot:      "validation",
 	})
 
 	token := func() any {
@@ -443,10 +443,10 @@ func TestOperatorAppliesSecrets(t *testing.T) {
 	secret.Data["token"] = []byte("new")
 	require.NoError(t, c.admin.Update(t.Context(), secret))
 	require.Eventually(t, func() bool { return token() == "new" }, eventuallyTimeout, pollInterval,
-		"a changed secret is applied without a change to the stream")
+		"a changed secret is applied without a change to the line")
 }
 
-// resolvedTable returns the table of the first stage a stream runs with.
+// resolvedTable returns the table of the first stage a line runs with.
 func (c *syncCore) resolvedTable(name string) map[string]any {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -458,14 +458,14 @@ func (c *syncCore) resolvedTable(name string) map[string]any {
 	return table
 }
 
-// The operator merges the config maps a stream selects, with a role bound in
-// the watched namespace only and without the engine's label on them,
+// The operator merges the config maps a line selects, with a role bound in
+// the watched namespace only and without the depot's label on them,
 // and applies created, changed, relabeled and conflicting config maps.
 func TestOperatorAppliesConfigMaps(t *testing.T) {
 	t.Parallel()
 	c := startCluster(t)
 
-	content, err := os.ReadFile(manifest("tram-manager", "rbac", "engine", roleFile))
+	content, err := os.ReadFile(manifest("tram-dispatcher", "rbac", "depot", roleFile))
 	require.NoError(t, err)
 	var role rbacv1.ClusterRole
 	require.NoError(t, yaml.Unmarshal(content, &role))
@@ -482,10 +482,10 @@ func TestOperatorAppliesConfigMaps(t *testing.T) {
 	routing := map[string]string{"tram.io/table": "routing"}
 	a := &corev1.ConfigMap{Namespace: ns, Name: "routing-a", Labels: routing, Data: map[string]string{"t1": "r1"}}
 	require.NoError(t, c.admin.Create(t.Context(), a))
-	require.NoError(t, c.admin.Create(t.Context(), &tramv1.Stream{
-		Namespace: ns, Name: "s", Labels: map[string]string{tramv1.EngineLabel("mapper"): ""},
-		Spec: tramv1.StreamSpec{
-			EngineRefs: engineRefs("mapper"),
+	require.NoError(t, c.admin.Create(t.Context(), &tramv1.Line{
+		Namespace: ns, Name: "s", Labels: map[string]string{tramv1.DepotLabel("mapper"): ""},
+		Spec: tramv1.LineSpec{
+			DepotRefs: depotRefs("mapper"),
 			Source: tramv1.Spec{
 				Name: "in",
 				Type: "otlp",
@@ -504,14 +504,14 @@ func TestOperatorAppliesConfigMaps(t *testing.T) {
 	runOperator(t, core, k8scrd.Options{
 		Kubeconfig: c.kubeconfig(t, envtest.User{Name: user}),
 		Namespaces: []string{ns},
-		Engine:     "mapper",
+		Depot:      "mapper",
 	})
 	requireTable := func(want map[string]any, msg string) {
 		t.Helper()
 		require.Eventually(t, func() bool { return assert.ObjectsAreEqual(want, core.resolvedTable(ns+".s")) },
 			eventuallyTimeout, pollInterval, msg)
 	}
-	requireTable(map[string]any{"t1": "r1"}, "the stream runs with the selected config map")
+	requireTable(map[string]any{"t1": "r1"}, "the line runs with the selected config map")
 	c.requireActive(t, ns, "s")
 
 	b := &corev1.ConfigMap{Namespace: ns, Name: "routing-b", Labels: routing, Data: map[string]string{"t2": "r2"}}
@@ -534,33 +534,33 @@ func TestOperatorAppliesConfigMaps(t *testing.T) {
 	}
 	require.NoError(t, c.admin.Create(t.Context(), conflict))
 	require.Eventually(t, func() bool {
-		var s tramv1.Stream
+		var s tramv1.Line
 		return c.admin.Get(t.Context(), types.NamespacedName{Namespace: ns, Name: "s"}, &s) == nil && !s.Status.Mounted
-	}, eventuallyTimeout, pollInterval, "conflicting config maps deactivate the stream")
-	assert.Equal(t, map[string]any{"t1": "r3"}, core.resolvedTable(ns+".s"), "the stream keeps its last table")
+	}, eventuallyTimeout, pollInterval, "conflicting config maps deactivate the line")
+	assert.Equal(t, map[string]any{"t1": "r3"}, core.resolvedTable(ns+".s"), "the line keeps its last table")
 
 	require.NoError(t, c.admin.Delete(t.Context(), conflict))
 	c.requireActive(t, ns, "s")
 }
 
-// A Stream resource owns its stream: a change through the API or the file
+// A Line resource owns its line: a change through the API or the file
 // sync, or a deletion there, is undone right away, not only when the resource
 // changes or the instance restarts.
-func TestOperatorRestoresStreamsChangedElsewhere(t *testing.T) {
+func TestOperatorRestoresLinesChangedElsewhere(t *testing.T) {
 	t.Parallel()
 	c := startCluster(t)
 	ns := c.newNamespace(t)
-	c.createStream(t, ns, "owned")
+	c.createLine(t, ns, "owned")
 
 	core := newSyncCore()
 	runOperator(t, core, k8scrd.Options{Kubeconfig: c.adminKubeconfig(t), Namespaces: []string{ns}})
 	name := ns + ".owned"
-	requireStreams(t, core, name)
+	requireLines(t, core, name)
 	desired, _ := core.spec(name)
 
 	changed := desired
 	changed.Sinks = []domain.SinkSpec{{Name: "elsewhere", Type: "debug", From: "in"}}
-	_, err := core.UpsertStream(t.Context(), changed)
+	_, err := core.UpsertLine(t.Context(), changed)
 	require.NoError(t, err)
 	require.EventuallyWithT(t, func(collect *assert.CollectT) {
 		s, ok := core.spec(name)
@@ -568,69 +568,69 @@ func TestOperatorRestoresStreamsChangedElsewhere(t *testing.T) {
 		assert.True(collect, s.Equal(desired), "the change from another source was not undone")
 	}, eventuallyTimeout, pollInterval)
 
-	require.NoError(t, core.DeleteStream(t.Context(), name))
-	requireStreams(t, core, name)
+	require.NoError(t, core.DeleteLine(t.Context(), name))
+	requireLines(t, core, name)
 }
 
-// Streams without a Stream resource that the instance runs are left alone,
+// Lines without a Line resource that the instance runs are left alone,
 // even under a name that looks like one: in a namespace the operator does not
 // watch, or of a resource that does not exist.
-func TestOperatorLeavesStreamsWithoutResource(t *testing.T) {
+func TestOperatorLeavesLinesWithoutResource(t *testing.T) {
 	t.Parallel()
 	c := startCluster(t)
 	watched, other := c.newNamespace(t), c.newNamespace(t)
-	c.createStream(t, other, "elsewhere")
+	c.createLine(t, other, "elsewhere")
 
 	core := newSyncCore()
 	runOperator(t, core, k8scrd.Options{Kubeconfig: c.adminKubeconfig(t), Namespaces: []string{watched}})
 
 	unowned := []string{watched + ".missing", other + ".elsewhere", "no-namespace"}
 	for _, name := range unowned {
-		_, err := core.UpsertStream(t.Context(), domain.StreamSpec{
+		_, err := core.UpsertLine(t.Context(), domain.LineSpec{
 			Name:   name,
 			Source: domain.SourceSpec{Name: "in", Type: "otlp"},
 			Sinks:  []domain.SinkSpec{{Name: "out", Type: "debug", From: "in"}},
 		})
 		require.NoError(t, err)
 	}
-	requireStreams(t, core, unowned...)
+	requireLines(t, core, unowned...)
 }
 
-// With an engine, a Stream resource labeled for it by hand but whose
-// spec.engineRefs name another engine does not own the stream of its name on
-// this instance, so a stream of that name is left alone.
-func TestOperatorWithEngineLeavesStreamsOfOtherEngines(t *testing.T) {
+// With a depot, a Line resource labeled for it by hand but whose
+// spec.depotRefs name another depot does not own the line of its name on
+// this instance, so a line of that name is left alone.
+func TestOperatorWithDepotLeavesLinesOfOtherDepots(t *testing.T) {
 	t.Parallel()
 	c := startCluster(t)
 	ns := c.newNamespace(t)
-	c.createEngineStream(t, ns, "byhand", map[string]string{tramv1.EngineLabel("validation"): ""}, "other")
+	c.createDepotLine(t, ns, "byhand", map[string]string{tramv1.DepotLabel("validation"): ""}, "other")
 
 	core := newSyncCore()
 	runOperator(t, core, k8scrd.Options{
-		Kubeconfig: c.adminKubeconfig(t), Namespaces: []string{ns}, Engine: "validation",
+		Kubeconfig: c.adminKubeconfig(t), Namespaces: []string{ns}, Depot: "validation",
 	})
-	// The resource runs nothing here; a stream created under its name stays.
-	requireStreams(t, core)
-	_, err := core.UpsertStream(t.Context(), domain.StreamSpec{
+	// The resource runs nothing here; a line created under its name stays.
+	requireLines(t, core)
+	_, err := core.UpsertLine(t.Context(), domain.LineSpec{
 		Name:   ns + ".byhand",
 		Source: domain.SourceSpec{Name: "in", Type: "otlp"},
 		Sinks:  []domain.SinkSpec{{Name: "out", Type: "debug", From: "in"}},
 	})
 	require.NoError(t, err)
-	requireStreams(t, core, ns+".byhand")
+	requireLines(t, core, ns+".byhand")
 }
 
-// An instance builds the Streams it runs in parallel, e.g. when it starts,
-// so streams whose sinks take long to connect do not wait for each other.
-func TestOperatorBuildsStreamsInParallel(t *testing.T) {
+// An instance builds the Lines it runs in parallel, e.g. when it starts,
+// so lines whose sinks take long to connect do not wait for each other.
+func TestOperatorBuildsLinesInParallel(t *testing.T) {
 	t.Parallel()
 	c := startCluster(t)
 	ns := c.newNamespace(t)
-	const streams = 12
+	const lines = 12
 	var want []string
-	for i := range streams {
+	for i := range lines {
 		name := fmt.Sprintf("s%d", i)
-		c.createStream(t, ns, name)
+		c.createLine(t, ns, name)
 		want = append(want, ns+"."+name)
 	}
 
@@ -638,7 +638,7 @@ func TestOperatorBuildsStreamsInParallel(t *testing.T) {
 	core.buildTime = 300 * time.Millisecond
 	runOperator(t, core, k8scrd.Options{Kubeconfig: c.adminKubeconfig(t), Namespaces: []string{ns}})
 
-	requireStreams(t, core, want...)
-	assert.Greater(t, core.mostAtOnce(), 1, "Streams were built one by one")
+	requireLines(t, core, want...)
+	assert.Greater(t, core.mostAtOnce(), 1, "Lines were built one by one")
 	assert.LessOrEqual(t, core.mostAtOnce(), controller.MaxConcurrentReconciles)
 }

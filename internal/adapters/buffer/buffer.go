@@ -8,7 +8,7 @@
 // sqlite. A buffer is a broker embedded in the instance: its drivers
 // implement the broker contract, so the buffer source handles deliveries like
 // the broker source, but the queue is a file on the instance's volume, which
-// only streams of the same instance read.
+// only lines of the same instance read.
 package buffer
 
 import (
@@ -22,7 +22,7 @@ import (
 
 var (
 	// ErrNoDataDir is returned when the instance has no data directory, e.g.
-	// an Engine without storage. Streams with a buffer do not run there.
+	// a Depot without storage. Lines with a buffer do not run there.
 	ErrNoDataDir = errors.New("the instance has no data directory for buffers")
 	// ErrFull is returned by Publish while the queue holds max_bytes. The
 	// buffer sink fails the event, and sources retry it later.

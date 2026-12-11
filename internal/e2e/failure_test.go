@@ -39,9 +39,9 @@ func TestFailingBranchDoesNotStopTheOtherBranches(t *testing.T) {
 	assert.Empty(t, p.sinks.sink(t, "down").received())
 }
 
-// A sink that fails for a while neither stops nor restarts the stream: once
+// A sink that fails for a while neither stops nor restarts the line: once
 // it works again, the retried request goes through.
-func TestStreamRecoversFromTransientSinkFailures(t *testing.T) {
+func TestLineRecoversFromTransientSinkFailures(t *testing.T) {
 	t.Parallel()
 
 	const failures = 3
@@ -56,7 +56,7 @@ func TestStreamRecoversFromTransientSinkFailures(t *testing.T) {
 	for range failures {
 		require.Equal(t, http.StatusServiceUnavailable, p.post(t, payload, 10*time.Second))
 	}
-	require.Equal(t, http.StatusOK, p.post(t, payload, 10*time.Second), "the stream works again")
+	require.Equal(t, http.StatusOK, p.post(t, payload, 10*time.Second), "the line works again")
 	require.Equal(t, http.StatusOK, p.post(t, request("shop", rec{"r2", "A"}), 10*time.Second))
 
 	assert.Equal(t, []string{"shop/e2e/r1", "shop/e2e/r2"}, arrived(p.sinks.sink(t, "flaky").received()),

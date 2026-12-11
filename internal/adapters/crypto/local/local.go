@@ -42,7 +42,7 @@ var (
 
 // Spec holds the local driver's options, under `local:` in a component spec.
 // Exactly one of Key, KeyEnv and KeyFile has to be set. In a Kubernetes
-// Stream resource, Key can be a secretKeyRef, which the operator resolves.
+// Line resource, Key can be a secretKeyRef, which the operator resolves.
 type Spec struct {
 	// Base64-encoded 32-byte key; exactly one of `key`, `key_env`, `key_file`.
 	Key string `json:"key,omitempty"`

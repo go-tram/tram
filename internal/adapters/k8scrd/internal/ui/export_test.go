@@ -32,16 +32,16 @@ func ProxyUser(r *http.Request) (string, []string, bool) {
 	return id.User, id.Groups, id.Impersonate
 }
 
-// CountsOf adds up the counters of stream in a Prometheus text exposition,
+// CountsOf adds up the counters of line in a Prometheus text exposition,
 // by node and counter.
-func CountsOf(text, stream string) (map[string]map[string]float64, error) {
+func CountsOf(text, line string) (map[string]map[string]float64, error) {
 	parser := expfmt.NewTextParser(model.UTF8Validation)
 	families, err := parser.TextToMetricFamilies(strings.NewReader(text))
 	if err != nil {
 		return nil, err
 	}
 	nodes := map[string]*nodeCounts{}
-	addCounts(nodes, families, stream)
+	addCounts(nodes, families, line)
 	out := map[string]map[string]float64{}
 	for node, c := range nodes {
 		out[node] = map[string]float64{}

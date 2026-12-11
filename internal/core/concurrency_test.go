@@ -25,8 +25,8 @@ import (
 // one that connects to a broker that is slow to answer.
 const slowType = "slow"
 
-// gatedSources creates sources and counts, per stream, those created and not
-// stopped yet. More than one per stream means one was orphaned: it runs but
+// gatedSources creates sources and counts, per line, those created and not
+// stopped yet. More than one per line means one was orphaned: it runs but
 // the core does not know it anymore.
 type gatedSources struct {
 	mu        sync.Mutex
@@ -40,31 +40,31 @@ func newGatedSources() *gatedSources {
 	return &gatedSources{live: map[string]int{}, sources: map[string]*gatedSource{}, gate: make(chan struct{})}
 }
 
-func (g *gatedSources) New(spec domain.SourceSpec, stream domain.StreamContext) (domain.Source, error) {
+func (g *gatedSources) New(spec domain.SourceSpec, line domain.LineContext) (domain.Source, error) {
 	if spec.Type == slowType {
 		<-g.gate
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.live[stream.Name]++
+	g.live[line.Name]++
 	src := &gatedSource{
-		g: g, name: spec.Name, stream: stream.Name,
+		g: g, name: spec.Name, line: line.Name,
 		shutdown: make(chan struct{}), crash: make(chan struct{}),
 	}
-	g.sources[stream.Name] = src
+	g.sources[line.Name] = src
 	return src, nil
 }
 
-func (g *gatedSources) liveOf(stream string) int {
+func (g *gatedSources) liveOf(line string) int {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return g.live[stream]
+	return g.live[line]
 }
 
-func (g *gatedSources) latest(stream string) *gatedSource {
+func (g *gatedSources) latest(line string) *gatedSource {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return g.sources[stream]
+	return g.sources[line]
 }
 
 func (g *gatedSources) open() { close(g.gate) }
@@ -72,7 +72,7 @@ func (g *gatedSources) open() { close(g.gate) }
 type gatedSource struct {
 	g        *gatedSources
 	name     string
-	stream   string
+	line     string
 	shutdown chan struct{}
 	crash    chan struct{}
 	once     sync.Once
@@ -99,7 +99,7 @@ func (s *gatedSource) Stop() error {
 		time.Sleep(s.g.stopDelay)
 		close(s.shutdown)
 		s.g.mu.Lock()
-		s.g.live[s.stream]--
+		s.g.live[s.line]--
 		s.g.mu.Unlock()
 	})
 	return nil
@@ -115,8 +115,8 @@ func newGatedCore(t *testing.T) (*core.Core, *gatedSources) {
 	return c, sources
 }
 
-func gatedSpec(name, sourceType string, version int) domain.StreamSpec {
-	return domain.StreamSpec{
+func gatedSpec(name, sourceType string, version int) domain.LineSpec {
+	return domain.LineSpec{
 		Name: name,
 		Source: domain.SourceSpec{
 			Name: "source", Type: sourceType, Spec: map[string]any{"version": float64(version)},
@@ -140,69 +140,69 @@ func waitFor(t *testing.T, what string, fn func()) {
 	}
 }
 
-// A stream that takes long to build, e.g. while it connects to a broker, does
-// not hold up reading, creating or deleting other streams.
-func TestSlowBuildDoesNotBlockOtherStreams(t *testing.T) {
+// A line that takes long to build, e.g. while it connects to a broker, does
+// not hold up reading, creating or deleting other lines.
+func TestSlowBuildDoesNotBlockOtherLines(t *testing.T) {
 	t.Parallel()
 	c, sources := newGatedCore(t)
 
 	slow := make(chan error, 1)
 	go func() {
-		_, err := c.UpsertStream(context.Background(), gatedSpec("slow", slowType, 0))
+		_, err := c.UpsertLine(context.Background(), gatedSpec("slow", slowType, 0))
 		slow <- err
 	}()
 
-	waitFor(t, "upserting another stream", func() {
-		_, err := c.UpsertStream(t.Context(), gatedSpec("fast", "fake", 0))
+	waitFor(t, "upserting another line", func() {
+		_, err := c.UpsertLine(t.Context(), gatedSpec("fast", "fake", 0))
 		require.NoError(t, err)
 	})
-	waitFor(t, "listing the streams", func() {
-		streams, err := c.GetStreams(t.Context())
+	waitFor(t, "listing the lines", func() {
+		lines, err := c.GetLines(t.Context())
 		require.NoError(t, err)
-		assert.Len(t, streams, 1, "the slow stream is not built yet")
+		assert.Len(t, lines, 1, "the slow line is not built yet")
 	})
-	waitFor(t, "deleting another stream", func() {
-		assert.NoError(t, c.DeleteStream(t.Context(), "fast"))
+	waitFor(t, "deleting another line", func() {
+		assert.NoError(t, c.DeleteLine(t.Context(), "fast"))
 	})
 
 	sources.open()
 	require.NoError(t, <-slow)
-	_, err := c.GetStream(t.Context(), "slow")
+	_, err := c.GetLine(t.Context(), "slow")
 	assert.NoError(t, err)
 }
 
 // Concurrent upserts of one name, new or existing, leave exactly one
-// running stream: none of them may orphan the stream of another.
-func TestConcurrentUpsertsOfOneNameRunOneStream(t *testing.T) {
+// running line: none of them may orphan the line of another.
+func TestConcurrentUpsertsOfOneNameRunOneLine(t *testing.T) {
 	t.Parallel()
 	for _, existing := range []bool{false, true} {
 		t.Run(fmt.Sprintf("existing=%t", existing), func(t *testing.T) {
 			t.Parallel()
 			c, sources := newGatedCore(t)
 			if existing {
-				_, err := c.UpsertStream(t.Context(), gatedSpec("one", "fake", -1))
+				_, err := c.UpsertLine(t.Context(), gatedSpec("one", "fake", -1))
 				require.NoError(t, err)
 			}
 
 			var wg sync.WaitGroup
 			for version := range 20 {
 				wg.Go(func() {
-					_, err := c.UpsertStream(t.Context(), gatedSpec("one", "fake", version))
+					_, err := c.UpsertLine(t.Context(), gatedSpec("one", "fake", version))
 					assert.NoError(t, err)
 				})
 			}
 			wg.Wait()
 
-			assert.Equal(t, 1, sources.liveOf("one"), "sources running for the stream")
-			streams, err := c.GetStreams(t.Context())
+			assert.Equal(t, 1, sources.liveOf("one"), "sources running for the line")
+			lines, err := c.GetLines(t.Context())
 			require.NoError(t, err)
-			assert.Len(t, streams, 1)
+			assert.Len(t, lines, 1)
 		})
 	}
 }
 
-// Upserts and deletes of one name racing each other leave either the stream
-// with one source or no stream and no source.
+// Upserts and deletes of one name racing each other leave either the line
+// with one source or no line and no source.
 func TestConcurrentUpsertAndDeleteLeaveNoOrphan(t *testing.T) {
 	t.Parallel()
 	c, sources := newGatedCore(t)
@@ -210,38 +210,38 @@ func TestConcurrentUpsertAndDeleteLeaveNoOrphan(t *testing.T) {
 	var wg sync.WaitGroup
 	for version := range 50 {
 		wg.Go(func() {
-			_, err := c.UpsertStream(t.Context(), gatedSpec("racy", "fake", version))
+			_, err := c.UpsertLine(t.Context(), gatedSpec("racy", "fake", version))
 			assert.NoError(t, err)
 		})
 		wg.Go(func() {
-			err := c.DeleteStream(t.Context(), "racy")
+			err := c.DeleteLine(t.Context(), "racy")
 			if err != nil {
-				assert.ErrorIs(t, err, domain.ErrStreamNotFound)
+				assert.ErrorIs(t, err, domain.ErrLineNotFound)
 			}
 		})
 	}
 	wg.Wait()
 
-	_, err := c.GetStream(t.Context(), "racy")
+	_, err := c.GetLine(t.Context(), "racy")
 	if err == nil {
 		assert.Equal(t, 1, sources.liveOf("racy"))
 	} else {
-		require.ErrorIs(t, err, domain.ErrStreamNotFound)
+		require.ErrorIs(t, err, domain.ErrLineNotFound)
 		assert.Equal(t, 0, sources.liveOf("racy"))
 	}
 }
 
-// A restart after a crashed source and an upsert of the same stream do not
+// A restart after a crashed source and an upsert of the same line do not
 // both build it.
-func TestRestartAndUpsertLeaveOneStream(t *testing.T) {
+func TestRestartAndUpsertLeaveOneLine(t *testing.T) {
 	t.Parallel()
 	c, sources := newGatedCore(t)
-	_, err := c.UpsertStream(t.Context(), gatedSpec("crashy", "fake", 0))
+	_, err := c.UpsertLine(t.Context(), gatedSpec("crashy", "fake", 0))
 	require.NoError(t, err)
 
 	for version := 1; version <= 20; version++ {
 		close(sources.latest("crashy").crash)
-		_, err = c.UpsertStream(t.Context(), gatedSpec("crashy", "fake", version))
+		_, err = c.UpsertLine(t.Context(), gatedSpec("crashy", "fake", version))
 		require.NoError(t, err)
 	}
 	// Let restarts that were scheduled meanwhile run.
@@ -250,27 +250,27 @@ func TestRestartAndUpsertLeaveOneStream(t *testing.T) {
 	assert.Equal(t, 1, sources.liveOf("crashy"))
 }
 
-// Close stops the streams in parallel, so it takes about as long as the
+// Close stops the lines in parallel, so it takes about as long as the
 // slowest one, not as long as all together.
-func TestCloseStopsStreamsInParallel(t *testing.T) {
+func TestCloseStopsLinesInParallel(t *testing.T) {
 	t.Parallel()
 	c, sources := newGatedCore(t)
 	sources.stopDelay = 200 * time.Millisecond
-	const streams = 10
-	for i := range streams {
-		_, err := c.UpsertStream(t.Context(), gatedSpec(fmt.Sprintf("s%d", i), "fake", 0))
+	const lines = 10
+	for i := range lines {
+		_, err := c.UpsertLine(t.Context(), gatedSpec(fmt.Sprintf("s%d", i), "fake", 0))
 		require.NoError(t, err)
 	}
 
 	start := time.Now()
 	require.NoError(t, c.Close(t.Context()))
-	assert.Less(t, time.Since(start), streams*sources.stopDelay/2)
-	for i := range streams {
+	assert.Less(t, time.Since(start), lines*sources.stopDelay/2)
+	for i := range lines {
 		assert.Equal(t, 0, sources.liveOf(fmt.Sprintf("s%d", i)))
 	}
 }
 
-// Close waits for an upsert in progress; the stream it was building is
+// Close waits for an upsert in progress; the line it was building is
 // stopped, not left running.
 func TestCloseDuringUpsertStopsEverything(t *testing.T) {
 	t.Parallel()
@@ -278,7 +278,7 @@ func TestCloseDuringUpsertStopsEverything(t *testing.T) {
 
 	upserted := make(chan error, 1)
 	go func() {
-		_, err := c.UpsertStream(context.Background(), gatedSpec("late", slowType, 0))
+		_, err := c.UpsertLine(context.Background(), gatedSpec("late", slowType, 0))
 		upserted <- err
 	}()
 	// Let the upsert start building.
@@ -289,7 +289,7 @@ func TestCloseDuringUpsertStopsEverything(t *testing.T) {
 	// Open the gate only once Close refuses new operations, so the upsert
 	// finishes while the core is closing.
 	require.Eventually(t, func() bool {
-		return errors.Is(c.DeleteStream(t.Context(), "unknown"), domain.ErrCoreClosed)
+		return errors.Is(c.DeleteLine(t.Context(), "unknown"), domain.ErrCoreClosed)
 	}, time.Second, time.Millisecond)
 	sources.open()
 
@@ -297,7 +297,7 @@ func TestCloseDuringUpsertStopsEverything(t *testing.T) {
 	require.ErrorIs(t, <-upserted, domain.ErrCoreClosed)
 	assert.Equal(t, 0, sources.liveOf("late"))
 
-	_, err := c.UpsertStream(t.Context(), gatedSpec("after", "fake", 0))
+	_, err := c.UpsertLine(t.Context(), gatedSpec("after", "fake", 0))
 	assert.ErrorIs(t, err, domain.ErrCoreClosed)
 }
 
@@ -307,7 +307,7 @@ func TestCloseReturnsWhenItsContextEnds(t *testing.T) {
 	t.Parallel()
 	c, sources := newGatedCore(t)
 	sources.stopDelay = time.Second
-	_, err := c.UpsertStream(t.Context(), gatedSpec("stuck", "fake", 0))
+	_, err := c.UpsertLine(t.Context(), gatedSpec("stuck", "fake", 0))
 	require.NoError(t, err)
 
 	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
@@ -317,33 +317,33 @@ func TestCloseReturnsWhenItsContextEnds(t *testing.T) {
 	assert.Less(t, time.Since(start), 500*time.Millisecond)
 }
 
-// A new stream is listed only once every watcher received its event. The
-// config sync relies on it: it deletes listed streams that have no file, and
+// A new line is listed only once every watcher received its event. The
+// config sync relies on it: it deletes listed lines that have no file, and
 // writes the file when it receives the event.
-func TestNewStreamIsListedOnlyAfterWatchersKnowIt(t *testing.T) {
+func TestNewLineIsListedOnlyAfterWatchersKnowIt(t *testing.T) {
 	t.Parallel()
 	c, _ := newGatedCore(t)
-	events := make(chan domain.StreamSpecWatchEvent)
+	events := make(chan domain.LineSpecWatchEvent)
 	require.NoError(t, c.Watch(t.Context(), events))
 
 	upserted := make(chan error, 1)
 	go func() {
-		_, err := c.UpsertStream(t.Context(), gatedSpec("announced", "fake", 0))
+		_, err := c.UpsertLine(t.Context(), gatedSpec("announced", "fake", 0))
 		upserted <- err
 	}()
 
 	// The upsert waits in notify, since nobody received the event yet.
 	time.Sleep(20 * time.Millisecond)
-	streams, err := c.GetStreams(t.Context())
+	lines, err := c.GetLines(t.Context())
 	require.NoError(t, err)
-	assert.Empty(t, streams, "listed before the watcher received the event")
-	_, err = c.GetStream(t.Context(), "announced")
-	require.ErrorIs(t, err, domain.ErrStreamNotFound)
+	assert.Empty(t, lines, "listed before the watcher received the event")
+	_, err = c.GetLine(t.Context(), "announced")
+	require.ErrorIs(t, err, domain.ErrLineNotFound)
 
 	event := <-events
-	assert.Equal(t, "announced", event.StreamSpec.Name)
+	assert.Equal(t, "announced", event.LineSpec.Name)
 	require.NoError(t, <-upserted)
-	streams, err = c.GetStreams(t.Context())
+	lines, err = c.GetLines(t.Context())
 	require.NoError(t, err)
-	assert.Len(t, streams, 1)
+	assert.Len(t, lines, 1)
 }

@@ -7,7 +7,7 @@ import ProblemList from './ProblemList.vue'
 import SchemaPanel from './SchemaPanel.vue'
 import { componentAt } from '../catalog'
 import { useCatalog, useRefresh } from '../queries'
-import { streamSchema } from '../schema'
+import { lineSchema } from '../schema'
 import { state } from '../state'
 import { api, errorText, resourcePath, type Kind, ApiError } from '../api'
 import { editable, fromYaml, toYaml, withoutVersion } from '../yaml'
@@ -32,16 +32,16 @@ const conflict = ref(false)
 const check = ref<{ valid: boolean; problems: Problem[] }>()
 const diffOpen = ref(false)
 
-// Next to a Stream, the fields of the component the cursor is in.
+// Next to a Line, the fields of the component the cursor is in.
 const catalogQuery = useCatalog()
 const catalog = computed<CatalogEntry[]>(() => catalogQuery.data.value ?? [])
 const refresh = useRefresh()
 const cursor = ref(0)
-const at = computed(() => (props.kind === 'streams' ? componentAt(text.value, cursor.value) : undefined))
+const at = computed(() => (props.kind === 'lines' ? componentAt(text.value, cursor.value) : undefined))
 const atEntry = computed(() => catalog.value.find((c) => c.kind === at.value?.kind && c.type === at.value?.type))
-const showSchema = computed(() => props.kind === 'streams' && state.schema)
-// Completion and checks of the YAML: Streams follow their components' schemas.
-const schema = computed(() => (props.kind === 'streams' ? streamSchema(catalog.value) : undefined))
+const showSchema = computed(() => props.kind === 'lines' && state.schema)
+// Completion and checks of the YAML: Lines follow their components' schemas.
+const schema = computed(() => (props.kind === 'lines' ? lineSchema(catalog.value) : undefined))
 
 const changed = computed(() => withoutVersion(text.value) !== withoutVersion(originalText.value))
 
@@ -64,8 +64,8 @@ async function validate() {
   busy.value = true
   check.value = undefined
   try {
-    if (props.kind === 'streams') {
-      check.value = await api.post('/api/check/validate', { stream: obj })
+    if (props.kind === 'lines') {
+      check.value = await api.post('/api/check/validate', { line: obj })
     } else {
       await write(obj, true)
       check.value = { valid: true, problems: [] }
@@ -107,10 +107,10 @@ async function apply() {
 }
 
 function confirmApply() {
-  if (props.kind === 'engines' && props.original) {
+  if (props.kind === 'depots' && props.original) {
     dialog.warning({
-      title: 'Apply Engine',
-      content: 'Changing an Engine may restart its pods, migrate its workload or remove storage. Apply?',
+      title: 'Apply Depot',
+      content: 'Changing a Depot may restart its pods, migrate its workload or remove storage. Apply?',
       positiveText: 'Apply', negativeText: 'Cancel', onPositiveClick: apply,
     })
   } else {
@@ -153,11 +153,11 @@ function save(name: string, content: string, type: string) {
   URL.revokeObjectURL(a.href)
 }
 
-async function exportStreamFile() {
+async function exportLineFile() {
   const obj = parsed()
   if (!obj) return
   try {
-    const file = await api.post('/api/check/streamfile', { stream: obj })
+    const file = await api.post('/api/check/linefile', { line: obj })
     save(`${obj.metadata.name}.json`, JSON.stringify(file, null, 2) + '\n', 'application/json')
   } catch (e) {
     error.value = errorText(e)
@@ -177,8 +177,8 @@ defineExpose({ text, parsed })
       </NButton>
       <NButton v-if="original" :disabled="!changed" @click="reset">Reset</NButton>
       <NButton quaternary @click="save(`${parsed()?.metadata?.name ?? kind}.yaml`, text, 'application/yaml')">Download YAML</NButton>
-      <NButton v-if="kind === 'streams'" quaternary @click="exportStreamFile">Export stream file</NButton>
-      <NButton v-if="kind === 'streams'" quaternary @click="state.schema = !state.schema">
+      <NButton v-if="kind === 'lines'" quaternary @click="exportLineFile">Export line file</NButton>
+      <NButton v-if="kind === 'lines'" quaternary @click="state.schema = !state.schema">
         {{ state.schema ? 'Hide fields' : 'Show fields' }}
       </NButton>
       <NText v-if="original && changed" type="warning">Unsaved changes</NText>

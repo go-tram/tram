@@ -1,16 +1,16 @@
-# -- Replicas of the manager. With leader election, one works at a time and
+# -- Replicas of the dispatcher. With leader election, one works at a time and
 # another takes over when it stops.
 replicaCount: 2
 
 image:
-  # -- Image of the manager.
+  # -- Image of the dispatcher.
   repository: ghcr.io/go-tram/tram
   # -- Tag of the image; defaults to the chart's appVersion.
   tag: ""
   # -- Pull policy of the image.
   pullPolicy: IfNotPresent
 
-# -- Secrets to pull the manager's image, e.g. [{name: ghcr}].
+# -- Secrets to pull the dispatcher's image, e.g. [{name: ghcr}].
 imagePullSecrets: []
 
 # -- Overrides the chart name in the names of the resources.
@@ -18,36 +18,36 @@ nameOverride: ""
 # -- Overrides the full name of the resources, release and chart name by default.
 fullnameOverride: ""
 
-manager:
-  # -- Namespaces whose Engines and Streams the manager handles; empty for all.
-  # With namespaces, the manager's role is bound only there and in the
+dispatcher:
+  # -- Namespaces whose Depots and Lines the dispatcher handles; empty for all.
+  # With namespaces, the dispatcher's role is bound only there and in the
   # release's namespace.
   watchNamespaces: []
-  # -- Image of the Engines that set no spec.image; defaults to the manager's.
-  engineImage: ""
+  # -- Image of the Depots that set no spec.image; defaults to the dispatcher's.
+  depotImage: ""
   # -- Let only one replica work at a time. Leave it on with more than one replica.
   leaderElect: true
   # -- Log level: debug, info, warn or error.
   logLevel: info
-  # -- More arguments for `tram manager`.
+  # -- More arguments for `tram dispatch`.
   extraArgs: []
-  # -- Environment variables of the manager's container.
+  # -- Environment variables of the dispatcher's container.
   extraEnv: []
 
-# The web UI of the manager: Engines and Streams, editing them as resources,
-# validating and testing streams, and tapping running streams. Every replica
+# The web UI of the dispatcher: Depots and Lines, editing them as resources,
+# validating and testing lines, and tapping running lines. Every replica
 # serves it. With OIDC, the UI acts as the signed-in user through
 # impersonation, so the cluster's RBAC decides what each user may see and
-# change; the manager's service account gets the impersonate verb on users
+# change; the dispatcher's service account gets the impersonate verb on users
 # and groups for that.
 ui:
   # -- Serve the web UI.
   enabled: false
-  # -- Port of the UI in the manager's pods.
+  # -- Port of the UI in the dispatcher's pods.
   port: 8443
   # -- Sign-in: proxy, or none. With proxy, an oauth2-proxy sidecar signs users
   # in with the OIDC provider of ui.oidc and passes the user on to the UI,
-  # which impersonates them (ADR 0022). With none, the UI uses the manager's
+  # which impersonates them (ADR 0022). With none, the UI uses the dispatcher's
   # own credentials; reach it with kubectl port-forward. Either way the UI
   # itself listens on 127.0.0.1 only. oidc is the old name of proxy.
   auth: proxy
@@ -87,7 +87,7 @@ ui:
       tag: v7.15.6
       # -- Pull policy of the oauth2-proxy image.
       pullPolicy: IfNotPresent
-    # -- Port of oauth2-proxy in the manager's pods; the UI's service points
+    # -- Port of oauth2-proxy in the dispatcher's pods; the UI's service points
     # to it.
     port: 4180
     # -- How often oauth2-proxy refreshes the tokens of a session.
@@ -131,19 +131,19 @@ ui:
     tls: []
 
 serviceAccount:
-  # -- Create the manager's service account.
+  # -- Create the dispatcher's service account.
   create: true
   # -- Name of the service account; defaults to the full name.
   name: ""
   # -- Annotations of the service account.
   annotations: {}
 
-# -- Annotations of the manager's pods.
+# -- Annotations of the dispatcher's pods.
 podAnnotations: {}
-# -- Labels of the manager's pods, besides the chart's.
+# -- Labels of the dispatcher's pods, besides the chart's.
 podLabels: {}
 
-# -- Security context of the manager's pods. The image's user, nonroot, is
+# -- Security context of the dispatcher's pods. The image's user, nonroot, is
 # 65532; runAsNonRoot needs it as a number.
 podSecurityContext:
   runAsNonRoot: true
@@ -152,14 +152,14 @@ podSecurityContext:
   seccompProfile:
     type: RuntimeDefault
 
-# -- Security context of the manager's container.
+# -- Security context of the dispatcher's container.
 securityContext:
   allowPrivilegeEscalation: false
   readOnlyRootFilesystem: true
   capabilities:
     drop: ["ALL"]
 
-# -- Resources of the manager's container.
+# -- Resources of the dispatcher's container.
 resources:
   requests:
     cpu: 100m
@@ -167,25 +167,25 @@ resources:
   limits:
     memory: 256Mi
 
-# -- Priority class of the manager's pods.
+# -- Priority class of the dispatcher's pods.
 priorityClassName: ""
-# -- Node selector of the manager's pods.
+# -- Node selector of the dispatcher's pods.
 nodeSelector: {}
-# -- Tolerations of the manager's pods.
+# -- Tolerations of the dispatcher's pods.
 tolerations: []
-# -- Affinity of the manager's pods.
+# -- Affinity of the dispatcher's pods.
 affinity: {}
-# -- Topology spread constraints of the manager's pods.
+# -- Topology spread constraints of the dispatcher's pods.
 topologySpreadConstraints: []
 
-# -- A PodDisruptionBudget for the manager, only with more than one replica.
+# -- A PodDisruptionBudget for the dispatcher, only with more than one replica.
 podDisruptionBudget:
   enabled: true
   maxUnavailable: 1
 
 # A PodMonitor of the Prometheus operator that scrapes /metrics of every
-# Engine's instances. Needs the monitoring.coreos.com CRDs.
-engineMetrics:
+# Depot's instances. Needs the monitoring.coreos.com CRDs.
+depotMetrics:
   podMonitor:
     # -- Create the PodMonitor.
     enabled: false

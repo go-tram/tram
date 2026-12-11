@@ -1,63 +1,63 @@
 # TRAM Example Configurations for Kubernetes
 
-This directory contains Kubernetes YAML configurations for deploying TRAM streams in Kubernetes environments. Each example has a corresponding JSON configuration in the `../config/` directory with the same base filename.
+This directory contains Kubernetes YAML configurations for deploying TRAM lines in Kubernetes environments. Each example has a corresponding JSON configuration in the `../config/` directory with the same base filename.
 
-Every example runs on the Engine `demo` from [`examples/engine.yaml`](examples/engine.yaml): its `spec.engineRefs` names it. The OTLP examples listen on their own ports, which the Engine declares, so all examples can run on it at once.
+Every example runs on the Depot `demo` from [`examples/depot.yaml`](examples/depot.yaml): its `spec.depotRefs` names it. The OTLP examples listen on their own ports, which the Depot declares, so all examples can run on it at once.
 
 ## Quick Start
 
-For a local cluster to try them in, set one up with [the quickstart](../quickstart/README.md): kind, the manager with the web UI, and an Engine.
+For a local cluster to try them in, set one up with [the quickstart](../quickstart/README.md): kind, the dispatcher with the web UI, and a Depot.
 
 ### Prerequisites
 - Kubernetes cluster
 - NATS server or OpenTelemetry Collector deployment (depending on the example)
 
-### Install the Manager and the Engine
+### Install the Dispatcher and the Depot
 
-From the repository root, with the Helm chart [`charts/tram`](../../charts/tram/), which installs the CRDs, the roles and the manager:
+From the repository root, with the Helm chart [`charts/tram`](../../charts/tram/), which installs the CRDs, the roles and the dispatcher:
 
 ```bash
 helm install tram charts/tram --namespace tram-system --create-namespace
 
-# The Engine that runs the examples
-kubectl apply -f examples/k8s/examples/engine.yaml
-kubectl wait engine/demo --for=condition=Ready
+# The Depot that runs the examples
+kubectl apply -f examples/k8s/examples/depot.yaml
+kubectl wait depot/demo --for=condition=Ready
 ```
 
-Or without Helm, with the kustomization in [`manifests/`](../../manifests/): the CRDs in `manifests/crds/`, and the manager with its roles in `manifests/tram-manager/`, in the namespace `tram-system`. Apply it server-side, since the CRDs are too large for a client-side apply. From the repository it deploys the image `latest`; every [GitHub Release](https://github.com/go-tram/tram/releases) has the same manifests with the release's image as `tram.yaml`:
+Or without Helm, with the kustomization in [`manifests/`](../../manifests/): the CRDs in `manifests/crds/`, and the dispatcher with its roles in `manifests/tram-dispatcher/`, in the namespace `tram-system`. Apply it server-side, since the CRDs are too large for a client-side apply. From the repository it deploys the image `latest`; every [GitHub Release](https://github.com/go-tram/tram/releases) has the same manifests with the release's image as `tram.yaml`:
 
 ```bash
 kubectl apply --server-side -k manifests/
 # or a release
 kubectl apply --server-side -f https://github.com/go-tram/tram/releases/latest/download/tram.yaml
 
-# The Engine that runs the examples
-kubectl apply -f examples/k8s/examples/engine.yaml
-kubectl wait engine/demo --for=condition=Ready
+# The Depot that runs the examples
+kubectl apply -f examples/k8s/examples/depot.yaml
+kubectl wait depot/demo --for=condition=Ready
 ```
 
-### Deploy a Stream
+### Deploy a Line
 
 ```bash
-# Deploy a basic OTLP forwarding stream
+# Deploy a basic OTLP forwarding line
 kubectl apply -f examples/k8s/examples/otlp_basic.yaml
 
-# Check the stream: labeled engine.tram.io/demo and mounted (column MOUNTED)
-kubectl get streams --show-labels
-kubectl get engines
+# Check the line: labeled depot.tram.io/demo and mounted (column MOUNTED)
+kubectl get lines --show-labels
+kubectl get depots
 
-# Or deploy every example at once, with the Engine
+# Or deploy every example at once, with the Depot
 kubectl apply -f examples/k8s/examples/
 
-# Watch the events pass the stream on every pod of the Engine, with the
+# Watch the events pass the line on every pod of the Depot, with the
 # tram CLI as a kubectl plugin (see the README, The tram CLI)
 kubectl tram tap otlp-basic
 ```
 
 ## Layout
 
-- [`examples/engine.yaml`](examples/engine.yaml): the Engine `demo`, which runs every example
-- [`examples/`](examples/): the Stream examples below
+- [`examples/depot.yaml`](examples/depot.yaml): the Depot `demo`, which runs every example
+- [`examples/`](examples/): the Line examples below
 
 ## Available Examples
 
@@ -80,15 +80,15 @@ These examples demonstrate using the OTLP sink in TRAM for various use cases.
 - **JSON version**: [../config/otlp_tenant_routing.json](../config/otlp_tenant_routing.json)
 
 #### [`otlp_grpc.yaml`](examples/otlp_grpc.yaml)
-**Purpose**: OTLP over gRPC and HTTP into one stream
-- Receives OTLP/gRPC on port 4317 and OTLP/HTTP on port 4329; the example Engine lists both ports, so its Service exposes them
+**Purpose**: OTLP over gRPC and HTTP into one line
+- Receives OTLP/gRPC on port 4317 and OTLP/HTTP on port 4329; the example Depot lists both ports, so its Service exposes them
 - Forwards both to a central OTLP collector
 - **JSON version**: [../config/otlp_grpc.json](../config/otlp_grpc.json)
 
 #### [`otlp_debug.yaml`](examples/otlp_debug.yaml)
-**Purpose**: OTLP into the debug sink, to see what reaches an Engine
+**Purpose**: OTLP into the debug sink, to see what reaches a Depot
 - Receives OTLP data on port 4327
-- Logs every record it receives; see them with `stern -l tram.io/engine=demo`
+- Logs every record it receives; see them with `stern -l tram.io/depot=demo`
 - No JSON version
 
 #### [`otlp_secure.yaml`](examples/otlp_secure.yaml)
@@ -127,7 +127,7 @@ These examples demonstrate using the OTLP sink in TRAM for various use cases.
 **Purpose**: Normalize attributes with the transform stage
 - Receives OTLP data on port 4330
 - Derives `deployment.environment` on the resource, deletes `password`, renames `user` to `user.name`, truncates `note` and lowercases the severity into `level`
-- **JSON version with test cases**: [../tests/otlp_with_transform.json](../tests/otlp_with_transform.json); `Stream` resources have no `tests` field, so the tests live in the JSON file
+- **JSON version with test cases**: [../tests/otlp_with_transform.json](../tests/otlp_with_transform.json); `Line` resources have no `tests` field, so the tests live in the JSON file
 
 #### [`otlp_with_validation.yaml`](examples/otlp_with_validation.yaml)
 **Purpose**: Validated OTLP forwarding with CEL validation
@@ -141,7 +141,7 @@ These examples demonstrate using the OTLP sink in TRAM for various use cases.
 #### [`otlp_multi_sink.yaml`](examples/otlp_multi_sink.yaml)
 **Purpose**: Multiple OTLP sinks from a single source (fan-out)
 - Receives OTLP data on port 4320
-- Splits data into different streams using filters
+- Splits data into different lines using filters
 - Sends error/warn logs to one endpoint
 - Sends all data to another endpoint
 - **JSON version**: [../config/otlp_multi_sink.json](../config/otlp_multi_sink.json)
@@ -150,7 +150,7 @@ These examples demonstrate using the OTLP sink in TRAM for various use cases.
 
 #### [`otlp_s3.yaml`](examples/otlp_s3.yaml)
 
-Receives OTLP/HTTP on port 4333 and archives gzip-compressed protobuf objects in SeaweedFS. Deploy SeaweedFS and the Stream in the same namespace. [S3 Kubernetes setup](../s3/README.md#kubernetes)
+Receives OTLP/HTTP on port 4333 and archives gzip-compressed protobuf objects in SeaweedFS. Deploy SeaweedFS and the Line in the same namespace. [S3 Kubernetes setup](../s3/README.md#kubernetes)
 
 #### [`otlp_nats_bridge.yaml`](examples/otlp_nats_bridge.yaml)
 **Purpose**: Bridges NATS JetStream to OTLP HTTP
@@ -169,7 +169,7 @@ Receives OTLP/HTTP on port 4333 and archives gzip-compressed protobuf objects in
 
 ### Benchmark Configurations
 
-These configurations match the exact scenarios used in the TRAM benchmarks (see [BENCHMARK.md](../../BENCHMARK.md)). They demonstrate pipelines with OTLP sources, various processing stages, and broker sinks over NATS. The JetStream streams have to exist, since TRAM creates none.
+These configurations match the exact scenarios used in the TRAM benchmarks (see [BENCHMARK.md](../../BENCHMARK.md)). They demonstrate pipelines with OTLP sources, various processing stages, and broker sinks over NATS. The JetStream lines have to exist, since TRAM creates none.
 
 #### [`benchmark_otlp_nats.yaml`](examples/benchmark_otlp_nats.yaml)
 **Purpose**: Exact configuration for the `otlp-nats` benchmark scenario: OTLP → NATS
@@ -230,7 +230,7 @@ source:
 
 ### Secrets
 
-Keep sensitive values in a `Secret` in the namespace of the `Stream` and refer to it; the value replaces the whole field, see [Secrets](../../internal/adapters/k8scrd/README.md#secrets):
+Keep sensitive values in a `Secret` in the namespace of the `Line` and refer to it; the value replaces the whole field, see [Secrets](../../internal/adapters/k8scrd/README.md#secrets):
 
 ```yaml
 spec:
@@ -251,18 +251,18 @@ spec:
 Deploy with:
 ```bash
 kubectl create secret generic otel-secrets --from-literal=authorization="Bearer your-api-key-here"
-kubectl apply -f your-stream.yaml
+kubectl apply -f your-line.yaml
 ```
 
 ### Resource Management
 
-Streams run on the instances of an Engine, so resources and scaling are set on the Engine, for all of its Streams.
+Lines run on the instances of a Depot, so resources and scaling are set on the Depot, for all of its Lines.
 
 #### CPU/Memory Requests
 
 ```yaml
 apiVersion: io.tram.core/v1alpha1
-kind: Engine
+kind: Depot
 metadata:
   name: high-volume
 spec:
@@ -276,11 +276,11 @@ spec:
 
 #### Horizontal Pod Autoscaling
 
-The manager creates the HorizontalPodAutoscaler of an Engine:
+The dispatcher creates the HorizontalPodAutoscaler of a Depot:
 
 ```yaml
 apiVersion: io.tram.core/v1alpha1
-kind: Engine
+kind: Depot
 metadata:
   name: high-volume
 spec:
@@ -336,17 +336,17 @@ sinks:
         logs: "'output.logs'"
 ```
 
-### Several Engines
+### Several Depots
 
-Which instances run a Stream is decided by `spec.engineRefs`, not by labels. To run streams in different places, e.g. per zone, node pool or team, create an Engine for each and name the Engines a Stream should run on:
+Which instances run a Line is decided by `spec.depotRefs`, not by labels. To run lines in different places, e.g. per zone, node pool or team, create a Depot for each and name the Depots a Line should run on:
 
 ```yaml
 apiVersion: io.tram.core/v1
-kind: Stream
+kind: Line
 metadata:
-  name: my-stream
+  name: my-line
 spec:
-  engineRefs:
+  depotRefs:
     - name: zone-a
     - name: zone-b
   # ...
@@ -354,28 +354,28 @@ spec:
 
 ### Canary
 
-To try a new configuration or TRAM version on part of the traffic, run it on an Engine of its own, e.g. `demo-canary` with another `spec.image`, as a Stream with another name and `engineRefs: [{name: demo-canary}]`. Then send a share of the traffic to that Engine's Service, e.g. from the load balancer or the senders, and remove the Engine or the Stream when you are done.
+To try a new configuration or TRAM version on part of the traffic, run it on a Depot of its own, e.g. `demo-canary` with another `spec.image`, as a Line with another name and `depotRefs: [{name: demo-canary}]`. Then send a share of the traffic to that Depot's Service, e.g. from the load balancer or the senders, and remove the Depot or the Line when you are done.
 
 ## Monitoring and Observability
 
 ### Health Checks
 
-Check stream health:
+Check line health:
 ```bash
-kubectl get stream my-stream -o yaml
-kubectl describe stream my-stream
+kubectl get line my-line -o yaml
+kubectl describe line my-line
 ```
 
 ### Logs
 
-View the logs of the instances of an Engine, which run its streams:
+View the logs of the instances of a Depot, which run its lines:
 ```bash
-kubectl logs -l tram.io/engine=demo --prefix
+kubectl logs -l tram.io/depot=demo --prefix
 ```
 
 ### Metrics
 
-Every instance serves Prometheus metrics on `/metrics` of its HTTP API, which the Engine's Service exposes as the port `http`:
+Every instance serves Prometheus metrics on `/metrics` of its HTTP API, which the Depot's Service exposes as the port `http`:
 ```yaml
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
@@ -384,7 +384,7 @@ metadata:
 spec:
   selector:
     matchLabels:
-      tram.io/engine: demo
+      tram.io/depot: demo
   endpoints:
     - port: http
       path: /metrics
@@ -432,7 +432,7 @@ sinks:
 
 ### Connection Issues
 
-Check connectivity to your endpoints. The TRAM image has no shell, so use a temporary pod in the namespace of the Engine:
+Check connectivity to your endpoints. The TRAM image has no shell, so use a temporary pod in the namespace of the Depot:
 ```bash
 kubectl run curl --rm -it --restart=Never --image=curlimages/curl -- curl -v http://otel-collector:4318/v1/logs
 ```
@@ -455,10 +455,10 @@ Or properly configure certificates in your cluster.
 
 ### Authentication Issues
 
-Verify that the secrets a Stream refers to exist; a missing secret or key keeps the stream from starting and sets `status.mounted` to `false`:
+Verify that the secrets a Line refers to exist; a missing secret or key keeps the line from starting and sets `status.mounted` to `false`:
 ```bash
 kubectl get secret otel-secrets -o jsonpath='{.data}'
-kubectl get stream my-stream -o jsonpath='{.status}'
+kubectl get line my-line -o jsonpath='{.status}'
 ```
 
 ## Security Best Practices
@@ -466,7 +466,7 @@ kubectl get stream my-stream -o jsonpath='{.status}'
 1. **Use HTTPS**: Always use HTTPS in production for external endpoints
 2. **TLS Certificates**: Use proper TLS certificates, not `insecure: true`
 3. **Secrets Management**: Use Kubernetes Secrets for sensitive data
-4. **Network Policies**: Restrict access to your TRAM streams
+4. **Network Policies**: Restrict access to your TRAM lines
 5. **RBAC**: Use appropriate RBAC roles for the TRAM operator
 
 Example NetworkPolicy:
@@ -478,7 +478,7 @@ metadata:
 spec:
   podSelector:
     matchLabels:
-      tram.io/engine: demo
+      tram.io/depot: demo
   policyTypes:
     - Egress
   egress:
@@ -500,7 +500,7 @@ spec:
 
 ## JSON Configuration Equivalents
 
-All Kubernetes YAML examples in `examples/` have corresponding JSON configurations in the `../config/` directory with the same base filename. The JSON versions have no `engineRefs`, and their OTLP sources all listen on port 4318:
+All Kubernetes YAML examples in `examples/` have corresponding JSON configurations in the `../config/` directory with the same base filename. The JSON versions have no `depotRefs`, and their OTLP sources all listen on port 4318:
 
 - `k8s/examples/otlp_basic.yaml` ↔ `config/otlp_basic.json`
 - `k8s/examples/otlp_secure.yaml` ↔ `config/otlp_secure.json`

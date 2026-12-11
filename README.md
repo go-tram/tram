@@ -12,16 +12,18 @@
 
 TRAM is a **cloud-native, in-memory data pipeline framework** for building real-time data processing flows. It enables developers to create, transform, and route data through **tree-structured pipelines** where each tree contains a source, optional stages, and sinks as leaves.
 
+Like a tram network carries people, TRAM carries data: a **Line** takes it from its source through its stages to its sinks, **Depots** are the groups of TRAM instances that run the Lines assigned to them, and on Kubernetes the **dispatcher** (`tram dispatch`) keeps the Depots running.
+
 ---
 
 ## ✨ Features
 
 - **Tree-Based Pipelines**: Define complex data flows with a single source, optional stages, and multiple sinks as leaves
-- **Cloud-Native**: Configure streams through the HTTP/gRPC API, JSON files, or Kubernetes custom resources; everything runs in memory
+- **Cloud-Native**: Configure lines through the HTTP/gRPC API, JSON files, or Kubernetes custom resources; everything runs in memory
 - **Extensible Architecture**: Easily add custom sources, stages, and sinks
 - **Real-time Processing**: Event-driven architecture for low-latency data flows
 - **OTLP-Native**: Logs, metrics and traces flow through pipelines as OpenTelemetry Protocol (OTLP) data
-- **Web UI on Kubernetes**: `tram manager` serves a UI for Engines and Streams, to edit, validate, test and tap them as the signed-in user
+- **Web UI on Kubernetes**: `tram dispatch` serves a UI for Depots and Lines, to edit, validate, test and tap them as the signed-in user
 
 ---
 
@@ -40,13 +42,13 @@ Or run the container image, with both APIs listening in it:
 docker run --rm -p 8080:8080 -p 50051:50051 ghcr.io/go-tram/tram
 ```
 
-Create a stream whose `generator` source emits an event every 5 seconds and whose `debug` sink logs it to stdout:
+Create a line whose `generator` source emits an event every 5 seconds and whose `debug` sink logs it to stdout:
 
 ```bash
 curl -X PUT http://localhost:8080/v1/streams/my-pipeline \
   -H "Content-Type: application/json" \
   -d '{
-    "stream": {
+    "line": {
       "name": "my-pipeline",
       "source": {
         "name": "event-generator",
@@ -60,7 +62,7 @@ curl -X PUT http://localhost:8080/v1/streams/my-pipeline \
   }'
 ```
 
-The full walkthrough — installation from source, the first stream with the CLI, and trying TRAM in Kubernetes with its web UI — is under [Quick Start](docs.md#-quick-start) and [Try TRAM in Kubernetes](examples/quickstart/README.md).
+The full walkthrough — installation from source, the first line with the CLI, and trying TRAM in Kubernetes with its web UI — is under [Quick Start](docs.md#-quick-start) and [Try TRAM in Kubernetes](examples/quickstart/README.md).
 
 ---
 

@@ -21,7 +21,7 @@ import (
 )
 
 // A port another test took between choosing and listening makes creating the
-// stream fail with ErrPortUnavailable; onFreePort then creates it on another
+// line fail with ErrPortUnavailable; onFreePort then creates it on another
 // port.
 func TestOnFreePortMovesToAnotherPort(t *testing.T) {
 	t.Parallel()
@@ -41,7 +41,7 @@ func TestOnFreePortMovesToAnotherPort(t *testing.T) {
 	var attempts []int
 	port := onFreePort(t, takenPort, func(port int) error {
 		attempts = append(attempts, port)
-		_, upsertErr := c.UpsertStream(context.Background(), domain.StreamSpec{
+		_, upsertErr := c.UpsertLine(context.Background(), domain.LineSpec{
 			Name:   "ports",
 			Source: domain.SourceSpec{Name: "in", Type: "otlp", Spec: map[string]any{"http_port": float64(port)}},
 			Sinks:  []domain.SinkSpec{{Name: "out", Type: "noop", From: "in"}},
@@ -49,6 +49,6 @@ func TestOnFreePortMovesToAnotherPort(t *testing.T) {
 		return upsertErr
 	})
 
-	assert.NotEqual(t, takenPort, port, "the stream moved to another port")
+	assert.NotEqual(t, takenPort, port, "the line moved to another port")
 	assert.Equal(t, []int{takenPort, port}, attempts, "the taken port first, then a new one")
 }

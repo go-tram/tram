@@ -94,9 +94,9 @@ type captureFactory struct {
 	sinks map[string]*captureSink
 }
 
-func (f *captureFactory) New(spec domain.SinkSpec, stream domain.StreamContext) (domain.Sink, error) {
+func (f *captureFactory) New(spec domain.SinkSpec, line domain.LineContext) (domain.Sink, error) {
 	if spec.Type != captureType {
-		return f.real.New(spec, stream)
+		return f.real.New(spec, line)
 	}
 	fail, _ := spec.Spec["fail"].(string)
 	s := &captureSink{name: spec.Name, from: spec.From, fail: fail}
@@ -134,7 +134,7 @@ func newPipeline(t *testing.T, stages []domain.StageSpec, sinks []domain.SinkSpe
 	return newPipelineWithMetrics(t, domain.MetricsSpec{}, stages, sinks)
 }
 
-// newPipelineWithMetrics is newPipeline whose stream records the metrics
+// newPipelineWithMetrics is newPipeline whose line records the metrics
 // that metrics chooses.
 func newPipelineWithMetrics(
 	t *testing.T,
@@ -153,14 +153,14 @@ func newPipelineWithMetrics(
 	return p
 }
 
-func newStream(t *testing.T, in domain.SourceSpec, stages []domain.StageSpec, sinks []domain.SinkSpec) *pipeline {
+func newLine(t *testing.T, in domain.SourceSpec, stages []domain.StageSpec, sinks []domain.SinkSpec) *pipeline {
 	t.Helper()
 	p := newEmptyPipeline(t, in)
 	p.update(t, stages, sinks)
 	return p
 }
 
-// newEmptyPipeline is a core with capture sinks and no stream yet.
+// newEmptyPipeline is a core with capture sinks and no line yet.
 func newEmptyPipeline(t *testing.T, in domain.SourceSpec) *pipeline {
 	t.Helper()
 	p := &pipeline{
@@ -187,9 +187,9 @@ func (p *pipeline) update(t *testing.T, stages []domain.StageSpec, sinks []domai
 }
 
 func (p *pipeline) tryUpdate(stages []domain.StageSpec, sinks []domain.SinkSpec) error {
-	_, err := p.core.UpsertStream(
+	_, err := p.core.UpsertLine(
 		context.Background(),
-		domain.StreamSpec{Name: "e2e", Source: p.in, Stages: stages, Sinks: sinks, Metrics: p.metrics},
+		domain.LineSpec{Name: "e2e", Source: p.in, Stages: stages, Sinks: sinks, Metrics: p.metrics},
 	)
 	return err
 }
@@ -246,7 +246,7 @@ func (p *pipeline) postConcurrently(t *testing.T, requests ...*logspb.LogsData) 
 // portAttempts bounds how often onFreePort tries new ports.
 const portAttempts = 5
 
-// onFreePort runs create, which opens a port, e.g. by creating a stream with
+// onFreePort runs create, which opens a port, e.g. by creating a line with
 // an OTLP source, and returns the port it used. freePort finds a port that is
 // free only for now: a parallel test may take it before create listens on
 // it, and then create runs again on a new port. preferred, if not 0, is

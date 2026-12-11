@@ -26,23 +26,23 @@ const (
 	maxRestartDelay = time.Minute
 )
 
-// Core runs the streams. Its mutex guards only its maps and closed, and is
-// never held while a stream is built or stopped, nor while watchers are
+// Core runs the lines. Its mutex guards only its maps and closed, and is
+// never held while a line is built or stopped, nor while watchers are
 // notified, which can take long: a source may connect to a broker or wait
-// for deliveries in flight. Operations on one stream name run one at a time,
+// for deliveries in flight. Operations on one line name run one at a time,
 // under the lock of that name (lockName); those on different names run in
 // parallel.
 type Core struct {
 	ctx    context.Context
 	logger *slog.Logger
-	// mutex guards streams, names, watchers and closed.
-	mutex   sync.RWMutex
-	streams map[string]*stream
-	names   map[string]*nameLock
-	closed  bool
-	// ops counts the operations in progress, those that may change streams
+	// mutex guards lines, names, watchers and closed.
+	mutex  sync.RWMutex
+	lines  map[string]*line
+	names  map[string]*nameLock
+	closed bool
+	// ops counts the operations in progress, those that may change lines
 	// and those that start a tap; Close waits for them before it ends the
-	// taps and stops the streams.
+	// taps and stops the lines.
 	ops sync.WaitGroup
 	// wg counts the goroutines that run sources.
 	wg            sync.WaitGroup
@@ -58,26 +58,26 @@ type Core struct {
 	maxRestartDelay time.Duration
 }
 
-// stream is replaced, not changed, when its spec changes; only the operation
+// line is replaced, not changed, when its spec changes; only the operation
 // holding the lock of its name changes stopped and hidden.
-type stream struct {
+type line struct {
 	// tree is built from the resolved spec, which may hold secret values.
 	tree *domain.Tree
 	// spec is what the core shows: through the API, to watchers like the
 	// config sync, and to the caller of an upsert.
-	spec domain.StreamSpec
+	spec domain.LineSpec
 	done chan struct{}
-	// cancelReady ends the wait for the nodes to be ready, so a stream that is
+	// cancelReady ends the wait for the nodes to be ready, so a line that is
 	// stopped before its source runs does not wait for them.
 	cancelReady context.CancelFunc
 	stopped     bool
-	// hidden keeps a new stream out of GetStream and GetStreams until the
+	// hidden keeps a new line out of GetLine and GetLines until the
 	// watchers were notified of it. A watcher may rely on that, like the
-	// config sync, which deletes listed streams whose file it has not seen.
+	// config sync, which deletes listed lines whose file it has not seen.
 	hidden bool
 }
 
-// nameLock serializes the operations on one stream name. It lives in
+// nameLock serializes the operations on one line name. It lives in
 // Core.names while an operation holds or waits for it.
 type nameLock struct {
 	mu sync.Mutex
@@ -86,8 +86,8 @@ type nameLock struct {
 	refs int
 }
 
-func (s *stream) running() bool {
-	// A suspended stream has no source running, so no done channel.
+func (s *line) running() bool {
+	// A suspended line has no source running, so no done channel.
 	if s.done == nil {
 		return false
 	}
@@ -101,7 +101,7 @@ func (s *stream) running() bool {
 
 type watcher struct {
 	ctx context.Context
-	ch  chan<- domain.StreamSpecWatchEvent
+	ch  chan<- domain.LineSpecWatchEvent
 }
 
 func New(
@@ -119,7 +119,7 @@ func New(
 	return &Core{
 		ctx:           ctx,
 		logger:        logger,
-		streams:       map[string]*stream{},
+		lines:         map[string]*line{},
 		names:         map[string]*nameLock{},
 		sourceFactory: sourceFactory,
 		stageFactory:  stageFactory,
@@ -133,17 +133,17 @@ func New(
 	}
 }
 
-func (c *Core) UpsertStream(ctx context.Context, spec domain.StreamSpec) (*domain.StreamSpec, error) {
-	return c.UpsertResolvedStream(ctx, spec, spec)
+func (c *Core) UpsertLine(ctx context.Context, spec domain.LineSpec) (*domain.LineSpec, error) {
+	return c.UpsertResolvedLine(ctx, spec, spec)
 }
 
-// UpsertResolvedStream runs resolved, a copy of spec with references like
-// secrets replaced by their values, and shows only spec. The stream is
+// UpsertResolvedLine runs resolved, a copy of spec with references like
+// secrets replaced by their values, and shows only spec. The line is
 // replaced if either changed, so a changed secret restarts it.
-func (c *Core) UpsertResolvedStream(
+func (c *Core) UpsertResolvedLine(
 	ctx context.Context,
-	spec, resolved domain.StreamSpec,
-) (*domain.StreamSpec, error) {
+	spec, resolved domain.LineSpec,
+) (*domain.LineSpec, error) {
 	tree, err := newResolvedTree(spec, resolved)
 	if err != nil {
 		return nil, err
@@ -159,7 +159,7 @@ func (c *Core) UpsertResolvedStream(
 	old, exists := c.lookup(spec.Name)
 	running := exists && old.running()
 
-	// An unchanged stream is kept as it is, running or suspended; a crashed
+	// An unchanged line is kept as it is, running or suspended; a crashed
 	// one (done closed) is rebuilt.
 	if exists && (running || resolved.Suspended) && old.tree.Spec.Equal(resolved) && old.spec.Equal(spec) {
 		return &old.spec, nil
@@ -169,12 +169,12 @@ func (c *Core) UpsertResolvedStream(
 	if running && old.tree.Spec.Source.Equal(resolved.Source) && old.tree.Spec.Suspended == resolved.Suspended {
 		s, swapErr := c.replaceReceivers(old, tree, spec)
 		if swapErr != nil {
-			return nil, errors.Join(domain.ErrStreamBuildFailed, swapErr)
+			return nil, errors.Join(domain.ErrLineBuildFailed, swapErr)
 		}
 		c.replace(spec.Name, s)
-		c.logger.InfoContext(ctx, "Replaced stages and sinks of stream", slog.String("stream", spec.Name))
+		c.logger.InfoContext(ctx, "Replaced stages and sinks of line", slog.String("line", spec.Name))
 		c.taps.retain(spec.Name, tree)
-		c.notify(domain.StreamSpecWatchEventTypeUpsert, spec)
+		c.notify(domain.LineSpecWatchEventTypeUpsert, spec)
 		return &s.spec, nil
 	}
 
@@ -182,78 +182,78 @@ func (c *Core) UpsertResolvedStream(
 }
 
 // rebuild stops old, if it exists, and builds and runs tree in its place.
-// The caller holds the lock of the stream's name.
+// The caller holds the lock of the line's name.
 func (c *Core) rebuild(
 	ctx context.Context,
 	tree *domain.Tree,
-	spec domain.StreamSpec,
-	old *stream,
+	spec domain.LineSpec,
+	old *line,
 	exists bool,
-) (*domain.StreamSpec, error) {
-	// The old stream is stopped first because it may hold resources the new one
+) (*domain.LineSpec, error) {
+	// The old line is stopped first because it may hold resources the new one
 	// needs, like a listening port, but stays registered until it is replaced.
 	if exists {
-		if err := c.stopStream(old); err != nil {
-			c.logger.ErrorContext(ctx, "Could not cleanly stop stream",
-				slog.String("stream", spec.Name), slog.Any("error", err))
+		if err := c.stopLine(old); err != nil {
+			c.logger.ErrorContext(ctx, "Could not cleanly stop line",
+				slog.String("line", spec.Name), slog.Any("error", err))
 		}
 	}
 
-	if err := c.buildStream(tree); err != nil {
+	if err := c.buildLine(tree); err != nil {
 		if exists {
-			if restored := c.restoreStream(old.tree.Spec, old.spec); restored != nil {
+			if restored := c.restoreLine(old.tree.Spec, old.spec); restored != nil {
 				c.replace(spec.Name, restored)
 			}
 		}
-		return nil, errors.Join(domain.ErrStreamBuildFailed, err)
+		return nil, errors.Join(domain.ErrLineBuildFailed, err)
 	}
 
-	var s *stream
+	var s *line
 	if tree.Spec.Suspended {
-		c.logger.InfoContext(ctx, "Registered suspended stream; its source does not run",
-			slog.String("stream", spec.Name))
-		s = &stream{tree: tree, spec: spec}
+		c.logger.InfoContext(ctx, "Registered suspended line; its source does not run",
+			slog.String("line", spec.Name))
+		s = &line{tree: tree, spec: spec}
 	} else {
-		s = c.runStream(tree, spec, 0)
+		s = c.runLine(tree, spec, 0)
 	}
 
 	if exists {
 		c.replace(spec.Name, s)
 		c.taps.retain(spec.Name, tree)
-		c.notify(domain.StreamSpecWatchEventTypeUpsert, spec)
+		c.notify(domain.LineSpecWatchEventTypeUpsert, spec)
 		return &s.spec, nil
 	}
 
-	// A new stream is listed only once the watchers know it.
+	// A new line is listed only once the watchers know it.
 	if !c.add(spec.Name, s) {
-		if err := c.stopStream(s); err != nil {
-			c.logger.ErrorContext(ctx, "Could not cleanly stop stream created while closing",
-				slog.String("stream", spec.Name), slog.Any("error", err))
+		if err := c.stopLine(s); err != nil {
+			c.logger.ErrorContext(ctx, "Could not cleanly stop line created while closing",
+				slog.String("line", spec.Name), slog.Any("error", err))
 		}
 		return nil, domain.ErrCoreClosed
 	}
-	c.notify(domain.StreamSpecWatchEventTypeUpsert, spec)
+	c.notify(domain.LineSpecWatchEventTypeUpsert, spec)
 	c.reveal(s)
 	return &s.spec, nil
 }
 
 // newResolvedTree validates that resolved belongs to spec and builds its tree.
-func newResolvedTree(spec, resolved domain.StreamSpec) (*domain.Tree, error) {
-	if err := domain.ValidateStreamName(spec.Name); err != nil {
-		return nil, errors.Join(domain.ErrStreamBuildFailed, err)
+func newResolvedTree(spec, resolved domain.LineSpec) (*domain.Tree, error) {
+	if err := domain.ValidateLineName(spec.Name); err != nil {
+		return nil, errors.Join(domain.ErrLineBuildFailed, err)
 	}
 	if resolved.Name != spec.Name {
-		return nil, fmt.Errorf("%w: resolved stream %s is not stream %s",
-			domain.ErrStreamBuildFailed, resolved.Name, spec.Name)
+		return nil, fmt.Errorf("%w: resolved line %s is not line %s",
+			domain.ErrLineBuildFailed, resolved.Name, spec.Name)
 	}
 	tree, err := newTree(resolved)
 	if err != nil {
-		return nil, errors.Join(domain.ErrStreamBuildFailed, err)
+		return nil, errors.Join(domain.ErrLineBuildFailed, err)
 	}
 	return tree, nil
 }
 
-func (c *Core) DeleteStream(ctx context.Context, name string) error {
+func (c *Core) DeleteLine(ctx context.Context, name string) error {
 	if !c.begin() {
 		return domain.ErrCoreClosed
 	}
@@ -263,52 +263,52 @@ func (c *Core) DeleteStream(ctx context.Context, name string) error {
 
 	s, exists := c.lookup(name)
 	if !exists {
-		return domain.ErrStreamNotFound
+		return domain.ErrLineNotFound
 	}
 
-	c.logger.InfoContext(ctx, "Stopping stream", slog.String("stream", name))
-	if err := c.stopStream(s); err != nil {
-		c.logger.ErrorContext(ctx, "Could not cleanly stop stream",
-			slog.String("stream", name), slog.Any("error", err))
+	c.logger.InfoContext(ctx, "Stopping line", slog.String("line", name))
+	if err := c.stopLine(s); err != nil {
+		c.logger.ErrorContext(ctx, "Could not cleanly stop line",
+			slog.String("line", name), slog.Any("error", err))
 	}
 
 	c.mutex.Lock()
-	delete(c.streams, name)
+	delete(c.lines, name)
 	c.mutex.Unlock()
-	c.taps.end(name, fmt.Errorf("%w: %s was deleted", domain.ErrStreamNotFound, name))
-	c.notify(domain.StreamSpecWatchEventTypeDelete, s.spec)
-	c.logger.InfoContext(ctx, "Deleted stream", slog.String("stream", name))
+	c.taps.end(name, fmt.Errorf("%w: %s was deleted", domain.ErrLineNotFound, name))
+	c.notify(domain.LineSpecWatchEventTypeDelete, s.spec)
+	c.logger.InfoContext(ctx, "Deleted line", slog.String("line", name))
 
 	return nil
 }
 
-func (c *Core) GetStream(_ context.Context, name string) (*domain.StreamSpec, error) {
+func (c *Core) GetLine(_ context.Context, name string) (*domain.LineSpec, error) {
 	c.mutex.RLock()
 	defer c.mutex.RUnlock()
 
-	s, exists := c.streams[name]
+	s, exists := c.lines[name]
 	if !exists || s.hidden {
-		return nil, domain.ErrStreamNotFound
+		return nil, domain.ErrLineNotFound
 	}
 	return &s.spec, nil
 }
 
-func (c *Core) GetStreams(_ context.Context) ([]domain.StreamSpec, error) {
+func (c *Core) GetLines(_ context.Context) ([]domain.LineSpec, error) {
 	c.mutex.RLock()
 	defer c.mutex.RUnlock()
 
-	streams := make([]domain.StreamSpec, 0, len(c.streams))
-	for _, s := range c.streams {
+	lines := make([]domain.LineSpec, 0, len(c.lines))
+	for _, s := range c.lines {
 		if !s.hidden {
-			streams = append(streams, s.spec)
+			lines = append(lines, s.spec)
 		}
 	}
-	return streams, nil
+	return lines, nil
 }
 
 // Close refuses new operations, waits for those in progress, and stops all
-// streams in parallel. It returns ctx's error if that takes longer than ctx
-// allows; the streams keep stopping in the background then.
+// lines in parallel. It returns ctx's error if that takes longer than ctx
+// allows; the lines keep stopping in the background then.
 func (c *Core) Close(ctx context.Context) error {
 	c.mutex.Lock()
 	if c.closed {
@@ -321,24 +321,24 @@ func (c *Core) Close(ctx context.Context) error {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		// Operations in progress finish first; their streams are then in
+		// Operations in progress finish first; their lines are then in
 		// the map, or stopped by themselves if they were new. A tap that
 		// started meanwhile is registered by then, so all of them end.
 		c.ops.Wait()
 		c.taps.endAll(domain.ErrCoreClosed)
 
 		c.mutex.Lock()
-		streams := maps.Clone(c.streams)
-		clear(c.streams)
+		lines := maps.Clone(c.lines)
+		clear(c.lines)
 		c.mutex.Unlock()
 
 		var stopping sync.WaitGroup
-		for name, s := range streams {
+		for name, s := range lines {
 			stopping.Go(func() {
-				c.logger.InfoContext(c.ctx, "Stopping stream", slog.String("stream", name))
-				if err := c.stopStream(s); err != nil {
-					c.logger.ErrorContext(c.ctx, "Could not stop stream",
-						slog.String("stream", name), slog.Any("error", err))
+				c.logger.InfoContext(c.ctx, "Stopping line", slog.String("line", name))
+				if err := c.stopLine(s); err != nil {
+					c.logger.ErrorContext(c.ctx, "Could not stop line",
+						slog.String("line", name), slog.Any("error", err))
 				}
 			})
 		}
@@ -350,11 +350,11 @@ func (c *Core) Close(ctx context.Context) error {
 	case <-done:
 		return nil
 	case <-ctx.Done():
-		return fmt.Errorf("streams still stopping: %w", ctx.Err())
+		return fmt.Errorf("lines still stopping: %w", ctx.Err())
 	}
 }
 
-// begin registers an operation that may change streams, unless the core is
+// begin registers an operation that may change lines, unless the core is
 // closed. The caller calls c.ops.Done when it finished.
 func (c *Core) begin() bool {
 	c.mutex.Lock()
@@ -366,7 +366,7 @@ func (c *Core) begin() bool {
 	return true
 }
 
-// lockName takes the lock of a stream name and returns the function that
+// lockName takes the lock of a line name and returns the function that
 // releases it.
 func (c *Core) lockName(name string) func() {
 	c.mutex.Lock()
@@ -390,42 +390,42 @@ func (c *Core) lockName(name string) func() {
 	}
 }
 
-// lookup returns the stream of name. The caller holds the lock of name, so
-// the stream cannot be hidden.
-func (c *Core) lookup(name string) (*stream, bool) {
+// lookup returns the line of name. The caller holds the lock of name, so
+// the line cannot be hidden.
+func (c *Core) lookup(name string) (*line, bool) {
 	c.mutex.RLock()
 	defer c.mutex.RUnlock()
-	s, exists := c.streams[name]
+	s, exists := c.lines[name]
 	return s, exists
 }
 
-// replace puts s in place of the stream of name, which is listed already.
-func (c *Core) replace(name string, s *stream) {
+// replace puts s in place of the line of name, which is listed already.
+func (c *Core) replace(name string, s *line) {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
-	c.streams[name] = s
+	c.lines[name] = s
 }
 
-// add registers the new stream s hidden, unless the core is closed.
-func (c *Core) add(name string, s *stream) bool {
+// add registers the new line s hidden, unless the core is closed.
+func (c *Core) add(name string, s *line) bool {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 	if c.closed {
 		return false
 	}
 	s.hidden = true
-	c.streams[name] = s
+	c.lines[name] = s
 	return true
 }
 
 // reveal lists s once its watchers were notified.
-func (c *Core) reveal(s *stream) {
+func (c *Core) reveal(s *line) {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 	s.hidden = false
 }
 
-func (c *Core) Watch(ctx context.Context, ch chan domain.StreamSpecWatchEvent) error {
+func (c *Core) Watch(ctx context.Context, ch chan domain.LineSpecWatchEvent) error {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 
@@ -445,12 +445,12 @@ func (c *Core) Watch(ctx context.Context, ch chan domain.StreamSpecWatchEvent) e
 }
 
 // notify sends an event to every watcher and returns once each received it.
-// It is called without c.mutex, but with the lock of the stream's name, so
-// the events of one stream arrive in order.
-func (c *Core) notify(eventType domain.StreamSpecWatchEventType, spec domain.StreamSpec) {
-	event := domain.StreamSpecWatchEvent{
-		EventType:  eventType,
-		StreamSpec: spec,
+// It is called without c.mutex, but with the lock of the line's name, so
+// the events of one line arrive in order.
+func (c *Core) notify(eventType domain.LineSpecWatchEventType, spec domain.LineSpec) {
+	event := domain.LineSpecWatchEvent{
+		EventType: eventType,
+		LineSpec:  spec,
 	}
 	c.mutex.RLock()
 	watchers := slices.Collect(maps.Keys(c.watchers))

@@ -5,10 +5,10 @@ import {
   type DataTableColumns,
 } from 'naive-ui'
 import { InformationCircleOutline } from '@vicons/ionicons5'
-import type { Stream } from '../types'
+import type { Line } from '../types'
 import { field, fieldLabels, fieldsOf, items, lines, podField, signalOf, summary, validField, type TapEvent, type TapMessage } from '../tap'
 
-const props = defineProps<{ stream: Stream; component?: string }>()
+const props = defineProps<{ line: Line; component?: string }>()
 
 const rate = ref<number | null>(20)
 const keep = ref(500)
@@ -29,14 +29,14 @@ const error = ref('')
 let source: EventSource | undefined
 let next = 0
 
-// The fields shown as columns of the collapsed rows, kept per stream. Until
+// The fields shown as columns of the collapsed rows, kept per line. Until
 // they are chosen, the first event picks defaults for its signal.
 const fieldDefaults = {
   logs: ['record.severity_text', 'record.body'],
   metrics: ['metric.name', 'metric.unit'],
   traces: ['span.name', 'span.status'],
 }
-const fieldsKey = `tram.tap.fields:${props.stream.metadata.namespace}/${props.stream.metadata.name}`
+const fieldsKey = `tram.tap.fields:${props.line.metadata.namespace}/${props.line.metadata.name}`
 function loadFields(): string[] | null {
   try {
     const v = JSON.parse(localStorage.getItem(fieldsKey) ?? 'null')
@@ -107,7 +107,7 @@ const rowProps = (m: TapMessage) => ({
 })
 
 // The fields seen in events so far, offered in the field select. Capped so a
-// stream with ever new attribute keys cannot grow it without end.
+// line with ever new attribute keys cannot grow it without end.
 const seen = shallowRef(new Set<string>([podField, ...Object.values(fieldDefaults).flat()]))
 function discover(e: TapEvent) {
   let added = false
@@ -136,8 +136,8 @@ function start() {
   const params = new URLSearchParams()
   if (props.component) params.set('component', props.component)
   if (rate.value) params.set('rate', String(rate.value))
-  const m = props.stream.metadata
-  source = new EventSource(`/api/namespaces/${encodeURIComponent(m.namespace)}/streams/${encodeURIComponent(m.name)}/tap?${params}`)
+  const m = props.line.metadata
+  source = new EventSource(`/api/namespaces/${encodeURIComponent(m.namespace)}/lines/${encodeURIComponent(m.name)}/tap?${params}`)
   running.value = true
   pods.value = new Map()
   source.addEventListener('event', (ev) => {
@@ -162,7 +162,7 @@ function start() {
     stop()
   })
   source.onerror = () => {
-    // The server ends the stream on errors; EventSource would reconnect at
+    // The server ends the line on errors; EventSource would reconnect at
     // once, which hides the cause.
     if (source?.readyState === EventSource.CLOSED || source?.readyState === EventSource.CONNECTING) {
       if (!error.value) error.value = 'The tap ended. Check that you may create pods/portforward in this namespace.'
@@ -194,7 +194,7 @@ function download() {
   const text = messages.value.slice().reverse().map((m) => JSON.stringify({ pod: m.pod, ...m.event })).join('\n') + '\n'
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([text], { type: 'application/x-ndjson' }))
-  a.download = `${props.stream.metadata.name}-tap.ndjson`
+  a.download = `${props.line.metadata.name}-tap.ndjson`
   a.click()
   URL.revokeObjectURL(a.href)
 }
@@ -236,7 +236,7 @@ onBeforeUnmount(stop)
       <NInput v-model:value="search" size="small" placeholder="Search events" clearable style="width: 180px" />
       <NTooltip placement="bottom-end" :style="{ maxWidth: '380px' }">
         <template #trigger><NIcon :component="InformationCircleOutline" :size="16" style="opacity: 0.6; cursor: help; display: block" /></template>
-        The tap copies the events of this component on every pod; the stream never waits for it.
+        The tap copies the events of this component on every pod; the line never waits for it.
         Events beyond the rate are dropped.
       </NTooltip>
       <NTooltip v-if="pods.size" placement="bottom-end">

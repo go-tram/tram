@@ -29,8 +29,8 @@ import (
 
 const editedFile = "edited.json"
 
-const streamFile = `{
-  "stream": {
+const lineFile = `{
+  "line": {
     "source": {"name": "generator", "type": "generator", "spec": {"interval": "1h"}},
     "sinks": [{"name": "debug", "type": "debug", "from": "generator"}]
   }
@@ -63,7 +63,7 @@ func run(t *testing.T, cs *configsync.ConfigSync) {
 	})
 }
 
-func TestStreamNameCannotEscapeDirectory(t *testing.T) {
+func TestLineNameCannotEscapeDirectory(t *testing.T) {
 	t.Parallel()
 
 	parent := t.TempDir()
@@ -75,12 +75,12 @@ func TestStreamNameCannotEscapeDirectory(t *testing.T) {
 	require.NoError(t, err)
 	run(t, cs)
 
-	_, err = c.UpsertStream(t.Context(), domain.StreamSpec{
+	_, err = c.UpsertLine(t.Context(), domain.LineSpec{
 		Name:   "../escape",
 		Source: domain.SourceSpec{Name: "generator", Type: "generator", Spec: map[string]any{"interval": "1h"}},
 		Sinks:  []domain.SinkSpec{{Name: "debug", Type: "debug", From: "generator"}},
 	})
-	require.ErrorIs(t, err, domain.ErrInvalidStreamName)
+	require.ErrorIs(t, err, domain.ErrInvalidLineName)
 
 	_, err = os.Stat(filepath.Join(parent, "escape.json"))
 	assert.ErrorIs(t, err, os.ErrNotExist, "file written outside the config directory")
@@ -90,64 +90,64 @@ func TestOtherFilesDoNotCancelSync(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	writeFile(t, dir, editedFile, streamFile)
+	writeFile(t, dir, editedFile, lineFile)
 
 	c := newCore(t)
 	cs, err := configsync.New(c, dir, slog.New(slog.DiscardHandler))
 	require.NoError(t, err)
 	run(t, cs)
 
-	writeFile(t, dir, editedFile, strings.Replace(streamFile, "1h", "2h", 1))
+	writeFile(t, dir, editedFile, strings.Replace(lineFile, "1h", "2h", 1))
 	writeFile(t, dir, ".edited.json.swp", "swap")
 
 	require.Eventually(t, func() bool {
-		stream, getErr := c.GetStream(t.Context(), "edited")
-		return getErr == nil && stream.Source.Spec["interval"] == "2h"
-	}, 5*time.Second, 10*time.Millisecond, "the change to the stream file was not applied")
+		line, getErr := c.GetLine(t.Context(), "edited")
+		return getErr == nil && line.Source.Spec["interval"] == "2h"
+	}, 5*time.Second, 10*time.Millisecond, "the change to the line file was not applied")
 }
 
-func TestUnreadableFileKeepsStream(t *testing.T) {
+func TestUnreadableFileKeepsLine(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	writeFile(t, dir, editedFile, streamFile)
-	writeFile(t, dir, "removed.json", streamFile)
+	writeFile(t, dir, editedFile, lineFile)
+	writeFile(t, dir, "removed.json", lineFile)
 
 	c := newCore(t)
 	cs, err := configsync.New(c, dir, slog.New(slog.DiscardHandler))
 	require.NoError(t, err)
 	run(t, cs)
 
-	_, err = c.GetStream(t.Context(), "edited")
+	_, err = c.GetLine(t.Context(), "edited")
 	require.NoError(t, err)
 
 	// A half-saved file, as an editor can leave it, is broken before the
-	// other file is removed, so the sync that deletes the removed stream sees
+	// other file is removed, so the sync that deletes the removed line sees
 	// it.
-	const broken = `{"stream": {"source": `
+	const broken = `{"line": {"source": `
 	writeFile(t, dir, editedFile, broken)
 	require.NoError(t, os.Remove(filepath.Join(dir, "removed.json")))
 
 	require.Eventually(t, func() bool {
-		_, getErr := c.GetStream(t.Context(), "removed")
+		_, getErr := c.GetLine(t.Context(), "removed")
 		return getErr != nil
 	}, 5*time.Second, 10*time.Millisecond)
 
-	_, err = c.GetStream(t.Context(), "edited")
-	require.NoError(t, err, "stream with an unreadable file was deleted")
+	_, err = c.GetLine(t.Context(), "edited")
+	require.NoError(t, err, "line with an unreadable file was deleted")
 
 	content, err := os.ReadFile(filepath.Join(dir, editedFile))
-	require.NoError(t, err, "unreadable stream file was removed")
+	require.NoError(t, err, "unreadable line file was removed")
 	assert.Equal(t, broken, string(content)) //nolint:testifylint // Invalid JSON on purpose; compared byte for byte.
 
-	writeFile(t, dir, editedFile, strings.Replace(streamFile, "1h", "2h", 1))
+	writeFile(t, dir, editedFile, strings.Replace(lineFile, "1h", "2h", 1))
 	require.Eventually(t, func() bool {
-		stream, getErr := c.GetStream(t.Context(), "edited")
-		return getErr == nil && stream.Source.Spec["interval"] == "2h"
+		line, getErr := c.GetLine(t.Context(), "edited")
+		return getErr == nil && line.Source.Spec["interval"] == "2h"
 	}, 5*time.Second, 10*time.Millisecond)
 
-	_, err = c.GetStream(t.Context(), "removed")
-	assert.ErrorIs(t, err, domain.ErrStreamNotFound)
+	_, err = c.GetLine(t.Context(), "removed")
+	assert.ErrorIs(t, err, domain.ErrLineNotFound)
 }
 
 // failingCore fails every upsert while fail is set, like a core whose
@@ -159,12 +159,12 @@ type failingCore struct {
 	attempts atomic.Int64
 }
 
-func (c *failingCore) UpsertStream(ctx context.Context, stream domain.StreamSpec) (*domain.StreamSpec, error) {
+func (c *failingCore) UpsertLine(ctx context.Context, line domain.LineSpec) (*domain.LineSpec, error) {
 	c.attempts.Add(1)
 	if c.fail.Load() {
 		return nil, errors.New("failed to connect to NATS: nats: no servers available for connection")
 	}
-	return c.Core.UpsertStream(ctx, stream)
+	return c.Core.UpsertLine(ctx, line)
 }
 
 func startFailing(t *testing.T, dir string) *failingCore {
@@ -178,39 +178,39 @@ func startFailing(t *testing.T, dir string) *failingCore {
 	return c
 }
 
-// A stream that cannot be applied when Tram starts, e.g. because NATS is not
+// A line that cannot be applied when Tram starts, e.g. because NATS is not
 // up yet, is applied once it can be, without its file changing.
-func TestStreamThatFailedIsAppliedLater(t *testing.T) {
+func TestLineThatFailedIsAppliedLater(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	writeFile(t, dir, "late.json", streamFile)
+	writeFile(t, dir, "late.json", lineFile)
 	c := startFailing(t, dir)
 
 	require.Eventually(t, func() bool { return c.attempts.Load() >= 3 }, 5*time.Second, 5*time.Millisecond,
-		"the stream was not tried again")
-	_, err := c.GetStream(t.Context(), "late")
-	require.ErrorIs(t, err, domain.ErrStreamNotFound)
+		"the line was not tried again")
+	_, err := c.GetLine(t.Context(), "late")
+	require.ErrorIs(t, err, domain.ErrLineNotFound)
 
 	c.fail.Store(false)
 	require.Eventually(t, func() bool {
-		_, getErr := c.GetStream(t.Context(), "late")
+		_, getErr := c.GetLine(t.Context(), "late")
 		return getErr == nil
-	}, 5*time.Second, 5*time.Millisecond, "the stream was not applied")
+	}, 5*time.Second, 5*time.Millisecond, "the line was not applied")
 
-	// Once every stream is applied, nothing is tried again.
+	// Once every line is applied, nothing is tried again.
 	settled := c.attempts.Load()
 	time.Sleep(300 * time.Millisecond)
 	assert.Equal(t, settled, c.attempts.Load())
 }
 
-// The delay doubles with every failed sync up to its maximum, so a stream
+// The delay doubles with every failed sync up to its maximum, so a line
 // that keeps failing is not tried in a busy loop.
 func TestRetriesBackOff(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	writeFile(t, dir, "failing.json", streamFile)
+	writeFile(t, dir, "failing.json", lineFile)
 	c := startFailing(t, dir)
 
 	// 10, 20, 40, then every 80 ms: about 8 attempts in 600 ms, while
@@ -220,12 +220,12 @@ func TestRetriesBackOff(t *testing.T) {
 	assert.LessOrEqual(t, c.attempts.Load(), int64(15))
 }
 
-// A stream whose file is removed is no longer tried.
+// A line whose file is removed is no longer tried.
 func TestRemovedFileIsNotTriedAgain(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	writeFile(t, dir, "gone.json", streamFile)
+	writeFile(t, dir, "gone.json", lineFile)
 	c := startFailing(t, dir)
 
 	require.Eventually(t, func() bool { return c.attempts.Load() >= 2 }, 5*time.Second, 5*time.Millisecond)
@@ -243,7 +243,7 @@ func TestRetriesStopWithRun(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	writeFile(t, dir, "failing.json", streamFile)
+	writeFile(t, dir, "failing.json", lineFile)
 	c := &failingCore{Core: newCore(t)}
 	c.fail.Store(true)
 	cs, err := configsync.New(c, dir, slog.New(slog.DiscardHandler))

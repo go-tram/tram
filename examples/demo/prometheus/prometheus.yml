@@ -1,6 +1,6 @@
 # Prometheus runs in agent mode: it scrapes Tram's own metrics and forwards
 # them to OpenObserve, without storing or querying them itself. OpenObserve
-# cannot scrape, and Tram's metrics should not depend on Tram's streams.
+# cannot scrape, and Tram's metrics should not depend on Tram's lines.
 global:
   scrape_interval: 5s
 

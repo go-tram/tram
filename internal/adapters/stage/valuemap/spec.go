@@ -32,7 +32,7 @@ type Spec struct {
 	// attributes) or `resource` (the attributes of the record's resource).
 	Level string `json:"level,omitempty" validate:"omitempty,oneof=record resource" default:"record"`
 	// How long the stage waits for the first complete copy of its table before
-	// the stream's source starts, and an event before it fails. A table kept
-	// outside the spec, like `nats_kv`, is loaded when the stream starts.
+	// the line's source starts, and an event before it fails. A table kept
+	// outside the spec, like `nats_kv`, is loaded when the line starts.
 	ReadyTimeout string `json:"ready_timeout,omitempty" default:"1m"`
 }

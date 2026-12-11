@@ -23,7 +23,7 @@ import (
 // name, into a resource attribute of every resource of the request. Headers
 // are set by whoever forwards the request, e.g. an ingress per tenant, so the
 // mapping makes such a property of the request part of its data, where stages
-// and sinks read it and where it survives a broker between streams, whose
+// and sinks read it and where it survives a broker between lines, whose
 // messages carry no headers.
 type headerMapping struct {
 	// header is the canonical HTTP name, metadata the lower-case gRPC key.

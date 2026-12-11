@@ -31,24 +31,24 @@ func newValidateCmd() *cobra.Command {
 	var opts validateOptions
 	cmd := &cobra.Command{
 		Use:   "validate <file or directory>...",
-		Short: "Check stream files without running them",
-		Long: `Check stream files without running them: their format, the stream name,
-that the stream is a tree, and the spec of every component.
+		Short: "Check line files without running them",
+		Long: `Check line files without running them: their format, the line name,
+that the line is a tree, and the spec of every component.
 
 Sources and sinks are checked without contacting anything: a broker
 component checks its options but does not connect, an OTLP source opens no
 port. Stages are built and stopped again, as in tram test, so an encryption
 stage with the stackit-kms driver contacts the KMS. A directory is read like
 the file sync reads it: its *.json files, not its subdirectories. Two files
-with the same stream name are an error.
+with the same line name are an error.
 
 References like {"valueFrom": {"secretKeyRef": ...}} are resolved from the
 secrets file, keyed "<name>/<key>"; without one, a reference fails the check.`,
 		Example: `  tram validate config/
-  tram validate stream.json --secrets secrets.json`,
+  tram validate line.json --secrets secrets.json`,
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			files, err := streamFiles(args)
+			files, err := lineFiles(args)
 			if err != nil {
 				return err
 			}
@@ -61,9 +61,9 @@ secrets file, keyed "<name>/<key>"; without one, a reference fails the check.`,
 	return cmd
 }
 
-// streamFiles returns the files of paths: a file as it is, a directory's
+// lineFiles returns the files of paths: a file as it is, a directory's
 // *.json files.
-func streamFiles(paths []string) ([]string, error) {
+func lineFiles(paths []string) ([]string, error) {
 	var files []string
 	for _, path := range paths {
 		info, err := os.Stat(path)
@@ -116,7 +116,7 @@ func runValidate(out io.Writer, opts validateOptions, files []string) error {
 		name, fileErr := validateFile(file, secrets, checks, stages)
 		if fileErr == nil {
 			if other, ok := byName[name]; ok {
-				fileErr = fmt.Errorf("stream %s is also defined in %s", name, other)
+				fileErr = fmt.Errorf("line %s is also defined in %s", name, other)
 			}
 			byName[name] = file
 		}
@@ -128,7 +128,7 @@ func runValidate(out io.Writer, opts validateOptions, files []string) error {
 		_, _ = fmt.Fprintf(out, "ok   %s (%s)\n", file, name)
 	}
 	if invalid > 0 {
-		return fmt.Errorf("%d of %d stream files are invalid", invalid, len(files))
+		return fmt.Errorf("%d of %d line files are invalid", invalid, len(files))
 	}
 	return nil
 }
@@ -139,7 +139,7 @@ func validateFile(
 	checks core.Checks,
 	stages *stage.Factory,
 ) (string, error) {
-	spec, err := testrun.LoadStream(file)
+	spec, err := testrun.LoadLine(file)
 	if err != nil {
 		return "", err
 	}
@@ -147,7 +147,7 @@ func validateFile(
 	if err != nil {
 		return spec.Name, err
 	}
-	return spec.Name, core.ValidateStream(prepared, checks, stages)
+	return spec.Name, core.ValidateLine(prepared, checks, stages)
 }
 
 func indent(text string) string {

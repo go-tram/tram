@@ -1,5 +1,5 @@
 {
-  "stream": {
+  "line": {
     "name": "benchmark_nats_filter_nats",
     "source": {
       "name": "nats_source",

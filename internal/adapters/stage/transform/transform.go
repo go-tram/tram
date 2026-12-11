@@ -72,7 +72,7 @@ type Transform struct {
 	logger  *slog.Logger
 
 	failures metric.Int64Counter
-	// failureOptions holds the add options per signal: stream, node, signal.
+	// failureOptions holds the add options per signal: line, node, signal.
 	failureOptions map[domain.Signal][]metric.AddOption
 	lastLog        atomic.Int64
 }
@@ -83,9 +83,9 @@ func New(
 	validator *validator.Validate,
 	logger *slog.Logger,
 	provider metric.MeterProvider,
-	stream string,
+	line string,
 ) (*Transform, error) {
-	return newTransform(stage, validator, logger, provider, stream, drivers.Factory{})
+	return newTransform(stage, validator, logger, provider, line, drivers.Factory{})
 }
 
 func newTransform(
@@ -93,7 +93,7 @@ func newTransform(
 	validator *validator.Validate,
 	logger *slog.Logger,
 	provider metric.MeterProvider,
-	stream string,
+	line string,
 	driverFactory driver.Factory[st.Driver],
 ) (*Transform, error) {
 	generic, opts, drv, err := driver.Split(stage.Spec, driverFactory)
@@ -114,7 +114,7 @@ func newTransform(
 		action:  action(b.Spec().OnError),
 		logger:  logger.With(slog.String("stage", stage.Name)),
 	}
-	t.failures, t.failureOptions = newFailureMetric(provider, stream, stage.Name)
+	t.failures, t.failureOptions = newFailureMetric(provider, line, stage.Name)
 	return t, nil
 }
 
@@ -131,7 +131,7 @@ func action(onError string) st.Action {
 
 func newFailureMetric(
 	provider metric.MeterProvider,
-	stream, node string,
+	line, node string,
 ) (metric.Int64Counter, map[domain.Signal][]metric.AddOption) {
 	counter, err := provider.Meter(meterName).Int64Counter(
 		metrics.Name("stage", Type, "failed"),
@@ -146,7 +146,7 @@ func newFailureMetric(
 	}
 	for _, signal := range []domain.Signal{domain.SignalLogs, domain.SignalMetrics, domain.SignalTraces} {
 		options[signal] = []metric.AddOption{metric.WithAttributeSet(attribute.NewSet(
-			attribute.String(metrics.LabelStream, stream),
+			attribute.String(metrics.LabelLine, line),
 			attribute.String(metrics.LabelNode, node),
 			attribute.String(metrics.LabelSignal, string(signal)),
 		))}

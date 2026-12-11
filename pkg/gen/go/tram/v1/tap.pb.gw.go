@@ -35,11 +35,11 @@ var (
 	_ = metadata.Join
 )
 
-var filter_TapService_TapStream_0 = &utilities.DoubleArray{Encoding: map[string]int{"name": 0}, Base: []int{1, 1, 0}, Check: []int{0, 1, 2}}
+var filter_TapService_TapLine_0 = &utilities.DoubleArray{Encoding: map[string]int{"name": 0}, Base: []int{1, 1, 0}, Check: []int{0, 1, 2}}
 
-func request_TapService_TapStream_0(ctx context.Context, marshaler runtime.Marshaler, client TapServiceClient, req *http.Request, pathParams map[string]string) (TapService_TapStreamClient, runtime.ServerMetadata, error) {
+func request_TapService_TapLine_0(ctx context.Context, marshaler runtime.Marshaler, client TapServiceClient, req *http.Request, pathParams map[string]string) (TapService_TapLineClient, runtime.ServerMetadata, error) {
 	var (
-		protoReq TapStreamRequest
+		protoReq TapLineRequest
 		metadata runtime.ServerMetadata
 		err      error
 	)
@@ -54,10 +54,10 @@ func request_TapService_TapStream_0(ctx context.Context, marshaler runtime.Marsh
 	if err := req.ParseForm(); err != nil {
 		return nil, metadata, status.Errorf(codes.InvalidArgument, "%v", err)
 	}
-	if err := runtime.PopulateQueryParameters(&protoReq, req.Form, filter_TapService_TapStream_0); err != nil {
+	if err := runtime.PopulateQueryParameters(&protoReq, req.Form, filter_TapService_TapLine_0); err != nil {
 		return nil, metadata, status.Errorf(codes.InvalidArgument, "%v", err)
 	}
-	stream, err := client.TapStream(ctx, &protoReq)
+	stream, err := client.TapLine(ctx, &protoReq)
 	if err != nil {
 		return nil, metadata, err
 	}
@@ -75,7 +75,7 @@ func request_TapService_TapStream_0(ctx context.Context, marshaler runtime.Marsh
 // Note that using this registration option will cause many gRPC library features to stop working. Consider using RegisterTapServiceHandlerFromEndpoint instead.
 // GRPC interceptors will not work for this type of registration. To use interceptors, you must use the "runtime.WithMiddlewares" option in the "runtime.NewServeMux" call.
 func RegisterTapServiceHandlerServer(ctx context.Context, mux *runtime.ServeMux, server TapServiceServer) error {
-	mux.Handle(http.MethodGet, pattern_TapService_TapStream_0, func(w http.ResponseWriter, req *http.Request, pathParams map[string]string) {
+	mux.Handle(http.MethodGet, pattern_TapService_TapLine_0, func(w http.ResponseWriter, req *http.Request, pathParams map[string]string) {
 		err := status.Error(codes.Unimplemented, "streaming calls are not yet supported in the in-process transport")
 		_, outboundMarshaler := runtime.MarshalerForRequest(mux, req)
 		runtime.HTTPError(ctx, mux, outboundMarshaler, w, req, err)
@@ -121,30 +121,30 @@ func RegisterTapServiceHandler(ctx context.Context, mux *runtime.ServeMux, conn 
 // doesn't go through the normal gRPC flow (creating a gRPC client etc.) then it will be up to the passed in
 // "TapServiceClient" to call the correct interceptors. This client ignores the HTTP middlewares.
 func RegisterTapServiceHandlerClient(ctx context.Context, mux *runtime.ServeMux, client TapServiceClient) error {
-	mux.Handle(http.MethodGet, pattern_TapService_TapStream_0, func(w http.ResponseWriter, req *http.Request, pathParams map[string]string) {
+	mux.Handle(http.MethodGet, pattern_TapService_TapLine_0, func(w http.ResponseWriter, req *http.Request, pathParams map[string]string) {
 		ctx, cancel := context.WithCancel(req.Context())
 		defer cancel()
 		inboundMarshaler, outboundMarshaler := runtime.MarshalerForRequest(mux, req)
-		annotatedContext, err := runtime.AnnotateContext(ctx, mux, req, "/tram.v1.TapService/TapStream", runtime.WithHTTPPathPattern("/v1/streams/{name}/tap"))
+		annotatedContext, err := runtime.AnnotateContext(ctx, mux, req, "/tram.v1.TapService/TapLine", runtime.WithHTTPPathPattern("/v1/lines/{name}/tap"))
 		if err != nil {
 			runtime.HTTPError(ctx, mux, outboundMarshaler, w, req, err)
 			return
 		}
-		resp, md, err := request_TapService_TapStream_0(annotatedContext, inboundMarshaler, client, req, pathParams)
+		resp, md, err := request_TapService_TapLine_0(annotatedContext, inboundMarshaler, client, req, pathParams)
 		annotatedContext = runtime.NewServerMetadataContext(annotatedContext, md)
 		if err != nil {
 			runtime.HTTPError(annotatedContext, mux, outboundMarshaler, w, req, err)
 			return
 		}
-		forward_TapService_TapStream_0(annotatedContext, mux, outboundMarshaler, w, req, func() (proto.Message, error) { return resp.Recv() }, mux.GetForwardResponseOptions()...)
+		forward_TapService_TapLine_0(annotatedContext, mux, outboundMarshaler, w, req, func() (proto.Message, error) { return resp.Recv() }, mux.GetForwardResponseOptions()...)
 	})
 	return nil
 }
 
 var (
-	pattern_TapService_TapStream_0 = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 1, 0, 4, 1, 5, 2, 2, 3}, []string{"v1", "streams", "name", "tap"}, ""))
+	pattern_TapService_TapLine_0 = runtime.MustPattern(runtime.NewPattern(1, []int{2, 0, 2, 1, 1, 0, 4, 1, 5, 2, 2, 3}, []string{"v1", "lines", "name", "tap"}, ""))
 )
 
 var (
-	forward_TapService_TapStream_0 = runtime.ForwardResponseStream
+	forward_TapService_TapLine_0 = runtime.ForwardResponseStream
 )

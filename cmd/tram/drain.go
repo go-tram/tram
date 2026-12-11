@@ -29,7 +29,7 @@ const drainPoll = 5 * time.Second
 type drainOptions struct {
 	kubeconfig      string
 	watchNamespaces []string
-	engine          string
+	depot           string
 	dataDir         string
 }
 
@@ -37,13 +37,13 @@ func newDrainCmd(logger *slog.Logger) *cobra.Command {
 	var opts drainOptions
 	cmd := &cobra.Command{
 		Use:   "drain",
-		Short: "Deliver what the buffer queues of an Engine's volume hold, then exit",
-		Long: `Drain runs only the Streams of an Engine that read from a buffer: their sources
+		Short: "Deliver what the buffer queues of a Depot's volume hold, then exit",
+		Long: `Drain runs only the Lines of a Depot that read from a buffer: their sources
 deliver what the queue files in the data directory hold, to the sinks of those
-streams. Every other Stream is treated as suspended, so nothing is written to
+lines. Every other Line is treated as suspended, so nothing is written to
 the volume any more. Drain exits once every queue file is empty or holds only
 entries older than their max_age, so a volume without an instance can be
-removed without losing data. tram manager runs it as a Job for such volumes.`,
+removed without losing data. tram dispatch runs it as a Job for such volumes.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return runDrain(cmd.Context(), logger, opts)
 		},
@@ -51,10 +51,10 @@ removed without losing data. tram manager runs it as a Job for such volumes.`,
 	flags := cmd.Flags()
 	flags.StringVar(&opts.kubeconfig, "kubeconfig", "", "Kubernetes config file")
 	flags.StringSliceVar(&opts.watchNamespaces, "watch-namespace", nil,
-		"Namespaces whose Stream resources are drained, comma-separated (default all)")
-	flags.StringVar(&opts.engine, "engine", "", "Engine whose Stream resources are drained")
+		"Namespaces whose Line resources are drained, comma-separated (default all)")
+	flags.StringVar(&opts.depot, "depot", "", "Depot whose Line resources are drained")
 	flags.StringVar(&opts.dataDir, "data-dir", "", "Directory holding the buffer queue files")
-	_ = cmd.MarkFlagRequired("engine")
+	_ = cmd.MarkFlagRequired("depot")
 	_ = cmd.MarkFlagRequired("data-dir")
 	return cmd
 }
@@ -79,7 +79,7 @@ func runDrain(ctx context.Context, logger *slog.Logger, opts drainOptions) (err 
 	op, err := k8scrd.New(c, k8scrd.Options{
 		Kubeconfig: opts.kubeconfig,
 		Namespaces: opts.watchNamespaces,
-		Engine:     opts.engine,
+		Depot:      opts.depot,
 		HasDataDir: true,
 		Drain:      true,
 	}, logger)
@@ -95,7 +95,7 @@ func runDrain(ctx context.Context, logger *slog.Logger, opts drainOptions) (err 
 		ctx,
 		"Draining buffer queues",
 		slog.String("dir", opts.dataDir),
-		slog.String("engine", opts.engine),
+		slog.String("depot", opts.depot),
 	)
 	ticker := time.NewTicker(drainPoll)
 	defer ticker.Stop()

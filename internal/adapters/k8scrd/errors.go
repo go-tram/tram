@@ -9,5 +9,5 @@ import "errors"
 
 var (
 	ErrEmptyNamespace = errors.New("empty namespace in watch namespaces")
-	ErrInvalidEngine  = errors.New("invalid engine name")
+	ErrInvalidDepot   = errors.New("invalid depot name")
 )

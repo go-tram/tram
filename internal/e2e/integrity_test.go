@@ -19,7 +19,7 @@ import (
 	"github.com/go-tram/tram/internal/core/domain"
 )
 
-// Many clients send at once; a batch merges their requests, and the stream
+// Many clients send at once; a batch merges their requests, and the line
 // splits the batches by customer while a third branch gets everything. Every
 // record must reach each branch it belongs to exactly once and no other.
 func TestConcurrentLoadKeepsEveryRecordInItsBranches(t *testing.T) {

@@ -1,9 +1,9 @@
-// The version of the manager whose UI this is: the build of the image bakes
+// The version of the dispatcher whose UI this is: the build of the image bakes
 // it in (Dockerfile), so the sidebar shows it; without one, e.g. pnpm dev,
 // it is "dev".
 declare const __TRAM_VERSION__: string
 
-export const managerVersion = __TRAM_VERSION__
+export const dispatcherVersion = __TRAM_VERSION__
 
 // tagOf is the version an image names: the tag after its last colon, the
 // digest after its @, or the last part of a repository without either.

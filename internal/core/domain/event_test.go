@@ -216,7 +216,7 @@ func TestUnmarshalOTLPDataUnknownSignal(t *testing.T) {
 	assert.Error(t, err)
 }
 
-// An event is shared by reference between the branches of a stream, which
+// An event is shared by reference between the branches of a line, which
 // read it at the same time. Reading must not write to it: run with -race.
 func TestEventCanBeReadConcurrently(t *testing.T) {
 	t.Parallel()

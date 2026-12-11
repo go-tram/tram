@@ -32,18 +32,18 @@ const (
 	filePermissions  = 0o600
 	fileExtension    = ".json"
 
-	// Streams that could not be applied, e.g. because NATS was not up yet
+	// Lines that could not be applied, e.g. because NATS was not up yet
 	// when Tram started, are tried again after a delay that doubles with
 	// every failed sync, between these bounds.
 	minRetryDelay    = time.Second
 	maxRetryDelay    = 30 * time.Second
 	retryDelayGrowth = 2
-	// failureLogInterval bounds how often a stream that keeps failing is
+	// failureLogInterval bounds how often a line that keeps failing is
 	// logged, so hundreds of them do not flood the log on every retry.
 	failureLogInterval = time.Minute
-	// syncWorkers bounds how many streams a sync applies or deletes at once.
-	// Building a stream can take long, e.g. while its sinks connect to a
-	// broker, so a directory with many streams loads in parallel.
+	// syncWorkers bounds how many lines a sync applies or deletes at once.
+	// Building a line can take long, e.g. while its sinks connect to a
+	// broker, so a directory with many lines loads in parallel.
 	syncWorkers = 8
 )
 
@@ -68,7 +68,7 @@ type ConfigSync struct {
 	retry                        *time.Timer
 	retryDelay                   time.Duration
 	minRetryDelay, maxRetryDelay time.Duration
-	// failing holds when a stream that could not be applied was last logged.
+	// failing holds when a line that could not be applied was last logged.
 	failing map[string]time.Time
 }
 
@@ -95,7 +95,7 @@ func New(c ports.Core, dir string, logger *slog.Logger) (*ConfigSync, error) {
 		failing:          map[string]time.Time{},
 	}
 
-	// Streams that cannot be applied yet are tried again once Run starts.
+	// Lines that cannot be applied yet are tried again once Run starts.
 	if _, err = cs.sync(context.Background()); err != nil {
 		return nil, errors.Join(err, watcher.Close())
 	}
@@ -114,7 +114,7 @@ func (c *ConfigSync) Run(ctx context.Context) error {
 
 	go c.forwardFSEvents(ctx)
 
-	ch := make(chan domain.StreamSpecWatchEvent)
+	ch := make(chan domain.LineSpecWatchEvent)
 	if err := c.core.Watch(ctx, ch); err != nil {
 		return fmt.Errorf("failed to watch core: %w", err)
 	}
@@ -155,7 +155,7 @@ func (c *ConfigSync) Run(ctx context.Context) error {
 
 		case event := <-ch:
 			if err := c.onCoreChange(event); err != nil {
-				c.logger.ErrorContext(ctx, "Could not write stream change to file", slog.Any("error", err))
+				c.logger.ErrorContext(ctx, "Could not write line change to file", slog.Any("error", err))
 			}
 
 		case event := <-c.fsEvents:
@@ -189,12 +189,12 @@ func (c *ConfigSync) scheduleSync(ctx context.Context, event fsnotify.Event) {
 	})
 }
 
-// afterSync schedules another sync if streams could not be applied or the
+// afterSync schedules another sync if lines could not be applied or the
 // sync failed. A sync after a change to the files starts over with the
 // shortest delay.
 func (c *ConfigSync) afterSync(ctx context.Context, unapplied int, err error, filesChanged bool) {
 	if err != nil && ctx.Err() == nil {
-		c.logger.ErrorContext(ctx, "Could not sync stream files", slog.Any("error", err))
+		c.logger.ErrorContext(ctx, "Could not sync line files", slog.Any("error", err))
 	}
 
 	c.syncMu.Lock()
@@ -214,7 +214,7 @@ func (c *ConfigSync) afterSync(ctx context.Context, unapplied int, err error, fi
 	}
 
 	c.retryDelay = min(max(retryDelayGrowth*c.retryDelay, c.minRetryDelay), c.maxRetryDelay)
-	c.logger.DebugContext(ctx, "Trying stream files again",
+	c.logger.DebugContext(ctx, "Trying line files again",
 		slog.Int("unapplied", unapplied), slog.Duration("delay", c.retryDelay))
 	c.retry = time.AfterFunc(c.retryDelay, func() {
 		stillUnapplied, syncErr := c.sync(ctx)
@@ -222,15 +222,15 @@ func (c *ConfigSync) afterSync(ctx context.Context, unapplied int, err error, fi
 	})
 }
 
-// A stream whose file cannot be read is kept: deleting it would also delete
+// A line whose file cannot be read is kept: deleting it would also delete
 // the file, e.g. while an editor is still saving it. Syncs run one at a time,
 // so a slow sync cannot apply an older state of the files after a newer one.
-// sync returns how many streams could not be applied.
+// sync returns how many lines could not be applied.
 //
-// Streams are created through the API or the operator while a sync runs, and
-// their files are written after they run. So sync lists the running streams
-// before it reads the files, waits until the files of these streams are
-// written, and deletes only streams of that list: a stream created after it
+// Lines are created through the API or the operator while a sync runs, and
+// their files are written after they run. So sync lists the running lines
+// before it reads the files, waits until the files of these lines are
+// written, and deletes only lines of that list: a line created after it
 // is not in it, and one created before has its file.
 func (c *ConfigSync) sync(ctx context.Context) (int, error) {
 	c.syncMu.Lock()
@@ -239,7 +239,7 @@ func (c *ConfigSync) sync(ctx context.Context) (int, error) {
 		return 0, err
 	}
 
-	configured, err := c.core.GetStreams(ctx)
+	configured, err := c.core.GetLines(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -247,12 +247,12 @@ func (c *ConfigSync) sync(ctx context.Context) (int, error) {
 		return 0, err
 	}
 
-	files, unreadable, err := c.readStreamFiles(ctx)
+	files, unreadable, err := c.readLineFiles(ctx)
 	if err != nil {
 		return 0, err
 	}
 
-	c.deleteRemovedStreams(ctx, configured, files, unreadable)
+	c.deleteRemovedLines(ctx, configured, files, unreadable)
 
 	for name := range c.failing {
 		if _, ok := files[name]; !ok {
@@ -260,14 +260,14 @@ func (c *ConfigSync) sync(ctx context.Context) (int, error) {
 		}
 	}
 
-	unapplied := c.applyStreamFiles(ctx, files)
+	unapplied := c.applyLineFiles(ctx, files)
 	c.unapplied = unapplied
 	return unapplied, nil
 }
 
 // waitForWrites returns once the loop of Run has written the files of all
 // changes of the core it received so far. The core sends a change before the
-// stream can be listed, so afterwards every listed stream has its file. Before
+// line can be listed, so afterwards every listed line has its file. Before
 // Run, nothing writes files and there is nothing to wait for.
 func (c *ConfigSync) waitForWrites(ctx context.Context) error {
 	if !c.running.Load() {
@@ -287,33 +287,33 @@ func (c *ConfigSync) waitForWrites(ctx context.Context) error {
 	}
 }
 
-// deleteRemovedStreams deletes the configured streams that have no file
-// anymore. Streams whose file cannot be read are kept, as are streams that
+// deleteRemovedLines deletes the configured lines that have no file
+// anymore. Lines whose file cannot be read are kept, as are lines that
 // were deleted meanwhile. Must be called with syncMu held.
-func (c *ConfigSync) deleteRemovedStreams(
+func (c *ConfigSync) deleteRemovedLines(
 	ctx context.Context,
-	configured []domain.StreamSpec,
-	files map[string]Stream,
+	configured []domain.LineSpec,
+	files map[string]Line,
 	unreadable map[string]struct{},
 ) {
 	var g errgroup.Group
 	g.SetLimit(syncWorkers)
-	for _, stream := range configured {
-		if _, ok := files[stream.Name]; ok {
+	for _, line := range configured {
+		if _, ok := files[line.Name]; ok {
 			continue
 		}
-		if _, ok := unreadable[stream.Name]; ok {
-			c.logger.WarnContext(ctx, "Keeping stream whose file cannot be read",
-				slog.String("stream", stream.Name))
+		if _, ok := unreadable[line.Name]; ok {
+			c.logger.WarnContext(ctx, "Keeping line whose file cannot be read",
+				slog.String("line", line.Name))
 			continue
 		}
 		g.Go(func() error {
-			c.logger.DebugContext(ctx, "Deleting stream", slog.String("stream", stream.Name))
-			if err := c.core.DeleteStream(ctx, stream.Name); err != nil && !errors.Is(err, domain.ErrStreamNotFound) {
+			c.logger.DebugContext(ctx, "Deleting line", slog.String("line", line.Name))
+			if err := c.core.DeleteLine(ctx, line.Name); err != nil && !errors.Is(err, domain.ErrLineNotFound) {
 				c.logger.ErrorContext(
 					ctx,
-					"Could not delete stream",
-					slog.String("stream", stream.Name),
+					"Could not delete line",
+					slog.String("line", line.Name),
 					slog.Any("error", err),
 				)
 			}
@@ -323,9 +323,9 @@ func (c *ConfigSync) deleteRemovedStreams(
 	_ = g.Wait()
 }
 
-// applyStreamFiles applies every stream file, up to syncWorkers at once, and
+// applyLineFiles applies every line file, up to syncWorkers at once, and
 // returns how many could not be applied. Must be called with syncMu held.
-func (c *ConfigSync) applyStreamFiles(ctx context.Context, files map[string]Stream) int {
+func (c *ConfigSync) applyLineFiles(ctx context.Context, files map[string]Line) int {
 	errs := make(map[string]error, len(files))
 	var mu sync.Mutex
 	var g errgroup.Group
@@ -349,14 +349,14 @@ func (c *ConfigSync) applyStreamFiles(ctx context.Context, files map[string]Stre
 			continue
 		}
 		if _, failed := c.failing[name]; failed {
-			c.logger.InfoContext(ctx, "Applied stream that could not be applied before", slog.String("stream", name))
+			c.logger.InfoContext(ctx, "Applied line that could not be applied before", slog.String("line", name))
 			delete(c.failing, name)
 		}
 	}
 	return unapplied
 }
 
-// logFailure logs a stream that could not be applied, the first time and then
+// logFailure logs a line that could not be applied, the first time and then
 // at most every failureLogInterval. Must be called with syncMu held.
 func (c *ConfigSync) logFailure(ctx context.Context, name string, err error) {
 	last, failed := c.failing[name]
@@ -364,79 +364,79 @@ func (c *ConfigSync) logFailure(ctx context.Context, name string, err error) {
 		return
 	}
 	c.failing[name] = time.Now()
-	c.logger.ErrorContext(ctx, "Could not apply stream, trying again later",
-		slog.String("stream", name), slog.Any("error", err))
+	c.logger.ErrorContext(ctx, "Could not apply line, trying again later",
+		slog.String("line", name), slog.Any("error", err))
 }
 
-func (c *ConfigSync) readStreamFiles(ctx context.Context) (map[string]Stream, map[string]struct{}, error) {
+func (c *ConfigSync) readLineFiles(ctx context.Context) (map[string]Line, map[string]struct{}, error) {
 	entries, err := os.ReadDir(c.dir)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	files := make(map[string]Stream, len(entries))
+	files := make(map[string]Line, len(entries))
 	unreadable := map[string]struct{}{}
 	for _, entry := range entries {
 		if entry.IsDir() || filepath.Ext(entry.Name()) != fileExtension {
 			continue
 		}
 		name := strings.TrimSuffix(entry.Name(), fileExtension)
-		stream, readErr := c.StreamFromFile(entry.Name())
+		line, readErr := c.LineFromFile(entry.Name())
 		if readErr != nil {
-			c.logger.ErrorContext(ctx, "Could not read stream file",
+			c.logger.ErrorContext(ctx, "Could not read line file",
 				slog.String("file", entry.Name()), slog.Any("error", readErr))
 			unreadable[name] = struct{}{}
 			continue
 		}
-		stream.Stream.Name = name
-		files[name] = stream
+		line.Line.Name = name
+		files[name] = line
 	}
 	return files, unreadable, nil
 }
 
-func (c *ConfigSync) apply(ctx context.Context, name string, file Stream) error {
-	configured, err := c.core.GetStream(ctx, name)
-	if err != nil && !errors.Is(err, domain.ErrStreamNotFound) {
-		return fmt.Errorf("get stream: %w", err)
+func (c *ConfigSync) apply(ctx context.Context, name string, file Line) error {
+	configured, err := c.core.GetLine(ctx, name)
+	if err != nil && !errors.Is(err, domain.ErrLineNotFound) {
+		return fmt.Errorf("get line: %w", err)
 	}
-	if configured != nil && file.Equals(StreamFromDomain(*configured)) {
+	if configured != nil && file.Equals(LineFromDomain(*configured)) {
 		return nil
 	}
 
-	c.logger.DebugContext(ctx, "Upserting stream", slog.String("stream", name))
-	if _, err = c.core.UpsertStream(ctx, *file.AsDomain()); err != nil {
-		return fmt.Errorf("upsert stream: %w", err)
+	c.logger.DebugContext(ctx, "Upserting line", slog.String("line", name))
+	if _, err = c.core.UpsertLine(ctx, *file.AsDomain()); err != nil {
+		return fmt.Errorf("upsert line: %w", err)
 	}
 	return nil
 }
 
-func (c *ConfigSync) onCoreChange(event domain.StreamSpecWatchEvent) error {
-	fileName := event.StreamSpec.Name + fileExtension
+func (c *ConfigSync) onCoreChange(event domain.LineSpecWatchEvent) error {
+	fileName := event.LineSpec.Name + fileExtension
 	if !filepath.IsLocal(fileName) || filepath.Base(fileName) != fileName {
-		return fmt.Errorf("stream %q has no file name inside %s", event.StreamSpec.Name, c.dir)
+		return fmt.Errorf("line %q has no file name inside %s", event.LineSpec.Name, c.dir)
 	}
 	path := filepath.Join(c.dir, fileName)
 
 	switch event.EventType {
-	case domain.StreamSpecWatchEventTypeDelete:
+	case domain.LineSpecWatchEventTypeDelete:
 		err := os.Remove(path)
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
 		return err
 
-	case domain.StreamSpecWatchEventTypeUpsert:
-		stored, err := c.StreamFromFile(fileName)
+	case domain.LineSpecWatchEventTypeUpsert:
+		stored, err := c.LineFromFile(fileName)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
 
-		stream := StreamFromDomain(event.StreamSpec)
-		if stored.Equals(stream) {
+		line := LineFromDomain(event.LineSpec)
+		if stored.Equals(line) {
 			return nil
 		}
 
-		content, err := json.MarshalIndent(stream, "", "  ")
+		content, err := json.MarshalIndent(line, "", "  ")
 		if err != nil {
 			return err
 		}
@@ -445,17 +445,17 @@ func (c *ConfigSync) onCoreChange(event domain.StreamSpecWatchEvent) error {
 	return nil
 }
 
-func (c *ConfigSync) StreamFromFile(fileName string) (Stream, error) {
+func (c *ConfigSync) LineFromFile(fileName string) (Line, error) {
 	content, err := os.ReadFile(filepath.Join(c.dir, fileName))
 	if err != nil {
-		return Stream{}, err
+		return Line{}, err
 	}
 
-	var stream Stream
-	if err = json.Unmarshal(content, &stream); err != nil {
-		return Stream{}, fmt.Errorf("failed to parse %s: %w", fileName, err)
+	var line Line
+	if err = json.Unmarshal(content, &line); err != nil {
+		return Line{}, fmt.Errorf("failed to parse %s: %w", fileName, err)
 	}
-	return stream, nil
+	return line, nil
 }
 
 func (c *ConfigSync) Close() error {

@@ -1,12 +1,12 @@
 // JSON Schemas for the YAML editors, from the component reference the
-// manager generates from the Go specs (ADR 0023).
+// dispatcher generates from the Go specs (ADR 0023).
 import type { CatalogEntry } from './types'
 
 type Schema = Record<string, any>
 
-// In a Stream resource, any value of a spec may come from a Secret or
+// In a Line resource, any value of a spec may come from a Secret or
 // ConfigMaps instead (valueFrom), which the reference of the component does
-// not know: the manager resolves it before the component sees it.
+// not know: the dispatcher resolves it before the component sees it.
 const valueFrom: Schema = {
   type: 'object',
   description: 'The value from a Secret (`secretKeyRef`) or ConfigMaps (`configMapSelector`) of the namespace',
@@ -45,15 +45,15 @@ export function specSchema(entry?: CatalogEntry): Schema | undefined {
 
 export type ComponentKind = 'source' | 'stage' | 'sink'
 
-// componentSchema is the schema of one component of a Stream, as the
-// detail view of a Stream edits it: its spec follows the schema of its type.
+// componentSchema is the schema of one component of a Line, as the
+// detail view of a Line edits it: its spec follows the schema of its type.
 export function componentSchema(catalog: CatalogEntry[], kind: ComponentKind): Schema | undefined {
   if (!catalog.length) return undefined
   const entries = catalog.filter((c) => c.kind === kind)
   return {
     type: 'object',
     properties: {
-      name: { type: 'string', description: `Name of the ${kind}, unique in the Stream` },
+      name: { type: 'string', description: `Name of the ${kind}, unique in the Line` },
       type: { enum: entries.map((c) => c.type), description: `Type of the ${kind}` },
       ...(kind !== 'source' ? { from: { type: 'string', description: 'The component it reads from' } } : {}),
       spec: { type: 'object', description: 'The options of the component, see its type' },
@@ -67,29 +67,29 @@ export function componentSchema(catalog: CatalogEntry[], kind: ComponentKind): S
   }
 }
 
-// streamSchema is the schema of a Stream resource: every component's spec
+// lineSchema is the schema of a Line resource: every component's spec
 // follows the schema of its type.
-export function streamSchema(catalog: CatalogEntry[]): Schema | undefined {
+export function lineSchema(catalog: CatalogEntry[]): Schema | undefined {
   if (!catalog.length) return undefined
   const component = (kind: ComponentKind) => componentSchema(catalog, kind)!
   return {
     type: 'object',
     properties: {
       apiVersion: { const: 'io.tram.core/v1' },
-      kind: { const: 'Stream' },
+      kind: { const: 'Line' },
       metadata: { type: 'object' },
       spec: {
         type: 'object',
         properties: {
-          engineRefs: {
-            type: 'array', description: 'The Engines that run the Stream',
+          depotRefs: {
+            type: 'array', description: 'The Depots that run the Line',
             items: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] },
           },
           source: component('source'),
           stages: { type: 'array', items: component('stage') },
           sinks: { type: 'array', items: component('sink') },
           metrics: { type: 'object', description: 'Which metrics of the components are recorded' },
-          suspended: { type: 'boolean', description: 'Stops the Stream without deleting it' },
+          suspended: { type: 'boolean', description: 'Stops the Line without deleting it' },
         },
         required: ['source', 'sinks'],
       },

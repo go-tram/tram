@@ -64,7 +64,7 @@ type ValueMap struct {
 	stopped   chan struct{}
 
 	meter        metric.Meter
-	stream       string
+	line         string
 	tablesOn     bool
 	registration metric.Registration
 	lookups      lookupMetrics
@@ -73,17 +73,17 @@ type ValueMap struct {
 
 var _ domain.Readier = (*ValueMap)(nil)
 
-// New takes the stream the stage belongs to and the provider its metrics are
-// created from, both passed on by the factory like the logger. The stream's
+// New takes the line the stage belongs to and the provider its metrics are
+// created from, both passed on by the factory like the logger. The line's
 // metrics settings decide which of them the stage records.
 func New(
 	stage domain.StageSpec,
 	validator *validator.Validate,
 	logger *slog.Logger,
 	provider metric.MeterProvider,
-	stream domain.StreamContext,
+	line domain.LineContext,
 ) (*ValueMap, error) {
-	return newValueMap(stage, validator, logger, provider, stream, drivers.NewFactory(validator))
+	return newValueMap(stage, validator, logger, provider, line, drivers.NewFactory(validator))
 }
 
 // newValueMap is [New] with the drivers to resolve the spec's `driver` from,
@@ -93,7 +93,7 @@ func newValueMap(
 	validator *validator.Validate,
 	logger *slog.Logger,
 	provider metric.MeterProvider,
-	stream domain.StreamContext,
+	line domain.LineContext,
 	driverFactory driver.Factory[table.Driver],
 ) (*ValueMap, error) {
 	generic, opts, drv, err := driver.Split(stage.Spec, driverFactory)
@@ -135,18 +135,18 @@ func newValueMap(
 		table:        t,
 		stopped:      make(chan struct{}),
 		meter:        meter,
-		stream:       stream.Name,
-		tablesOn:     stream.Metrics.TablesEnabled(),
+		line:         line.Name,
+		tablesOn:     line.Metrics.TablesEnabled(),
 		logger:       stageLogger,
 	}
-	if stream.Metrics.LookupsEnabled() {
-		s.lookups = newLookupMetrics(stream.Name, stage.Name, meter)
+	if line.Metrics.LookupsEnabled() {
+		s.lookups = newLookupMetrics(line.Name, stage.Name, meter)
 	}
 	return s, nil
 }
 
 // start starts loading the table, once. A stage only created to validate a
-// stream is stopped without ever starting it.
+// line is stopped without ever starting it.
 func (s *ValueMap) start() {
 	s.startOnce.Do(func() {
 		select {
@@ -155,14 +155,14 @@ func (s *ValueMap) start() {
 		default:
 		}
 		if s.tablesOn {
-			s.registration = registerTableMetrics(s.stream, s.Name(), s.meter, s.table)
+			s.registration = registerTableMetrics(s.line, s.Name(), s.meter, s.table)
 		}
 		s.table.Start()
 	})
 }
 
 // Ready starts loading the table and waits until its first copy is complete,
-// at most ready_timeout. The core waits for it before the stream's source
+// at most ready_timeout. The core waits for it before the line's source
 // runs; an event that arrives earlier, e.g. after the stage was replaced while
 // the source kept running, waits for it as well.
 func (s *ValueMap) Ready(ctx context.Context) error {

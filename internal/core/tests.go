@@ -24,7 +24,7 @@ import (
 	"github.com/go-tram/tram/internal/ports"
 )
 
-// TestResult is the outcome of one stream test.
+// TestResult is the outcome of one line test.
 type TestResult struct {
 	Name   string
 	Passed bool
@@ -33,15 +33,15 @@ type TestResult struct {
 	Problems []string
 }
 
-// RunStreamTests runs the spec's tests without touching a running stream: it
+// RunLineTests runs the spec's tests without touching a running line: it
 // builds its own tree in which the source is a test source that emits the
 // test inputs and every sink is a capture sink, so no external system is
 // contacted. Stages are built with the given factory and really process the
 // events. Delivery is synchronous, so after an input returns, every sink has
 // seen the event.
-func RunStreamTests(
+func RunLineTests(
 	ctx context.Context,
-	spec domain.StreamSpec,
+	spec domain.LineSpec,
 	stageFactory ports.Factory[domain.StageSpec, domain.Stage],
 	logger *slog.Logger,
 ) ([]TestResult, error) {
@@ -88,10 +88,10 @@ func RunStreamTests(
 // with the expectation. A sink without an expectation must receive nothing.
 func runTest(
 	ctx context.Context,
-	spec domain.StreamSpec,
+	spec domain.LineSpec,
 	source *testSource,
 	captures map[string]*captureSink,
-	test domain.StreamTest,
+	test domain.LineTest,
 ) TestResult {
 	result := TestResult{Name: test.Name}
 
@@ -124,7 +124,7 @@ func runTest(
 }
 
 // expectsReject reports whether any sink of the test expects "reject".
-func expectsReject(test domain.StreamTest) bool {
+func expectsReject(test domain.LineTest) bool {
 	for _, expected := range test.Expect {
 		if keyword, ok := expected.(string); ok && keyword == "reject" {
 			return true
@@ -137,7 +137,7 @@ func expectsReject(test domain.StreamTest) bool {
 // expectation for it and describes the difference, or returns "" if they
 // match. A sink without an expectation, or with "drop", must receive
 // nothing.
-func checkSink(name string, capture *captureSink, test domain.StreamTest) string {
+func checkSink(name string, capture *captureSink, test domain.LineTest) string {
 	expected, declared := test.Expect[name]
 	if keyword, isKeyword := expected.(string); declared && isKeyword && keyword == "drop" {
 		declared = false
@@ -296,7 +296,7 @@ type captureSinkFactory struct {
 	captures map[string]*captureSink
 }
 
-func (f captureSinkFactory) New(spec domain.SinkSpec, _ domain.StreamContext) (domain.Sink, error) {
+func (f captureSinkFactory) New(spec domain.SinkSpec, _ domain.LineContext) (domain.Sink, error) {
 	sink := &captureSink{name: spec.Name}
 	f.captures[spec.Name] = sink
 	return sink, nil

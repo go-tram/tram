@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tram-dispatcher
+  namespace: tram-system
+  labels:
+    app.kubernetes.io/name: tram-dispatcher
+spec:
+  replicas: 2 # one leader works at a time, the other takes over
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: tram-dispatcher
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: tram-dispatcher
+    spec:
+      serviceAccountName: tram-dispatcher
+      securityContext:
+        runAsNonRoot: true
+        # The image's user, nonroot; runAsNonRoot needs it as a number.
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: dispatcher
+          image: ghcr.io/go-tram/tram # tag set in kustomization.yaml
+          args:
+            - dispatch
+            # Depots that set no spec.image run this image; the release
+            # workflow sets the tag, like the image's in kustomization.yaml.
+            - --depot-image=ghcr.io/go-tram/tram:latest
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

@@ -7,7 +7,7 @@
 // data directory of the instance, through the driver its spec names, e.g.
 // sqlite, and acknowledges only once the event is durable. A [buffer
 // source](../source/buffer) of the same instance reads the queue and delivers
-// it, with retries, to the rest of its stream.
+// it, with retries, to the rest of its line.
 package buffer
 
 import (

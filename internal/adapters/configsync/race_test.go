@@ -22,8 +22,8 @@ import (
 	"github.com/go-tram/tram/internal/core/domain"
 )
 
-// upsertingCore creates a stream through the API, as it were, while a sync
-// lists the running streams: at the moment the stream is running, but its
+// upsertingCore creates a line through the API, as it were, while a sync
+// lists the running lines: at the moment the line is running, but its
 // file is not written yet.
 type upsertingCore struct {
 	*core.Core
@@ -32,21 +32,21 @@ type upsertingCore struct {
 	armed atomic.Bool
 }
 
-func (c *upsertingCore) GetStreams(ctx context.Context) ([]domain.StreamSpec, error) {
+func (c *upsertingCore) GetLines(ctx context.Context) ([]domain.LineSpec, error) {
 	if c.armed.CompareAndSwap(true, false) {
-		_, err := c.UpsertStream(ctx, domain.StreamSpec{
+		_, err := c.UpsertLine(ctx, domain.LineSpec{
 			Name:   "created",
 			Source: domain.SourceSpec{Name: "generator", Type: "generator", Spec: map[string]any{"interval": "1h"}},
 			Sinks:  []domain.SinkSpec{{Name: "debug", Type: "debug", From: "generator"}},
 		})
 		require.NoError(c.t, err)
 	}
-	return c.Core.GetStreams(ctx)
+	return c.Core.GetLines(ctx)
 }
 
-// A stream created while the directory is synced is kept, and gets its file:
-// the sync must not take it for a stream whose file was deleted.
-func TestSyncKeepsStreamCreatedMeanwhile(t *testing.T) {
+// A line created while the directory is synced is kept, and gets its file:
+// the sync must not take it for a line whose file was deleted.
+func TestSyncKeepsLineCreatedMeanwhile(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
@@ -62,8 +62,8 @@ func TestSyncKeepsStreamCreatedMeanwhile(t *testing.T) {
 	_, err = configsync.Sync(t.Context(), cs)
 	require.NoError(t, err)
 
-	_, err = c.GetStream(t.Context(), "created")
-	require.NoError(t, err, "the stream created during the sync was deleted")
+	_, err = c.GetLine(t.Context(), "created")
+	require.NoError(t, err, "the line created during the sync was deleted")
 	assert.EventuallyWithT(t, func(collect *assert.CollectT) {
 		_, statErr := os.Stat(filepath.Join(dir, "created.json"))
 		assert.NoError(collect, statErr)

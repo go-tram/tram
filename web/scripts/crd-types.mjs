@@ -1,4 +1,4 @@
-// Generates src/gen/crds.ts, the TypeScript types of the Engine and Stream
+// Generates src/gen/crds.ts, the TypeScript types of the Depot and Line
 // resources, from the CRDs in manifests/crds, so the UI follows the CRDs
 // without a second description. Run by `pnpm gen` and `task generate`.
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -16,7 +16,7 @@ const parts = [
   '// Do not edit.',
   '',
 ]
-for (const file of ['io.tram.core_engines.yaml', 'io.tram.core_streams.yaml']) {
+for (const file of ['io.tram.core_depots.yaml', 'io.tram.core_lines.yaml']) {
   const crd = parse(readFileSync(join(crds, file), 'utf8'))
   const kind = crd.spec.names.kind
   const version = crd.spec.versions.find((v) => v.storage)

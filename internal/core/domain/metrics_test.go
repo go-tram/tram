@@ -49,11 +49,11 @@ func TestMetricsSpecEqualComparesEffectiveSettings(t *testing.T) {
 	}
 }
 
-func TestStreamSpecEqualComparesMetrics(t *testing.T) {
+func TestLineSpecEqualComparesMetrics(t *testing.T) {
 	t.Parallel()
 
-	a := domain.StreamSpec{Name: "s", Source: domain.SourceSpec{Name: "src", Type: "otlp"}}
+	a := domain.LineSpec{Name: "s", Source: domain.SourceSpec{Name: "src", Type: "otlp"}}
 	b := a
 	b.Metrics.Duration.Stages = new(true)
-	assert.False(t, a.Equal(b), "a change of the metrics is a change of the stream")
+	assert.False(t, a.Equal(b), "a change of the metrics is a change of the line")
 }

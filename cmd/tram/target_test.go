@@ -72,18 +72,18 @@ func TestTargetPrecedence(t *testing.T) {
 			want:  target{address: "env:1"},
 		},
 		{
-			name:  "--engine means Kubernetes",
-			flags: targetFlags{kube: kubeTarget{Engine: "telemetry"}},
-			want:  target{kube: &kubeTarget{Engine: "telemetry"}},
+			name:  "--depot means Kubernetes",
+			flags: targetFlags{kube: kubeTarget{Depot: "telemetry"}},
+			want:  target{kube: &kubeTarget{Depot: "telemetry"}},
 		},
 		{
-			name:    "--engine and --admin-endpoint",
-			flags:   targetFlags{adminEndpoint: "flag:1", kube: kubeTarget{Engine: "telemetry"}},
+			name:    "--depot and --admin-endpoint",
+			flags:   targetFlags{adminEndpoint: "flag:1", kube: kubeTarget{Depot: "telemetry"}},
 			wantErr: "not both",
 		},
 		{
-			name:    "--engine and --selector",
-			flags:   targetFlags{kube: kubeTarget{Engine: "a", Selector: "b=c"}},
+			name:    "--depot and --selector",
+			flags:   targetFlags{kube: kubeTarget{Depot: "a", Selector: "b=c"}},
 			wantErr: "not both",
 		},
 		{
@@ -140,8 +140,8 @@ func TestPluginHasOnlyTheCommandsOfTheCLI(t *testing.T) {
 	for _, c := range root.Commands() {
 		names = append(names, c.Name())
 	}
-	assert.Subset(t, names, []string{"tap", "stream", "validate", "components", "test"})
-	for _, server := range []string{"server", "manager", "drain"} {
+	assert.Subset(t, names, []string{"tap", "line", "validate", "components", "test"})
+	for _, server := range []string{"server", "dispatch", "drain"} {
 		assert.NotContains(t, names, server)
 	}
 	assert.Equal(t, "kubectl tram", root.DisplayName())
@@ -151,10 +151,10 @@ func TestPluginHasOnlyTheCommandsOfTheCLI(t *testing.T) {
 	assert.NotNil(t, tap.Flag("context"))
 }
 
-func engineObject(namespace, name string, adminPort int64) *unstructured.Unstructured {
+func depotObject(namespace, name string, adminPort int64) *unstructured.Unstructured {
 	e := &unstructured.Unstructured{}
 	e.SetAPIVersion("io.tram.core/v1alpha1")
-	e.SetKind("Engine")
+	e.SetKind("Depot")
 	e.SetNamespace(namespace)
 	e.SetName(name)
 	if adminPort != 0 {
@@ -163,76 +163,76 @@ func engineObject(namespace, name string, adminPort int64) *unstructured.Unstruc
 	return e
 }
 
-func streamObject(namespace, name string, engines ...string) *unstructured.Unstructured {
+func lineObject(namespace, name string, depots ...string) *unstructured.Unstructured {
 	s := &unstructured.Unstructured{}
 	s.SetAPIVersion("io.tram.core/v1")
-	s.SetKind("Stream")
+	s.SetKind("Line")
 	s.SetNamespace(namespace)
 	s.SetName(name)
-	refs := make([]any, 0, len(engines))
-	for _, e := range engines {
+	refs := make([]any, 0, len(depots))
+	for _, e := range depots {
 		refs = append(refs, map[string]any{"name": e})
 	}
-	_ = unstructured.SetNestedSlice(s.Object, refs, "spec", "engineRefs")
+	_ = unstructured.SetNestedSlice(s.Object, refs, "spec", "depotRefs")
 	return s
 }
 
 func fakeConnector(namespace string, objects ...runtime.Object) *kubeConnector {
 	lists := map[schema.GroupVersionResource]string{
-		engineResource(): "EngineList",
-		streamResource(): "StreamList",
+		depotResource(): "DepotList",
+		lineResource():  "LineList",
 	}
 	return &kubeConnector{
-		dynamic:     dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), lists, objects...),
-		namespace:   namespace,
-		enginePorts: map[string]int{},
+		dynamic:    dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), lists, objects...),
+		namespace:  namespace,
+		depotPorts: map[string]int{},
 	}
 }
 
-func TestKubeFindsTheEngines(t *testing.T) {
+func TestKubeFindsTheDepots(t *testing.T) {
 	t.Parallel()
 
 	cases := []struct {
 		name       string
 		objects    []runtime.Object
-		engine     string
-		stream     string
+		depot      string
+		line       string
 		isResource bool
 		want       []string
 		wantErr    string
 	}{
-		{name: "the Engine named", engine: "a", want: []string{"a"}},
+		{name: "the Depot named", depot: "a", want: []string{"a"}},
 		{
-			name:       "the Engines of the Stream resource",
-			objects:    []runtime.Object{streamObject("obs", "logs", "a", "b")},
-			stream:     "logs",
+			name:       "the Depots of the Line resource",
+			objects:    []runtime.Object{lineObject("obs", "logs", "a", "b")},
+			line:       "logs",
 			isResource: true,
 			want:       []string{"a", "b"},
 		},
 		{
-			name:       "a stream without Stream resource",
-			stream:     "logs",
+			name:       "a line without Line resource",
+			line:       "logs",
 			isResource: true,
-			wantErr:    "name the pods with --engine or --selector",
+			wantErr:    "name the pods with --depot or --selector",
 		},
 		{
-			name:    "the only Engine of the namespace",
-			objects: []runtime.Object{engineObject("obs", "a", 0), engineObject("other", "b", 0)},
+			name:    "the only Depot of the namespace",
+			objects: []runtime.Object{depotObject("obs", "a", 0), depotObject("other", "b", 0)},
 			want:    []string{"a"},
 		},
 		{
-			name:    "several Engines",
-			objects: []runtime.Object{engineObject("obs", "b", 0), engineObject("obs", "a", 0)},
-			wantErr: "several Engines in namespace obs (a, b): choose one with --engine",
+			name:    "several Depots",
+			objects: []runtime.Object{depotObject("obs", "b", 0), depotObject("obs", "a", 0)},
+			wantErr: "several Depots in namespace obs (a, b): choose one with --depot",
 		},
-		{name: "no Engine", wantErr: "no Engine in namespace obs"},
+		{name: "no Depot", wantErr: "no Depot in namespace obs"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
 			k := fakeConnector("obs", tc.objects...)
-			got, err := k.engines(t.Context(), tc.engine, tc.stream, tc.isResource)
+			got, err := k.depots(t.Context(), tc.depot, tc.line, tc.isResource)
 			if tc.wantErr != "" {
 				require.ErrorContains(t, err, tc.wantErr)
 				return
@@ -243,10 +243,10 @@ func TestKubeFindsTheEngines(t *testing.T) {
 	}
 }
 
-func readyPodOf(name, engine string) *corev1.Pod {
+func readyPodOf(name, depot string) *corev1.Pod {
 	return &corev1.Pod{
 		Name: name, Namespace: "obs", Labels: map[string]string{
-			tramv1alpha1.EngineLabel: engine,
+			tramv1alpha1.DepotLabel: depot,
 		},
 		Status: corev1.PodStatus{
 			Phase:      corev1.PodRunning,
@@ -255,12 +255,12 @@ func readyPodOf(name, engine string) *corev1.Pod {
 	}
 }
 
-func TestKubeTakesTheAdminPortOfEachEngine(t *testing.T) {
+func TestKubeTakesTheAdminPortOfEachDepot(t *testing.T) {
 	t.Parallel()
 
-	k := fakeConnector("obs", engineObject("obs", "a", 6000), engineObject("obs", "b", 0))
-	require.NoError(t, k.selectEngines(t.Context(), []string{"a", "b"}))
-	assert.Equal(t, "tram.io/engine in (a,b)", k.selector.String())
+	k := fakeConnector("obs", depotObject("obs", "a", 6000), depotObject("obs", "b", 0))
+	require.NoError(t, k.selectDepots(t.Context(), []string{"a", "b"}))
+	assert.Equal(t, "tram.io/depot in (a,b)", k.selector.String())
 
 	k.clientset = fake.NewClientset(readyPodOf("b-1", "b"), readyPodOf("a-1", "a"), readyPodOf("c-1", "c"))
 	pods, err := k.pods(t.Context())
@@ -287,7 +287,7 @@ func TestReadyPods(t *testing.T) {
 	assert.False(t, ready(pod(corev1.PodRunning, corev1.ConditionTrue, true)), "terminating")
 }
 
-func TestStreamNameInKubernetes(t *testing.T) {
+func TestLineNameInKubernetes(t *testing.T) {
 	t.Parallel()
 
 	flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
@@ -299,11 +299,11 @@ func TestStreamNameInKubernetes(t *testing.T) {
 		"logs":         "obs.logs",
 		"default.logs": "default.logs",
 	} {
-		got, err := kube.streamName(name)
+		got, err := kube.lineName(name)
 		require.NoError(t, err)
 		assert.Equal(t, want, got)
 	}
-	got, err := target{address: "local:1"}.streamName("logs")
+	got, err := target{address: "local:1"}.lineName("logs")
 	require.NoError(t, err)
-	assert.Equal(t, "logs", got, "a stream without Kubernetes keeps its name")
+	assert.Equal(t, "logs", got, "a line without Kubernetes keeps its name")
 }

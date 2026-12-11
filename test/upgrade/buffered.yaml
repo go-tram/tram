@@ -1,9 +1,9 @@
-# The Engine and Streams the upgrade test runs on the old release: blue-line
+# The Depot and Lines the upgrade test runs on the old release: blue-line
 # has storage, the writer stores what clients send in the queue outbox, and
 # the reader delivers it to the receiver, which does not exist yet, so the
 # events wait on the volume across the upgrade.
 apiVersion: io.tram.core/v1alpha1
-kind: Engine
+kind: Depot
 metadata:
   name: blue-line
   namespace: upgrade-test
@@ -17,12 +17,12 @@ spec:
     size: 1Gi
 ---
 apiVersion: io.tram.core/v1
-kind: Stream
+kind: Line
 metadata:
   name: writer
   namespace: upgrade-test
 spec:
-  engineRefs:
+  depotRefs:
     - name: blue-line
   source:
     name: in
@@ -40,12 +40,12 @@ spec:
         max_age: 1h
 ---
 apiVersion: io.tram.core/v1
-kind: Stream
+kind: Line
 metadata:
   name: reader
   namespace: upgrade-test
 spec:
-  engineRefs:
+  depotRefs:
     - name: blue-line
   source:
     name: outbox

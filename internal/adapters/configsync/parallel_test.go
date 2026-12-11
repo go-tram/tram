@@ -23,7 +23,7 @@ import (
 	"github.com/go-tram/tram/internal/core/domain"
 )
 
-// slowCore takes buildTime for every upsert and delete, like streams whose
+// slowCore takes buildTime for every upsert and delete, like lines whose
 // sinks connect to a broker, and records how many ran at once.
 type slowCore struct {
 	*core.Core
@@ -47,14 +47,14 @@ func (c *slowCore) enter() func() {
 	}
 }
 
-func (c *slowCore) UpsertStream(ctx context.Context, spec domain.StreamSpec) (*domain.StreamSpec, error) {
+func (c *slowCore) UpsertLine(ctx context.Context, spec domain.LineSpec) (*domain.LineSpec, error) {
 	defer c.enter()()
-	return c.Core.UpsertStream(ctx, spec)
+	return c.Core.UpsertLine(ctx, spec)
 }
 
-func (c *slowCore) DeleteStream(ctx context.Context, name string) error {
+func (c *slowCore) DeleteLine(ctx context.Context, name string) error {
 	defer c.enter()()
-	return c.Core.DeleteStream(ctx, name)
+	return c.Core.DeleteLine(ctx, name)
 }
 
 func (c *slowCore) mostAtOnce() int {
@@ -63,17 +63,17 @@ func (c *slowCore) mostAtOnce() int {
 	return c.most
 }
 
-// The streams of a directory are applied in parallel, but not more than a
-// few at once, so an instance with many streams starts quickly without
+// The lines of a directory are applied in parallel, but not more than a
+// few at once, so an instance with many lines starts quickly without
 // opening all their connections at the same moment.
-func TestSyncAppliesAndDeletesStreamsInParallel(t *testing.T) {
+func TestSyncAppliesAndDeletesLinesInParallel(t *testing.T) {
 	t.Parallel()
 
-	const streams = 32
+	const lines = 32
 	const buildTime = 50 * time.Millisecond
 	dir := t.TempDir()
-	for i := range streams {
-		writeFile(t, dir, fmt.Sprintf("s%d.json", i), streamFile)
+	for i := range lines {
+		writeFile(t, dir, fmt.Sprintf("s%d.json", i), lineFile)
 	}
 
 	c := &slowCore{Core: newCore(t), buildTime: buildTime}
@@ -82,21 +82,21 @@ func TestSyncAppliesAndDeletesStreamsInParallel(t *testing.T) {
 	require.NoError(t, err)
 	loaded := time.Since(start)
 
-	running, err := c.GetStreams(t.Context())
+	running, err := c.GetLines(t.Context())
 	require.NoError(t, err)
-	assert.Len(t, running, streams)
-	assert.Greater(t, c.mostAtOnce(), 1, "streams were applied one by one")
-	assert.LessOrEqual(t, c.mostAtOnce(), 8, "more streams applied at once than the sync allows")
-	assert.Less(t, loaded, streams*buildTime/2, "loading took about as long as one stream after the other")
+	assert.Len(t, running, lines)
+	assert.Greater(t, c.mostAtOnce(), 1, "lines were applied one by one")
+	assert.LessOrEqual(t, c.mostAtOnce(), 8, "more lines applied at once than the sync allows")
+	assert.Less(t, loaded, lines*buildTime/2, "loading took about as long as one line after the other")
 
-	// Removing the files deletes the streams, in parallel too.
+	// Removing the files deletes the lines, in parallel too.
 	run(t, cs)
 	require.Eventually(t, func() bool { return configsync.Running(cs) }, 2*time.Second, time.Millisecond)
-	for i := range streams {
+	for i := range lines {
 		require.NoError(t, os.Remove(filepath.Join(dir, fmt.Sprintf("s%d.json", i))))
 	}
 	require.Eventually(t, func() bool {
-		left, getErr := c.GetStreams(t.Context())
+		left, getErr := c.GetLines(t.Context())
 		return getErr == nil && len(left) == 0
-	}, 5*time.Second, 10*time.Millisecond, "the streams of removed files were not deleted")
+	}, 5*time.Second, 10*time.Millisecond, "the lines of removed files were not deleted")
 }

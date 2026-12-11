@@ -35,11 +35,11 @@ Report them privately through GitHub instead: on the [Security tab](https://gith
 
 - the affected version, image tag or commit
 - how TRAM runs: binary, container, Helm chart or manifests
-- the steps or the stream configuration that show the problem
+- the steps or the line configuration that show the problem
 - what an attacker can do with it
 
 You will get an answer in the advisory. Once a fix is released, the advisory is published, crediting you unless you prefer otherwise.
 
 ## What Is Not a Vulnerability
 
-TRAM has no authentication or authorization of its own, by design. Whoever can create a stream decides which ports TRAM opens and where it sends data. The [Security section of the README](docs.md#-security) describes these trust boundaries and how to restrict access, e.g. to the API, the OTLP source and the `Stream` resources of the Kubernetes operator. Behavior described there is not a vulnerability, but a way around those restrictions is.
+TRAM has no authentication or authorization of its own, by design. Whoever can create a line decides which ports TRAM opens and where it sends data. The [Security section of the README](docs.md#-security) describes these trust boundaries and how to restrict access, e.g. to the API, the OTLP source and the `Line` resources of the Kubernetes operator. Behavior described there is not a vulnerability, but a way around those restrictions is.

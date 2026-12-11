@@ -6,10 +6,10 @@ import YamlEditor from './YamlEditor.vue'
 import { api, errorText } from '../api'
 import type { TestResult } from '../types'
 
-// Runs test cases against the edited stream like tram test: the stages are
+// Runs test cases against the edited line like tram test: the stages are
 // real, the source and sinks are replaced, nothing outside is contacted.
-// Stream resources hold no tests, so the cases are kept in the browser.
-const props = defineProps<{ storageKey: string; stream: () => Record<string, any> | undefined }>()
+// Line resources hold no tests, so the cases are kept in the browser.
+const props = defineProps<{ storageKey: string; line: () => Record<string, any> | undefined }>()
 
 const example = [
   {
@@ -36,11 +36,11 @@ async function run() {
     error.value = 'Tests: ' + errorText(e)
     return
   }
-  const stream = props.stream()
-  if (!stream) return
+  const line = props.line()
+  if (!line) return
   busy.value = true
   try {
-    results.value = (await api.post<{ results: TestResult[] }>('/api/check/test', { stream, tests })).results
+    results.value = (await api.post<{ results: TestResult[] }>('/api/check/test', { line, tests })).results
   } catch (e) {
     error.value = errorText(e)
   } finally {
@@ -48,12 +48,12 @@ async function run() {
   }
 }
 
-// Takes the tests of a stream file, {"stream": {"tests": [...]}} or a bare
-// stream with tests.
+// Takes the tests of a line file, {"line": {"tests": [...]}} or a bare
+// line with tests.
 async function load({ file }: { file: UploadFileInfo }) {
   try {
     const data = JSON.parse(await file.file!.text())
-    const tests = data.stream?.tests ?? data.tests ?? data
+    const tests = data.line?.tests ?? data.tests ?? data
     if (!Array.isArray(tests)) throw new Error('the file holds no tests')
     text.value = JSON.stringify(tests, null, 2)
   } catch (e) {
@@ -66,13 +66,13 @@ async function load({ file }: { file: UploadFileInfo }) {
 <template>
   <NSpace vertical>
     <NText depth="3">
-      Test cases as in stream files: an OTLP JSON input and, per sink, the expected event, "drop" or "reject".
+      Test cases as in line files: an OTLP JSON input and, per sink, the expected event, "drop" or "reject".
       They run against the YAML in the editor, also before it is applied.
     </NText>
     <NSpace>
       <NButton type="primary" :loading="busy" @click="run">Run tests</NButton>
       <NUpload :show-file-list="false" accept=".json" :custom-request="() => {}" @before-upload="load">
-        <NButton>Load from stream file</NButton>
+        <NButton>Load from line file</NButton>
       </NUpload>
     </NSpace>
     <NAlert v-if="error" type="error" closable @close="error = ''">

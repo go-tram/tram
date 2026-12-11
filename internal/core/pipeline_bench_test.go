@@ -43,7 +43,7 @@ func (s *benchSource) Stop() error {
 
 type benchSourceFactory struct{ src *benchSource }
 
-func (f benchSourceFactory) New(domain.SourceSpec, domain.StreamContext) (domain.Source, error) {
+func (f benchSourceFactory) New(domain.SourceSpec, domain.LineContext) (domain.Source, error) {
 	return f.src, nil
 }
 
@@ -71,7 +71,7 @@ func (s *countingSink) Notify(_ context.Context, e *domain.Event) error {
 
 type countingSinkFactory struct{ records *atomic.Int64 }
 
-func (f countingSinkFactory) New(spec domain.SinkSpec, _ domain.StreamContext) (domain.Sink, error) {
+func (f countingSinkFactory) New(spec domain.SinkSpec, _ domain.LineContext) (domain.Sink, error) {
 	return &countingSink{name: spec.Name, from: spec.From, records: f.records}, nil
 }
 
@@ -111,8 +111,8 @@ func topologies() []topology {
 	}
 }
 
-func (t topology) spec() domain.StreamSpec {
-	spec := domain.StreamSpec{
+func (t topology) spec() domain.LineSpec {
+	spec := domain.LineSpec{
 		Name:   "bench",
 		Source: domain.SourceSpec{Name: "in", Type: "bench"},
 		Stages: t.stages,
@@ -137,7 +137,7 @@ func BenchmarkPipeline(b *testing.B) {
 	}
 }
 
-func pipeline(b *testing.B, spec domain.StreamSpec, sinks int, shape otlpgen.Shape) {
+func pipeline(b *testing.B, spec domain.LineSpec, sinks int, shape otlpgen.Shape) {
 	src := &benchSource{shutdown: make(chan struct{})}
 	base, err := sourcebase.New[struct{}]("in", nil, validator.New())
 	if err != nil {
@@ -154,7 +154,7 @@ func pipeline(b *testing.B, spec domain.StreamSpec, sinks int, shape otlpgen.Sha
 		countingSinkFactory{&records},
 	)
 	b.Cleanup(func() { _ = c.Close(context.Background()) })
-	if _, upsertErr := c.UpsertStream(b.Context(), spec); upsertErr != nil {
+	if _, upsertErr := c.UpsertLine(b.Context(), spec); upsertErr != nil {
 		b.Fatal(upsertErr)
 	}
 

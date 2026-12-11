@@ -1,5 +1,5 @@
 {
-  "stream": {
+  "line": {
     "name": "benchmark_otlp_batch_nats",
     "source": {
       "name": "otlp_source",

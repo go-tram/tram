@@ -1,4 +1,4 @@
-The Tram manager runs in {{ .Release.Namespace }} as {{ include "tram.fullname" . }}.
+The Tram dispatcher runs in {{ .Release.Namespace }} as {{ include "tram.fullname" . }}.
 
 Check that it runs:
 
@@ -6,16 +6,16 @@ Check that it runs:
 
 {{- with (include "tram.watchNamespaces" . | fromJsonArray) }}
 
-It handles the Engines and Streams of: {{ join ", " . }}.
+It handles the Depots and Lines of: {{ join ", " . }}.
 {{- else }}
 
-It handles the Engines and Streams of every namespace.
+It handles the Depots and Lines of every namespace.
 {{- end }}
 
-Create an Engine, which the manager runs as a Deployment, and a Stream on it;
+Create a Depot, which the dispatcher runs as a Deployment, and a Line on it;
 examples/k8s/examples/ in the repository has examples:
 
-  kubectl apply -f engine.yaml
-  kubectl wait engine/<name> --for=condition=Ready
-  kubectl apply -f stream.yaml
-  kubectl get engines,streams
+  kubectl apply -f depot.yaml
+  kubectl wait depot/<name> --for=condition=Ready
+  kubectl apply -f line.yaml
+  kubectl get depots,lines

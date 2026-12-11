@@ -4,7 +4,7 @@ This document provides detailed documentation for all implemented sources, stage
 
 ## 🗺️ How Components Fit Together
 
-A stream is a tree of components: exactly one **source** at the root, which receives or produces events, any number of **stages**, which filter, check, change or merge them, and **sinks** as the leaves, which deliver them. Every component names the one it receives from in `from`, so a stream can branch: each branch gets the same events and handles them on its own. See [Streams](docs.md#core-concepts) for how a stream runs.
+A line is a tree of components: exactly one **source** at the root, which receives or produces events, any number of **stages**, which filter, check, change or merge them, and **sinks** as the leaves, which deliver them. Every component names the one it receives from in `from`, so a line can branch: each branch gets the same events and handles them on its own. See [Lines](docs.md#core-concepts) for how a line runs.
 
 ```mermaid
 flowchart LR
@@ -36,9 +36,9 @@ flowchart LR
 | [`buffer`](#buffer-sink) | sink | `sqlite` | all | – | writes the queue | ✓ |
 | [`debug`](#debug-sink) | sink | – | all | – | – | – |
 
-- **Holds events back:** the caller waits while the stage holds an event, which counts toward the [Hold Times](#hold-times) a stream may add up.
-- **State on disk:** everything else works in memory; only a buffer keeps events on the instance's disk, between two streams. See [Buffers](#buffers).
-- **Performance:** the component's page shows its measured costs; see [Benchmarks](BENCHMARK.md) for complete streams.
+- **Holds events back:** the caller waits while the stage holds an event, which counts toward the [Hold Times](#hold-times) a line may add up.
+- **State on disk:** everything else works in memory; only a buffer keeps events on the instance's disk, between two lines. See [Buffers](#buffers).
+- **Performance:** the component's page shows its measured costs; see [Benchmarks](BENCHMARK.md) for complete lines.
 
 ## 🧭 Which Component for What
 
@@ -46,7 +46,7 @@ flowchart LR
 |------|-----|
 | receive OTLP from SDKs, agents or a Collector | [`otlp` source](#otlp-source), with `header_attributes` for what a proxy in front knows, e.g. the tenant |
 | read from or write to NATS, Kafka or AMQP | [`broker` source](#broker-source) and [`broker` sink](#broker-sink) |
-| ride out an outage of a destination | a [`buffer` sink](#buffer-sink) in one stream and a [`buffer` source](#buffer-source) in another; see [Buffers](#buffers) |
+| ride out an outage of a destination | a [`buffer` sink](#buffer-sink) in one line and a [`buffer` source](#buffer-source) in another; see [Buffers](#buffers) |
 | accept or refuse whole requests | [`validation`](#validation-stage), with `on_mismatch: reject` before a batch |
 | keep only some records | [`filter`](#filter-stage) |
 | change attributes: derive them from others, rename, truncate or delete them | [`transform`](#transform-stage) |
@@ -54,8 +54,8 @@ flowchart LR
 | keep values secret on their way | [`encryption`](#encryption-stage) before the sinks, [`decryption`](#decryption-stage) where they may be read |
 | send fewer, larger requests or messages | [`batch`](#batch-stage) before the sink |
 | route each record to its own destination | the `destination` expressions of the [`broker` sink](#broker-sink), or `url_expression` of the [`otlp` sink](#otlp-sink) |
-| see what a stream does | [`debug` sink](#debug-sink), or `tram test` with test cases; see [Testing a Stream](docs.md#testing-a-stream) |
-| try out how a stream is wired | [`generator` source](#generator-source) and [`noop` stage](#no-op-stage) |
+| see what a line does | [`debug` sink](#debug-sink), or `tram test` with test cases; see [Testing a Line](docs.md#testing-a-line) |
+| try out how a line is wired | [`generator` source](#generator-source) and [`noop` stage](#no-op-stage) |
 
 ## 🔌 Drivers
 
@@ -117,7 +117,7 @@ Sources are the entry points of a pipeline that produce or receive data events.
 
 ### Generator Source
 
-Emits an empty event at a fixed interval, for testing how a stream is wired. Stages that count or inspect records, like `batch` or `filter`, ignore the events.
+Emits an empty event at a fixed interval, for testing how a line is wired. Stages that count or inspect records, like `batch` or `filter`, ignore the events.
 
 **Type:** `generator`
 
@@ -143,7 +143,7 @@ Emits an empty event at a fixed interval, for testing how a stream is wired. Sta
 
 ### OTLP Source
 
-Receives OpenTelemetry Protocol data over HTTP (OTLP/HTTP), over gRPC (OTLP/gRPC), or both. Set `http_port`, `grpc_port` or both; a stream that uses both gets the data of either protocol.
+Receives OpenTelemetry Protocol data over HTTP (OTLP/HTTP), over gRPC (OTLP/gRPC), or both. Set `http_port`, `grpc_port` or both; a line that uses both gets the data of either protocol.
 
 **Type:** `otlp`
 
@@ -173,7 +173,7 @@ Receives OpenTelemetry Protocol data over HTTP (OTLP/HTTP), over gRPC (OTLP/gRPC
 }
 ```
 
-**Header attributes:** a proxy in front of TRAM, e.g. one ingress per tenant, can tell TRAM something about a request that the client must not choose, such as the tenant or the router its data belongs to, by setting a header. `header_attributes` makes that part of the data: the source sets the attribute on every resource of the request, where stages and sinks read it, e.g. a broker sink's destination `'router.' + resource.attributes.get_attr('tram.router.id') + '.logs'`, and where it survives a broker between streams, since broker messages carry no headers.
+**Header attributes:** a proxy in front of TRAM, e.g. one ingress per tenant, can tell TRAM something about a request that the client must not choose, such as the tenant or the router its data belongs to, by setting a header. `header_attributes` makes that part of the data: the source sets the attribute on every resource of the request, where stages and sinks read it, e.g. a broker sink's destination `'router.' + resource.attributes.get_attr('tram.router.id') + '.logs'`, and where it survives a broker between lines, since broker messages carry no headers.
 
 ```json
 {
@@ -189,7 +189,7 @@ Receives OpenTelemetry Protocol data over HTTP (OTLP/HTTP), over gRPC (OTLP/gRPC
 
 The header decides the attribute alone: a value the client put into the attribute itself is replaced, and removed when the header is missing or empty. A header with several values is refused (`422`, `InvalidArgument` over gRPC), since it is unclear which one the proxy meant, e.g. when it appended its value to a header the client sent instead of replacing it. The header is only as trustworthy as the way to TRAM: let only the proxy reach the source's port, e.g. with a network policy, and have it replace the header rather than add to it.
 
-**Request size:** `max_request_bytes` keeps requests below what the stream can pass on. A [Broker Sink](#broker-sink) rejects an event with a message larger than the broker accepts (NATS: `max_payload`, 1 MB by default), but only after it has sent the event's other messages (with `oversize: split`, it splits such a message instead, see Oversize under the Broker Sink), and a [Buffer Sink](#buffer-sink) rejects an event larger than its `max_bytes`. Refusing such requests at the source answers the client with `413` before anything is decoded or sent, so nothing is delivered in part. The limit counts the request's encoding, protobuf or JSON; JSON is larger than the protobuf a sink sends, so without a [Batch Stage](#batch-stage) in between, every message a sink builds from the request stays below it. A batch stage merges requests, so keep its `max_bytes` below the limit downstream as well:
+**Request size:** `max_request_bytes` keeps requests below what the line can pass on. A [Broker Sink](#broker-sink) rejects an event with a message larger than the broker accepts (NATS: `max_payload`, 1 MB by default), but only after it has sent the event's other messages (with `oversize: split`, it splits such a message instead, see Oversize under the Broker Sink), and a [Buffer Sink](#buffer-sink) rejects an event larger than its `max_bytes`. Refusing such requests at the source answers the client with `413` before anything is decoded or sent, so nothing is delivered in part. The limit counts the request's encoding, protobuf or JSON; JSON is larger than the protobuf a sink sends, so without a [Batch Stage](#batch-stage) in between, every message a sink builds from the request stays below it. A batch stage merges requests, so keep its `max_bytes` below the limit downstream as well:
 
 ```json
 {
@@ -221,7 +221,7 @@ The header decides the attribute alone: a value the client put into the attribut
     - A rejection is answered with `422` wherever it comes from, including a sink whose destination refuses the data permanently, e.g. an [OTLP Sink](#otlp-sink) whose destination answers `401`, `403` or `404` because of its own configuration. The client then drops data it did not cause to be refused
     - The default `delivery_timeout` is below the 10s that OpenTelemetry SDK exporters wait by default, so they get the `503` before they give up. `batch` and `delay` stages have to leave time for it, see [Hold Times](#hold-times). Raise it for pipelines that take longer, e.g. with a `delay` stage or slow sinks, and for clients that wait longer, like the OpenTelemetry Collector (30s by default). A batch that is already being sent when the timeout expires is still awaited, since it holds data of other requests too
     - A request may take up to 1 minute to send, which leaves time for large bodies on slow connections
-    - The ports are opened when the stream is created, so a port that is already in use fails the stream creation. An update that keeps the source keeps its ports open
+    - The ports are opened when the line is created, so a port that is already in use fails the line creation. An update that keeps the source keeps its ports open
     - Over gRPC, it serves the OTLP `LogsService`, `MetricsService` and `TraceService`, without TLS. Messages may be compressed with gzip or zstd; `max_request_bytes` applies to the decompressed message
     - Partial success is not used: a request is accepted or refused as a whole, over both protocols
     - Header names in `header_attributes` are matched regardless of case. Two headers may not set the same attribute
@@ -275,8 +275,8 @@ Receives OTLP data from a message broker chosen by `driver` (driver options unde
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `url` | string | Yes | - | Broker URL, `amqp://host:5672` or `amqps://host:5671` |
-| `username` | string | With `password` | - | User name for SASL PLAIN, together with `password`; without both, the connection uses SASL ANONYMOUS. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef` |
-| `password` | string | With `username` | - | Password for SASL PLAIN, together with `username`. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef` |
+| `username` | string | With `password` | - | User name for SASL PLAIN, together with `password`; without both, the connection uses SASL ANONYMOUS. In a `Line` resource, take it from a secret with `valueFrom.secretKeyRef` |
+| `password` | string | With `username` | - | Password for SASL PLAIN, together with `username`. In a `Line` resource, take it from a secret with `valueFrom.secretKeyRef` |
 | `insecure_skip_verify` | bool | No | `false` | Skip the verification of the broker's certificate with `amqps`, for tests only |
 | `address` | string | Yes | - | Address to read, e.g. a queue. Its form depends on the broker: a queue name on ActiveMQ Artemis and Solace, `/queues/<name>` on RabbitMQ 4 |
 
@@ -301,8 +301,8 @@ Receives OTLP data from a message broker chosen by `driver` (driver options unde
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `mechanism` | string | Yes | - | The SASL mechanism: `plain`, `scram-sha-256` or `scram-sha-512` |
-| `username` | string | Yes | - | User name. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef` |
-| `password` | string | Yes | - | Password. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef` |
+| `username` | string | Yes | - | User name. In a `Line` resource, take it from a secret with `valueFrom.secretKeyRef` |
+| `password` | string | Yes | - | Password. In a `Line` resource, take it from a secret with `valueFrom.secretKeyRef` |
 
 **Options of the `nats` driver:**
 
@@ -354,11 +354,11 @@ Receives OTLP data from a message broker chosen by `driver` (driver options unde
     - With `partition`, the source computes the partition of `key` like the [Broker Sink](#broker-partitioning) and replaces `{partition}` in every option of the driver. Without `partition`, the options must not contain it; with it, at least one must
     - **NATS:** the consumer starts at the beginning of the stream. A durable consumer continues where it stopped. Its `MaxAckPending` is twice `workers`, at least 1,000, the JetStream default; the limit applies across all TRAM replicas that share a durable consumer
     - **NATS:** with large messages and many workers, NATS can have a lot of data to send to the source at once. If that exceeds what the server buffers for one connection (`max_pending`, 64 MB by default), the server disconnects the source as a slow consumer, and the messages it had sent come again after their acknowledgement deadline. Lower `workers`, or raise `max_pending` above `workers` × message size
-    - **NATS:** a lost connection is retried every 2 seconds, with up to 1 second of jitter, for as long as the source runs. A stream that does not exist when the source starts fails the TRAM stream, which is retried
+    - **NATS:** a lost connection is retried every 2 seconds, with up to 1 second of jitter, for as long as the source runs. A stream that does not exist when the source starts fails the TRAM line, which is retried
     - **Kafka:** offsets are committed per partition, every second and when the source stops, and only up to the first message that is not done yet, so messages finished out of order are never skipped by a restart. A message that is retried comes again after the delay from the same source; its offset stays uncommitted until it is done, so a restart reads it again. A rejected message counts as done; TRAM writes no dead-letter topic
-    - **Kafka:** a topic that does not exist when the source starts fails the TRAM stream, which is retried. A group rebalance hands partitions to other sources; messages of those partitions that were not done yet are read again by their new owner
+    - **Kafka:** a topic that does not exist when the source starts fails the TRAM line, which is retried. A group rebalance hands partitions to other sources; messages of those partitions that were not done yet are read again by their new owner
     - **AMQP:** the source has credit for twice `workers` messages. AMQP 1.0 has no delayed redelivery: a retried message is held for the delay and then returned as a failed delivery, which counts towards the broker's limit of attempts before it dead-letters the message; it keeps its credit while held. A rejected message is settled as rejected, and the broker's policy decides what happens to it, usually a dead-letter address
-    - **AMQP:** a lost connection is opened again with growing delays, up to 5 seconds; messages not settled on the lost connection are delivered again by the broker. An address the broker does not have fails the TRAM stream when it starts, unless the broker creates addresses on demand
+    - **AMQP:** a lost connection is opened again with growing delays, up to 5 seconds; messages not settled on the lost connection are delivered again by the broker. An address the broker does not have fails the TRAM line when it starts, unless the broker creates addresses on demand
 
 #### Performance
 
@@ -379,7 +379,7 @@ Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `79dd4fb`, 2026-11-23; 
 
 ### Buffer Source
 
-Reads the queue a [Buffer Sink](#buffer-sink) of the same instance writes and delivers its events to the stages and sinks of its stream. A delivery that fails is retried with exponential backoff until the queue's `max_age`; see [Buffers](#buffers) for how the two streams work together. Payloads the sink [compressed](#compression) are decompressed first.
+Reads the queue a [Buffer Sink](#buffer-sink) of the same instance writes and delivers its events to the stages and sinks of its line. A delivery that fails is retried with exponential backoff until the queue's `max_age`; see [Buffers](#buffers) for how the two lines work together. Payloads the sink [compressed](#compression) are decompressed first.
 
 **Type:** `buffer`
 
@@ -420,7 +420,7 @@ Reads the queue a [Buffer Sink](#buffer-sink) of the same instance writes and de
     - Delivery is at-least-once: an event is delivered again if the instance stops during its delivery. The order of deliveries is not guaranteed
     - Retries keep their schedule across restarts. An event whose delivery was interrupted by a restart is delivered again right away
     - Like the Broker Source, it waits for nothing: its stages and sinks get each event as soon as it is due, and their hold times do not count against any timeout of the source
-    - Without a data directory (`tram server --data-dir`), the stream fails to build
+    - Without a data directory (`tram server --data-dir`), the line fails to build
 
 #### Performance
 
@@ -547,7 +547,7 @@ Keep only spans of one service:
 
 #### Performance
 
-The expression runs once per log record, data point or span. Put filters early in a stream, so the stages and sinks below handle only what is kept.
+The expression runs once per log record, data point or span. Put filters early in a line, so the stages and sinks below handle only what is kept.
 
 <!-- BEGIN benchreport:component:filter -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
@@ -696,7 +696,7 @@ Merges events that arrive concurrently into one event, so downstream components 
 
     - Batching happens in memory only. Each caller waits until its batch has been delivered and receives the delivery result, so sources keep acknowledging or rejecting exactly what was delivered, and a slow downstream slows the sources down instead of growing the buffer
     - Batching only helps when events arrive concurrently, e.g. parallel OTLP requests or a Broker Source with several `workers`. A source that sends one event at a time only adds `timeout` to its latency
-    - Behind an OTLP source, `timeout` has to stay below the source's `delivery_timeout` (8s by default), together with the other `batch` and `delay` stages on the way to a sink; otherwise the stream is rejected, see [Hold Times](#hold-times)
+    - Behind an OTLP source, `timeout` has to stay below the source's `delivery_timeout` (8s by default), together with the other `batch` and `delay` stages on the way to a sink; otherwise the line is rejected, see [Hold Times](#hold-times)
     - If a caller's context is cancelled (e.g. the OTLP client disconnects or the OTLP source's `delivery_timeout` expires) before the batch flushes, its event is withdrawn and not delivered. Once the flush has started, the event is delivered and the caller waits for the result
     - A delivery error, including a rejection by a later stage, applies to every event in the batch. Place `validation` stages with `on_mismatch: reject` before the batch, so one invalid event does not reject the others
     - `max_bytes` keeps batches below a limit downstream, e.g. the NATS server's `max_payload` (1 MB by default) or the request size a destination accepts. It counts the protobuf encoding of the data, which is what the NATS and OTLP sinks send uncompressed. An event that is larger by itself is sent alone, since events are never split, so the limit downstream can still be exceeded by single large requests. Measuring costs a pass over every event, so it is only done with `max_bytes` set
@@ -748,11 +748,11 @@ Holds every event back for a fixed duration; the caller waits meanwhile, concurr
 
 ??? note "Behavior"
 
-    - Behind an OTLP source, the delay counts toward the source's `delivery_timeout` (8s by default). A stream in which the `delay` and `batch` stages on the way to a sink add up to the `delivery_timeout` or more is rejected, see [Hold Times](#hold-times). Raise the `delivery_timeout` for longer delays
+    - Behind an OTLP source, the delay counts toward the source's `delivery_timeout` (8s by default). A line in which the `delay` and `batch` stages on the way to a sink add up to the `delivery_timeout` or more is rejected, see [Hold Times](#hold-times). Raise the `delivery_timeout` for longer delays
 
 ### Encryption Stage
 
-Encrypts the body of every log record and the record attributes listed in `attributes`, so sinks send them encrypted. Attributes it does not list — e.g. the ones a sink's destination expression routes by — stay in cleartext, as do metrics and traces. The key comes from a `driver`: `local` (a raw AES-256 key, in a Kubernetes `Stream` resource via `secretKeyRef`) or `stackit-kms` (envelope encryption against the STACKIT KMS, which wraps a per-stage data key once).
+Encrypts the body of every log record and the record attributes listed in `attributes`, so sinks send them encrypted. Attributes it does not list — e.g. the ones a sink's destination expression routes by — stay in cleartext, as do metrics and traces. The key comes from a `driver`: `local` (a raw AES-256 key, in a Kubernetes `Line` resource via `secretKeyRef`) or `stackit-kms` (envelope encryption against the STACKIT KMS, which wraps a per-stage data key once).
 
 **Type:** `encryption`
 
@@ -804,7 +804,7 @@ Encrypts the body of every log record and the record attributes listed in `attri
 }
 ```
 
-In a Kubernetes `Stream` resource, the key can come from a secret instead of the spec:
+In a Kubernetes `Line` resource, the key can come from a secret instead of the spec:
 
 ```yaml
 spec:
@@ -842,7 +842,7 @@ With the `stackit-kms` driver, the stage generates a random data key once, wraps
 }
 ```
 
-In a Kubernetes `Stream` resource, the token can come from a secret instead of the spec:
+In a Kubernetes `Line` resource, the token can come from a secret instead of the spec:
 
 ```yaml
 spec:
@@ -886,7 +886,7 @@ Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `79dd4fb`, 2026-11-23; 
 
 ### Decryption Stage
 
-Decrypts the body of every encrypted log record and the record attributes listed in `attributes`, and removes the encryption marker attributes the [Encryption Stage](#encryption-stage) sets. Records without a marker attribute pass through unchanged, so the stage is idempotent and can sit in a branch that also receives plaintext. Metrics and traces pass through unchanged. The `driver` and key have to match the records' `tram.encryption.key_id` marker, no matter which stream or producer encrypted them: `local` (the raw AES-256 key, in a Kubernetes `Stream` resource via `secretKeyRef`) or `stackit-kms` (the STACKIT KMS key that wrapped the per-record data key, which the stage unwraps).
+Decrypts the body of every encrypted log record and the record attributes listed in `attributes`, and removes the encryption marker attributes the [Encryption Stage](#encryption-stage) sets. Records without a marker attribute pass through unchanged, so the stage is idempotent and can sit in a branch that also receives plaintext. Metrics and traces pass through unchanged. The `driver` and key have to match the records' `tram.encryption.key_id` marker, no matter which line or producer encrypted them: `local` (the raw AES-256 key, in a Kubernetes `Line` resource via `secretKeyRef`) or `stackit-kms` (the STACKIT KMS key that wrapped the per-record data key, which the stage unwraps).
 
 **Type:** `decryption`
 
@@ -938,7 +938,7 @@ Decrypts the body of every encrypted log record and the record attributes listed
 }
 ```
 
-In a Kubernetes `Stream` resource, the key can come from a secret instead of the spec:
+In a Kubernetes `Line` resource, the key can come from a secret instead of the spec:
 
 ```yaml
 spec:
@@ -954,7 +954,7 @@ spec:
         attributes: ["user.email"]
 ```
 
-With the `stackit-kms` driver, the stage unwraps the wrapped data key of each record via the KMS (cached in memory) and decrypts locally. Point it at the KMS key named in the records' `tram.encryption.key_id` marker — the encrypted records may well come from a different stream:
+With the `stackit-kms` driver, the stage unwraps the wrapped data key of each record via the KMS (cached in memory) and decrypts locally. Point it at the KMS key named in the records' `tram.encryption.key_id` marker — the encrypted records may well come from a different line:
 
 ```json
 {
@@ -976,7 +976,7 @@ With the `stackit-kms` driver, the stage unwraps the wrapped data key of each re
 }
 ```
 
-In a Kubernetes `Stream` resource, the token can come from a secret instead of the spec:
+In a Kubernetes `Line` resource, the token can come from a secret instead of the spec:
 
 ```yaml
 spec:
@@ -1061,7 +1061,7 @@ Looks up a source attribute in a table for every record and sets a target attrib
 
 The table comes from the driver `driver` names:
 
-- **`static`**: the table is part of the spec, embedded in `table` or read from the JSON file `table_ref`. In a Kubernetes `Stream` resource, `table` can come from config maps selected by label; with `merge: union`, a key in several config maps maps to all their values, so a table can keep one config map per link (see [Config Maps](internal/adapters/k8scrd/README.md#config-maps))
+- **`static`**: the table is part of the spec, embedded in `table` or read from the JSON file `table_ref`. In a Kubernetes `Line` resource, `table` can come from config maps selected by label; with `merge: union`, a key in several config maps maps to all their values, so a table can keep one config map per link (see [Config Maps](internal/adapters/k8scrd/README.md#config-maps))
 - **`nats_kv`**: the table is a NATS JetStream key-value bucket with one key per pair of values, `<prefix>.<source value>.<target value>`. Adding or removing a value is putting or deleting one key, e.g. `nats kv put routing links.tenant-a.router-1 ""`; the KV value is ignored
 
 **Type:** `value_map`
@@ -1076,7 +1076,7 @@ The table comes from the driver `driver` names:
 | `target_attr` | string | Yes | - | Attribute set to the result of the lookup. An existing attribute of that name is replaced. A record whose source value maps to several values is passed on once per value, each copy with one of them |
 | `default` | string | Yes | - | Value set when the source attribute is missing or its value has no table entry |
 | `level` | string | No | `record` | Level the source attribute is read from: `record` (the record's own attributes) or `resource` (the attributes of the record's resource) |
-| `ready_timeout` | string | No | `1m` | How long the stage waits for the first complete copy of its table before the stream's source starts, and an event before it fails. A table kept outside the spec, like `nats_kv`, is loaded when the stream starts |
+| `ready_timeout` | string | No | `1m` | How long the stage waits for the first complete copy of its table before the line's source starts, and an event before it fails. A table kept outside the spec, like `nats_kv`, is loaded when the line starts |
 | `nats_kv` | object | With `driver: nats_kv` | - | Options of the `nats_kv` driver, see below |
 | `static` | object | With `driver: static` | - | Options of the `static` driver, see below |
 
@@ -1093,7 +1093,7 @@ The table comes from the driver `driver` names:
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `table` | map of []string | One of `table`, `table_ref` | - | Embedded lookup table: a source value maps to a target value or a list of target values, e.g. `{"tenant-a": ["router-1", "router-2"]}`; a single string is a list of one. In a Kubernetes `Stream` resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps |
+| `table` | map of []string | One of `table`, `table_ref` | - | Embedded lookup table: a source value maps to a target value or a list of target values, e.g. `{"tenant-a": ["router-1", "router-2"]}`; a single string is a list of one. In a Kubernetes `Line` resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps |
 | `table_ref` | string | One of `table_ref`, `table` | - | Path to a JSON file that holds the lookup table as an object of the same form as `table`. Read once when the stage is created; an unreadable file or invalid JSON is rejected. Exactly one of `table` and `table_ref` has to be set |
 <!-- /reference -->
 
@@ -1136,21 +1136,21 @@ spec:
     prefix: links          # keys: links.<tenant>.<router>
 ```
 
-**Metrics:** besides the node metrics of its stream, the stage records metrics of its own, with the `stream` and the `node` of the stage as labels. The stream's [`metrics`](docs.md#choosing-the-metrics-of-a-stream) turns them on and off: `lookups` (off by default) for the counters per record, `tables` (on by default) for the state of the table:
+**Metrics:** besides the node metrics of its line, the stage records metrics of its own, with the `line` and the `node` of the stage as labels. The line's [`metrics`](docs.md#choosing-the-metrics-of-a-line) turns them on and off: `lookups` (off by default) for the counters per record, `tables` (on by default) for the state of the table:
 
 | Metric | Type | Labels | Description |
 |--------|------|--------|-------------|
-| `tram_stage_value_map_mapped_total` | Counter | `stream`, `node`, `signal` | `lookups`: records whose source value the table maps, which received the mapped values |
-| `tram_stage_value_map_lookup_missing_attr_total` | Counter | `stream`, `node`, `signal` | `lookups`: records without the source attribute, which received the default value |
-| `tram_stage_value_map_lookup_no_entry_total` | Counter | `stream`, `node`, `signal` | `lookups`: records whose source value has no table entry, which received the default value |
-| `tram_stage_value_map_values_total` | Counter | `stream`, `node`, `signal` | `lookups`: records the stage passed on, one per value of a mapped record; against `mapped` it shows the fan-out |
-| `tram_stage_value_map_table_keys` | Gauge | `stream`, `node` | `tables`: keys of the local copy of the table |
-| `tram_stage_value_map_table_values` | Gauge | `stream`, `node` | `tables`: values of all keys of the local copy |
-| `tram_stage_value_map_table_staleness_seconds` | Gauge | `stream`, `node` | `tables`: time since the copy was last known to be complete and current; grows while `nats_kv` cannot reach NATS |
-| `tram_stage_value_map_table_connected` | Gauge | `stream`, `node` | `tables`: 1 while the table is connected to where it is kept, always 1 for `static` |
-| `tram_stage_value_map_table_updates_total` | Counter | `stream`, `node`, `op` | `tables`: updates applied to the copy, `op` is `put` and `delete` per value, `resync` per complete load |
+| `tram_stage_value_map_mapped_total` | Counter | `line`, `node`, `signal` | `lookups`: records whose source value the table maps, which received the mapped values |
+| `tram_stage_value_map_lookup_missing_attr_total` | Counter | `line`, `node`, `signal` | `lookups`: records without the source attribute, which received the default value |
+| `tram_stage_value_map_lookup_no_entry_total` | Counter | `line`, `node`, `signal` | `lookups`: records whose source value has no table entry, which received the default value |
+| `tram_stage_value_map_values_total` | Counter | `line`, `node`, `signal` | `lookups`: records the stage passed on, one per value of a mapped record; against `mapped` it shows the fan-out |
+| `tram_stage_value_map_table_keys` | Gauge | `line`, `node` | `tables`: keys of the local copy of the table |
+| `tram_stage_value_map_table_values` | Gauge | `line`, `node` | `tables`: values of all keys of the local copy |
+| `tram_stage_value_map_table_staleness_seconds` | Gauge | `line`, `node` | `tables`: time since the copy was last known to be complete and current; grows while `nats_kv` cannot reach NATS |
+| `tram_stage_value_map_table_connected` | Gauge | `line`, `node` | `tables`: 1 while the table is connected to where it is kept, always 1 for `static` |
+| `tram_stage_value_map_table_updates_total` | Counter | `line`, `node`, `op` | `tables`: updates applied to the copy, `op` is `put` and `delete` per value, `resync` per complete load |
 
-The node metrics framework counts records and durations only, not lookup outcomes, which is why the stage adds its own metrics, created from the meter provider its factory passes. They are labeled like the node metrics, so every stream and stage has a series of its own.
+The node metrics framework counts records and durations only, not lookup outcomes, which is why the stage adds its own metrics, created from the meter provider its factory passes. They are labeled like the node metrics, so every line and stage has a series of its own.
 
 ??? note "Behavior"
 
@@ -1159,9 +1159,9 @@ The node metrics framework counts records and durations only, not lookup outcome
     - The copies cost memory and CPU per value, and the sinks send each of them. The copies are one event: if one of them fails at its sink, the event fails for its source, and a source that retries, such as the broker source, delivers it again, so the destinations of the other copies receive theirs again as well (at least once)
     - With fan-out, `tram_node_records_out_total` of the stage counts every copy, so it can exceed `tram_node_records_total`; the share a stage drops does not apply to it
     - Every record is annotated, so the stage always passes on a copy of the event: the containers it annotates (records of each signal) are rebuilt, resources, scopes and metric metadata are shared
-    - Lookups read a copy of the table in memory, never over the network. `static` tables are fixed while the stream runs; to change one, update the stream with a changed spec, through the API, the config sync or a `Stream` resource, or change the config maps a `Stream` resource selects its table from; an update with just a changed spec replaces the stage without touching the source
-    - `nats_kv` loads the bucket when the stream starts and then applies every change as NATS reports it, deletions included. It loads the whole bucket again every `resync` and after every reconnect. While NATS cannot be reached, the stage keeps mapping with the last copy; `tram_stage_value_map_table_staleness_seconds` shows for how long. Do not let links expire through the bucket's `max_age`: NATS reports expiry only with subject delete markers (NATS 2.11 and later); delete them instead
-    - The stream's source runs only once the table is loaded, at most `ready_timeout`; then the run fails and is retried like a failed source. An event that reaches a stage whose table is not loaded yet, e.g. after the stage was replaced while the source kept running, waits for it as well and fails after `ready_timeout`, so the source can retry it
+    - Lookups read a copy of the table in memory, never over the network. `static` tables are fixed while the line runs; to change one, update the line with a changed spec, through the API, the config sync or a `Line` resource, or change the config maps a `Line` resource selects its table from; an update with just a changed spec replaces the stage without touching the source
+    - `nats_kv` loads the bucket when the line starts and then applies every change as NATS reports it, deletions included. It loads the whole bucket again every `resync` and after every reconnect. While NATS cannot be reached, the stage keeps mapping with the last copy; `tram_stage_value_map_table_staleness_seconds` shows for how long. Do not let links expire through the bucket's `max_age`: NATS reports expiry only with subject delete markers (NATS 2.11 and later); delete them instead
+    - The line's source runs only once the table is loaded, at most `ready_timeout`; then the run fails and is retried like a failed source. An event that reaches a stage whose table is not loaded yet, e.g. after the stage was replaced while the source kept running, waits for it as well and fails after `ready_timeout`, so the source can retry it
     - The stage holds no events back and does not count toward the [Hold Times](#hold-times)
 
 #### Performance
@@ -1274,15 +1274,15 @@ Within a signal, the resource statements run first, then the scope statements, t
 }
 ```
 
-`examples/tests/otlp_with_transform.json` holds this stream with test cases; run them with `tram test`.
+`examples/tests/otlp_with_transform.json` holds this line with test cases; run them with `tram test`.
 
-**Metrics:** besides the node metrics of its stream, the stage counts the statements that failed, with the `stream`, the `node` of the stage and the `signal` as labels:
+**Metrics:** besides the node metrics of its line, the stage counts the statements that failed, with the `line`, the `node` of the stage and the `signal` as labels:
 
 | Metric | Type | Labels | Description |
 |--------|------|--------|-------------|
-| `tram_stage_transform_failed_total` | Counter | `stream`, `node`, `signal` | Statements that failed on a resource, scope or entry, whatever `on_error` then did |
+| `tram_stage_transform_failed_total` | Counter | `line`, `node`, `signal` | Statements that failed on a resource, scope or entry, whatever `on_error` then did |
 
-The node metrics framework counts records and durations only, not failed statements, which is why the stage adds its own counter, created from the meter provider its factory passes. It is labeled like the node metrics, so every stream and stage has a series of its own. The first failure in a minute is also logged as a warning with its error.
+The node metrics framework counts records and durations only, not failed statements, which is why the stage adds its own counter, created from the meter provider its factory passes. It is labeled like the node metrics, so every line and stage has a series of its own. The first failure in a minute is also logged as a warning with its error.
 
 ??? note "Behavior"
 
@@ -1290,7 +1290,7 @@ The node metrics framework counts records and durations only, not failed stateme
     - A statement fails when an expression fails, e.g. on a missing attribute (`null` has no `split`), or returns a value that is no string, bool, int, double or bytes. With `on_error: skip`, use `when` or `attr(...) != null` to run a statement only where it applies, so the failed metric shows real problems
     - A resource or scope that an event does not have is created for statements that set something on it, and left out again otherwise
     - With `drop`, scopes and resources that lose all their entries are removed, and an event that loses all of them is not passed on
-    - The statements are compiled when the stream is created or updated, so an invalid statement fails the request, also as a [dry run](docs.md#dry-run), naming the statement and its signal
+    - The statements are compiled when the line is created or updated, so an invalid statement fails the request, also as a [dry run](docs.md#dry-run), naming the statement and its signal
     - Each entry statement costs a CEL evaluation per log record, data point or span; resource and scope statements run once per resource and scope and cost little; prefer resource statements where the value is the same for all entries of a resource
     - The stage holds no events back and does not count toward the [Hold Times](#hold-times)
 
@@ -1323,11 +1323,11 @@ Sinks are the terminal points of a pipeline that consume or export data.
 | [`debug`](#debug-sink) | Writes events to the log (stderr) for debugging and development |
 | [`otlp`](#otlp-sink) | Sends OTLP-encoded events via HTTP to an OpenTelemetry endpoint |
 | [`object_storage`](#object-storage-sink) | Stores OTLP signal groups as objects through a driver (S3 and S3-compatible storage) |
-| [`noop`](#no-op-sink) | Drops every event, e.g. to measure a stream without a destination |
+| [`noop`](#no-op-sink) | Drops every event, e.g. to measure a line without a destination |
 
 ### Debug Sink
 
-Writes every event to the log on stderr as a `Debug event` record with the attributes `path` (the path through the stream, e.g. `in -> filter -> out`), `records` (number of log records, data points and spans) and `event` (the full OTLP data). For development, testing and debugging.
+Writes every event to the log on stderr as a `Debug event` record with the attributes `path` (the path through the line, e.g. `in -> filter -> out`), `records` (number of log records, data points and spans) and `event` (the full OTLP data). For development, testing and debugging.
 
 **Type:** `debug`
 
@@ -1347,7 +1347,7 @@ It takes no `spec`.
 
 ### No-op Sink
 
-Drops every event and reports success. For trying out how a stream is wired, or for measuring the source and stages without a destination.
+Drops every event and reports success. For trying out how a line is wired, or for measuring the source and stages without a destination.
 
 **Type:** `noop`
 
@@ -1593,7 +1593,7 @@ If `s3.credentials` is omitted, the driver reads `AWS_ACCESS_KEY_ID`, `AWS_SECRE
 
 ### Broker Sink
 
-Sends OTLP data to a message broker chosen by `driver` (driver options under `nats:`, `kafka:`, `amqp:`). A CEL expression per signal computes each record's destination; the records of one signal and destination become one message, optionally compressed (see [Compression](#broker-compression)). The broker is set up outside TRAM: the sink creates no streams, topics or queues.
+Sends OTLP data to a message broker chosen by `driver` (driver options under `nats:`, `kafka:`, `amqp:`). A CEL expression per signal computes each record's destination; the records of one signal and destination become one message, optionally compressed (see [Compression](#broker-compression)). The broker is set up outside TRAM: the sink creates no lines, topics or queues.
 
 **Type:** `broker`
 
@@ -1635,8 +1635,8 @@ Sends OTLP data to a message broker chosen by `driver` (driver options under `na
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `url` | string | Yes | - | Broker URL, `amqp://host:5672` or `amqps://host:5671` |
-| `username` | string | With `password` | - | User name for SASL PLAIN, together with `password`; without both, the connection uses SASL ANONYMOUS. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef` |
-| `password` | string | With `username` | - | Password for SASL PLAIN, together with `username`. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef` |
+| `username` | string | With `password` | - | User name for SASL PLAIN, together with `password`; without both, the connection uses SASL ANONYMOUS. In a `Line` resource, take it from a secret with `valueFrom.secretKeyRef` |
+| `password` | string | With `username` | - | Password for SASL PLAIN, together with `username`. In a `Line` resource, take it from a secret with `valueFrom.secretKeyRef` |
 | `insecure_skip_verify` | bool | No | `false` | Skip the verification of the broker's certificate with `amqps`, for tests only |
 | `max_message_bytes` | int | No | `only the limit the broker announces per address` | Largest message sent; a larger one rejects the event |
 | `anonymous_relay` | bool | No | `false` | Send every message on one anonymous sender link |
@@ -1661,8 +1661,8 @@ Sends OTLP data to a message broker chosen by `driver` (driver options under `na
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `mechanism` | string | Yes | - | The SASL mechanism: `plain`, `scram-sha-256` or `scram-sha-512` |
-| `username` | string | Yes | - | User name. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef` |
-| `password` | string | Yes | - | Password. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef` |
+| `username` | string | Yes | - | User name. In a `Line` resource, take it from a secret with `valueFrom.secretKeyRef` |
+| `password` | string | Yes | - | Password. In a `Line` resource, take it from a secret with `valueFrom.secretKeyRef` |
 
 **Options of the `nats` driver:**
 
@@ -1720,7 +1720,7 @@ With partitioning, the expressions also have `partition` (int), the partition of
 
 #### Broker Partitioning
 
-With `partition`, the sink computes a partition per record from a key, e.g. the tenant, and gives it to the destination expressions as `partition`. Put it into the destination, e.g. `'audit.' + string(partition) + '.' + ...`, and set up one stream per partition, so each stream holds a part of the data and the streams can be led by different servers.
+With `partition`, the sink computes a partition per record from a key, e.g. the tenant, and gives it to the destination expressions as `partition`. Put it into the destination, e.g. `'audit.' + string(partition) + '.' + ...`, and set up one line per partition, so each line holds a part of the data and the lines can be led by different servers.
 
 Its fields are above, under `partition`.
 
@@ -1752,14 +1752,14 @@ The broker refuses a message larger than its limit, e.g. NATS `max_payload` (1 M
 
 #### Broker Compression
 
-With `compression: zstd` or `gzip`, the sink compresses every message body, see [Compression](#compression). The body carries no header or property naming it; the [Broker Source](#broker-source) recognizes it by its first bytes. Consumers other than TRAM have to decompress themselves: the body is a gzip stream or a zstd frame of the OTLP protobuf.
+With `compression: zstd` or `gzip`, the sink compresses every message body, see [Compression](#compression). The body carries no header or property naming it; the [Broker Source](#broker-source) recognizes it by its first bytes. Consumers other than TRAM have to decompress themselves: the body is a gzip line or a zstd frame of the OTLP protobuf.
 
 - `max_payload_bytes`, the broker's limit and `oversize: split` measure the compressed body
 - **Kafka** can compress batches itself (producer option); compressing in the sink as well gains little there
 
 #### Performance
 
-Every message waits for the broker's acknowledgement, which dominates small events; put a batch stage before the sink, so fewer, larger messages are published. The drivers differ most there; in the benchmarks, a single Kafka publish waits much longer than one to NATS or AMQP, so with Kafka a batch stage or many concurrent callers matter even more. Up to about ten destinations per event change the cost per record little; with hundreds, e.g. when a stream routes a batch to many tenants, messages get small and the cost per record grows several times, up to a message per record. Batch per destination where possible, or route to fewer, coarser destinations first.
+Every message waits for the broker's acknowledgement, which dominates small events; put a batch stage before the sink, so fewer, larger messages are published. The drivers differ most there; in the benchmarks, a single Kafka publish waits much longer than one to NATS or AMQP, so with Kafka a batch stage or many concurrent callers matter even more. Up to about ten destinations per event change the cost per record little; with hundreds, e.g. when a line routes a batch to many tenants, messages get small and the cost per record grows several times, up to a message per record. Batch per destination where possible, or route to fewer, coarser destinations first.
 
 <!-- BEGIN benchreport:component:broker-sink -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
@@ -1822,7 +1822,7 @@ Stores every event durably in a queue on the instance's disk, from which a [Buff
 
     - An event is stored as one entry per signal. Concurrent events are stored in one commit, which is synced to disk before their callers return; there is no added delay
     - An event larger than `max_bytes` by itself is rejected (`422` for OTLP clients), since it can never fit
-    - Without a data directory (`tram server --data-dir`), the stream fails to build
+    - Without a data directory (`tram server --data-dir`), the line fails to build
     - Metrics of the queue are not recorded yet; a queue that holds events but has no Buffer Source in the instance is logged every 10 minutes
 
 #### Overflow
@@ -1886,7 +1886,7 @@ Every sink that sends or stores OTLP data compresses it with the same field, `co
 - Sizes and limits count what is sent or stored: `max_payload_bytes` and `oversize` of the broker and OTLP sinks measure the compressed body, `max_bytes` of a buffer the compressed payloads. A message that is too large uncompressed may fit
 - Readers bound what a body unpacks to: the OTLP source by `max_request_bytes`, the broker and buffer sources by 256 MiB. A larger or broken body is refused like other invalid data
 - Messages and buffer entries use the fastest level of each method: they are compressed once and read once. Objects in object storage use the default level of gzip, since they are kept
-- Compression costs CPU in the sink and saves it where the data is written or sent: in a load test, a broker that persisted everything was limited by the ~1 GB/s it wrote, and a quarter of the data raised the throughput by more than a third. Watch the CPU of the sink's Engine when turning it on
+- Compression costs CPU in the sink and saves it where the data is written or sent: in a load test, a broker that persisted everything was limited by the ~1 GB/s it wrote, and a quarter of the data raised the throughput by more than a third. Watch the CPU of the sink's Depot when turning it on
 
 ```yaml
 type: broker
@@ -1899,26 +1899,26 @@ spec:
 
 ---
 
-## 📝 Stream Behavior
+## 📝 Line Behavior
 
-- **Component Type vs Name:** The `type` field in configuration refers to the component implementation type (e.g., `generator`, `validation`), while the `name` field is a user-defined identifier for the component instance within a stream.
+- **Component Type vs Name:** The `type` field in configuration refers to the component implementation type (e.g., `generator`, `validation`), while the `name` field is a user-defined identifier for the component instance within a line.
 - **Connections:** The `from` field in stages and sinks specifies which component they receive data from.
 - **Tree Structure:** Pipelines form a tree with the source as root, stages as intermediate nodes, and sinks as leaves.
-- **Delivery Guarantee:** Delivery is at-least-once, and TRAM does not deduplicate. A sink can receive the same data again, e.g. when a client retries after a `503` although some sinks had already accepted the data, when a broker message is redelivered after one branch of its stream failed, or when a publish succeeded but its acknowledgement was lost. Deduplicate at the destination where duplicates matter.
+- **Delivery Guarantee:** Delivery is at-least-once, and TRAM does not deduplicate. A sink can receive the same data again, e.g. when a client retries after a `503` although some sinks had already accepted the data, when a broker message is redelivered after one branch of its line failed, or when a publish succeeded but its acknowledgement was lost. Deduplicate at the destination where duplicates matter.
 
 ### Buffers
 
-A stream processes events **only in memory**: it answers its source once every sink accepted an event, and keeps nothing on disk. A stream therefore cannot write events ahead by itself. A buffer does that with **two streams**: one writes events to a queue on the instance's disk with a [Buffer Sink](#buffer-sink), the other reads them with a [Buffer Source](#buffer-source) and delivers them. The queue name connects the two. Both streams stay synchronous and in memory; the queue between them is a broker embedded in the instance, and the Buffer Source handles deliveries like the Broker Source.
+A line processes events **only in memory**: it answers its source once every sink accepted an event, and keeps nothing on disk. A line therefore cannot write events ahead by itself. A buffer does that with **two lines**: one writes events to a queue on the instance's disk with a [Buffer Sink](#buffer-sink), the other reads them with a [Buffer Source](#buffer-source) and delivers them. The queue name connects the two. Both lines stay synchronous and in memory; the queue between them is a broker embedded in the instance, and the Buffer Source handles deliveries like the Broker Source.
 
 ```mermaid
 flowchart LR
     clients([OTLP clients]) --> otlp
     subgraph instance["TRAM instance"]
-        subgraph writer["stream otlp-to-buffer, in memory"]
+        subgraph writer["line otlp-to-buffer, in memory"]
             otlp([OTLP source]) --> bufsink([buffer sink])
         end
         queue[("queue outbox<br/>in the data directory")]
-        subgraph reader["stream buffer-to-otlp, in memory"]
+        subgraph reader["line buffer-to-otlp, in memory"]
             bufsource([buffer source]) --> batch[batch] --> otlpsink([OTLP sink])
         end
         bufsink -- "store, sync to disk" --> queue
@@ -1927,14 +1927,14 @@ flowchart LR
     otlpsink --> backend([destination])
 ```
 
-This is a write-ahead log for a pipeline: the writing stream answers its clients as soon as an event is on disk, and the reading stream delivers it later, retrying while the destination is down:
+This is a write-ahead log for a pipeline: the writing line answers its clients as soon as an event is on disk, and the reading line delivers it later, retrying while the destination is down:
 
 ```mermaid
 sequenceDiagram
     participant C as Client
-    participant W as stream otlp-to-buffer
+    participant W as line otlp-to-buffer
     participant Q as queue on disk
-    participant R as stream buffer-to-otlp
+    participant R as line buffer-to-otlp
     participant D as destination
     C->>W: Export request
     W->>Q: store event
@@ -1951,23 +1951,23 @@ sequenceDiagram
     R-->>Q: delivered, remove event
 ```
 
-- **The queue is local.** A Buffer Source reads only the queue of its own instance. Run both streams on the same instance, on Kubernetes on the same Engine; every instance then has a queue of its own
-- **Data directory.** Queues live in `tram server --data-dir`, which has to be on a volume that outlives the process. Without it, streams with a buffer sink or source fail to build. On Kubernetes, an [Engine with storage](internal/adapters/k8scrd/README.md#storage-for-buffers) gives every instance a volume and sets it
+- **The queue is local.** A Buffer Source reads only the queue of its own instance. Run both lines on the same instance, on Kubernetes on the same Depot; every instance then has a queue of its own
+- **Data directory.** Queues live in `tram server --data-dir`, which has to be on a volume that outlives the process. Without it, lines with a buffer sink or source fail to build. On Kubernetes, an [Depot with storage](internal/adapters/k8scrd/README.md#storage-for-buffers) gives every instance a volume and sets it
 - **One process per queue.** A queue file is locked by the instance that uses it; another process cannot open it
-- **Retention.** The writing sink sets `max_age`, which the queue keeps. Deleting or suspending the reading stream discards nothing: the events wait until a reader comes back or they expire, like messages of a broker without a consumer. A full queue refuses events, unless its sink drops the oldest entries with `overflow: drop_oldest`, see [Overflow](#overflow)
-- **Draining a buffer.** [Suspend](#suspended-streams) the writing stream and keep the reading one running until the queue is empty. On Kubernetes, the volumes of instances that go are drained by Jobs through the reading streams, also suspended ones; to remove an Engine's storage, suspend the writing streams first, see [Removing storage](internal/adapters/k8scrd/README.md#removing-storage)
+- **Retention.** The writing sink sets `max_age`, which the queue keeps. Deleting or suspending the reading line discards nothing: the events wait until a reader comes back or they expire, like messages of a broker without a consumer. A full queue refuses events, unless its sink drops the oldest entries with `overflow: drop_oldest`, see [Overflow](#overflow)
+- **Draining a buffer.** [Suspend](#suspended-lines) the writing line and keep the reading one running until the queue is empty. On Kubernetes, the volumes of instances that go are drained by Jobs through the reading lines, also suspended ones; to remove a Depot's storage, suspend the writing lines first, see [Removing storage](internal/adapters/k8scrd/README.md#removing-storage)
 - **Throughput.** Every commit is synced to disk, so the latency of the volume limits the throughput. Size the volume above `max_bytes`, which counts the payloads only, for the write-ahead log and space not yet returned to the file system
 
-### Suspended Streams
+### Suspended Lines
 
-A stream with `"suspended": true` stays defined but does not run: its source is not started, and its stages and sinks are not built, so it opens no port and reads from no broker or buffer. Setting it back to `false` starts the stream again. Use it to pause a stream, e.g. during maintenance of a destination, or to drain a buffer.
+A line with `"suspended": true` stays defined but does not run: its source is not started, and its stages and sinks are not built, so it opens no port and reads from no broker or buffer. Setting it back to `false` starts the line again. Use it to pause a line, e.g. during maintenance of a destination, or to drain a buffer.
 
 ### Hold Times
 
-A source like OTLP waits for a delivery only for a limited time, its `delivery_timeout`, and then answers with `503`. `batch` stages can hold an event back for up to their `timeout`, `delay` stages for their `delay`. When a stream is created or updated, TRAM adds up these hold times on the way from the source to each sink and rejects the stream if the sum reaches the source's limit: every event that does not fill its batch would be cancelled, so the stream would fail as soon as traffic gets low. The error names the stages:
+A source like OTLP waits for a delivery only for a limited time, its `delivery_timeout`, and then answers with `503`. `batch` stages can hold an event back for up to their `timeout`, `delay` stages for their `delay`. When a line is created or updated, TRAM adds up these hold times on the way from the source to each sink and rejects the line if the sum reaches the source's limit: every event that does not fill its batch would be cancelled, so the line would fail as soon as traffic gets low. The error names the stages:
 
 ```
-stream spec is invalid: on the way to sink openobserve-traces, batch-traces (10s) can hold an event for 10s, but source otlp cancels deliveries after 8s
+line spec is invalid: on the way to sink openobserve-traces, batch-traces (10s) can hold an event for 10s, but source otlp cancels deliveries after 8s
 ```
 
-An update that is rejected leaves the running stream unchanged. Shorten the `timeout` or `delay`, or raise the source's `delivery_timeout`, and keep that below the time the clients wait. Sources without such a limit, like the Broker Source, are not checked.
+An update that is rejected leaves the running line unchanged. Shorten the `timeout` or `delay`, or raise the source's `delivery_timeout`, and keep that below the time the clients wait. Sources without such a limit, like the Broker Source, are not checked.

@@ -7,11 +7,11 @@ package k8scrd
 
 import "github.com/go-tram/tram/internal/adapters/k8scrd/internal/ui"
 
-// The web UI of `tram manager`; see package ui.
+// The web UI of `tram dispatch`; see package ui.
 type (
 	// UIOptions configure the web UI.
 	UIOptions = ui.Options
-	// UIChecks are the checks of stream specs the binary brings along.
+	// UIChecks are the checks of line specs the binary brings along.
 	UIChecks = ui.Checks
 	// UITestResult is the outcome of one test case.
 	UITestResult = ui.TestResult
@@ -26,6 +26,6 @@ type (
 const (
 	// UIAuthProxy trusts the identity headers of the oauth2-proxy in front.
 	UIAuthProxy = ui.AuthProxy
-	// UIAuthNone uses the manager's credentials, on a loopback address only.
+	// UIAuthNone uses the dispatcher's credentials, on a loopback address only.
 	UIAuthNone = ui.AuthNone
 )

@@ -14,36 +14,36 @@ import (
 	"github.com/go-tram/tram/internal/core/domain"
 )
 
-// streamFile is a stream as file sync reads it, plus its test cases, which
+// lineFile is a line as file sync reads it, plus its test cases, which
 // file sync ignores.
-type streamFile struct {
-	configsync.StreamSpec
+type lineFile struct {
+	configsync.LineSpec
 
-	Tests []domain.StreamTest `json:"tests,omitempty"`
+	Tests []domain.LineTest `json:"tests,omitempty"`
 }
 
-// LoadStream reads a stream file: either a bare stream object or a file sync
-// file that wraps it in {"stream": {...}}. The stream is read with the same
+// LoadLine reads a line file: either a bare line object or a file sync
+// file that wraps it in {"line": {...}}. The line is read with the same
 // field names as file sync, so a file runs the same in both.
-func LoadStream(path string) (domain.StreamSpec, error) {
+func LoadLine(path string) (domain.LineSpec, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return domain.StreamSpec{}, err
+		return domain.LineSpec{}, err
 	}
 	var wrapper struct {
-		Stream json.RawMessage `json:"stream"`
+		Line json.RawMessage `json:"line"`
 	}
 	if err = json.Unmarshal(data, &wrapper); err != nil {
-		return domain.StreamSpec{}, fmt.Errorf("invalid stream file %s: %w", path, err)
+		return domain.LineSpec{}, fmt.Errorf("invalid line file %s: %w", path, err)
 	}
-	if len(wrapper.Stream) > 0 {
-		data = wrapper.Stream
+	if len(wrapper.Line) > 0 {
+		data = wrapper.Line
 	}
-	var file streamFile
+	var file lineFile
 	if err = json.Unmarshal(data, &file); err != nil {
-		return domain.StreamSpec{}, fmt.Errorf("invalid stream file %s: %w", path, err)
+		return domain.LineSpec{}, fmt.Errorf("invalid line file %s: %w", path, err)
 	}
-	spec := (&configsync.Stream{Stream: file.StreamSpec}).AsDomain()
+	spec := (&configsync.Line{Line: file.LineSpec}).AsDomain()
 	spec.Tests = file.Tests
 	return *spec, nil
 }

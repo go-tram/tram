@@ -2,11 +2,11 @@
 # Matches the otlp-batch-nats scenario from BENCHMARK.md: OTLP → batch → NATS
 # Note: batch stage uses max_records: 1000, timeout: "10ms" as specified in benchmarks
 apiVersion: io.tram.core/v1
-kind: Stream
+kind: Line
 metadata:
   name: benchmark-otlp-batch-nats
 spec:
-  engineRefs:
+  depotRefs:
     - name: demo
   source:
     type: otlp

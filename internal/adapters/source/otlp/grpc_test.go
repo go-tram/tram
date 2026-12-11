@@ -244,7 +244,7 @@ func TestGRPCRefusesMessagesAboveTheBodyLimit(t *testing.T) {
 	assert.Empty(t, rec.received())
 }
 
-// One source can listen for both protocols; both deliver to its stream.
+// One source can listen for both protocols; both deliver to its line.
 func TestHTTPAndGRPCOnOneSource(t *testing.T) {
 	t.Parallel()
 	rec := &syncRecorder{}
