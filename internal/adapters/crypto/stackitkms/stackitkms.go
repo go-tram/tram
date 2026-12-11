@@ -44,7 +44,7 @@ var (
 )
 
 // Spec holds the driver's options, under `stackit-kms:` in a component spec.
-// In a Kubernetes Stream resource, Token can be a secretKeyRef, which the
+// In a Kubernetes Line resource, Token can be a secretKeyRef, which the
 // operator resolves.
 type Spec struct {
 	// STACKIT project UUID.

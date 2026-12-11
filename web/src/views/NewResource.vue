@@ -13,8 +13,8 @@ const editor = ref<InstanceType<typeof ResourceEditor>>()
 const namespace = computed(() => state.namespace || 'default')
 
 const templates: Record<Kind, (ns: string) => string> = {
-  engines: (ns) => `apiVersion: io.tram.core/v1alpha1
-kind: Engine
+  depots: (ns) => `apiVersion: io.tram.core/v1alpha1
+kind: Depot
 metadata:
   name: telemetry
   namespace: ${ns}
@@ -36,13 +36,13 @@ spec:
   # storage:
   #   size: 1Gi
 `,
-  streams: (ns) => `apiVersion: io.tram.core/v1
-kind: Stream
+  lines: (ns) => `apiVersion: io.tram.core/v1
+kind: Line
 metadata:
-  name: my-stream
+  name: my-line
   namespace: ${ns}
 spec:
-  engineRefs:
+  depotRefs:
     - name: telemetry
   source:
     name: otlp
@@ -67,8 +67,8 @@ function saved(obj: Record<string, any>) {
 </script>
 
 <template>
-  <PageHeader :title="kind === 'engines' ? 'New Engine' : 'New Stream from YAML'" :subtitle="`in ${namespace}`">
-    <NButton v-if="kind === 'streams'" quaternary @click="router.push('/streams/new')">Build it in the graph</NButton>
+  <PageHeader :title="kind === 'depots' ? 'New Depot' : 'New Line from YAML'" :subtitle="`in ${namespace}`">
+    <NButton v-if="kind === 'lines'" quaternary @click="router.push('/lines/new')">Build it in the graph</NButton>
   </PageHeader>
   <NText depth="3" class="block" style="display: block">
     Edit the resource and create it. Validate checks it with TRAM and the Kubernetes API server without creating it.

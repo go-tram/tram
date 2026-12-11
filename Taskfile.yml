@@ -81,7 +81,7 @@ tasks:
       - go build -o {{.BINARY}} ./cmd/tram
 
   ui:install:
-    desc: Install the dependencies of the manager's web UI (needs Node.js and pnpm)
+    desc: Install the dependencies of the dispatcher's web UI (needs Node.js and pnpm)
     dir: web
     sources:
       - package.json
@@ -91,21 +91,21 @@ tasks:
       - pnpm install --frozen-lockfile
 
   ui:build:
-    desc: Build the manager's web UI into the Go package that embeds it; build tram afterwards
+    desc: Build the dispatcher's web UI into the Go package that embeds it; build tram afterwards
     deps: [ui:install]
     dir: web
     cmds:
       - pnpm build
 
   ui:lint:
-    desc: Lint the manager's web UI with ESLint (eslint.config.js), including the cognitive complexity of functions
+    desc: Lint the dispatcher's web UI with ESLint (eslint.config.js), including the cognitive complexity of functions
     deps: [ui:install]
     dir: web
     cmds:
       - pnpm lint
 
   ui:dev:
-    desc: Serve the web UI with hot reload; it talks to `tram manager --ui-address=127.0.0.1:8443 --ui-auth=none`
+    desc: Serve the web UI with hot reload; it talks to `tram dispatch --ui-address=127.0.0.1:8443 --ui-auth=none`
     deps: [ui:install]
     dir: web
     cmds:
@@ -173,19 +173,19 @@ tasks:
       - helm template tram charts/tram --namespace tram-system --include-crds | kubeconform {{.KUBECONFORM_ARGS}}
       - >-
         helm template tram charts/tram --namespace tram-system
-        --set 'manager.watchNamespaces={team-a,team-b}'
-        --set 'manager.extraArgs={--log-level=debug}'
+        --set 'dispatcher.watchNamespaces={team-a,team-b}'
+        --set 'dispatcher.extraArgs={--log-level=debug}'
         --set 'imagePullSecrets[0].name=registry'
         --set serviceAccount.create=false --set serviceAccount.name=tram
         --set podLabels.team=observability --set podAnnotations.example=yes
         --set 'tolerations[0].operator=Exists'
-        --set manager.engineImage=registry.example.com/tram:dev
+        --set dispatcher.depotImage=registry.example.com/tram:dev
         | kubeconform {{.KUBECONFORM_ARGS}}
       # Without CRDs and the disruption budget; the PodMonitor needs the
       # Prometheus operator's schema, which kubeconform lacks.
       - >-
         helm template tram charts/tram --namespace tram-system
-        --set replicaCount=1 --set engineMetrics.podMonitor.enabled=true
+        --set replicaCount=1 --set depotMetrics.podMonitor.enabled=true
         | kubeconform {{.KUBECONFORM_ARGS}} -skip PodMonitor
       # The web UI behind its oauth2-proxy sidecar with an Ingress, then
       # without sign-in.
@@ -225,7 +225,7 @@ tasks:
       - task: ci:chart
 
   ci:ui:
-    desc: Run the CI ui job - check the generated types of the CRDs, lint, type-check and build the manager's web UI with the pnpm of web/package.json
+    desc: Run the CI ui job - check the generated types of the CRDs, lint, type-check and build the dispatcher's web UI with the pnpm of web/package.json
     dir: web
     cmds:
       - corepack pnpm install --frozen-lockfile
@@ -352,11 +352,11 @@ tasks:
       - "{{.TESTCONTAINERS_ENV}} go test -race -count=1 -run '{{.CONTAINER_E2E_TESTS}}' {{.CLI_ARGS}} ./internal/e2e/"
 
   test:envtest:
-    desc: Run the Kubernetes operator and manager tests against a real API server and etcd (envtest)
+    desc: Run the Kubernetes operator and dispatcher tests against a real API server and etcd (envtest)
     summary: |
       Downloads kube-apiserver and etcd for ENVTEST_K8S_VERSION with
       setup-envtest on first use and runs the tests of the operator, the
-      manager, Engines and their storage against them. Every test starts an
+      dispatcher, Depots and their storage against them. Every test starts an
       API server of its own, so at most four run at once; more stall on a
       laptop. Without KUBEBUILDER_ASSETS, e.g. in `task test`, these tests
       are skipped.
@@ -560,9 +560,9 @@ tasks:
       - '{{.CONTAINER_TOOL}} compose -f examples/demo/compose.yaml down'
 
   k8s:crd:
-    desc: Install the Stream CRD into the current Kubernetes context
+    desc: Install the Line CRD into the current Kubernetes context
     cmds:
-      - kubectl apply -f manifests/crds/io.tram.core_streams.yaml
+      - kubectl apply -f manifests/crds/io.tram.core_lines.yaml
 
   # --- Tools ---------------------------------------------------------------
 

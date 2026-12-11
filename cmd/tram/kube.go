@@ -36,44 +36,44 @@ import (
 // commands run on each of them, to follow scaling and rollouts.
 const podPollInterval = 2 * time.Second
 
-// kubeTarget is TRAM pods in Kubernetes: the pods of an Engine, the pods a
-// label selector selects, or the pods of the Engines that run Stream.
+// kubeTarget is TRAM pods in Kubernetes: the pods of a Depot, the pods a
+// label selector selects, or the pods of the Depots that run Line.
 type kubeTarget struct {
-	Engine    string
+	Depot     string
 	Selector  string
 	AdminPort int
-	// Stream is the stream a command is about, <namespace>.<name> for the
-	// stream of a Stream resource; empty if none.
-	Stream string
+	// Line is the line a command is about, <namespace>.<name> for the
+	// line of a Line resource; empty if none.
+	Line string
 }
 
 // kubeConnector reaches TRAM pods through port forwards, as kubectl
 // port-forward does, so it needs the same permissions: get and list pods and
-// create pods/portforward, and get and list Engines and Streams to find the
-// pods of a stream.
+// create pods/portforward, and get and list Depots and Lines to find the
+// pods of a line.
 type kubeConnector struct {
 	config    *rest.Config
 	clientset kubernetes.Interface
 	dynamic   dynamic.Interface
 	namespace string
 	selector  labels.Selector
-	// what is the target in messages, e.g. "engine telemetry".
+	// what is the target in messages, e.g. "depot telemetry".
 	what string
-	// adminPort is --admin-port, 0 for the port of each pod's Engine;
-	// enginePorts holds those ports by Engine.
-	adminPort   int
-	enginePorts map[string]int
-	errOut      io.Writer
+	// adminPort is --admin-port, 0 for the port of each pod's Depot;
+	// depotPorts holds those ports by Depot.
+	adminPort  int
+	depotPorts map[string]int
+	errOut     io.Writer
 }
 
-func engineResource() schema.GroupVersionResource {
+func depotResource() schema.GroupVersionResource {
 	return schema.GroupVersionResource{
-		Group: tramv1alpha1.GroupVersion.Group, Version: tramv1alpha1.GroupVersion.Version, Resource: "engines",
+		Group: tramv1alpha1.GroupVersion.Group, Version: tramv1alpha1.GroupVersion.Version, Resource: "depots",
 	}
 }
 
-func streamResource() schema.GroupVersionResource {
-	return schema.GroupVersionResource{Group: tramv1alpha1.GroupVersion.Group, Version: "v1", Resource: "streams"}
+func lineResource() schema.GroupVersionResource {
+	return schema.GroupVersionResource{Group: tramv1alpha1.GroupVersion.Group, Version: "v1", Resource: "lines"}
 }
 
 // newKubeConnector reaches the pods of t in the cluster of clientConfig, the
@@ -92,7 +92,7 @@ func newKubeConnector(
 	if err != nil {
 		return nil, fmt.Errorf("kubeconfig: %w", err)
 	}
-	k := &kubeConnector{config: config, adminPort: t.AdminPort, enginePorts: map[string]int{}, errOut: errOut}
+	k := &kubeConnector{config: config, adminPort: t.AdminPort, depotPorts: map[string]int{}, errOut: errOut}
 	if k.clientset, err = kubernetes.NewForConfig(config); err != nil {
 		return nil, err
 	}
@@ -100,15 +100,15 @@ func newKubeConnector(
 		return nil, err
 	}
 
-	// The stream of a Stream resource names its namespace; -n wins.
-	streamNamespace, streamName, isResource := strings.Cut(t.Stream, ".")
+	// The line of a Line resource names its namespace; -n wins.
+	lineNamespace, lineName, isResource := strings.Cut(t.Line, ".")
 	namespace, explicit, err := clientConfig.Namespace()
 	if err != nil {
 		return nil, fmt.Errorf("kubeconfig: %w", err)
 	}
 	k.namespace = namespace
-	if !explicit && t.Engine == "" && t.Selector == "" && isResource {
-		k.namespace = streamNamespace
+	if !explicit && t.Depot == "" && t.Selector == "" && isResource {
+		k.namespace = lineNamespace
 	}
 
 	if t.Selector != "" {
@@ -117,11 +117,11 @@ func newKubeConnector(
 		}
 		k.what = "pods " + t.Selector
 	} else {
-		engines, enginesErr := k.engines(ctx, t.Engine, streamName, isResource)
-		if enginesErr != nil {
-			return nil, enginesErr
+		depots, depotsErr := k.depots(ctx, t.Depot, lineName, isResource)
+		if depotsErr != nil {
+			return nil, depotsErr
 		}
-		if err = k.selectEngines(ctx, engines); err != nil {
+		if err = k.selectDepots(ctx, depots); err != nil {
 			return nil, err
 		}
 	}
@@ -129,21 +129,21 @@ func newKubeConnector(
 	return k, nil
 }
 
-// engines finds the Engines to talk to: the one named, those the Stream
-// resource of the stream names, or the only Engine of the namespace.
-func (k *kubeConnector) engines(ctx context.Context, engine, stream string, isResource bool) ([]string, error) {
-	if engine != "" {
-		return []string{engine}, nil
+// depots finds the Depots to talk to: the one named, those the Line
+// resource of the line names, or the only Depot of the namespace.
+func (k *kubeConnector) depots(ctx context.Context, depot, line string, isResource bool) ([]string, error) {
+	if depot != "" {
+		return []string{depot}, nil
 	}
 	if isResource {
-		resource, err := k.dynamic.Resource(streamResource()).
+		resource, err := k.dynamic.Resource(lineResource()).
 			Namespace(k.namespace).
-			Get(ctx, stream, metav1.GetOptions{})
+			Get(ctx, line, metav1.GetOptions{})
 		if err != nil {
-			return nil, fmt.Errorf("stream resource %s in namespace %s: %w; name the pods with --engine or --selector",
-				stream, k.namespace, err)
+			return nil, fmt.Errorf("line resource %s in namespace %s: %w; name the pods with --depot or --selector",
+				line, k.namespace, err)
 		}
-		refs, _, _ := unstructured.NestedSlice(resource.Object, "spec", "engineRefs")
+		refs, _, _ := unstructured.NestedSlice(resource.Object, "spec", "depotRefs")
 		var names []string
 		for _, ref := range refs {
 			if name, _, _ := unstructured.NestedString(asObject(ref), "name"); name != "" {
@@ -151,13 +151,13 @@ func (k *kubeConnector) engines(ctx context.Context, engine, stream string, isRe
 			}
 		}
 		if len(names) == 0 {
-			return nil, fmt.Errorf("stream resource %s in namespace %s names no Engine", stream, k.namespace)
+			return nil, fmt.Errorf("line resource %s in namespace %s names no Depot", line, k.namespace)
 		}
 		return names, nil
 	}
-	list, err := k.dynamic.Resource(engineResource()).Namespace(k.namespace).List(ctx, metav1.ListOptions{})
+	list, err := k.dynamic.Resource(depotResource()).Namespace(k.namespace).List(ctx, metav1.ListOptions{})
 	if err != nil {
-		return nil, fmt.Errorf("engines in namespace %s: %w", k.namespace, err)
+		return nil, fmt.Errorf("depots in namespace %s: %w", k.namespace, err)
 	}
 	var names []string
 	for _, item := range list.Items {
@@ -167,10 +167,10 @@ func (k *kubeConnector) engines(ctx context.Context, engine, stream string, isRe
 	case 1:
 		return names, nil
 	case 0:
-		return nil, fmt.Errorf("no Engine in namespace %s; name the pods with --selector", k.namespace)
+		return nil, fmt.Errorf("no Depot in namespace %s; name the pods with --selector", k.namespace)
 	default:
 		slices.Sort(names)
-		return nil, fmt.Errorf("several Engines in namespace %s (%s): choose one with --engine",
+		return nil, fmt.Errorf("several Depots in namespace %s (%s): choose one with --depot",
 			k.namespace, strings.Join(names, ", "))
 	}
 }
@@ -180,25 +180,25 @@ func asObject(value any) map[string]any {
 	return object
 }
 
-// selectEngines selects the pods of engines and takes their admin ports.
-func (k *kubeConnector) selectEngines(ctx context.Context, engines []string) error {
-	for _, name := range engines {
-		engine, err := k.dynamic.Resource(engineResource()).Namespace(k.namespace).Get(ctx, name, metav1.GetOptions{})
+// selectDepots selects the pods of depots and takes their admin ports.
+func (k *kubeConnector) selectDepots(ctx context.Context, depots []string) error {
+	for _, name := range depots {
+		depot, err := k.dynamic.Resource(depotResource()).Namespace(k.namespace).Get(ctx, name, metav1.GetOptions{})
 		if err != nil {
-			return fmt.Errorf("engine %s in namespace %s: %w", name, k.namespace, err)
+			return fmt.Errorf("depot %s in namespace %s: %w", name, k.namespace, err)
 		}
 		port := tramv1alpha1.DefaultAdminPort
-		if p, found, _ := unstructured.NestedInt64(engine.Object, "spec", "runtime", "api", "adminPort"); found {
+		if p, found, _ := unstructured.NestedInt64(depot.Object, "spec", "runtime", "api", "adminPort"); found {
 			port = int(p)
 		}
-		k.enginePorts[name] = port
+		k.depotPorts[name] = port
 	}
-	requirement, err := labels.NewRequirement(tramv1alpha1.EngineLabel, selection.In, engines)
+	requirement, err := labels.NewRequirement(tramv1alpha1.DepotLabel, selection.In, depots)
 	if err != nil {
 		return err
 	}
 	k.selector = labels.NewSelector().Add(*requirement)
-	k.what = "engine " + strings.Join(engines, ", ")
+	k.what = "depot " + strings.Join(depots, ", ")
 	return nil
 }
 
@@ -225,7 +225,7 @@ func (k *kubeConnector) pods(ctx context.Context) ([]readyPod, error) {
 		}
 		port := k.adminPort
 		if port == 0 {
-			port = k.enginePorts[pod.Labels[tramv1alpha1.EngineLabel]]
+			port = k.depotPorts[pod.Labels[tramv1alpha1.DepotLabel]]
 		}
 		if port == 0 {
 			port = tramv1alpha1.DefaultAdminPort

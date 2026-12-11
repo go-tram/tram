@@ -23,13 +23,13 @@ import (
 )
 
 // resource is a kind of resource the UI reads or changes. The proxy of ADR
-// 0021 serves Engines and Streams; the checks read Streams.
+// 0021 serves Depots and Lines; the checks read Lines.
 type resource struct {
 	gvr schema.GroupVersionResource
 }
 
 //nolint:gochecknoglobals // The fixed description of the kind the checks read.
-var streams = resource{gvr: tramv1.GroupVersion.WithResource("streams")}
+var lines = resource{gvr: tramv1.GroupVersion.WithResource("lines")}
 
 // kubeFactory makes the clients of a request: they impersonate its user.
 type kubeFactory struct {

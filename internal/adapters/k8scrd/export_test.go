@@ -16,7 +16,7 @@ func WithoutNameValidation(opts Options) Options {
 	return opts
 }
 
-func ManagerWithoutNameValidation(opts ManagerOptions) ManagerOptions {
+func DispatcherWithoutNameValidation(opts DispatcherOptions) DispatcherOptions {
 	opts.skipNameValidation = true
 	return opts
 }

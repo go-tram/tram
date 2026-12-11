@@ -1,5 +1,5 @@
 {
-  "stream": {
+  "line": {
     "name": "otlp_to_buffer",
     "source": {
       "name": "otlp_source",

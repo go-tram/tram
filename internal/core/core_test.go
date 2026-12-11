@@ -160,7 +160,7 @@ func (s *fakeSink) Stop() error { s.reg.stop(s.name); return nil }
 
 type sourceFactory struct{ reg *registry }
 
-func (f sourceFactory) New(spec domain.SourceSpec, _ domain.StreamContext) (domain.Source, error) {
+func (f sourceFactory) New(spec domain.SourceSpec, _ domain.LineContext) (domain.Source, error) {
 	f.reg.mu.Lock()
 	defer f.reg.mu.Unlock()
 	if spec.Type == brokenType {
@@ -224,7 +224,7 @@ func (s *fakeStage) Subscribe(sub domain.Subscriber) error {
 
 type stageFactory struct{ reg *registry }
 
-func (f stageFactory) New(spec domain.StageSpec, _ domain.StreamContext) (domain.Stage, error) {
+func (f stageFactory) New(spec domain.StageSpec, _ domain.LineContext) (domain.Stage, error) {
 	var hold time.Duration
 	if raw, ok := spec.Spec["hold"].(string); ok {
 		var err error
@@ -264,7 +264,7 @@ func (s *fakeStage) MaxHold() time.Duration { return s.hold }
 
 type sinkFactory struct{ reg *registry }
 
-func (f sinkFactory) New(spec domain.SinkSpec, _ domain.StreamContext) (domain.Sink, error) {
+func (f sinkFactory) New(spec domain.SinkSpec, _ domain.LineContext) (domain.Sink, error) {
 	if spec.Type == brokenType {
 		return nil, errors.New("broken sink")
 	}
@@ -295,9 +295,9 @@ func newCore(t *testing.T) (*core.Core, *registry) {
 	return c, reg
 }
 
-func streamSpec(port int, sinks ...domain.SinkSpec) domain.StreamSpec {
-	return domain.StreamSpec{
-		Name:   "stream",
+func lineSpec(port int, sinks ...domain.SinkSpec) domain.LineSpec {
+	return domain.LineSpec{
+		Name:   "line",
 		Source: domain.SourceSpec{Name: "source", Type: "fake", Spec: map[string]any{"port": float64(port)}},
 		Sinks:  sinks,
 	}
@@ -315,33 +315,33 @@ func sink(name, typ string) domain.SinkSpec {
 	return domain.SinkSpec{Name: name, Type: typ, From: "source"}
 }
 
-func TestUpsertStream(t *testing.T) {
+func TestUpsertLine(t *testing.T) {
 	t.Parallel()
 
 	cases := []struct {
 		name          string
-		update        domain.StreamSpec
+		update        domain.LineSpec
 		expectErr     bool
 		expectSource  string
 		expectSinks   []string
 		expectStopped []string
 	}{
 		{
-			name:          "replaces stream with a changed source that holds an exclusive resource",
-			update:        streamSpec(2, sink("new", "fake")),
+			name:          "replaces line with a changed source that holds an exclusive resource",
+			update:        lineSpec(2, sink("new", "fake")),
 			expectSinks:   []string{"new"},
 			expectStopped: []string{"source", "old"},
 		},
 		{
-			name:          "restores old stream when building the update fails",
-			update:        streamSpec(2, sink("new", brokenType)),
+			name:          "restores old line when building the update fails",
+			update:        lineSpec(2, sink("new", brokenType)),
 			expectErr:     true,
 			expectSinks:   []string{"old"},
 			expectStopped: []string{"source", "old", "source"},
 		},
 		{
-			name:        "keeps old stream running when the update is not a tree",
-			update:      streamSpec(2, domain.SinkSpec{Name: "new", Type: "fake", From: "missing"}),
+			name:        "keeps old line running when the update is not a tree",
+			update:      lineSpec(2, domain.SinkSpec{Name: "new", Type: "fake", From: "missing"}),
 			expectErr:   true,
 			expectSinks: []string{"old"},
 		},
@@ -353,17 +353,17 @@ func TestUpsertStream(t *testing.T) {
 
 			c, reg := newCore(t)
 
-			_, err := c.UpsertStream(t.Context(), streamSpec(1, sink("old", "fake")))
+			_, err := c.UpsertLine(t.Context(), lineSpec(1, sink("old", "fake")))
 			require.NoError(t, err)
 
-			_, err = c.UpsertStream(t.Context(), tc.update)
+			_, err = c.UpsertLine(t.Context(), tc.update)
 			if tc.expectErr {
 				require.Error(t, err)
 			} else {
 				require.NoError(t, err)
 			}
 
-			got, err := c.GetStream(t.Context(), "stream")
+			got, err := c.GetLine(t.Context(), "line")
 			require.NoError(t, err)
 			var sinks []string
 			for _, s := range got.Sinks {
@@ -379,21 +379,21 @@ func TestUpsertStream(t *testing.T) {
 	}
 }
 
-func TestUpsertRejectsInvalidStreamName(t *testing.T) {
+func TestUpsertRejectsInvalidLineName(t *testing.T) {
 	t.Parallel()
 
 	c, reg := newCore(t)
 
-	spec := streamSpec(1, sink("out", "fake"))
+	spec := lineSpec(1, sink("out", "fake"))
 	spec.Name = "../escape"
-	_, err := c.UpsertStream(t.Context(), spec)
-	require.ErrorIs(t, err, domain.ErrInvalidStreamName)
-	require.ErrorIs(t, err, domain.ErrStreamBuildFailed)
+	_, err := c.UpsertLine(t.Context(), spec)
+	require.ErrorIs(t, err, domain.ErrInvalidLineName)
+	require.ErrorIs(t, err, domain.ErrLineBuildFailed)
 
 	assert.Empty(t, reg.createdNames(), "no component is created")
-	streams, err := c.GetStreams(t.Context())
+	lines, err := c.GetLines(t.Context())
 	require.NoError(t, err)
-	assert.Empty(t, streams)
+	assert.Empty(t, lines)
 }
 
 func TestCrashedSourceIsRestarted(t *testing.T) {
@@ -402,8 +402,8 @@ func TestCrashedSourceIsRestarted(t *testing.T) {
 	c, reg := newCore(t)
 	c.SetRestartDelays(10*time.Millisecond, 50*time.Millisecond)
 
-	spec := streamSpec(1, sink("out", "fake"))
-	_, err := c.UpsertStream(t.Context(), spec)
+	spec := lineSpec(1, sink("out", "fake"))
+	_, err := c.UpsertLine(t.Context(), spec)
 	require.NoError(t, err)
 
 	reg.mu.Lock()
@@ -413,39 +413,39 @@ func TestCrashedSourceIsRestarted(t *testing.T) {
 
 	require.Eventually(t, func() bool { return reg.sourceCount() == 2 }, 5*time.Second, 5*time.Millisecond)
 
-	// The crashed stream is stopped once, although restarting failed twice;
+	// The crashed line is stopped once, although restarting failed twice;
 	// the fake source panics when stopped twice.
 	assert.ElementsMatch(t, []string{"source", "out"}, reg.stoppedNames())
-	got, err := c.GetStream(t.Context(), "stream")
+	got, err := c.GetLine(t.Context(), "line")
 	require.NoError(t, err)
 	assert.True(t, got.Equal(spec))
 
-	require.NoError(t, c.DeleteStream(t.Context(), "stream"))
+	require.NoError(t, c.DeleteLine(t.Context(), "line"))
 	time.Sleep(150 * time.Millisecond)
 	assert.Equal(t, 2, reg.sourceCount())
 }
 
-func TestFailedUpdateAndRestoreKeepStream(t *testing.T) {
+func TestFailedUpdateAndRestoreKeepLine(t *testing.T) {
 	t.Parallel()
 
 	c, reg := newCore(t)
 	c.SetRestartDelays(10*time.Millisecond, 50*time.Millisecond)
 
-	old := streamSpec(1, sink("old", "fake"))
-	_, err := c.UpsertStream(t.Context(), old)
+	old := lineSpec(1, sink("old", "fake"))
+	_, err := c.UpsertLine(t.Context(), old)
 	require.NoError(t, err)
 
-	events := make(chan domain.StreamSpecWatchEvent, 10)
+	events := make(chan domain.LineSpecWatchEvent, 10)
 	require.NoError(t, c.Watch(t.Context(), events))
 
 	reg.mu.Lock()
 	reg.failSources = 2
 	reg.mu.Unlock()
-	_, err = c.UpsertStream(t.Context(), streamSpec(2, sink("new", "fake")))
+	_, err = c.UpsertLine(t.Context(), lineSpec(2, sink("new", "fake")))
 	require.Error(t, err)
 
-	got, err := c.GetStream(t.Context(), "stream")
-	require.NoError(t, err, "the stream disappeared")
+	got, err := c.GetLine(t.Context(), "line")
+	require.NoError(t, err, "the line disappeared")
 	assert.True(t, got.Equal(old))
 	assert.Empty(t, events, "watchers are not notified")
 
@@ -453,40 +453,40 @@ func TestFailedUpdateAndRestoreKeepStream(t *testing.T) {
 	assert.ElementsMatch(t, []string{"source", "old"}, reg.stoppedNames(), "stopped once")
 }
 
-func TestUpsertRestartsCrashedStream(t *testing.T) {
+func TestUpsertRestartsCrashedLine(t *testing.T) {
 	t.Parallel()
 
 	c, reg := newCore(t)
 	c.SetRestartDelays(time.Hour, time.Hour)
 
-	spec := streamSpec(1, sink("out", "fake"))
-	_, err := c.UpsertStream(t.Context(), spec)
+	spec := lineSpec(1, sink("out", "fake"))
+	_, err := c.UpsertLine(t.Context(), spec)
 	require.NoError(t, err)
 
 	close(reg.source(0).crash)
 
 	require.Eventually(t, func() bool {
-		_, upsertErr := c.UpsertStream(t.Context(), spec)
+		_, upsertErr := c.UpsertLine(t.Context(), spec)
 		return upsertErr == nil && reg.sourceCount() == 2
 	}, 5*time.Second, 5*time.Millisecond)
 	assert.ElementsMatch(t, []string{"source", "out"}, reg.stoppedNames())
 }
 
-func TestUpsertUnchangedStreamDoesNothing(t *testing.T) {
+func TestUpsertUnchangedLineDoesNothing(t *testing.T) {
 	t.Parallel()
 
 	c, reg := newCore(t)
 
-	spec := streamSpec(1, sink("out", "fake"))
-	_, err := c.UpsertStream(t.Context(), spec)
+	spec := lineSpec(1, sink("out", "fake"))
+	_, err := c.UpsertLine(t.Context(), spec)
 	require.NoError(t, err)
 
-	events := make(chan domain.StreamSpecWatchEvent, 1)
+	events := make(chan domain.LineSpecWatchEvent, 1)
 	require.NoError(t, c.Watch(t.Context(), events))
 
-	same := streamSpec(1, domain.SinkSpec{Name: "out", Type: "fake", From: "source", Spec: map[string]any{}})
+	same := lineSpec(1, domain.SinkSpec{Name: "out", Type: "fake", From: "source", Spec: map[string]any{}})
 	same.Stages = []domain.StageSpec{}
-	_, err = c.UpsertStream(t.Context(), same)
+	_, err = c.UpsertLine(t.Context(), same)
 	require.NoError(t, err)
 
 	assert.Empty(t, reg.stoppedNames(), "nothing is restarted")
@@ -499,15 +499,15 @@ func TestUpsertWithUnchangedSourceReplacesOnlyStagesAndSinks(t *testing.T) {
 
 	c, reg := newCore(t)
 
-	_, err := c.UpsertStream(t.Context(), streamSpec(1, sink("old", "fake")))
+	_, err := c.UpsertLine(t.Context(), lineSpec(1, sink("old", "fake")))
 	require.NoError(t, err)
 
-	events := make(chan domain.StreamSpecWatchEvent, 1)
+	events := make(chan domain.LineSpecWatchEvent, 1)
 	require.NoError(t, c.Watch(t.Context(), events))
 
-	update := streamSpec(1, domain.SinkSpec{Name: "new", Type: "fake", From: "filter"})
+	update := lineSpec(1, domain.SinkSpec{Name: "new", Type: "fake", From: "filter"})
 	update.Stages = []domain.StageSpec{{Name: "filter", Type: "fake", From: "source"}}
-	_, err = c.UpsertStream(t.Context(), update)
+	_, err = c.UpsertLine(t.Context(), update)
 	require.NoError(t, err)
 
 	assert.Equal(t, []string{"old"}, reg.stoppedNames(), "the source keeps running")
@@ -519,26 +519,26 @@ func TestUpsertWithUnchangedSourceReplacesOnlyStagesAndSinks(t *testing.T) {
 	assert.Equal(t, []string{"filter"}, names(children), "the running source delivers to the new stage")
 	assert.Equal(t, []string{"new"}, names(core.Children(children[0].(*fakeStage).subs)))
 
-	got, err := c.GetStream(t.Context(), "stream")
+	got, err := c.GetLine(t.Context(), "line")
 	require.NoError(t, err)
 	assert.True(t, update.Equal(*got))
 	require.Len(t, events, 1)
-	assert.Equal(t, domain.StreamSpecWatchEventTypeUpsert, (<-events).EventType)
+	assert.Equal(t, domain.LineSpecWatchEventTypeUpsert, (<-events).EventType)
 
-	require.NoError(t, c.DeleteStream(t.Context(), "stream"))
+	require.NoError(t, c.DeleteLine(t.Context(), "line"))
 	assert.Equal(t, []string{"old", "source", "filter", "new"}, reg.stoppedNames())
 }
 
-func TestUpsertWithUnchangedSourceLeavesStreamUntouchedOnFailure(t *testing.T) {
+func TestUpsertWithUnchangedSourceLeavesLineUntouchedOnFailure(t *testing.T) {
 	t.Parallel()
 
 	c, reg := newCore(t)
 
-	_, err := c.UpsertStream(t.Context(), streamSpec(1, sink("old", "fake")))
+	_, err := c.UpsertLine(t.Context(), lineSpec(1, sink("old", "fake")))
 	require.NoError(t, err)
 
-	_, err = c.UpsertStream(t.Context(), streamSpec(1, sink("a", "fake"), sink("b", brokenType)))
-	require.ErrorIs(t, err, domain.ErrStreamBuildFailed)
+	_, err = c.UpsertLine(t.Context(), lineSpec(1, sink("a", "fake"), sink("b", brokenType)))
+	require.ErrorIs(t, err, domain.ErrLineBuildFailed)
 
 	assert.Equal(t, []string{"a"}, reg.stoppedNames(), "only the sink created for the failed update is stopped")
 	assert.Equal(
@@ -548,19 +548,19 @@ func TestUpsertWithUnchangedSourceLeavesStreamUntouchedOnFailure(t *testing.T) {
 		"the source still delivers to the old sink",
 	)
 
-	got, err := c.GetStream(t.Context(), "stream")
+	got, err := c.GetLine(t.Context(), "line")
 	require.NoError(t, err)
-	assert.True(t, streamSpec(1, sink("old", "fake")).Equal(*got))
+	assert.True(t, lineSpec(1, sink("old", "fake")).Equal(*got))
 }
 
 // Stages like a batch flush on Stop, so they have to stop before their children.
-func TestDeleteStreamStopsTopDown(t *testing.T) {
+func TestDeleteLineStopsTopDown(t *testing.T) {
 	t.Parallel()
 
 	c, reg := newCore(t)
 
-	spec := domain.StreamSpec{
-		Name:   "stream",
+	spec := domain.LineSpec{
+		Name:   "line",
 		Source: domain.SourceSpec{Name: "source", Type: "fake"},
 		Stages: []domain.StageSpec{
 			{Name: "first", Type: "fake", From: "source"},
@@ -568,25 +568,25 @@ func TestDeleteStreamStopsTopDown(t *testing.T) {
 		},
 		Sinks: []domain.SinkSpec{{Name: "out", Type: "fake", From: "second"}},
 	}
-	_, err := c.UpsertStream(t.Context(), spec)
+	_, err := c.UpsertLine(t.Context(), spec)
 	require.NoError(t, err)
-	require.NoError(t, c.DeleteStream(t.Context(), "stream"))
+	require.NoError(t, c.DeleteLine(t.Context(), "line"))
 
 	assert.Equal(t, []string{"source", "first", "second", "out"}, reg.stoppedNames())
 }
 
-func TestDeleteStreamStopsAllComponents(t *testing.T) {
+func TestDeleteLineStopsAllComponents(t *testing.T) {
 	t.Parallel()
 
 	c, reg := newCore(t)
 
-	_, err := c.UpsertStream(t.Context(), streamSpec(1, sink("a", "fake"), sink("b", "fake")))
+	_, err := c.UpsertLine(t.Context(), lineSpec(1, sink("a", "fake"), sink("b", "fake")))
 	require.NoError(t, err)
-	require.NoError(t, c.DeleteStream(t.Context(), "stream"))
+	require.NoError(t, c.DeleteLine(t.Context(), "line"))
 
 	assert.ElementsMatch(t, []string{"source", "a", "b"}, reg.stoppedNames())
-	_, err = c.GetStream(t.Context(), "stream")
-	assert.ErrorIs(t, err, domain.ErrStreamNotFound)
+	_, err = c.GetLine(t.Context(), "line")
+	assert.ErrorIs(t, err, domain.ErrLineNotFound)
 }
 
 func TestFailedBuildStopsCreatedComponents(t *testing.T) {
@@ -594,8 +594,8 @@ func TestFailedBuildStopsCreatedComponents(t *testing.T) {
 
 	c, reg := newCore(t)
 
-	_, err := c.UpsertStream(t.Context(), streamSpec(1, sink("a", "fake"), sink("b", brokenType)))
-	require.ErrorIs(t, err, domain.ErrStreamBuildFailed)
+	_, err := c.UpsertLine(t.Context(), lineSpec(1, sink("a", "fake"), sink("b", brokenType)))
+	require.ErrorIs(t, err, domain.ErrLineBuildFailed)
 
 	assert.ElementsMatch(t, []string{"source", "a"}, reg.stoppedNames())
 }
@@ -606,19 +606,19 @@ func TestWatch(t *testing.T) {
 	c, _ := newCore(t)
 
 	ctx, cancel := context.WithCancel(t.Context())
-	ch := make(chan domain.StreamSpecWatchEvent)
+	ch := make(chan domain.LineSpecWatchEvent)
 	require.NoError(t, c.Watch(ctx, ch))
 
 	done := make(chan error, 1)
 	go func() {
-		_, err := c.UpsertStream(t.Context(), streamSpec(1, sink("a", "fake")))
+		_, err := c.UpsertLine(t.Context(), lineSpec(1, sink("a", "fake")))
 		done <- err
 	}()
 
 	select {
 	case event := <-ch:
-		assert.Equal(t, domain.StreamSpecWatchEventTypeUpsert, event.EventType)
-		assert.Equal(t, "stream", event.StreamSpec.Name)
+		assert.Equal(t, domain.LineSpecWatchEventTypeUpsert, event.EventType)
+		assert.Equal(t, "line", event.LineSpec.Name)
 	case <-time.After(time.Second):
 		t.Fatal("no watch event received")
 	}
@@ -626,13 +626,13 @@ func TestWatch(t *testing.T) {
 
 	cancel()
 	deleted := make(chan error, 1)
-	go func() { deleted <- c.DeleteStream(t.Context(), "stream") }()
+	go func() { deleted <- c.DeleteLine(t.Context(), "line") }()
 
 	select {
 	case err := <-deleted:
 		require.NoError(t, err)
 	case <-time.After(time.Second):
-		t.Fatal("DeleteStream blocked on a cancelled watcher")
+		t.Fatal("DeleteLine blocked on a cancelled watcher")
 	}
 }
 
@@ -641,9 +641,9 @@ func TestSourceRunsOnceTheStagesAreReady(t *testing.T) {
 
 	c, reg := newCore(t)
 	reg.ready = make(chan struct{})
-	spec := streamSpec(4318, domain.SinkSpec{Name: "sink", Type: "fake", From: "stage"})
+	spec := lineSpec(4318, domain.SinkSpec{Name: "sink", Type: "fake", From: "stage"})
 	spec.Stages = []domain.StageSpec{{Name: "stage", Type: readyingType, From: "source"}}
-	_, err := c.UpsertStream(t.Context(), spec)
+	_, err := c.UpsertLine(t.Context(), spec)
 	require.NoError(t, err)
 
 	reg.mu.Lock()
@@ -663,30 +663,30 @@ func TestSourceRunsOnceTheStagesAreReady(t *testing.T) {
 	}
 }
 
-func TestStreamThatIsNotReadyStopsAtOnce(t *testing.T) {
+func TestLineThatIsNotReadyStopsAtOnce(t *testing.T) {
 	t.Parallel()
 
 	c, reg := newCore(t)
 	reg.ready = make(chan struct{}) // never ready
-	spec := streamSpec(4318, domain.SinkSpec{Name: "sink", Type: "fake", From: "stage"})
+	spec := lineSpec(4318, domain.SinkSpec{Name: "sink", Type: "fake", From: "stage"})
 	spec.Stages = []domain.StageSpec{{Name: "stage", Type: readyingType, From: "source"}}
-	_, err := c.UpsertStream(t.Context(), spec)
+	_, err := c.UpsertLine(t.Context(), spec)
 	require.NoError(t, err)
 
 	deleted := make(chan error, 1)
-	go func() { deleted <- c.DeleteStream(t.Context(), "stream") }()
+	go func() { deleted <- c.DeleteLine(t.Context(), "line") }()
 	select {
 	case err = <-deleted:
 		require.NoError(t, err)
 	case <-time.After(5 * time.Second):
-		t.Fatal("deleting a stream that waits for its stages blocked")
+		t.Fatal("deleting a line that waits for its stages blocked")
 	}
 	reg.mu.Lock()
 	source := reg.sources[0]
 	reg.mu.Unlock()
 	select {
 	case <-source.started:
-		t.Fatal("the source of a deleted stream ran")
+		t.Fatal("the source of a deleted line ran")
 	default:
 	}
 }

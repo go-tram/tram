@@ -28,7 +28,7 @@ func secretRef(name, key string) map[string]any {
 func TestPrepareResolvesStageRefs(t *testing.T) {
 	t.Parallel()
 
-	spec := domain.StreamSpec{
+	spec := domain.LineSpec{
 		Name: "s",
 		Stages: []domain.StageSpec{{
 			Name: "stage",
@@ -63,7 +63,7 @@ func TestPrepareResolvesStageRefs(t *testing.T) {
 func TestPrepareMissingSecretNamesTheRef(t *testing.T) {
 	t.Parallel()
 
-	spec := domain.StreamSpec{
+	spec := domain.LineSpec{
 		Name: "s",
 		Stages: []domain.StageSpec{{
 			Name: "stage",
@@ -83,7 +83,7 @@ func TestPrepareMissingSecretNamesTheRef(t *testing.T) {
 func TestPrepareConfigMapSelectorNotResolvable(t *testing.T) {
 	t.Parallel()
 
-	spec := domain.StreamSpec{
+	spec := domain.LineSpec{
 		Name: "s",
 		Stages: []domain.StageSpec{{
 			Name: "stage",
@@ -107,7 +107,7 @@ func TestPrepareConfigMapSelectorNotResolvable(t *testing.T) {
 func TestPrepareLeavesSourceAndSinkSpecsUntouched(t *testing.T) {
 	t.Parallel()
 
-	spec := domain.StreamSpec{
+	spec := domain.LineSpec{
 		Name:   "s",
 		Source: domain.SourceSpec{Name: "in", Type: "nats", Spec: map[string]any{"token": secretRef("s", "k")}},
 		Sinks: []domain.SinkSpec{

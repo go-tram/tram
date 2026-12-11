@@ -14,7 +14,7 @@ body:
     id: proposal
     attributes:
       label: Proposal
-      description: How TRAM could solve it, e.g. a new source, stage or sink, or an option of an existing one. A sketch of the stream configuration helps.
+      description: How TRAM could solve it, e.g. a new source, stage or sink, or an option of an existing one. A sketch of the line configuration helps.
     validations:
       required: true
 

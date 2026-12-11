@@ -32,7 +32,7 @@ func TestBrokerAMQP(t *testing.T) {
 		queue := a.queue(t, "logs")
 		ingest := newPipeline(t, nil, []domain.SinkSpec{{Name: "out", Type: "broker", From: "in",
 			Spec: a.sinkSpec(map[string]any{"logs": fmt.Sprintf("'%s'", queue)})}})
-		forward := newStream(t, a.source(queue, "logs"),
+		forward := newLine(t, a.source(queue, "logs"),
 			[]domain.StageSpec{customerFilter("customer-a", "in", isCustomerA)},
 			[]domain.SinkSpec{captureSinkSpec("received", "customer-a")})
 
@@ -60,7 +60,7 @@ func TestBrokerAMQP(t *testing.T) {
 			})}})
 		received := map[string]*captureSink{}
 		for _, queue := range []string{shop, cart} {
-			s := newStream(t, a.source(queue, "logs"), nil, []domain.SinkSpec{captureSinkSpec("received", "in")})
+			s := newLine(t, a.source(queue, "logs"), nil, []domain.SinkSpec{captureSinkSpec("received", "in")})
 			received[queue] = s.sinks.sink(t, "received")
 		}
 

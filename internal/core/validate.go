@@ -19,16 +19,16 @@ type Checks struct {
 	Sink   func(domain.SinkSpec) error
 }
 
-// ValidateStream validates spec without running it: its name, that it is a
+// ValidateLine validates spec without running it: its name, that it is a
 // tree, and the spec of every component. Sources and sinks are checked with
 // checks; stages are built with stageFactory and stopped again, as in a test
 // run. Every invalid component is reported, not only the first.
-func ValidateStream(
-	spec domain.StreamSpec,
+func ValidateLine(
+	spec domain.LineSpec,
 	checks Checks,
 	stageFactory ports.Factory[domain.StageSpec, domain.Stage],
 ) error {
-	if err := domain.ValidateStreamName(spec.Name); err != nil {
+	if err := domain.ValidateLineName(spec.Name); err != nil {
 		return err
 	}
 	if _, err := newTree(spec); err != nil {
@@ -40,7 +40,7 @@ func ValidateStream(
 		errs = append(errs, invalidSpec(spec.Source.Name, err))
 	}
 	for _, stageSpec := range spec.Stages {
-		stage, err := stageFactory.New(stageSpec, streamContext(spec))
+		stage, err := stageFactory.New(stageSpec, lineContext(spec))
 		if err == nil {
 			err = stage.Stop()
 		}

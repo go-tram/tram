@@ -2,10 +2,10 @@
 import { computed } from 'vue'
 import { NAlert, NPopover, NSpace, NTag } from 'naive-ui'
 import ProblemList from './ProblemList.vue'
-import type { StreamEditor } from '../streamEditor'
+import type { LineEditor } from '../lineEditor'
 
 // The result of the checks of a draft in a tag; its problems in a popover.
-const props = defineProps<{ ed: StreamEditor }>()
+const props = defineProps<{ ed: LineEditor }>()
 const ed = props.ed
 
 const summary = computed(() => {

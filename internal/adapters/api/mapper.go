@@ -12,9 +12,9 @@ import (
 	v1 "github.com/go-tram/tram/pkg/gen/go/tram/v1"
 )
 
-func pbStreamToStreamSpec(req *v1.Stream) domain.StreamSpec {
+func pbLineToLineSpec(req *v1.Line) domain.LineSpec {
 	source := pbSourceToSourceSpec(req.GetSource())
-	return domain.StreamSpec{
+	return domain.LineSpec{
 		Name:      req.GetName(),
 		Source:    source,
 		Stages:    mmap(req.GetStages(), pbStageToStageSpec),
@@ -71,8 +71,8 @@ func pbSinkToSinkSpec(req *v1.Sink) domain.SinkSpec {
 	}
 }
 
-func streamSpecToPBStream(spec domain.StreamSpec) *v1.Stream {
-	return &v1.Stream{
+func lineSpecToPBLine(spec domain.LineSpec) *v1.Line {
+	return &v1.Line{
 		Name:      spec.Name,
 		Source:    sourceSpecToPBSource(spec.Source),
 		Stages:    mmap(spec.Stages, stageSpecToPBStage),
@@ -82,7 +82,7 @@ func streamSpecToPBStream(spec domain.StreamSpec) *v1.Stream {
 	}
 }
 
-// Unset settings stay unset, so responses show what the stream sets.
+// Unset settings stay unset, so responses show what the line sets.
 func metricsSpecToPBMetrics(spec domain.MetricsSpec) *v1.Metrics {
 	records := nodeMetricsToPBNodeMetrics(spec.Records)
 	duration := nodeMetricsToPBNodeMetrics(spec.Duration)
@@ -142,33 +142,33 @@ func mmap[T, S any](in []T, f func(T) S) []S {
 	return out
 }
 
-func streamPlanToPB(plan *domain.StreamPlan) *v1.StreamPlan {
+func linePlanToPB(plan *domain.LinePlan) *v1.LinePlan {
 	if plan == nil {
 		return nil
 	}
-	return &v1.StreamPlan{
-		Action:         streamPlanActionToPB(plan.Action),
+	return &v1.LinePlan{
+		Action:         linePlanActionToPB(plan.Action),
 		SourceReplaced: plan.SourceReplaced,
 		CreatedNodes:   plan.CreatedNodes,
 		StoppedNodes:   plan.StoppedNodes,
 	}
 }
 
-func streamPlanActionToPB(action domain.StreamPlanAction) v1.StreamPlanAction {
+func linePlanActionToPB(action domain.LinePlanAction) v1.LinePlanAction {
 	switch action {
-	case domain.StreamPlanActionNoop:
-		return v1.StreamPlanAction_STREAM_PLAN_ACTION_NOOP
-	case domain.StreamPlanActionHotSwap:
-		return v1.StreamPlanAction_STREAM_PLAN_ACTION_HOT_SWAP
-	case domain.StreamPlanActionRebuild:
-		return v1.StreamPlanAction_STREAM_PLAN_ACTION_REBUILD
+	case domain.LinePlanActionNoop:
+		return v1.LinePlanAction_LINE_PLAN_ACTION_NOOP
+	case domain.LinePlanActionHotSwap:
+		return v1.LinePlanAction_LINE_PLAN_ACTION_HOT_SWAP
+	case domain.LinePlanActionRebuild:
+		return v1.LinePlanAction_LINE_PLAN_ACTION_REBUILD
 	default:
-		return v1.StreamPlanAction_STREAM_PLAN_ACTION_UNSPECIFIED
+		return v1.LinePlanAction_LINE_PLAN_ACTION_UNSPECIFIED
 	}
 }
 
-// StreamToPB is the stream of the API for spec, e.g. for a client.
-func StreamToPB(spec domain.StreamSpec) *v1.Stream { return streamSpecToPBStream(spec) }
+// LineToPB is the line of the API for spec, e.g. for a client.
+func LineToPB(spec domain.LineSpec) *v1.Line { return lineSpecToPBLine(spec) }
 
-// StreamFromPB is the spec of the stream of the API.
-func StreamFromPB(stream *v1.Stream) domain.StreamSpec { return pbStreamToStreamSpec(stream) }
+// LineFromPB is the spec of the line of the API.
+func LineFromPB(line *v1.Line) domain.LineSpec { return pbLineToLineSpec(line) }

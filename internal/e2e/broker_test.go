@@ -124,7 +124,7 @@ func TestBrokerNATS(t *testing.T) {
 
 		mid := n.brokerStream(t, "mid")
 		ingest := newPipeline(t, nil, []domain.SinkSpec{n.brokerSinkByService("out", "in", mid)})
-		forward := newStream(t, n.brokerSource(mid, "logs", mid+".>"),
+		forward := newLine(t, n.brokerSource(mid, "logs", mid+".>"),
 			[]domain.StageSpec{customerFilter(customerA, "in", isCustomerA)},
 			[]domain.SinkSpec{captureSinkSpec("received", customerA)})
 
@@ -152,7 +152,7 @@ func TestBrokerNATS(t *testing.T) {
 		_, err = n.js.PublishMsg(t.Context(), &nats.Msg{Subject: mid + ".logs", Data: body})
 		require.NoError(t, err)
 
-		forward := newStream(t, n.brokerSource(mid, "logs", mid+".>"), nil,
+		forward := newLine(t, n.brokerSource(mid, "logs", mid+".>"), nil,
 			[]domain.SinkSpec{captureSinkSpec("received", "in")})
 		received := forward.sinks.sink(t, "received")
 		require.Eventually(t, func() bool { return len(arrived(received.received())) == 2 },
@@ -179,7 +179,7 @@ func TestBrokerNATS(t *testing.T) {
 
 		in := n.brokerSource(mid, "logs", mid+".>")
 		in.Spec["workers"] = float64(messages)
-		forward := newStream(t, in, []domain.StageSpec{batchStage(messages, "30s")},
+		forward := newLine(t, in, []domain.StageSpec{batchStage(messages, "30s")},
 			[]domain.SinkSpec{captureSinkSpec("received", "batch")})
 
 		received := forward.sinks.sink(t, "received")
@@ -206,12 +206,12 @@ func TestBrokerNATS(t *testing.T) {
 		t.Parallel()
 
 		mid := n.brokerStream(t, "idle")
-		forward := newStream(t, n.brokerSource(mid, "logs", mid+".>"), nil,
+		forward := newLine(t, n.brokerSource(mid, "logs", mid+".>"), nil,
 			[]domain.SinkSpec{captureSinkSpec("received", "in")})
 		time.Sleep(500 * time.Millisecond)
 
 		start := time.Now()
-		require.NoError(t, forward.core.DeleteStream(context.Background(), "e2e"))
+		require.NoError(t, forward.core.DeleteLine(context.Background(), "e2e"))
 		assert.Less(t, time.Since(start), time.Second)
 	})
 
@@ -270,7 +270,7 @@ func testBrokerBuffer(t *testing.T, n *natsServer) {
 	in.Spec["workers"] = float64(workers)
 	held := captureSinkSpec("received", "in")
 	held.Spec = map[string]any{"hold": true}
-	forward := newStream(t, in, nil, []domain.SinkSpec{held})
+	forward := newLine(t, in, nil, []domain.SinkSpec{held})
 	received := forward.sinks.sink(t, "received")
 	t.Cleanup(received.release)
 
@@ -392,7 +392,7 @@ func testOneSourcePerSignal(t *testing.T, n *natsServer) {
 	}})
 	received := map[string]*captureSink{}
 	for _, signal := range []string{"logs", "metrics", "traces"} {
-		s := newStream(t, n.brokerSource(mid, signal, mid+"."+signal),
+		s := newLine(t, n.brokerSource(mid, signal, mid+"."+signal),
 			nil, []domain.SinkSpec{captureSinkSpec("received", "in")})
 		received[signal] = s.sinks.sink(t, "received")
 	}
@@ -444,7 +444,7 @@ func testPartitionedByCustomer(t *testing.T, n *natsServer) {
 	for _, customer := range customers {
 		src := n.brokerSource(prefix+"-{partition}", "logs", prefix+".{partition}."+customer)
 		src.Spec["partition"] = map[string]any{"count": float64(count), "key": customer}
-		s := newStream(t, src, nil, []domain.SinkSpec{captureSinkSpec("received", "in")})
+		s := newLine(t, src, nil, []domain.SinkSpec{captureSinkSpec("received", "in")})
 		received[customer] = s.sinks.sink(t, "received")
 	}
 

@@ -30,8 +30,8 @@ import (
 )
 
 const (
-	scenarioPackage  = "./internal/scenario/"
-	streamsBenchtime = "1x"
+	scenarioPackage = "./internal/scenario/"
+	linesBenchtime  = "1x"
 
 	pageFilePermissions = 0o644
 	failureLines        = 30
@@ -91,8 +91,8 @@ func run(ctx context.Context, opts options) error {
 		"environment":           renderEnvironment(env, opts.count, opts.scenarioTime, opts.componentTime),
 		"scenarios":             renderScenarios(results),
 		"sizing":                renderSizing(results),
-		"streams":               renderStreams(results),
-		"streams-fleet":         renderStreamsFleet(results),
+		"lines":                 renderLines(results),
+		"lines-fleet":           renderLinesFleet(results),
 		"components-per-record": renderComponents(results, perRecordComponents(), true),
 		"components-per-event":  renderComponents(results, perEventComponents(), false),
 	}
@@ -147,8 +147,8 @@ func runBenchmarks(ctx context.Context, count int, scenarioTime, componentTime s
 	if err := goTest(ctx, &out, "Scenario", scenarioTime, count, scenarioPackage); err != nil {
 		return nil, err
 	}
-	log.Print("running streams benchmarks")
-	if err := goTest(ctx, &out, "Streams", streamsBenchtime, count, scenarioPackage); err != nil {
+	log.Print("running lines benchmarks")
+	if err := goTest(ctx, &out, "Lines", linesBenchtime, count, scenarioPackage); err != nil {
 		return nil, err
 	}
 
@@ -335,10 +335,10 @@ func renderEnvironment(e env, count int, scenarioTime, componentTime string) str
 	fmt.Fprintf(&b, "| AMQP | `%s` in a local container |\n", amqptest.Image)
 	fmt.Fprintf(
 		&b,
-		"| Runs | %d per benchmark, medians shown; scenarios `-benchtime=%s`, streams `-benchtime=%s`, components `-benchtime=%s` |\n",
+		"| Runs | %d per benchmark, medians shown; scenarios `-benchtime=%s`, lines `-benchtime=%s`, components `-benchtime=%s` |\n",
 		count,
 		scenarioTime,
-		streamsBenchtime,
+		linesBenchtime,
 		componentTime,
 	)
 	return b.String()
@@ -470,15 +470,15 @@ func renderSizing(results map[string]result) string {
 
 const scenarioNATSFilterNATS = "nats-filter-nats"
 
-func streamCounts() []int {
+func lineCounts() []int {
 	return []int{10, 100, 1000}
 }
 
-const fleetBaseStreams = 1000
+const fleetBaseLines = 1000
 
-const minStreamsForIdleCPU = 1000
+const minLinesForIdleCPU = 1000
 
-func streamsShapes() []struct{ name, workers, title string } {
+func linesShapes() []struct{ name, workers, title string } {
 	return []struct{ name, workers, title string }{
 		{scenarioNATSFilterNATS, "1", "NATS (1 worker) → filter → NATS"},
 		{scenarioNATSFilterNATS, "4", "NATS (4 workers) → filter → NATS"},
@@ -486,71 +486,71 @@ func streamsShapes() []struct{ name, workers, title string } {
 	}
 }
 
-func streamsKey(shape, workers string, streams int) string {
-	return fmt.Sprintf("%s|Streams/%s/workers=%s/streams=%d", scenarioPkg, shape, workers, streams)
+func linesKey(shape, workers string, lines int) string {
+	return fmt.Sprintf("%s|Lines/%s/workers=%s/lines=%d", scenarioPkg, shape, workers, lines)
 }
 
-func renderStreams(results map[string]result) string {
+func renderLines(results map[string]result) string {
 	var b strings.Builder
 	b.WriteString(
-		"| Stream | Streams | Build | Heap | Goroutines | NATS connections | NATS messages/s, idle | Idle CPU of a core |\n",
+		"| Line | Lines | Build | Heap | Goroutines | NATS connections | NATS messages/s, idle | Idle CPU of a core |\n",
 	)
 	b.WriteString("|---|---|---|---|---|---|---|---|\n")
 	rows := 0
-	for _, shape := range streamsShapes() {
-		for _, n := range streamCounts() {
-			r, ok := results[streamsKey(shape.name, shape.workers, n)]
+	for _, shape := range linesShapes() {
+		for _, n := range lineCounts() {
+			r, ok := results[linesKey(shape.name, shape.workers, n)]
 			if !ok {
 				continue
 			}
 			rows++
 			m := r.metrics
 			idleCPU := "–"
-			if n >= minStreamsForIdleCPU {
-				idleCPU = coreShare(m["idle-cpu-µs/s/stream"])
+			if n >= minLinesForIdleCPU {
+				idleCPU = coreShare(m["idle-cpu-µs/s/line"])
 			}
 			fmt.Fprintf(&b, "| %s | %s | %s | %.0f KiB | %.1f | %.1f | %.2f | %s |\n",
-				shape.title, streamCount(n),
-				duration(m["build-µs/stream"]*thousand), m["heap-KiB/stream"], m["goroutines/stream"],
-				m["nats-conns/stream"], m["nats-msgs/s/stream"], idleCPU)
+				shape.title, lineCount(n),
+				duration(m["build-µs/line"]*thousand), m["heap-KiB/line"], m["goroutines/line"],
+				m["nats-conns/line"], m["nats-msgs/s/line"], idleCPU)
 		}
 	}
 	if rows == 0 {
-		return "_No streams results; the streams benchmarks need Docker or Podman._\n"
+		return "_No lines results; the lines benchmarks need Docker or Podman._\n"
 	}
 	return b.String()
 }
 
-func fleetSizes() []struct{ streams, replicas int } {
-	return []struct{ streams, replicas int }{
+func fleetSizes() []struct{ lines, replicas int } {
+	return []struct{ lines, replicas int }{
 		{100, 1}, {100, 10}, {1000, 1}, {1000, 3}, {1000, 10},
 	}
 }
 
-func renderStreamsFleet(results map[string]result) string {
+func renderLinesFleet(results map[string]result) string {
 	var b strings.Builder
 	b.WriteString(
-		"| Stream | Streams | Replicas | Heap per replica | Idle CPU per replica, of a core | NATS connections | NATS messages/s, idle |\n",
+		"| Line | Lines | Replicas | Heap per replica | Idle CPU per replica, of a core | NATS connections | NATS messages/s, idle |\n",
 	)
 	b.WriteString("|---|---|---|---|---|---|---|\n")
 	rows := 0
-	for _, shape := range streamsShapes() {
-		r, ok := results[streamsKey(shape.name, shape.workers, fleetBaseStreams)]
+	for _, shape := range linesShapes() {
+		r, ok := results[linesKey(shape.name, shape.workers, fleetBaseLines)]
 		if !ok {
 			continue
 		}
 		m := r.metrics
 		for _, size := range fleetSizes() {
 			rows++
-			n, replicas := float64(size.streams), float64(size.replicas)
+			n, replicas := float64(size.lines), float64(size.replicas)
 			fmt.Fprintf(&b, "| %s | %s | %d | %.0f MiB | %s | %s | %s |\n",
-				shape.title, streamCount(size.streams), size.replicas,
-				m["heap-KiB/stream"]*n/kibibyte, coreShare(m["idle-cpu-µs/s/stream"]*n),
-				count(m["nats-conns/stream"]*n*replicas), count(m["nats-msgs/s/stream"]*n*replicas))
+				shape.title, lineCount(size.lines), size.replicas,
+				m["heap-KiB/line"]*n/kibibyte, coreShare(m["idle-cpu-µs/s/line"]*n),
+				count(m["nats-conns/line"]*n*replicas), count(m["nats-msgs/s/line"]*n*replicas))
 		}
 	}
 	if rows == 0 {
-		return "_No streams results; the streams benchmarks need Docker or Podman._\n"
+		return "_No lines results; the lines benchmarks need Docker or Podman._\n"
 	}
 	return b.String()
 }
@@ -559,7 +559,7 @@ func coreShare(microsPerSecond float64) string {
 	return fmt.Sprintf("%.2g %%", microsPerSecond/million*percent)
 }
 
-func streamCount(n int) string {
+func lineCount(n int) string {
 	if n < thousand {
 		return strconv.Itoa(n)
 	}

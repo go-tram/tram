@@ -30,14 +30,14 @@ Absolute numbers depend on the machine, its load and the network to NATS, so tre
 | NATS | `nats:2.11` in a local container |
 | Kafka | `confluentinc/confluent-local:7.5.0` in a local container |
 | AMQP | `apache/activemq-artemis:2.38.0-alpine` in a local container |
-| Runs | 3 per benchmark, medians shown; scenarios `-benchtime=1s`, streams `-benchtime=1x`, components `-benchtime=300ms` |
+| Runs | 3 per benchmark, medians shown; scenarios `-benchtime=1s`, lines `-benchtime=1x`, components `-benchtime=300ms` |
 <!-- END benchreport:environment -->
 
 ---
 
 ## Pipeline Scenarios
 
-Complete streams, built by the core from the real components, as `tram server` does. OTLP data is sent over HTTP; NATS runs in a local container. Each scenario runs with 1, 4 and 8 concurrent callers (for the broker source: workers) and with events of 1, 100 and 1,000 records.
+Complete lines, built by the core from the real components, as `tram server` does. OTLP data is sent over HTTP; NATS runs in a local container. Each scenario runs with 1, 4 and 8 concurrent callers (for the broker source: workers) and with events of 1, 100 and 1,000 records.
 
 Configuration used in all scenarios:
 
@@ -125,22 +125,22 @@ Scaling out works because TRAM keeps no state between events, with two condition
 - **Broker source:** set `durable`, so the pods share one consumer and split the messages. Without it, every pod receives every message
 - **NATS server:** all pods publish to the same JetStream streams. A stream is written by one NATS node, so at very high load NATS, not TRAM, becomes the limit; spread the data over several streams
 
-## Streams per Instance
+## Lines per Instance
 
-The cost of processing data is shared by the replicas, but the cost of a stream itself is not: every replica that runs a stream holds its connections, goroutines and memory, and its broker sources keep asking the NATS server for messages even when there are none. This section measures that cost, so you can tell when to shard streams over several deployments with `--watch-namespace` or `--engine` (see [the operator documentation](internal/adapters/k8scrd/README.md#selecting-streams)) instead of running every stream on every replica.
+The cost of processing data is shared by the replicas, but the cost of a line itself is not: every replica that runs a line holds its connections, goroutines and memory, and its broker sources keep asking the NATS server for messages even when there are none. This section measures that cost, so you can tell when to shard lines over several deployments with `--watch-namespace` or `--depot` (see [the operator documentation](internal/adapters/k8scrd/README.md#selecting-lines)) instead of running every line on every replica.
 
-`BenchmarkStreams` builds 10, 100 and 1,000 streams of one shape in one TRAM core and observes them for 10 seconds without data. Values are per stream, measured against the process before the streams were built:
+`BenchmarkLines` builds 10, 100 and 1,000 lines of one shape in one TRAM core and observes them for 10 seconds without data. Values are per line, measured against the process before the lines were built:
 
-- **Build:** time to create the stream through the core, including connecting to NATS
+- **Build:** time to create the line through the core, including connecting to NATS
 - **Heap:** live heap after a garbage collection. RSS is higher; see [Sizing](#sizing)
 - **NATS connections:** client connections the NATS server sees. Every broker source and sink has its own
-- **NATS messages/s, idle:** messages the NATS server receives from the idle stream, mostly the pull requests of the broker source, which renews its request every 5 seconds
-- **Idle CPU:** CPU the process uses for the idle stream, as a share of one core
+- **NATS messages/s, idle:** messages the NATS server receives from the idle line, mostly the pull requests of the broker source, which renews its request every 5 seconds
+- **Idle CPU:** CPU the process uses for the idle line, as a share of one core
 
-Idle CPU is shown for 1,000 streams only; for fewer streams it is below the noise of the process.
+Idle CPU is shown for 1,000 lines only; for fewer lines it is below the noise of the process.
 
-<!-- BEGIN benchreport:streams -->
-| Stream | Streams | Build | Heap | Goroutines | NATS connections | NATS messages/s, idle | Idle CPU of a core |
+<!-- BEGIN benchreport:lines -->
+| Line | Lines | Build | Heap | Goroutines | NATS connections | NATS messages/s, idle | Idle CPU of a core |
 |---|---|---|---|---|---|---|---|
 | NATS (1 worker) → filter → NATS | 10 | 1.3 ms | 337 KiB | 10.0 | 2.0 | 0.00 | – |
 | NATS (1 worker) → filter → NATS | 100 | 1.1 ms | 332 KiB | 10.0 | 2.0 | 0.00 | – |
@@ -151,12 +151,12 @@ Idle CPU is shown for 1,000 streams only; for fewer streams it is below the nois
 | OTLP → batch → NATS | 10 | 710.80 µs | 205 KiB | 5.0 | 1.0 | 0.00 | – |
 | OTLP → batch → NATS | 100 | 592.50 µs | 201 KiB | 5.0 | 1.0 | 0.00 | – |
 | OTLP → batch → NATS | 1,000 | 627.20 µs | 201 KiB | 5.0 | 1.0 | 0.00 | 0.0015 % |
-<!-- END benchreport:streams -->
+<!-- END benchreport:lines -->
 
-What a number of streams costs when every replica runs all of them, projected from the 1,000-stream rows. Heap and CPU are per replica; connections and messages add up on the NATS server over all replicas:
+What a number of lines costs when every replica runs all of them, projected from the 1,000-line rows. Heap and CPU are per replica; connections and messages add up on the NATS server over all replicas:
 
-<!-- BEGIN benchreport:streams-fleet -->
-| Stream | Streams | Replicas | Heap per replica | Idle CPU per replica, of a core | NATS connections | NATS messages/s, idle |
+<!-- BEGIN benchreport:lines-fleet -->
+| Line | Lines | Replicas | Heap per replica | Idle CPU per replica, of a core | NATS connections | NATS messages/s, idle |
 |---|---|---|---|---|---|---|
 | NATS (1 worker) → filter → NATS | 100 | 1 | 32 MiB | 0.27 % | 200 | 0 |
 | NATS (1 worker) → filter → NATS | 100 | 10 | 32 MiB | 0.27 % | 2.0 k | 0 |
@@ -173,12 +173,12 @@ What a number of streams costs when every replica runs all of them, projected fr
 | OTLP → batch → NATS | 1,000 | 1 | 196 MiB | 1.5 % | 1.0 k | 0 |
 | OTLP → batch → NATS | 1,000 | 3 | 196 MiB | 1.5 % | 3.0 k | 0 |
 | OTLP → batch → NATS | 1,000 | 10 | 196 MiB | 1.5 % | 10 k | 0 |
-<!-- END benchreport:streams-fleet -->
+<!-- END benchreport:lines-fleet -->
 
 How to read it:
 
-- **Memory limits the streams per replica first.** Most of a stream's heap are the buffers of its NATS connections. Plan the memory request of a replica from the streams it runs, not only from its data rate
-- **Replicas multiply the load on NATS.** Doubling the replicas of a deployment that runs every stream doubles the connections and idle requests the NATS server handles, while each replica still holds all streams. Shard the streams when the per-replica heap or the NATS totals get too high, and scale replicas within a shard for the data rate
+- **Memory limits the lines per replica first.** Most of a line's heap are the buffers of its NATS connections. Plan the memory request of a replica from the lines it runs, not only from its data rate
+- **Replicas multiply the load on NATS.** Doubling the replicas of a deployment that runs every line doubles the connections and idle requests the NATS server handles, while each replica still holds all lines. Shard the lines when the per-replica heap or the NATS totals get too high, and scale replicas within a shard for the data rate
 - **Workers cost only while messages are in flight.** A broker source has one pending pull request however many workers it has, and runs a goroutine per message being processed
 
 ## Where the Time Goes
@@ -262,9 +262,9 @@ Unlike the tables above, this is a manual end-to-end test of one topology, not g
 |---|---|
 | Date | 2026-10-11 |
 | Cluster | STACKIT SKE, Kubernetes 1.35, nodes with 16 vCPUs |
-| TRAM | operator mode, 553 streams on every replica, 1 replica, CPU request 1 core without limit, `GOMEMLIMIT=1600MiB` |
+| TRAM | operator mode, 553 lines on every replica, 1 replica, CPU request 1 core without limit, `GOMEMLIMIT=1600MiB` |
 | NATS | 2.15, one server with 4 cores, JetStream on block storage `premium-perf29` (60,000 IOPS) |
-| Topology | OTLP → batch → NATS stream `telemetry`; 500 links, one per tenant, each a consumer filtering `telemetry` and publishing to the stream `router`; 50 routers delivering to OpenObserve; 2 consumers delivering audit logs and metrics. All batch stages 200 ms; both streams `retention: interest` |
+| Topology | OTLP → batch → NATS stream `telemetry`; 500 links, one per tenant, each a consumer filtering `telemetry` and publishing to the stream `router`; 50 routers delivering to OpenObserve; 2 consumers delivering audit logs and metrics. All batch stages 200 ms; both lines `retention: interest` |
 | Load | gzip OTLP requests of ~27 KB (~115 KB decoded), 5 records and 3 of 500 tenants each; 55% logs, 30% traces, 15% metrics; sent through the ingress (Traefik, TLS) by a generator in the same cluster |
 
 | Requests/s | TRAM CPU | TRAM RSS | Client p95 | NATS CPU | NATS publish, mean |
@@ -278,7 +278,7 @@ Unlike the tables above, this is a manual end-to-end test of one topology, not g
 
 What it shows:
 
-- **TRAM needs about 0.32 cores per 100 requests/s, and its memory hardly grows with load.** About 450 MB of the heap are the 553 streams alone (see [Streams per Instance](#streams-per-instance)); load adds a few hundred MB. Scale TRAM on CPU
+- **TRAM needs about 0.32 cores per 100 requests/s, and its memory hardly grows with load.** About 450 MB of the heap are the 553 lines alone (see [Lines per Instance](#lines-per-instance)); load adds a few hundred MB. Scale TRAM on CPU
 - **NATS sets the limit of the system, at about 650 to 700 requests/s.** NATS used only 2 of its 4 cores: half of its CPU went to the 500 link consumers searching `telemetry` for their next message, 15% to writing consumer state on acknowledgements. Publishes compete with that, so their latency jumps from 140 ms to 1.7 s. More TRAM replicas do not move this limit, as they share the same consumers
 - **NATS needs fast storage when many consumers filter one stream.** On block storage with 500 IOPS, the same setup collapsed at 100 requests/s: NATS kept re-reading blocks from disk for the filtered consumers, publishes took up to 7 s, and NATS grew to its 8 GB memory limit. With 60,000 IOPS, 100 requests/s took 47 ms per publish
 - **`retention: interest` made NATS' work lighter.** At 100 requests/s, the streams stayed at a few MB instead of 2.6 GB with `limits` and 5 minutes of retention; NATS publishes took 7 to 9 ms instead of 47 ms
@@ -288,8 +288,8 @@ What it shows:
 
 - NATS ran in a container on the same machine. Over a real network, every acknowledgement takes longer, which affects small events and many subjects most
 - The OTLP scenarios generate load from the same process and machine, which competes with TRAM for CPU
-- The generated benchmarks measure one TRAM instance; they do not cover several pods sharing a NATS server. The fleet table under [Streams per Instance](#streams-per-instance) multiplies the per-stream costs instead, assuming the NATS server's cost grows linearly with connections and requests. [Load Test on Kubernetes](#load-test-on-kubernetes) measured one replica against a shared NATS server; scaling out to several replicas under load is not measured yet
-- `BenchmarkStreams` measures idle streams. It does not measure how idle streams slow down a busy one, beyond the idle CPU they use
+- The generated benchmarks measure one TRAM instance; they do not cover several pods sharing a NATS server. The fleet table under [Lines per Instance](#lines-per-instance) multiplies the per-line costs instead, assuming the NATS server's cost grows linearly with connections and requests. [Load Test on Kubernetes](#load-test-on-kubernetes) measured one replica against a shared NATS server; scaling out to several replicas under load is not measured yet
+- `BenchmarkLines` measures idle lines. It does not measure how idle lines slow down a busy one, beyond the idle CPU they use
 
 ---
 
@@ -302,7 +302,7 @@ export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/run/podman/podman.sock
 export TESTCONTAINERS_RYUK_CONTAINER_PRIVILEGED=true
 ```
 
-Then run all benchmarks and update this page (takes about 25 minutes, of which the streams benchmarks take about 9):
+Then run all benchmarks and update this page (takes about 25 minutes, of which the lines benchmarks take about 9):
 
 ```bash
 go run ./tools/benchreport -raw bench.txt

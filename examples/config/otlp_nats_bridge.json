@@ -1,5 +1,5 @@
 {
-  "stream": {
+  "line": {
     "name": "otlp_nats_bridge",
     "source": {
       "name": "nats_source",

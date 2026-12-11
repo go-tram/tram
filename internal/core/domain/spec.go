@@ -13,11 +13,11 @@ import (
 	"regexp"
 )
 
-var streamNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+var lineNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
-func ValidateStreamName(name string) error {
-	if !streamNamePattern.MatchString(name) {
-		return fmt.Errorf("%w: %q must match %s", ErrInvalidStreamName, name, streamNamePattern)
+func ValidateLineName(name string) error {
+	if !lineNamePattern.MatchString(name) {
+		return fmt.Errorf("%w: %q must match %s", ErrInvalidLineName, name, lineNamePattern)
 	}
 	return nil
 }
@@ -58,19 +58,19 @@ type SinkSpec struct {
 	From string
 	Spec map[string]any
 }
-type StreamSpec struct {
+type LineSpec struct {
 	Name    string
 	Source  SourceSpec
 	Stages  []StageSpec
 	Sinks   []SinkSpec
 	Metrics MetricsSpec
-	// Suspended keeps the stream defined but does not run its source: no
+	// Suspended keeps the line defined but does not run its source: no
 	// ports are opened and no consumers are attached. Stages and sinks are
 	// built and wired, so unsuspending starts the source alone.
 	Suspended bool `json:"suspended,omitempty"`
-	// Tests are test cases of the stream. They are never run by loading the
-	// stream; only an explicit test run executes them.
-	Tests []StreamTest `json:"tests,omitempty"`
+	// Tests are test cases of the line. They are never run by loading the
+	// line; only an explicit test run executes them.
+	Tests []LineTest `json:"tests,omitempty"`
 }
 
 func (s SourceSpec) Equal(o SourceSpec) bool {
@@ -85,7 +85,7 @@ func (s SinkSpec) Equal(o SinkSpec) bool {
 	return s.Name == o.Name && s.Type == o.Type && s.From == o.From && componentSpecsEqual(s.Spec, o.Spec)
 }
 
-func (s StreamSpec) Equal(o StreamSpec) bool {
+func (s LineSpec) Equal(o LineSpec) bool {
 	return s.Name == o.Name &&
 		s.Source.Equal(o.Source) &&
 		equalByName(s.Stages, o.Stages, func(stage StageSpec) string { return stage.Name }, StageSpec.Equal) &&
@@ -124,14 +124,14 @@ func componentSpecsEqual(a, b map[string]any) bool {
 	return bytes.Equal(encodedA, encodedB)
 }
 
-type StreamSpecWatchEventType string
+type LineSpecWatchEventType string
 
 const (
-	StreamSpecWatchEventTypeUpsert StreamSpecWatchEventType = "update"
-	StreamSpecWatchEventTypeDelete StreamSpecWatchEventType = "delete"
+	LineSpecWatchEventTypeUpsert LineSpecWatchEventType = "update"
+	LineSpecWatchEventTypeDelete LineSpecWatchEventType = "delete"
 )
 
-type StreamSpecWatchEvent struct {
-	StreamSpec StreamSpec
-	EventType  StreamSpecWatchEventType
+type LineSpecWatchEvent struct {
+	LineSpec  LineSpec
+	EventType LineSpecWatchEventType
 }

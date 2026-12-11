@@ -38,14 +38,14 @@ func otlpLogs(body string) map[string]any {
 	}
 }
 
-func testStream(stages []domain.StageSpec, tests []domain.StreamTest) domain.StreamSpec {
+func testLine(stages []domain.StageSpec, tests []domain.LineTest) domain.LineSpec {
 	from := "in"
 	for i := range stages {
 		stages[i].From = from
 		from = stages[i].Name
 	}
-	return domain.StreamSpec{
-		Name:   "test-stream",
+	return domain.LineSpec{
+		Name:   "test-line",
 		Source: domain.SourceSpec{Name: "in", Type: "test"},
 		Stages: stages,
 		Sinks:  []domain.SinkSpec{{Name: "out", Type: "test", From: from}},
@@ -53,17 +53,17 @@ func testStream(stages []domain.StageSpec, tests []domain.StreamTest) domain.Str
 	}
 }
 
-func runTests(t *testing.T, spec domain.StreamSpec) []core.TestResult {
+func runTests(t *testing.T, spec domain.LineSpec) []core.TestResult {
 	t.Helper()
-	results, err := core.RunStreamTests(t.Context(), spec, stage.NewFactory(testLogger()), testLogger())
+	results, err := core.RunLineTests(t.Context(), spec, stage.NewFactory(testLogger()), testLogger())
 	require.NoError(t, err)
 	return results
 }
 
-func TestRunStreamTestsPassthrough(t *testing.T) {
+func TestRunLineTestsPassthrough(t *testing.T) {
 	t.Parallel()
 
-	spec := testStream(nil, []domain.StreamTest{{
+	spec := testLine(nil, []domain.LineTest{{
 		Name:   "forwards the event",
 		Input:  otlpLogs("hello"),
 		Expect: map[string]any{"out": otlpLogs("hello")},
@@ -74,14 +74,14 @@ func TestRunStreamTestsPassthrough(t *testing.T) {
 	assert.True(t, results[0].Passed, "problems: %v", results[0].Problems)
 }
 
-func TestRunStreamTestsDrop(t *testing.T) {
+func TestRunLineTestsDrop(t *testing.T) {
 	t.Parallel()
 
-	spec := testStream([]domain.StageSpec{{
+	spec := testLine([]domain.StageSpec{{
 		Name: "filter",
 		Type: "filter",
 		Spec: map[string]any{"driver": "cel", "cel": map[string]any{"logs": "false"}},
-	}}, []domain.StreamTest{{
+	}}, []domain.LineTest{{
 		Name:   "drops the event",
 		Input:  otlpLogs("hello"),
 		Expect: map[string]any{"out": "drop"},
@@ -92,14 +92,14 @@ func TestRunStreamTestsDrop(t *testing.T) {
 	assert.True(t, results[0].Passed, "problems: %v", results[0].Problems)
 }
 
-func TestRunStreamTestsReject(t *testing.T) {
+func TestRunLineTestsReject(t *testing.T) {
 	t.Parallel()
 
-	spec := testStream([]domain.StageSpec{{
+	spec := testLine([]domain.StageSpec{{
 		Name: "validate",
 		Type: "validation",
 		Spec: map[string]any{"driver": "cel", "on_mismatch": "reject", "cel": map[string]any{"logs": "false"}},
-	}}, []domain.StreamTest{{
+	}}, []domain.LineTest{{
 		Name:   "rejects the event",
 		Input:  otlpLogs("hello"),
 		Expect: map[string]any{"out": "reject"},
@@ -110,10 +110,10 @@ func TestRunStreamTestsReject(t *testing.T) {
 	assert.True(t, results[0].Passed, "problems: %v", results[0].Problems)
 }
 
-func TestRunStreamTestsMismatch(t *testing.T) {
+func TestRunLineTestsMismatch(t *testing.T) {
 	t.Parallel()
 
-	spec := testStream(nil, []domain.StreamTest{{
+	spec := testLine(nil, []domain.LineTest{{
 		Name:   "wrong expectation",
 		Input:  otlpLogs("hello"),
 		Expect: map[string]any{"out": otlpLogs("goodbye")},
@@ -126,10 +126,10 @@ func TestRunStreamTestsMismatch(t *testing.T) {
 	assert.Contains(t, results[0].Problems[0], "out")
 }
 
-func TestRunStreamTestsUnexpectedDelivery(t *testing.T) {
+func TestRunLineTestsUnexpectedDelivery(t *testing.T) {
 	t.Parallel()
 
-	spec := testStream(nil, []domain.StreamTest{{
+	spec := testLine(nil, []domain.LineTest{{
 		Name:   "sink without expectation must receive nothing",
 		Input:  otlpLogs("hello"),
 		Expect: map[string]any{},
@@ -142,10 +142,10 @@ func TestRunStreamTestsUnexpectedDelivery(t *testing.T) {
 	assert.Contains(t, results[0].Problems[0], "expected drop")
 }
 
-func TestRunStreamTestsInvalidInput(t *testing.T) {
+func TestRunLineTestsInvalidInput(t *testing.T) {
 	t.Parallel()
 
-	spec := testStream(nil, []domain.StreamTest{{
+	spec := testLine(nil, []domain.LineTest{{
 		Name:   "invalid input",
 		Input:  map[string]any{"unknown": map[string]any{}},
 		Expect: map[string]any{"out": "drop"},

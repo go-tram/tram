@@ -28,7 +28,7 @@ import (
 	"github.com/go-tram/tram/internal/ports"
 )
 
-// Type is the stage's type in a stream spec.
+// Type is the stage's type in a line spec.
 const Type = "decryption"
 
 // DefaultAlgorithm is the payload encryption used when the spec does not name

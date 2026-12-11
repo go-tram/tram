@@ -4,8 +4,8 @@
      task generate after changing a command. Do not edit. -->
 
 Every command of the `tram` binary with its flags, as `--help` shows them. As the
-kubectl plugin `kubectl tram`, the binary has the commands that work with streams
-and stream files, and Kubernetes is their default target; see
+kubectl plugin `kubectl tram`, the binary has the commands that work with lines
+and line files, and Kubernetes is their default target; see
 [The tram CLI](../docs.md#the-tram-cli).
 
 ## tram
@@ -13,12 +13,12 @@ and stream files, and Kubernetes is their default target; see
 TRAM receives, processes and forwards OpenTelemetry logs, metrics and traces
 
 TRAM receives, processes and forwards OpenTelemetry logs, metrics and traces
-in streams: a source, stages and sinks, configured through an API, files or
+in lines: a source, stages and sinks, configured through an API, files or
 Kubernetes resources.
 
-The binary runs TRAM, and is the CLI to work with its streams: tap and
-manage the streams of a running instance through its admin API, or check
-stream files without one.
+The binary runs TRAM, and is the CLI to work with its lines: tap and
+manage the lines of a running instance through its admin API, or check
+line files without one.
 
 ```
 tram [flags]
@@ -31,7 +31,7 @@ tram [flags]
       --log-level string    Log level: debug, info, warn or error (default "info")
 ```
 
-**Commands:** [tram completion](#tram-completion), [tram components](#tram-components), [tram drain](#tram-drain), [tram manager](#tram-manager), [tram server](#tram-server), [tram stream](#tram-stream), [tram tap](#tram-tap), [tram test](#tram-test), [tram validate](#tram-validate)
+**Commands:** [tram completion](#tram-completion), [tram components](#tram-components), [tram dispatch](#tram-dispatch), [tram drain](#tram-drain), [tram line](#tram-line), [tram server](#tram-server), [tram tap](#tram-tap), [tram test](#tram-test), [tram validate](#tram-validate)
 
 ## tram completion
 
@@ -76,16 +76,46 @@ tram components [sources|stages|sinks] [flags]
       --log-level string   Log level: debug, info, warn or error (default "info")
 ```
 
+## tram dispatch
+
+Run the Kubernetes dispatcher of TRAM Depots
+
+Run the Kubernetes dispatcher of Tram depots
+
+```
+tram dispatch [flags]
+```
+
+**Flags**
+
+```
+      --depot-cluster-role string          ClusterRole bound to the service account of every Depot in its namespace; the dispatcher needs the bind verb on it (default "tram-depot")
+      --depot-image string                 Tram image of the Depots that set no spec.image, usually the dispatcher's own image
+  -h, --help[=true|false]                  help for dispatch
+      --kubeconfig string                  Kubernetes config file
+      --leader-elect[=true|false]          Let only one of several dispatcher replicas work at a time (default true)
+      --leader-election-namespace string   Namespace of the leader election lease (default the pod's namespace; required outside a cluster)
+      --ui-address string                  Address of the web UI, e.g. :8443 (default off)
+      --ui-auth string                     Authentication of the web UI: proxy trusts the oauth2-proxy in front and impersonates the user its headers name; none uses the dispatcher's own credentials. Both need a loopback --ui-address (default "proxy")
+      --watch-namespace strings            Namespaces whose Line resources the dispatcher labels, comma-separated (default all)
+```
+
+**Inherited flags**
+
+```
+      --log-level string   Log level: debug, info, warn or error (default "info")
+```
+
 ## tram drain
 
-Deliver what the buffer queues of an Engine's volume hold, then exit
+Deliver what the buffer queues of a Depot's volume hold, then exit
 
-Drain runs only the Streams of an Engine that read from a buffer: their sources
+Drain runs only the Lines of a Depot that read from a buffer: their sources
 deliver what the queue files in the data directory hold, to the sinks of those
-streams. Every other Stream is treated as suspended, so nothing is written to
+lines. Every other Line is treated as suspended, so nothing is written to
 the volume any more. Drain exits once every queue file is empty or holds only
 entries older than their max_age, so a volume without an instance can be
-removed without losing data. tram manager runs it as a Job for such volumes.
+removed without losing data. tram dispatch runs it as a Job for such volumes.
 
 ```
 tram drain [flags]
@@ -95,10 +125,10 @@ tram drain [flags]
 
 ```
       --data-dir string           Directory holding the buffer queue files
-      --engine string             Engine whose Stream resources are drained
+      --depot string              Depot whose Line resources are drained
   -h, --help[=true|false]         help for drain
       --kubeconfig string         Kubernetes config file
-      --watch-namespace strings   Namespaces whose Stream resources are drained, comma-separated (default all)
+      --watch-namespace strings   Namespaces whose Line resources are drained, comma-separated (default all)
 ```
 
 **Inherited flags**
@@ -107,80 +137,17 @@ tram drain [flags]
       --log-level string   Log level: debug, info, warn or error (default "info")
 ```
 
-## tram manager
+## tram line
 
-Run the Kubernetes manager of TRAM Engines
+List, get, apply, diff and delete the lines of a running instance
 
-Run the Kubernetes manager of Tram engines
+List, get, apply, diff and delete the lines of a TRAM server through its
+admin API. Line files are the files of the file sync and tram test: a bare
+line object or {"line": {...}}; tram line get writes one.
 
-```
-tram manager [flags]
-```
-
-**Flags**
-
-```
-      --engine-cluster-role string         ClusterRole bound to the service account of every Engine in its namespace; the manager needs the bind verb on it (default "manager-role")
-      --engine-image string                Tram image of the Engines that set no spec.image, usually the manager's own image
-  -h, --help[=true|false]                  help for manager
-      --kubeconfig string                  Kubernetes config file
-      --leader-elect[=true|false]          Let only one of several manager replicas work at a time (default true)
-      --leader-election-namespace string   Namespace of the leader election lease (default the pod's namespace; required outside a cluster)
-      --ui-address string                  Address of the web UI, e.g. :8443 (default off)
-      --ui-auth string                     Authentication of the web UI: proxy trusts the oauth2-proxy in front and impersonates the user its headers name; none uses the manager's own credentials. Both need a loopback --ui-address (default "proxy")
-      --watch-namespace strings            Namespaces whose Stream resources the manager labels, comma-separated (default all)
-```
-
-**Inherited flags**
-
-```
-      --log-level string   Log level: debug, info, warn or error (default "info")
-```
-
-## tram server
-
-Run a TRAM instance: its streams, its APIs and its configuration sources
-
-Start the gRPC Gateway HTTP server that proxies requests to the gRPC backend.
-
-```
-tram server [flags]
-```
-
-**Flags**
-
-```
-      --admin-endpoint string              Endpoint of the admin API (gRPC and HTTP), which shows the events of running streams, e.g. to tram tap; empty disables it (default "localhost:50052")
-  -c, --config-dir string                  Configuration directory (default "config")
-      --data-dir string                    Directory the buffer sink and source keep their queues in, e.g. on a persistent volume (default none: streams with a buffer fail to build)
-      --enable-file-sync[=true|false]      Enable the file sync
-      --enable-k8s-operator[=true|false]   Enable the Kubernetes operator
-      --engine string                      Engine whose Stream resources the operator runs
-      --grpc-endpoint string               gRPC server endpoint (default "localhost:50051")
-  -h, --help[=true|false]                  help for server
-      --http-endpoint string               HTTP server endpoint (default "localhost:8080")
-      --kubeconfig string                  Kubernetes config file
-      --pprof-endpoint string              Endpoint serving the Go profiles under /debug/pprof/, e.g. localhost:6060 (default disabled)
-      --watch-namespace strings            Namespaces whose Stream resources the operator runs, comma-separated (default all)
-```
-
-**Inherited flags**
-
-```
-      --log-level string   Log level: debug, info, warn or error (default "info")
-```
-
-## tram stream
-
-List, get, apply, diff and delete the streams of a running instance
-
-List, get, apply, diff and delete the streams of a TRAM server through its
-admin API. Stream files are the files of the file sync and tram test: a bare
-stream object or {"stream": {...}}; tram stream get writes one.
-
-In Kubernetes, with --kube, --engine or --selector, they read from one of
-the pods, which all run the same streams; apply and delete are refused
-there, since the streams come from Stream resources. The stream of a Stream
+In Kubernetes, with --kube, --depot or --selector, they read from one of
+the pods, which all run the same lines; apply and delete are refused
+there, since the lines come from Line resources. The line of a Line
 resource is its name, in the namespace of -n or the kubeconfig, or
 <namespace>.<name>.
 
@@ -188,7 +155,7 @@ resource is its name, in the namespace of -n or the kubeconfig, or
 
 ```
       --admin-endpoint string                   Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
-      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
+      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Depot's, or 50052)
       --as string                               Username to impersonate for the operation
       --as-group stringArray                    Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
       --as-uid string                           UID to impersonate for the operation
@@ -197,17 +164,17 @@ resource is its name, in the namespace of -n or the kubeconfig, or
       --client-key string                       Path to a client key file for TLS
       --cluster string                          The name of the kubeconfig cluster to use
       --context string                          The name of the kubeconfig context to use
+      --depot string                            Kubernetes: talk to the pods of this Depot
       --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
-      --engine string                           Kubernetes: talk to the pods of this Engine
-  -h, --help[=true|false]                       help for stream
+  -h, --help[=true|false]                       help for line
       --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
-      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
+      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the line: the Depots its Line resource names (env TRAM_KUBE)
       --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
   -n, --namespace string                        If present, the namespace scope for this CLI request
       --password string                         Password for basic authentication to the API server
       --proxy-url string                        If provided, this URL will be used to connect via proxy
       --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
-  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
+  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of a Depot
       --server string                           The address and port of the Kubernetes API server
       --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
       --token string                            Bearer token for authentication to the API server
@@ -221,34 +188,34 @@ resource is its name, in the namespace of -n or the kubeconfig, or
       --log-level string   Log level: debug, info, warn or error (default "info")
 ```
 
-**Commands:** [tram stream apply](#tram-stream-apply), [tram stream delete](#tram-stream-delete), [tram stream diff](#tram-stream-diff), [tram stream get](#tram-stream-get), [tram stream list](#tram-stream-list)
+**Commands:** [tram line apply](#tram-line-apply), [tram line delete](#tram-line-delete), [tram line diff](#tram-line-diff), [tram line get](#tram-line-get), [tram line list](#tram-line-list)
 
-## tram stream apply
+## tram line apply
 
-Create or update streams from stream files
+Create or update lines from line files
 
-Create or update the streams of stream files. Every file is planned first:
-an unchanged stream is left alone, and the output says whether the stream
+Create or update the lines of line files. Every file is planned first:
+an unchanged line is left alone, and the output says whether the line
 was created, had its stages and sinks replaced below its running source, or
 was rebuilt. --dry-run only shows the plan. A directory is read like the
 file sync reads it, its *.json files.
 
 ```
-tram stream apply -f <file or directory>... [flags]
+tram line apply -f <file or directory>... [flags]
 ```
 
 **Examples**
 
 ```
-  tram stream apply -f config/
-  tram stream apply -f stream.json --dry-run
+  tram line apply -f config/
+  tram line apply -f line.json --dry-run
 ```
 
 **Flags**
 
 ```
       --dry-run[=true|false]   Only show what applying would do
-  -f, --filename strings       Stream files or directories of them
+  -f, --filename strings       Line files or directories of them
   -h, --help[=true|false]      help for apply
 ```
 
@@ -256,7 +223,7 @@ tram stream apply -f <file or directory>... [flags]
 
 ```
       --admin-endpoint string                   Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
-      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
+      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Depot's, or 50052)
       --as string                               Username to impersonate for the operation
       --as-group stringArray                    Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
       --as-uid string                           UID to impersonate for the operation
@@ -265,17 +232,17 @@ tram stream apply -f <file or directory>... [flags]
       --client-key string                       Path to a client key file for TLS
       --cluster string                          The name of the kubeconfig cluster to use
       --context string                          The name of the kubeconfig context to use
+      --depot string                            Kubernetes: talk to the pods of this Depot
       --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
-      --engine string                           Kubernetes: talk to the pods of this Engine
       --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
-      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
+      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the line: the Depots its Line resource names (env TRAM_KUBE)
       --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
       --log-level string                        Log level: debug, info, warn or error (default "info")
   -n, --namespace string                        If present, the namespace scope for this CLI request
       --password string                         Password for basic authentication to the API server
       --proxy-url string                        If provided, this URL will be used to connect via proxy
       --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
-  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
+  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of a Depot
       --server string                           The address and port of the Kubernetes API server
       --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
       --token string                            Bearer token for authentication to the API server
@@ -283,12 +250,12 @@ tram stream apply -f <file or directory>... [flags]
       --username string                         Username for basic authentication to the API server
 ```
 
-## tram stream delete
+## tram line delete
 
-Delete streams
+Delete lines
 
 ```
-tram stream delete <name>... [flags]
+tram line delete <name>... [flags]
 ```
 
 **Flags**
@@ -301,7 +268,7 @@ tram stream delete <name>... [flags]
 
 ```
       --admin-endpoint string                   Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
-      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
+      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Depot's, or 50052)
       --as string                               Username to impersonate for the operation
       --as-group stringArray                    Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
       --as-uid string                           UID to impersonate for the operation
@@ -310,17 +277,17 @@ tram stream delete <name>... [flags]
       --client-key string                       Path to a client key file for TLS
       --cluster string                          The name of the kubeconfig cluster to use
       --context string                          The name of the kubeconfig context to use
+      --depot string                            Kubernetes: talk to the pods of this Depot
       --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
-      --engine string                           Kubernetes: talk to the pods of this Engine
       --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
-      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
+      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the line: the Depots its Line resource names (env TRAM_KUBE)
       --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
       --log-level string                        Log level: debug, info, warn or error (default "info")
   -n, --namespace string                        If present, the namespace scope for this CLI request
       --password string                         Password for basic authentication to the API server
       --proxy-url string                        If provided, this URL will be used to connect via proxy
       --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
-  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
+  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of a Depot
       --server string                           The address and port of the Kubernetes API server
       --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
       --token string                            Bearer token for authentication to the API server
@@ -328,21 +295,21 @@ tram stream delete <name>... [flags]
       --username string                         Username for basic authentication to the API server
 ```
 
-## tram stream diff
+## tram line diff
 
-Show how stream files differ from the running streams
+Show how line files differ from the running lines
 
-Show how the streams of stream files differ from the running ones, as a
-unified diff of their stream files, and what applying them would do.
+Show how the lines of line files differ from the running ones, as a
+unified diff of their line files, and what applying them would do.
 
 ```
-tram stream diff -f <file or directory>... [flags]
+tram line diff -f <file or directory>... [flags]
 ```
 
 **Flags**
 
 ```
-  -f, --filename strings    Stream files or directories of them
+  -f, --filename strings    Line files or directories of them
   -h, --help[=true|false]   help for diff
 ```
 
@@ -350,7 +317,7 @@ tram stream diff -f <file or directory>... [flags]
 
 ```
       --admin-endpoint string                   Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
-      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
+      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Depot's, or 50052)
       --as string                               Username to impersonate for the operation
       --as-group stringArray                    Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
       --as-uid string                           UID to impersonate for the operation
@@ -359,17 +326,17 @@ tram stream diff -f <file or directory>... [flags]
       --client-key string                       Path to a client key file for TLS
       --cluster string                          The name of the kubeconfig cluster to use
       --context string                          The name of the kubeconfig context to use
+      --depot string                            Kubernetes: talk to the pods of this Depot
       --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
-      --engine string                           Kubernetes: talk to the pods of this Engine
       --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
-      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
+      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the line: the Depots its Line resource names (env TRAM_KUBE)
       --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
       --log-level string                        Log level: debug, info, warn or error (default "info")
   -n, --namespace string                        If present, the namespace scope for this CLI request
       --password string                         Password for basic authentication to the API server
       --proxy-url string                        If provided, this URL will be used to connect via proxy
       --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
-  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
+  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of a Depot
       --server string                           The address and port of the Kubernetes API server
       --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
       --token string                            Bearer token for authentication to the API server
@@ -377,12 +344,12 @@ tram stream diff -f <file or directory>... [flags]
       --username string                         Username for basic authentication to the API server
 ```
 
-## tram stream get
+## tram line get
 
-Write a stream as a stream file
+Write a line as a line file
 
 ```
-tram stream get <name> [flags]
+tram line get <name> [flags]
 ```
 
 **Flags**
@@ -395,7 +362,7 @@ tram stream get <name> [flags]
 
 ```
       --admin-endpoint string                   Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
-      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
+      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Depot's, or 50052)
       --as string                               Username to impersonate for the operation
       --as-group stringArray                    Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
       --as-uid string                           UID to impersonate for the operation
@@ -404,17 +371,17 @@ tram stream get <name> [flags]
       --client-key string                       Path to a client key file for TLS
       --cluster string                          The name of the kubeconfig cluster to use
       --context string                          The name of the kubeconfig context to use
+      --depot string                            Kubernetes: talk to the pods of this Depot
       --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
-      --engine string                           Kubernetes: talk to the pods of this Engine
       --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
-      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
+      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the line: the Depots its Line resource names (env TRAM_KUBE)
       --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
       --log-level string                        Log level: debug, info, warn or error (default "info")
   -n, --namespace string                        If present, the namespace scope for this CLI request
       --password string                         Password for basic authentication to the API server
       --proxy-url string                        If provided, this URL will be used to connect via proxy
       --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
-  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
+  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of a Depot
       --server string                           The address and port of the Kubernetes API server
       --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
       --token string                            Bearer token for authentication to the API server
@@ -422,26 +389,26 @@ tram stream get <name> [flags]
       --username string                         Username for basic authentication to the API server
 ```
 
-## tram stream list
+## tram line list
 
-List the streams
+List the lines
 
 ```
-tram stream list [flags]
+tram line list [flags]
 ```
 
 **Flags**
 
 ```
   -h, --help[=true|false]   help for list
-  -o, --output string       Output: text, or json with the streams as in stream files (default "text")
+  -o, --output string       Output: text, or json with the lines as in line files (default "text")
 ```
 
 **Inherited flags**
 
 ```
       --admin-endpoint string                   Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
-      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
+      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Depot's, or 50052)
       --as string                               Username to impersonate for the operation
       --as-group stringArray                    Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
       --as-uid string                           UID to impersonate for the operation
@@ -450,17 +417,17 @@ tram stream list [flags]
       --client-key string                       Path to a client key file for TLS
       --cluster string                          The name of the kubeconfig cluster to use
       --context string                          The name of the kubeconfig context to use
+      --depot string                            Kubernetes: talk to the pods of this Depot
       --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
-      --engine string                           Kubernetes: talk to the pods of this Engine
       --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
-      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
+      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the line: the Depots its Line resource names (env TRAM_KUBE)
       --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
       --log-level string                        Log level: debug, info, warn or error (default "info")
   -n, --namespace string                        If present, the namespace scope for this CLI request
       --password string                         Password for basic authentication to the API server
       --proxy-url string                        If provided, this URL will be used to connect via proxy
       --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
-  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
+  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of a Depot
       --server string                           The address and port of the Kubernetes API server
       --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
       --token string                            Bearer token for authentication to the API server
@@ -468,26 +435,59 @@ tram stream list [flags]
       --username string                         Username for basic authentication to the API server
 ```
 
+## tram server
+
+Run a TRAM instance: its lines, its APIs and its configuration sources
+
+Start the gRPC Gateway HTTP server that proxies requests to the gRPC backend.
+
+```
+tram server [flags]
+```
+
+**Flags**
+
+```
+      --admin-endpoint string              Endpoint of the admin API (gRPC and HTTP), which shows the events of running lines, e.g. to tram tap; empty disables it (default "localhost:50052")
+  -c, --config-dir string                  Configuration directory (default "config")
+      --data-dir string                    Directory the buffer sink and source keep their queues in, e.g. on a persistent volume (default none: lines with a buffer fail to build)
+      --depot string                       Depot whose Line resources the operator runs
+      --enable-file-sync[=true|false]      Enable the file sync
+      --enable-k8s-operator[=true|false]   Enable the Kubernetes operator
+      --grpc-endpoint string               gRPC server endpoint (default "localhost:50051")
+  -h, --help[=true|false]                  help for server
+      --http-endpoint string               HTTP server endpoint (default "localhost:8080")
+      --kubeconfig string                  Kubernetes config file
+      --pprof-endpoint string              Endpoint serving the Go profiles under /debug/pprof/, e.g. localhost:6060 (default disabled)
+      --watch-namespace strings            Namespaces whose Line resources the operator runs, comma-separated (default all)
+```
+
+**Inherited flags**
+
+```
+      --log-level string   Log level: debug, info, warn or error (default "info")
+```
+
 ## tram tap
 
-Show the events passing a running stream
+Show the events passing a running line
 
-Show the events passing a running stream of a TRAM server.
+Show the events passing a running line of a TRAM server.
 
 The server hands out copies of the events at the source, at every stage and
 at every sink, or at the one component --component names: what a source or
-stage passed on, and what a sink received and whether it took it. The stream
+stage passed on, and what a sink received and whether it took it. The line
 is not changed and never waits for the tap: events the tap cannot take in
 time, or beyond --rate, are dropped and reported.
 
-The tap keeps running when the stream is replaced, and ends when the stream
+The tap keeps running when the line is replaced, and ends when the line
 is deleted or the tapped component is removed. It talks to the admin API of
 the server (tram server --admin-endpoint, localhost:50052 by default).
 
-In Kubernetes, the stream of a Stream resource is its name, in the namespace
+In Kubernetes, the line of a Line resource is its name, in the namespace
 of -n or the kubeconfig, or <namespace>.<name>. --kube taps every pod of the
-Engines the stream's Stream resource names, from the kubeconfig's current context; --engine or
---selector name the pods instead. Every pod runs the stream with its share
+Depots the line's Line resource names, from the kubeconfig's current context; --depot or
+--selector name the pods instead. Every pod runs the line with its share
 of the data. The CLI forwards a port to each pod, as kubectl port-forward
 does, follows scaling and rollouts, and shows the pod of every event.
 --rate and --limit count for all pods together.
@@ -501,25 +501,25 @@ event came from. An item none of the fields applies to, e.g. a span for
 only record fields, keeps its usual line.
 
 ```
-tram tap <stream> [flags]
+tram tap <line> [flags]
 ```
 
 **Examples**
 
 ```
-  tram tap my-stream
-  tram tap my-stream --component loki --rate 10
-  tram tap my-stream --output json --limit 100 > events.ndjson
-  tram tap logs --kube -n observability      # the Stream resource logs
-  tram tap my-stream --engine telemetry -n observability
-  tram tap my-stream --fields 'record.severity_text,record.body,resource.attributes["service.name"]'
+  tram tap my-line
+  tram tap my-line --component loki --rate 10
+  tram tap my-line --output json --limit 100 > events.ndjson
+  tram tap logs --kube -n observability      # the Line resource logs
+  tram tap my-line --depot telemetry -n observability
+  tram tap my-line --fields 'record.severity_text,record.body,resource.attributes["service.name"]'
 ```
 
 **Flags**
 
 ```
       --admin-endpoint string                   Admin API of the TRAM server (env TRAM_ADMIN_ENDPOINT, default localhost:50052)
-      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Engine's, or 50052)
+      --admin-port int                          Kubernetes: port of the admin API in the pods (default the Depot's, or 50052)
       --as string                               Username to impersonate for the operation
       --as-group stringArray                    Group to impersonate for the operation, this flag can be repeated to specify multiple groups.
       --as-uid string                           UID to impersonate for the operation
@@ -529,12 +529,12 @@ tram tap <stream> [flags]
       --cluster string                          The name of the kubeconfig cluster to use
       --component string                        Source, stage or sink to tap (default all)
       --context string                          The name of the kubeconfig context to use
+      --depot string                            Kubernetes: talk to the pods of this Depot
       --disable-compression[=true|false]        If true, opt-out of response compression for all requests to the server
-      --engine string                           Kubernetes: talk to the pods of this Engine
       --fields stringArray                      Fields to show for each log record, metric or span, separated by commas, e.g. record.body,record.attributes["http.route"],pod
   -h, --help[=true|false]                       help for tap
       --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
-      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the stream: the Engines its Stream resource names (env TRAM_KUBE)
+      --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the line: the Depots its Line resource names (env TRAM_KUBE)
       --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
       --limit int                               Stop after this many events (default no limit)
   -n, --namespace string                        If present, the namespace scope for this CLI request
@@ -543,7 +543,7 @@ tram tap <stream> [flags]
       --proxy-url string                        If provided, this URL will be used to connect via proxy
       --rate float                              Most events per second to show; more are dropped (default no limit)
       --request-timeout string                  The length of time to wait before giving up on a single server request. Non-zero values should contain a corresponding time unit (e.g. 1s, 2m, 3h). A value of zero means don't timeout requests. (default "0")
-  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of an Engine
+  -l, --selector string                         Kubernetes: talk to the TRAM pods this label selector selects, instead of a Depot
       --server string                           The address and port of the Kubernetes API server
       --tls-server-name string                  If provided, this name will be used to validate server certificate. If this is not provided, hostname used to contact the server is used.
       --token string                            Bearer token for authentication to the API server
@@ -559,21 +559,21 @@ tram tap <stream> [flags]
 
 ## tram test
 
-Run the test cases of a stream file locally
+Run the test cases of a line file locally
 
-Run the test cases of a stream file locally.
+Run the test cases of a line file locally.
 
-The file holds either a bare stream object or a file sync file that wraps it
-in {"stream": {...}}, like the examples in examples/config/.
+The file holds either a bare line object or a file sync file that wraps it
+in {"line": {...}}, like the examples in examples/config/.
 
-The stream is loaded into its own in-memory tree: the source is replaced by
+The line is loaded into its own in-memory tree: the source is replaced by
 a test source that emits the test inputs and every sink by a capture sink, so
 no external system is contacted. Stages are the real stages and process the
 events. References in stage specs are resolved from the secrets file, keyed
 "<name>/<key>".
 
 ```
-tram test <stream.json> [flags]
+tram test <line.json> [flags]
 ```
 
 **Flags**
@@ -591,17 +591,17 @@ tram test <stream.json> [flags]
 
 ## tram validate
 
-Check stream files without running them
+Check line files without running them
 
-Check stream files without running them: their format, the stream name,
-that the stream is a tree, and the spec of every component.
+Check line files without running them: their format, the line name,
+that the line is a tree, and the spec of every component.
 
 Sources and sinks are checked without contacting anything: a broker
 component checks its options but does not connect, an OTLP source opens no
 port. Stages are built and stopped again, as in tram test, so an encryption
 stage with the stackit-kms driver contacts the KMS. A directory is read like
 the file sync reads it: its *.json files, not its subdirectories. Two files
-with the same stream name are an error.
+with the same line name are an error.
 
 References like {"valueFrom": {"secretKeyRef": ...}} are resolved from the
 secrets file, keyed "<name>/<key>"; without one, a reference fails the check.
@@ -614,7 +614,7 @@ tram validate <file or directory>... [flags]
 
 ```
   tram validate config/
-  tram validate stream.json --secrets secrets.json
+  tram validate line.json --secrets secrets.json
 ```
 
 **Flags**

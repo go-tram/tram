@@ -12,7 +12,7 @@ import type { CatalogEntry } from '../types'
 
 // Edits one component of a draft: its name, type, the component it reads
 // from and its driver in fields, its spec as YAML with the schema of its
-// type. The stream builder and the detail view of a Stream share it.
+// type. The line builder and the detail view of a Line share it.
 // With fill, it fills the height of its container: the fields in one row,
 // the editor in the rest, for the drawer of the detail view.
 const props = withDefaults(defineProps<{ draft: Draft; node: BuilderNode; catalog: CatalogEntry[]; height?: string; fill?: boolean }>(), {

@@ -5,11 +5,11 @@
 
 package domain
 
-// StreamTest is a test case of a stream: an input event and the expected
+// LineTest is a test case of a line: an input event and the expected
 // outcome per sink. Input and expected events are OTLP JSON objects with one
 // of the keys logs, metrics or traces. An expect value of "drop" means the
 // sink must receive nothing, "reject" that the event is rejected by a stage.
-type StreamTest struct {
+type LineTest struct {
 	Name   string         `json:"name"`
 	Input  map[string]any `json:"input"`
 	Expect map[string]any `json:"expect"`

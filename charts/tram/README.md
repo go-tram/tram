@@ -1,6 +1,6 @@
 # TRAM Helm Chart
 
-Deploys `tram manager`, which runs every `Engine` resource as a Deployment (or StatefulSet) of TRAM instances in the Engine's namespace, and the `Engine` and `Stream` CRDs. Engines and Streams are resources you create, not part of the chart; see [Engines](../../internal/adapters/k8scrd/README.md#engines) and the examples in [`examples/k8s/examples/`](../../examples/k8s/examples/).
+Deploys `tram dispatch`, which runs every `Depot` resource as a Deployment (or StatefulSet) of TRAM instances in the Depot's namespace, and the `Depot` and `Line` CRDs. Depots and Lines are resources you create, not part of the chart; see [Depots](../../internal/adapters/k8scrd/README.md#depots) and the examples in [`examples/k8s/examples/`](../../examples/k8s/examples/).
 
 ## Install
 
@@ -18,35 +18,35 @@ The chart is attached to the [GitHub Release](https://github.com/go-tram/tram/re
 helm install tram charts/tram --namespace tram-system --create-namespace
 ```
 
-Then create an Engine and a Stream that runs on it:
+Then create a Depot and a Line that runs on it:
 
 ```bash
-kubectl apply -f examples/k8s/examples/engine.yaml
-kubectl wait engine/demo --for=condition=Ready
+kubectl apply -f examples/k8s/examples/depot.yaml
+kubectl wait depot/demo --for=condition=Ready
 kubectl apply -f examples/k8s/examples/otlp_debug.yaml
-kubectl get engines,streams
+kubectl get depots,lines
 ```
 
-The chart deploys `ghcr.io/go-tram/tram` in the chart's `appVersion`, the release's version, by default. If the package is private, pass a pull secret with `imagePullSecrets`; for an image of your own, set `image.repository` and `image.tag`. The manager runs the Engines' instances, and their drain Jobs, with the same image, unless `manager.engineImage` names another; an Engine's own `image` overrides both.
+The chart deploys `ghcr.io/go-tram/tram` in the chart's `appVersion`, the release's version, by default. If the package is private, pass a pull secret with `imagePullSecrets`; for an image of your own, set `image.repository` and `image.tag`. The dispatcher runs the Depots' instances, and their drain Jobs, with the same image, unless `dispatcher.depotImage` names another; a Depot's own `image` overrides both.
 
 ## What It Creates
 
 | Resource | Name | Purpose |
 |----------|------|---------|
-| Deployment | `<fullname>` | `tram manager`, two replicas with leader election by default; the lease is in the release's namespace |
-| ServiceAccount | `<fullname>` | The manager's identity |
-| ClusterRole | `tram-manager` | What the manager may do: run Engines (Deployments, StatefulSets, Services, ServiceAccounts, …) and label Streams |
-| ClusterRoleBinding | `<fullname>` | Binds `tram-manager` to the manager's service account. With `manager.watchNamespaces`, a RoleBinding of the same name in each of these namespaces and in the release's namespace instead, so the manager has no rights elsewhere |
-| PodDisruptionBudget | `<fullname>` | Keeps one replica of the manager running while nodes are drained; only with more than one replica |
-| PodMonitor | `<fullname>-engines` | Optional: lets the Prometheus operator scrape `/metrics` of every Engine's instances |
-| ClusterRole | `manager-role` | What the Engines' instances may do: read their Streams, Secrets and ConfigMaps. The manager binds it to the service account of every Engine, in the Engine's namespace, and may bind no other role |
-| CustomResourceDefinitions | `engines.io.tram.core`, `streams.io.tram.core` | The `Engine` and `Stream` resources; kept on uninstall |
+| Deployment | `<fullname>` | `tram dispatch`, two replicas with leader election by default; the lease is in the release's namespace |
+| ServiceAccount | `<fullname>` | The dispatcher's identity |
+| ClusterRole | `tram-dispatcher` | What the dispatcher may do: run Depots (Deployments, StatefulSets, Services, ServiceAccounts, …) and label Lines |
+| ClusterRoleBinding | `<fullname>` | Binds `tram-dispatcher` to the dispatcher's service account. With `dispatcher.watchNamespaces`, a RoleBinding of the same name in each of these namespaces and in the release's namespace instead, so the dispatcher has no rights elsewhere |
+| PodDisruptionBudget | `<fullname>` | Keeps one replica of the dispatcher running while nodes are drained; only with more than one replica |
+| PodMonitor | `<fullname>-depots` | Optional: lets the Prometheus operator scrape `/metrics` of every Depot's instances |
+| ClusterRole | `tram-depot` | What the Depots' instances may do: read their Lines, Secrets and ConfigMaps. The dispatcher binds it to the service account of every Depot, in the Depot's namespace, and may bind no other role |
+| CustomResourceDefinitions | `depots.io.tram.core`, `lines.io.tram.core` | The `Depot` and `Line` resources; kept on uninstall |
 
 `<fullname>` is the release name, with `-tram` appended unless the release name contains `tram`; `fullnameOverride` replaces it. The ClusterRoles and CRDs are cluster-wide and have fixed names, so install the chart once per cluster.
 
 ## Generated Templates
 
-The CRDs in [`crds/`](crds/) and the ClusterRoles in [`templates/tram-manager/rbac/`](templates/tram-manager/rbac/) are generated by controller-gen from the `//go:generate` directives in [`internal/adapters/k8scrd/operator.go`](../../internal/adapters/k8scrd/operator.go), which write the same files to [`manifests/`](../../manifests/). Do not edit them by hand; run `task generate`. The other templates are written by hand.
+The CRDs in [`crds/`](crds/) and the ClusterRoles in [`templates/tram-dispatcher/rbac/`](templates/tram-dispatcher/rbac/) are generated by controller-gen from the `//go:generate` directives in [`internal/adapters/k8scrd/operator.go`](../../internal/adapters/k8scrd/operator.go), which write the same files to [`manifests/`](../../manifests/). Do not edit them by hand; run `task generate`. The other templates are written by hand.
 
 ## CRDs
 
@@ -67,18 +67,18 @@ helm upgrade tram oci://ghcr.io/go-tram/charts/tram --version <version> --namesp
 helm uninstall tram --namespace tram-system
 ```
 
-This removes the manager and its RBAC but keeps the CRDs, and with them every Engine and Stream of the cluster and the Engines' Deployments and StatefulSets, which run on without a manager until you install it again. To remove everything, delete the Engines first, so the manager drains their buffers and cleans up, then the CRDs:
+This removes the dispatcher and its RBAC but keeps the CRDs, and with them every Depot and Line of the cluster and the Depots' Deployments and StatefulSets, which run on without a dispatcher until you install it again. To remove everything, delete the Depots first, so the dispatcher drains their buffers and cleans up, then the CRDs:
 
 ```bash
-kubectl delete engines --all -A
-kubectl delete crd engines.io.tram.core streams.io.tram.core
+kubectl delete depots --all -A
+kubectl delete crd depots.io.tram.core lines.io.tram.core
 ```
 
 ## Web UI
 
-With `ui.enabled`, every replica of the manager serves a web UI: the Engines with their pods, volumes, drain jobs and events; the Streams with their pipeline, status, YAML editor with validation and diff, test cases and a live tap. Changes go to the Engine and Stream resources only, never to the instances directly.
+With `ui.enabled`, every replica of the dispatcher serves a web UI: the Depots with their pods, volumes, drain jobs and events; the Lines with their pipeline, status, YAML editor with validation and diff, test cases and a live tap. Changes go to the Depot and Line resources only, never to the instances directly.
 
-With `ui.auth: proxy`, the default, an [oauth2-proxy](https://oauth2-proxy.github.io/oauth2-proxy/) sidecar signs users in at your OIDC provider and passes them on to the UI, which listens on the pod's loopback address only and sends every request to the Kubernetes API as them, through impersonation: the cluster's RBAC decides what each user sees and changes, not the manager's role. Grant users the verbs they need on `engines` and `streams` of `io.tram.core`; tapping a stream and showing its records per second need `create` on `pods/portforward` in its namespace, as `kubectl tram tap` does. The chart binds a ClusterRole that lets the manager's service account impersonate users and groups. The names must match what the API server knows, so set the claims and prefixes like the API server's OIDC flags. oauth2-proxy keeps the session and refreshes its tokens; register `https://<host>/oauth2/callback` at the provider. `ui.auth: oidc` is the old name of `proxy` and works the same; the manager no longer signs users in itself ([ADR 0022](../../docs/adr/0022-oauth2-proxy-signs-in-to-the-ui.md)).
+With `ui.auth: proxy`, the default, an [oauth2-proxy](https://oauth2-proxy.github.io/oauth2-proxy/) sidecar signs users in at your OIDC provider and passes them on to the UI, which listens on the pod's loopback address only and sends every request to the Kubernetes API as them, through impersonation: the cluster's RBAC decides what each user sees and changes, not the dispatcher's role. Grant users the verbs they need on `depots` and `lines` of `io.tram.core`; tapping a line and showing its records per second need `create` on `pods/portforward` in its namespace, as `kubectl tram tap` does. The chart binds a ClusterRole that lets the dispatcher's service account impersonate users and groups. The names must match what the API server knows, so set the claims and prefixes like the API server's OIDC flags. oauth2-proxy keeps the session and refreshes its tokens; register `https://<host>/oauth2/callback` at the provider. `ui.auth: oidc` is the old name of `proxy` and works the same; the dispatcher no longer signs users in itself ([ADR 0022](../../docs/adr/0022-oauth2-proxy-signs-in-to-the-ui.md)).
 
 ```bash
 helm upgrade --install tram oci://ghcr.io/go-tram/charts/tram --namespace tram-system \
@@ -90,7 +90,7 @@ helm upgrade --install tram oci://ghcr.io/go-tram/charts/tram --namespace tram-s
   --set ui.ingress.enabled=true --set ui.ingress.host=tram.example.com
 ```
 
-Without an OIDC provider, `ui.auth: none` keeps the UI on the pods' loopback address and acts as the manager's service account, which then gets what the UI needs on top of its role: changing Engines and Streams, reading events, secrets and config maps, and port-forwarding to the Engines' pods. Anyone who may port-forward to the manager's pods can use it, so keep it to development clusters:
+Without an OIDC provider, `ui.auth: none` keeps the UI on the pods' loopback address and acts as the dispatcher's service account, which then gets what the UI needs on top of its role: changing Depots and Lines, reading events, secrets and config maps, and port-forwarding to the Depots' pods. Anyone who may port-forward to the dispatcher's pods can use it, so keep it to development clusters:
 
 ```bash
 kubectl -n tram-system port-forward deploy/tram 8443
@@ -100,22 +100,22 @@ kubectl -n tram-system port-forward deploy/tram 8443
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `replicaCount` | `2` | Replicas of the manager; with leader election, one works at a time |
-| `image.repository` | `ghcr.io/go-tram/tram` | Image of the manager |
+| `replicaCount` | `2` | Replicas of the dispatcher; with leader election, one works at a time |
+| `image.repository` | `ghcr.io/go-tram/tram` | Image of the dispatcher |
 | `image.tag` | `""` | Tag of the image; defaults to the chart's `appVersion` |
 | `image.pullPolicy` | `IfNotPresent` | Pull policy of the image |
-| `imagePullSecrets` | `[]` | Secrets to pull the manager's image, e.g. `[{name: ghcr}]` |
+| `imagePullSecrets` | `[]` | Secrets to pull the dispatcher's image, e.g. `[{name: ghcr}]` |
 | `nameOverride` | `""` | Replaces the chart name in the resource names |
 | `fullnameOverride` | `""` | Replaces the full name of the resources |
-| `manager.watchNamespaces` | `[]` | Namespaces whose Engines and Streams the manager handles; empty for all. Set, the manager gets RoleBindings in these namespaces only |
-| `manager.engineImage` | `""` | Image of the Engines' instances and drain Jobs; defaults to the manager's image |
-| `manager.leaderElect` | `true` | Let only one replica work at a time; leave it on with more than one replica |
-| `manager.logLevel` | `info` | Log level: `debug`, `info`, `warn` or `error` |
-| `manager.extraArgs` | `[]` | More arguments for `tram manager` |
-| `manager.extraEnv` | `[]` | Environment variables of the manager's container |
+| `dispatcher.watchNamespaces` | `[]` | Namespaces whose Depots and Lines the dispatcher handles; empty for all. Set, the dispatcher gets RoleBindings in these namespaces only |
+| `dispatcher.depotImage` | `""` | Image of the Depots' instances and drain Jobs; defaults to the dispatcher's image |
+| `dispatcher.leaderElect` | `true` | Let only one replica work at a time; leave it on with more than one replica |
+| `dispatcher.logLevel` | `info` | Log level: `debug`, `info`, `warn` or `error` |
+| `dispatcher.extraArgs` | `[]` | More arguments for `tram dispatch` |
+| `dispatcher.extraEnv` | `[]` | Environment variables of the dispatcher's container |
 | `ui.enabled` | `false` | Serve the web UI on every replica, see [Web UI](#web-ui) |
-| `ui.port` | `8443` | Port of the UI in the manager's pods |
-| `ui.auth` | `proxy` | `proxy`: an oauth2-proxy sidecar signs users in and the UI impersonates them; `none`: the UI uses the manager's credentials, reached with `kubectl port-forward`. The UI listens on `127.0.0.1` either way; `oidc` is the old name of `proxy` |
+| `ui.port` | `8443` | Port of the UI in the dispatcher's pods |
+| `ui.auth` | `proxy` | `proxy`: an oauth2-proxy sidecar signs users in and the UI impersonates them; `none`: the UI uses the dispatcher's credentials, reached with `kubectl port-forward`. The UI listens on `127.0.0.1` either way; `oidc` is the old name of `proxy` |
 | `ui.oidc.issuerURL`, `ui.oidc.clientID`, `ui.oidc.redirectURL` | `""` | The OIDC provider, the UI's client and its callback, e.g. `https://tram.example.com/oauth2/callback`; required with `proxy` |
 | `ui.oidc.scopes` | `[]` | Scopes; default `openid`, `email`, `profile`, `groups` |
 | `ui.oidc.usernameClaim`, `ui.oidc.groupsClaim` | `email`, `groups` | Claims of the token that become the impersonated user and groups |
@@ -131,18 +131,18 @@ kubectl -n tram-system port-forward deploy/tram 8443
 | `ui.oauth2Proxy.extraArgs`, `ui.oauth2Proxy.resources` | `[]`, small | More arguments and the resources of the sidecar |
 | `ui.service.type`, `ui.service.port`, `ui.service.annotations` | `ClusterIP`, `80`, `{}` | The UI's service |
 | `ui.ingress.enabled`, `ui.ingress.className`, `ui.ingress.host`, `ui.ingress.tls`, `ui.ingress.annotations` | off | An Ingress for the UI; serve it over HTTPS |
-| `serviceAccount.create` | `true` | Create the manager's service account |
+| `serviceAccount.create` | `true` | Create the dispatcher's service account |
 | `serviceAccount.name` | `""` | Name of the service account; defaults to the full name |
 | `serviceAccount.annotations` | `{}` | Annotations of the service account |
-| `podAnnotations` | `{}` | Annotations of the manager's pods |
-| `podLabels` | `{}` | Labels of the manager's pods, besides the chart's |
+| `podAnnotations` | `{}` | Annotations of the dispatcher's pods |
+| `podLabels` | `{}` | Labels of the dispatcher's pods, besides the chart's |
 | `podSecurityContext` | non-root as `65532`, `RuntimeDefault` seccomp | Security context of the pods; the image's user `nonroot` is `65532`, which `runAsNonRoot` needs as a number |
 | `securityContext` | no privilege escalation, read-only root file system, no capabilities | Security context of the container |
 | `resources` | requests `100m` CPU and `128Mi`, limit `256Mi` | Resources of the container |
 | `priorityClassName` | `""` | Priority class of the pods |
 | `nodeSelector`, `tolerations`, `affinity`, `topologySpreadConstraints` | empty | Scheduling of the pods |
-| `podDisruptionBudget.enabled` | `true` | Create a PodDisruptionBudget for the manager when `replicaCount` is above 1 |
-| `podDisruptionBudget.maxUnavailable` | `1` | Replicas of the manager a disruption may take down |
-| `engineMetrics.podMonitor.enabled` | `false` | Create a PodMonitor for the Engines' instances; needs the Prometheus operator's CRDs |
-| `engineMetrics.podMonitor.interval` | `30s` | Scrape interval |
-| `engineMetrics.podMonitor.labels` | `{}` | Labels of the PodMonitor, e.g. what your Prometheus selects on |
+| `podDisruptionBudget.enabled` | `true` | Create a PodDisruptionBudget for the dispatcher when `replicaCount` is above 1 |
+| `podDisruptionBudget.maxUnavailable` | `1` | Replicas of the dispatcher a disruption may take down |
+| `depotMetrics.podMonitor.enabled` | `false` | Create a PodMonitor for the Depots' instances; needs the Prometheus operator's CRDs |
+| `depotMetrics.podMonitor.interval` | `30s` | Scrape interval |
+| `depotMetrics.podMonitor.labels` | `{}` | Labels of the PodMonitor, e.g. what your Prometheus selects on |

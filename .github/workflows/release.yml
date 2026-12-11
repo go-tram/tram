@@ -75,7 +75,7 @@ jobs:
       # Node.js 24, runs the pnpm version of web/package.json.
       - name: Set up Node.js
         if: matrix.target == 'ui'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -183,11 +183,11 @@ jobs:
 
       - name: Render the manifests
         run: |
-          sed -i "s/^    newTag: latest$/    newTag: ${VERSION}/" manifests/tram-manager/kustomization.yaml
-          sed -i "s|--engine-image=${IMAGE}:latest$|--engine-image=${IMAGE}:${VERSION}|" manifests/tram-manager/deployment.yaml
+          sed -i "s/^    newTag: latest$/    newTag: ${VERSION}/" manifests/tram-dispatcher/kustomization.yaml
+          sed -i "s|--depot-image=${IMAGE}:latest$|--depot-image=${IMAGE}:${VERSION}|" manifests/tram-dispatcher/deployment.yaml
           kubectl kustomize manifests/ > dist/tram.yaml
           grep -q "image: ${IMAGE}:${VERSION}$" dist/tram.yaml
-          grep -q -- "--engine-image=${IMAGE}:${VERSION}$" dist/tram.yaml
+          grep -q -- "--depot-image=${IMAGE}:${VERSION}$" dist/tram.yaml
 
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4

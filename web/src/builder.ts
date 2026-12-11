@@ -1,8 +1,8 @@
-// The model of a Stream as the user edits it in the graph: a draft,
+// The model of a Line as the user edits it in the graph: a draft,
 // with the spec of each component kept as YAML text, so a typo in one
 // component does not lose the others.
 import { fromYaml, toYaml } from './yaml'
-import type { CatalogEntry, Stream } from './types'
+import type { CatalogEntry, Line } from './types'
 
 export type NodeKind = 'source' | 'stage' | 'sink'
 
@@ -19,15 +19,15 @@ export interface BuilderNode {
 export interface Draft {
   namespace: string
   name: string
-  engines: string[]
+  depots: string[]
   suspended: boolean
-  // The source is chosen first; a new Stream starts without one.
+  // The source is chosen first; a new Line starts without one.
   source?: BuilderNode
   stages: BuilderNode[]
   sinks: BuilderNode[]
   // The resource the draft was opened from, for the fields the builder does
   // not show (metrics, labels, annotations) and the resourceVersion.
-  original?: Stream
+  original?: Line
 }
 
 let nextId = 1
@@ -45,9 +45,9 @@ export function example(catalog: CatalogEntry[], kind: NodeKind, type: string): 
   return entry?.example ? JSON.parse(JSON.stringify(entry.example)) : undefined
 }
 
-// newDraft starts a Stream from nothing: the user picks the source first.
+// newDraft starts a Line from nothing: the user picks the source first.
 export function newDraft(namespace: string): Draft {
-  return { namespace, name: 'my-stream', engines: [], suspended: false, stages: [], sinks: [] }
+  return { namespace, name: 'my-line', depots: [], suspended: false, stages: [], sinks: [] }
 }
 
 // setSource gives the draft a source of type; the components that read from
@@ -64,17 +64,17 @@ export function sourceName(d: Draft): string {
   return d.source?.name ?? ''
 }
 
-export function fromStream(stream: Stream): Draft {
-  const s = stream.spec
+export function fromLine(line: Line): Draft {
+  const s = line.spec
   return {
-    namespace: stream.metadata.namespace,
-    name: stream.metadata.name,
-    engines: (s.engineRefs ?? []).map((e) => e.name),
+    namespace: line.metadata.namespace,
+    name: line.metadata.name,
+    depots: (s.depotRefs ?? []).map((e) => e.name),
     suspended: !!s.suspended,
     source: node('source', s.source.name, s.source.type, s.source.spec),
     stages: (s.stages ?? []).map((c) => node('stage', c.name, c.type, c.spec, c.from)),
     sinks: s.sinks.map((c) => node('sink', c.name, c.type, c.spec, c.from)),
-    original: stream,
+    original: line,
   }
 }
 
@@ -91,10 +91,10 @@ export function parseSpec(n: BuilderNode): Record<string, any> | undefined {
 // browser: the TRAM and Kubernetes checks run on the server.
 export function problems(d: Draft): string[] {
   const out: string[] = []
-  if (!/^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/.test(d.name)) out.push('The name of the Stream must be a lowercase DNS label, e.g. my-stream')
+  if (!/^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/.test(d.name)) out.push('The name of the Line must be a lowercase DNS label, e.g. my-line')
   if (!d.namespace) out.push('Choose a namespace')
   if (!d.source) out.push('Choose a source')
-  if (!d.sinks.length) out.push('A stream needs at least one sink')
+  if (!d.sinks.length) out.push('A line needs at least one sink')
   const read = new Set(nodes(d).filter((n) => n.kind !== 'source').map((n) => n.from || sourceName(d)))
   for (const s of d.stages) if (!read.has(s.name)) out.push(`Nothing reads from the stage ${s.name}: add a sink after it or remove it`)
   return [...out, ...nodeProblems(d)]
@@ -118,9 +118,9 @@ function nodeProblems(d: Draft): string[] {
   return out
 }
 
-// toStream builds the resource; a spec that does not parse is left out, so
+// toLine builds the resource; a spec that does not parse is left out, so
 // the graph and the preview still show the rest.
-export function toStream(d: Draft): Stream {
+export function toLine(d: Draft): Line {
   const specOf = (n: BuilderNode) => {
     try {
       const spec = parseSpec(n)
@@ -132,14 +132,14 @@ export function toStream(d: Draft): Stream {
   const component = (n: BuilderNode) => ({ name: n.name, type: n.type, ...specOf(n) })
   const child = (n: BuilderNode) => ({ ...component(n), from: n.from || sourceName(d) })
   const original = d.original
-  const metadata: Stream['metadata'] = { name: d.name, namespace: d.namespace }
+  const metadata: Line['metadata'] = { name: d.name, namespace: d.namespace }
   if (original) {
     if (original.metadata.resourceVersion) metadata.resourceVersion = original.metadata.resourceVersion
     if (original.metadata.labels) metadata.labels = original.metadata.labels
     if (original.metadata.annotations) metadata.annotations = original.metadata.annotations
   }
-  const spec: Stream['spec'] = {
-    ...(d.engines.length ? { engineRefs: d.engines.map((name) => ({ name })) } : {}),
+  const spec: Line['spec'] = {
+    ...(d.depots.length ? { depotRefs: d.depots.map((name) => ({ name })) } : {}),
     // Without a source, the preview shows the rest; problems() reports it.
     source: d.source ? component(d.source) : (undefined as unknown as ReturnType<typeof component>),
     ...(d.stages.length ? { stages: d.stages.map(child) } : {}),
@@ -147,7 +147,7 @@ export function toStream(d: Draft): Stream {
   }
   if (original?.spec.metrics) spec.metrics = original.spec.metrics
   if (d.suspended) spec.suspended = true
-  return { apiVersion: 'io.tram.core/v1', kind: 'Stream', metadata, spec }
+  return { apiVersion: 'io.tram.core/v1', kind: 'Line', metadata, spec }
 }
 
 export function uniqueName(d: Draft, base: string): string {
@@ -250,7 +250,7 @@ export function upstream(d: Draft, n: BuilderNode): BuilderNode[] {
 
 // managedElsewhere names the tool that rolls the resource out, if it has
 // the marks of one: changes made here would be overwritten.
-export function managedElsewhere(s?: Stream): string | undefined {
+export function managedElsewhere(s?: Line): string | undefined {
   if (!s) return undefined
   const labels = s.metadata.labels ?? {}
   const annotations = s.metadata.annotations ?? {}
@@ -262,7 +262,7 @@ export function managedElsewhere(s?: Stream): string | undefined {
   return undefined
 }
 
-// The draft of a new Stream is kept in the browser, so a reload keeps it.
+// The draft of a new Line is kept in the browser, so a reload keeps it.
 const draftKey = 'tram.builder.draft'
 
 // worthKeeping: a draft is kept once it has more than its source; a source

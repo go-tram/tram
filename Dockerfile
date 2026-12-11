@@ -7,7 +7,7 @@
 ARG GO_VERSION=1.27
 ARG NODE_VERSION=24
 
-# The manager's web UI, which the binary embeds. It is the same for every
+# The dispatcher's web UI, which the binary embeds. It is the same for every
 # platform, so it is built once on the build machine's.
 FROM --platform=$BUILDPLATFORM docker.io/library/node:${NODE_VERSION}-alpine AS ui
 # The version the image names, which the UI's build bakes into its bundle;

@@ -31,7 +31,7 @@ func identityFrom(ctx context.Context) identity {
 }
 
 // identity is who a request acts as. Impersonate is false only without
-// sign-in, where the manager's own credentials are used.
+// sign-in, where the dispatcher's own credentials are used.
 type identity struct {
 	User        string   `json:"u"`
 	Groups      []string `json:"g,omitempty"`
@@ -39,12 +39,12 @@ type identity struct {
 }
 
 // identify returns the identity of r: the user and groups the proxy in
-// front, oauth2-proxy, sets the headers of; the manager itself with
+// front, oauth2-proxy, sets the headers of; the dispatcher itself with
 // --ui-auth=none. No headers is no user: the UI's address decides who may
 // set them, so no other check follows.
 func (s *Server) identify(r *http.Request) (identity, error) {
 	if s.opts.Auth == AuthNone {
-		return identity{User: "manager"}, nil
+		return identity{User: "dispatcher"}, nil
 	}
 	user := strings.TrimSpace(r.Header.Get(headerUser))
 	if user == "" {

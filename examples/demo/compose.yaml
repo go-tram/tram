@@ -20,12 +20,12 @@ services:
       - --enable-file-sync
       - --config-dir=/config
     volumes:
-      # Read-only: the file sync only writes files for streams changed
+      # Read-only: the file sync only writes files for lines changed
       # through the API, which this demo does not need.
       - ./config:/config:delegated,Z
     ports:
       - "8080:8080" # Tram HTTP API
-      - "4318:4318" # OTLP/HTTP source of the stream, to send your own data
+      - "4318:4318" # OTLP/HTTP source of the line, to send your own data
     depends_on:
       - openobserve
     mem_limit: 512m

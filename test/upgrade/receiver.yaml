@@ -1,7 +1,7 @@
 # The receiver the reader delivers to, created only after the upgrade: it
 # logs every event it receives, so the test finds the buffered records.
 apiVersion: io.tram.core/v1alpha1
-kind: Engine
+kind: Depot
 metadata:
   name: receiver
   namespace: upgrade-test
@@ -13,12 +13,12 @@ spec:
       port: 4318
 ---
 apiVersion: io.tram.core/v1
-kind: Stream
+kind: Line
 metadata:
   name: receiver
   namespace: upgrade-test
 spec:
-  engineRefs:
+  depotRefs:
     - name: receiver
   source:
     name: in

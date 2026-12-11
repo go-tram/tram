@@ -28,14 +28,14 @@ app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end }}
 
-{{/* The labels that select the manager's pods. */}}
+{{/* The labels that select the dispatcher's pods. */}}
 {{- define "tram.selectorLabels" -}}
 app.kubernetes.io/name: {{ include "tram.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
-app.kubernetes.io/component: manager
+app.kubernetes.io/component: dispatcher
 {{- end }}
 
-{{/* The manager's service account. */}}
+{{/* The dispatcher's service account. */}}
 {{- define "tram.serviceAccountName" -}}
 {{- if .Values.serviceAccount.create }}
 {{- default (include "tram.fullname" .) .Values.serviceAccount.name }}
@@ -44,18 +44,18 @@ app.kubernetes.io/component: manager
 {{- end }}
 {{- end }}
 
-{{/* The manager's image, with the chart's appVersion as default tag. */}}
+{{/* The dispatcher's image, with the chart's appVersion as default tag. */}}
 {{- define "tram.image" -}}
 {{- printf "%s:%s" .Values.image.repository (default .Chart.AppVersion .Values.image.tag) }}
 {{- end }}
 
 {{/*
-The namespaces of manager.watchNamespaces as a JSON list, without empty
-entries: `helm --set 'manager.watchNamespaces={}'` sets [""], which means all
+The namespaces of dispatcher.watchNamespaces as a JSON list, without empty
+entries: `helm --set 'dispatcher.watchNamespaces={}'` sets [""], which means all
 namespaces like the empty list. Use it with `include ... | fromJsonArray`.
 */}}
 {{- define "tram.watchNamespaces" -}}
-{{- compact (default (list) .Values.manager.watchNamespaces) | toJson -}}
+{{- compact (default (list) .Values.dispatcher.watchNamespaces) | toJson -}}
 {{- end }}
 
 {{/*

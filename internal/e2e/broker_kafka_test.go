@@ -32,7 +32,7 @@ func TestBrokerKafka(t *testing.T) {
 		topic := k.topic(t, "logs")
 		ingest := newPipeline(t, nil, []domain.SinkSpec{{Name: "out", Type: "broker", From: "in",
 			Spec: k.sinkSpec(map[string]any{"logs": fmt.Sprintf("'%s'", topic)})}})
-		forward := newStream(t, k.source(topic, "logs"),
+		forward := newLine(t, k.source(topic, "logs"),
 			[]domain.StageSpec{customerFilter("customer-a", "in", isCustomerA)},
 			[]domain.SinkSpec{captureSinkSpec("received", "customer-a")})
 
@@ -62,7 +62,7 @@ func TestBrokerKafka(t *testing.T) {
 			})}})
 		received := map[string]*captureSink{}
 		for _, topic := range []string{shop, cart} {
-			s := newStream(t, k.source(topic, "logs"), nil, []domain.SinkSpec{captureSinkSpec("received", "in")})
+			s := newLine(t, k.source(topic, "logs"), nil, []domain.SinkSpec{captureSinkSpec("received", "in")})
 			received[topic] = s.sinks.sink(t, "received")
 		}
 

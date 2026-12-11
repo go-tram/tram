@@ -5,17 +5,17 @@
 
 package domain
 
-// StreamContext is what the factories pass on of the stream a component
+// LineContext is what the factories pass on of the line a component
 // belongs to.
-type StreamContext struct {
-	// Name is the name of the stream.
+type LineContext struct {
+	// Name is the name of the line.
 	Name string
-	// Metrics are the metrics settings of the stream.
+	// Metrics are the metrics settings of the line.
 	Metrics MetricsSpec
 }
 
-// MetricsSpec chooses the metrics a stream records. Every node is a series of
-// its own per metric, so streams with many stages, or many alike streams, can
+// MetricsSpec chooses the metrics a line records. Every node is a series of
+// its own per metric, so lines with many stages, or many alike lines, can
 // leave out what they do not need. Unset fields keep their defaults.
 type MetricsSpec struct {
 	// Records covers tram.node.records and tram.node.records.out.

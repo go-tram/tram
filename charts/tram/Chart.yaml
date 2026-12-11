@@ -1,8 +1,8 @@
 apiVersion: v2
 name: tram
 description: >-
-  The TRAM manager, which runs TRAM Engines on Kubernetes as Deployments or
-  StatefulSets, with the Engine and Stream CRDs.
+  The TRAM dispatcher, which runs TRAM Depots on Kubernetes as Deployments or
+  StatefulSets, with the Depot and Line CRDs.
 type: application
 # The release workflow publishes the chart with the version of the release
 # tag as both version and appVersion; these are the values of the repository,
@@ -28,13 +28,13 @@ annotations:
     - name: Source
       url: https://github.com/go-tram/tram
   artifacthub.io/crds: |
-    - kind: Engine
+    - kind: Depot
       version: v1alpha1
-      name: engines.io.tram.core
-      displayName: Engine
-      description: A group of TRAM instances the manager runs as a Deployment, or a StatefulSet with storage for buffers
-    - kind: Stream
+      name: depots.io.tram.core
+      displayName: Depot
+      description: A group of TRAM instances the dispatcher runs as a Deployment, or a StatefulSet with storage for buffers
+    - kind: Line
       version: v1
-      name: streams.io.tram.core
-      displayName: Stream
-      description: A stream the instances of the Engines it names run
+      name: lines.io.tram.core
+      displayName: Line
+      description: A line the instances of the Depots it names run

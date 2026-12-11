@@ -19,13 +19,13 @@ type fanout struct {
 	children []domain.Subscriber
 	out      recordCounter
 
-	// stream, kind and sinks are what the taps of the stream need: the kind
+	// line, kind and sinks are what the taps of the line need: the kind
 	// of the node, and the names of the children that are sinks, "" for
 	// stages, by index of children. taps is nil if nothing can tap it.
-	stream string
-	kind   domain.NodeKind
-	sinks  []string
-	taps   *taps
+	line  string
+	kind  domain.NodeKind
+	sinks []string
+	taps  *taps
 }
 
 func (f *fanout) Name() string { return f.name }
@@ -49,11 +49,11 @@ func (f *fanout) Notify(ctx context.Context, event *domain.Event) error {
 	return eg.Wait()
 }
 
-// notifyTapped is Notify while a stream is tapped: the node's output, and
+// notifyTapped is Notify while a line is tapped: the node's output, and
 // what each sink among the children received and how it handled it, go to
 // the taps that want them.
 func (f *fanout) notifyTapped(ctx context.Context, event *domain.Event) error {
-	if listeners := f.taps.wanting(f.stream, f.name); len(listeners) > 0 {
+	if listeners := f.taps.wanting(f.line, f.name); len(listeners) > 0 {
 		publish(listeners, domain.TapEvent{Component: f.name, Kind: f.kind, Time: time.Now(), Event: event})
 	}
 	eg := errgroup.Group{}
@@ -67,7 +67,7 @@ func (f *fanout) notifyChild(ctx context.Context, sink string, child domain.Subs
 	if sink == "" {
 		return child.Notify(ctx, event)
 	}
-	listeners := f.taps.wanting(f.stream, sink)
+	listeners := f.taps.wanting(f.line, sink)
 	if len(listeners) == 0 {
 		return child.Notify(ctx, event)
 	}

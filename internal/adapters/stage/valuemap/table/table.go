@@ -17,7 +17,7 @@ import (
 // Driver opens the table of a value map stage from the options under its
 // name. Open validates the options but does no I/O that can fail for a while,
 // like connecting to a server: stages are also created only to validate a
-// stream and stopped right away. Loading starts with [Table.Start].
+// line and stopped right away. Loading starts with [Table.Start].
 type Driver interface {
 	Open(opts map[string]any, logger *slog.Logger) (Table, error)
 }

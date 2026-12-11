@@ -255,7 +255,7 @@ func (q *queue) addReader() func() {
 
 // reportUnread warns, every unreadWarnInterval, about a queue that holds
 // entries while no buffer source of the instance reads it, e.g. because the
-// reading stream is missing, suspended or on another Engine. The entries
+// reading line is missing, suspended or on another Depot. The entries
 // wait until a reader comes or they expire.
 func (q *queue) reportUnread() {
 	q.mu.Lock()

@@ -29,18 +29,18 @@
   "templating": {
     "list": [
       {
-        "name": "stream",
-        "label": "Stream",
+        "name": "line",
+        "label": "Line",
         "type": "query",
         "datasource": {
           "type": "prometheus",
           "uid": "openobserve-metrics"
         },
         "query": {
-          "query": "label_values(tram_node_records_total, stream)",
-          "refId": "stream"
+          "query": "label_values(tram_node_records_total, line)",
+          "refId": "line"
         },
-        "definition": "label_values(tram_node_records_total, stream)",
+        "definition": "label_values(tram_node_records_total, line)",
         "refresh": 2,
         "includeAll": true,
         "multi": true,
@@ -80,7 +80,7 @@
             "type": "prometheus",
             "uid": "openobserve-metrics"
           },
-          "expr": "sum(rate(tram_node_records_total{kind=\"source\",stream=~\"$stream\"}[1m]))",
+          "expr": "sum(rate(tram_node_records_total{kind=\"source\",line=~\"$line\"}[1m]))",
           "legendFormat": ""
         }
       ],
@@ -124,7 +124,7 @@
             "type": "prometheus",
             "uid": "openobserve-metrics"
           },
-          "expr": "sum(rate(tram_node_duration_seconds_count{kind=\"source\",stream=~\"$stream\"}[1m]))",
+          "expr": "sum(rate(tram_node_duration_seconds_count{kind=\"source\",line=~\"$line\"}[1m]))",
           "legendFormat": ""
         }
       ],
@@ -169,7 +169,7 @@
             "type": "prometheus",
             "uid": "openobserve-metrics"
           },
-          "expr": "sum(rate(tram_node_duration_seconds_count{kind=\"source\",outcome=~\"error|rejected\",stream=~\"$stream\"}[1m]))",
+          "expr": "sum(rate(tram_node_duration_seconds_count{kind=\"source\",outcome=~\"error|rejected\",line=~\"$line\"}[1m]))",
           "legendFormat": ""
         }
       ],
@@ -344,8 +344,8 @@
             "type": "prometheus",
             "uid": "openobserve-metrics"
           },
-          "expr": "sum by (stream, signal) (rate(tram_node_records_total{kind=\"source\",stream=~\"$stream\"}[1m]))",
-          "legendFormat": "{{stream}} \u00b7 {{signal}}"
+          "expr": "sum by (line, signal) (rate(tram_node_records_total{kind=\"source\",line=~\"$line\"}[1m]))",
+          "legendFormat": "{{line}} \u00b7 {{signal}}"
         }
       ],
       "description": "Records per second the sources accepted.",
@@ -383,8 +383,8 @@
             "type": "prometheus",
             "uid": "openobserve-metrics"
           },
-          "expr": "sum by (stream, node) (rate(tram_node_records_total{kind!=\"source\",stream=~\"$stream\"}[1m]))",
-          "legendFormat": "{{stream}} \u00b7 {{node}}"
+          "expr": "sum by (line, node) (rate(tram_node_records_total{kind!=\"source\",line=~\"$line\"}[1m]))",
+          "legendFormat": "{{line}} \u00b7 {{node}}"
         }
       ],
       "description": "Records per second each stage and sink received, all signals together. A filter stage receives every signal of its parent.",
@@ -425,8 +425,8 @@
             "type": "prometheus",
             "uid": "openobserve-metrics"
           },
-          "expr": "1 - ((sum by (stream, node, signal) (rate(tram_node_records_out_total{kind=\"stage\",stream=~\"$stream\"}[5m]))) or (sum by (stream, node, signal) (rate(tram_node_records_total{kind=\"stage\",stream=~\"$stream\"}[5m])) * 0)) / sum by (stream, node, signal) (rate(tram_node_records_total{kind=\"stage\",stream=~\"$stream\"}[5m]))",
-          "legendFormat": "{{stream}} \u00b7 {{node}} \u00b7 {{signal}}",
+          "expr": "1 - ((sum by (line, node, signal) (rate(tram_node_records_out_total{kind=\"stage\",line=~\"$line\"}[5m]))) or (sum by (line, node, signal) (rate(tram_node_records_total{kind=\"stage\",line=~\"$line\"}[5m])) * 0)) / sum by (line, node, signal) (rate(tram_node_records_total{kind=\"stage\",line=~\"$line\"}[5m]))",
+          "legendFormat": "{{line}} \u00b7 {{node}} \u00b7 {{signal}}",
           "instant": true,
           "range": false
         }
@@ -474,8 +474,8 @@
             "type": "prometheus",
             "uid": "openobserve-metrics"
           },
-          "expr": "sum by (stream, node) (rate(tram_node_records_total{kind=\"sink\",stream=~\"$stream\"}[1m])) / sum by (stream, node) (rate(tram_node_duration_seconds_count{kind=\"sink\",stream=~\"$stream\"}[1m]))",
-          "legendFormat": "{{stream}} \u00b7 {{node}}"
+          "expr": "sum by (line, node) (rate(tram_node_records_total{kind=\"sink\",line=~\"$line\"}[1m])) / sum by (line, node) (rate(tram_node_duration_seconds_count{kind=\"sink\",line=~\"$line\"}[1m]))",
+          "legendFormat": "{{line}} \u00b7 {{node}}"
         }
       ],
       "description": "Average records per event a sink sends, i.e. how much the batch stage above it merges.",
@@ -519,11 +519,11 @@
             "type": "prometheus",
             "uid": "openobserve-metrics"
           },
-          "expr": "histogram_quantile(0.95, sum by (stream, node, le) (rate(tram_node_duration_seconds_bucket{stream=~\"$stream\"}[1m]))) * on (stream, node) (sum by (stream, node) (rate(tram_node_duration_seconds_count{stream=~\"$stream\"}[1m])) / sum by (stream, node) (rate(tram_node_duration_seconds_count{stream=~\"$stream\"}[1m])))",
-          "legendFormat": "{{stream}} \u00b7 {{node}}"
+          "expr": "histogram_quantile(0.95, sum by (line, node, le) (rate(tram_node_duration_seconds_bucket{line=~\"$line\"}[1m]))) * on (line, node) (sum by (line, node) (rate(tram_node_duration_seconds_count{line=~\"$line\"}[1m])) / sum by (line, node) (rate(tram_node_duration_seconds_count{line=~\"$line\"}[1m])))",
+          "legendFormat": "{{line}} \u00b7 {{node}}"
         }
       ],
-      "description": "Events pass through a stream synchronously, so the duration of a source or stage includes the nodes below it. A batch stage waits for its flush, which is how backpressure reaches the clients. The duration of a sink is its own. Multiplying by rate / rate keeps OpenObserve from filling in the quantile for times before a node had events.",
+      "description": "Events pass through a line synchronously, so the duration of a source or stage includes the nodes below it. A batch stage waits for its flush, which is how backpressure reaches the clients. The duration of a sink is its own. Multiplying by rate / rate keeps OpenObserve from filling in the quantile for times before a node had events.",
       "options": {
         "legend": {
           "displayMode": "list",
@@ -559,8 +559,8 @@
             "type": "prometheus",
             "uid": "openobserve-metrics"
           },
-          "expr": "sum by (stream, node, outcome) (rate(tram_node_duration_seconds_count{outcome!=\"ok\",stream=~\"$stream\"}[1m]))",
-          "legendFormat": "{{stream}} \u00b7 {{node}} {{outcome}}"
+          "expr": "sum by (line, node, outcome) (rate(tram_node_duration_seconds_count{outcome!=\"ok\",line=~\"$line\"}[1m]))",
+          "legendFormat": "{{line}} \u00b7 {{node}} {{outcome}}"
         }
       ],
       "description": "Events a node rejected for good (rejected), failed to handle (error), or whose caller gave up (cancelled), per second. The cause is the lowest node in the tree with errors: a failing sink fails the stages and the source above it.",

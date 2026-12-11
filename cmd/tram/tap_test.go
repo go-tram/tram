@@ -33,14 +33,14 @@ import (
 type fakeTapServer struct {
 	v1.UnimplementedTapServiceServer
 
-	responses []*v1.TapStreamResponse
+	responses []*v1.TapLineResponse
 	err       error
-	requests  chan *v1.TapStreamRequest
+	requests  chan *v1.TapLineRequest
 }
 
-func (s *fakeTapServer) TapStream(
-	req *v1.TapStreamRequest,
-	stream grpc.ServerStreamingServer[v1.TapStreamResponse],
+func (s *fakeTapServer) TapLine(
+	req *v1.TapLineRequest,
+	stream grpc.ServerStreamingServer[v1.TapLineResponse],
 ) error {
 	s.requests <- req
 	for _, resp := range s.responses {
@@ -57,7 +57,7 @@ func (s *fakeTapServer) TapStream(
 
 func serveTaps(t *testing.T, srv *fakeTapServer) string {
 	t.Helper()
-	srv.requests = make(chan *v1.TapStreamRequest, 1)
+	srv.requests = make(chan *v1.TapLineRequest, 1)
 	var lc net.ListenConfig
 	l, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
 	require.NoError(t, err)
@@ -80,8 +80,8 @@ func runTapCmd(t *testing.T, args ...string) (string, string, error) {
 	return out.String(), errOut.String(), err
 }
 
-func logsResponse(component string, kind v1.ComponentKind, body string) *v1.TapStreamResponse {
-	return &v1.TapStreamResponse{
+func logsResponse(component string, kind v1.ComponentKind, body string) *v1.TapLineResponse {
+	return &v1.TapLineResponse{
 		Component: component,
 		Kind:      kind,
 		Time:      timestamppb.New(time.Date(2026, 11, 24, 10, 0, 0, 0, time.UTC)),
@@ -103,18 +103,18 @@ func TestTapText(t *testing.T) {
 	failed := logsResponse("loki", v1.ComponentKind_COMPONENT_KIND_SINK, "disk full")
 	failed.Sink = &v1.SinkResult{Error: "connection refused", Duration: durationpb.New(1500 * time.Microsecond)}
 	failed.Dropped = 3
-	srv := &fakeTapServer{responses: []*v1.TapStreamResponse{
+	srv := &fakeTapServer{responses: []*v1.TapLineResponse{
 		logsResponse("otlp", v1.ComponentKind_COMPONENT_KIND_SOURCE, "disk full"),
 		failed,
 	}}
 	addr := serveTaps(t, srv)
 
-	out, errOut, err := runTapCmd(t, "my-stream",
+	out, errOut, err := runTapCmd(t, "my-line",
 		"--admin-endpoint", addr, "--component", "loki", "--rate", "5", "--limit", "2")
 	require.NoError(t, err)
 
 	req := <-srv.requests
-	assert.Equal(t, "my-stream", req.GetName())
+	assert.Equal(t, "my-line", req.GetName())
 	assert.Equal(t, "loki", req.GetComponent())
 	assert.InDelta(t, 5, req.GetRate(), 0)
 
@@ -129,14 +129,14 @@ func TestTapText(t *testing.T) {
 func TestTapJSON(t *testing.T) {
 	t.Parallel()
 
-	addr := serveTaps(t, &fakeTapServer{responses: []*v1.TapStreamResponse{
+	addr := serveTaps(t, &fakeTapServer{responses: []*v1.TapLineResponse{
 		logsResponse("otlp", v1.ComponentKind_COMPONENT_KIND_SOURCE, "hello"),
 	}})
 
-	out, _, err := runTapCmd(t, "my-stream", "--admin-endpoint", addr, "-o", "json", "--limit", "1")
+	out, _, err := runTapCmd(t, "my-line", "--admin-endpoint", addr, "-o", "json", "--limit", "1")
 	require.NoError(t, err)
 
-	var resp v1.TapStreamResponse
+	var resp v1.TapLineResponse
 	require.NoError(t, protojson.Unmarshal([]byte(strings.TrimSpace(out)), &resp))
 	assert.Equal(t, "otlp", resp.GetComponent())
 	record := resp.GetLogs().GetResourceLogs()[0].GetScopeLogs()[0].GetLogRecords()[0]
@@ -152,9 +152,9 @@ func TestTapEnds(t *testing.T) {
 		want string
 	}{
 		{
-			name: "when the stream is deleted",
-			err:  status.Error(codes.NotFound, "stream not found"),
-			want: "stream not found",
+			name: "when the line is deleted",
+			err:  status.Error(codes.NotFound, "line not found"),
+			want: "line not found",
 		},
 		{
 			name: "when the endpoint is not the admin API",
@@ -167,7 +167,7 @@ func TestTapEnds(t *testing.T) {
 			t.Parallel()
 
 			addr := serveTaps(t, &fakeTapServer{err: tc.err})
-			_, _, err := runTapCmd(t, "my-stream", "--admin-endpoint", addr)
+			_, _, err := runTapCmd(t, "my-line", "--admin-endpoint", addr)
 			require.ErrorContains(t, err, tc.want)
 		})
 	}
@@ -176,7 +176,7 @@ func TestTapEnds(t *testing.T) {
 func TestTapRejectsUnknownOutput(t *testing.T) {
 	t.Parallel()
 
-	_, _, err := runTapCmd(t, "my-stream", "-o", "yaml")
+	_, _, err := runTapCmd(t, "my-line", "-o", "yaml")
 	require.ErrorContains(t, err, "invalid --output")
 }
 
@@ -191,11 +191,11 @@ func TestTapFields(t *testing.T) {
 	record := logs.GetScopeLogs()[0].GetLogRecords()[0]
 	record.SeverityNumber = logspb.SeverityNumber_SEVERITY_NUMBER_ERROR
 	record.TraceId = []byte{0x0a, 0xff}
-	addr := serveTaps(t, &fakeTapServer{responses: []*v1.TapStreamResponse{resp}})
+	addr := serveTaps(t, &fakeTapServer{responses: []*v1.TapLineResponse{resp}})
 
 	out, _, err := runTapCmd(
 		t,
-		"my-stream",
+		"my-line",
 		"--admin-endpoint",
 		addr,
 		"--limit",
@@ -215,11 +215,11 @@ func TestTapFields(t *testing.T) {
 func TestTapFieldsKeepUsualLine(t *testing.T) {
 	t.Parallel()
 
-	addr := serveTaps(t, &fakeTapServer{responses: []*v1.TapStreamResponse{
+	addr := serveTaps(t, &fakeTapServer{responses: []*v1.TapLineResponse{
 		logsResponse("otlp", v1.ComponentKind_COMPONENT_KIND_SOURCE, "hello"),
 	}})
 
-	out, _, err := runTapCmd(t, "my-stream", "--admin-endpoint", addr, "--limit", "1", "--fields", "span.name")
+	out, _, err := runTapCmd(t, "my-line", "--admin-endpoint", addr, "--limit", "1", "--fields", "span.name")
 	require.NoError(t, err)
 	assert.Contains(t, out, "\n    ERROR hello code=42\n")
 }
@@ -253,11 +253,11 @@ func TestTapRejectsInvalidFields(t *testing.T) {
 		t.Run(fields, func(t *testing.T) {
 			t.Parallel()
 
-			_, _, err := runTapCmd(t, "my-stream", "--fields", fields)
+			_, _, err := runTapCmd(t, "my-line", "--fields", fields)
 			require.ErrorContains(t, err, want)
 		})
 	}
 
-	_, _, err := runTapCmd(t, "my-stream", "-o", "json", "--fields", "record.body")
+	_, _, err := runTapCmd(t, "my-line", "-o", "json", "--fields", "record.body")
 	require.ErrorContains(t, err, "--output text only")
 }

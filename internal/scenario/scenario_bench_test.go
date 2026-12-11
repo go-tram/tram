@@ -182,7 +182,7 @@ type env struct {
 	natsURL string
 	js      jetstream.JetStream
 	prefix  string
-	streams []string
+	lines   []string
 	brokers *otherBrokers
 }
 
@@ -226,26 +226,26 @@ func (e *env) amqpSink(name, from string) domain.SinkSpec {
 func newEnv(b *testing.B, natsURL string, js jetstream.JetStream, runs *atomic.Int64) *env {
 	e := &env{b: b, natsURL: natsURL, js: js, prefix: fmt.Sprintf("bench%d", runs.Add(1))}
 	b.Cleanup(func() {
-		for _, s := range e.streams {
+		for _, s := range e.lines {
 			_ = js.DeleteStream(context.Background(), s)
 		}
 	})
 	return e
 }
 
-func (e *env) stream(suffix string) string {
+func (e *env) line(suffix string) string {
 	name := e.prefix + "-" + suffix
-	e.streams = append(e.streams, name)
+	e.lines = append(e.lines, name)
 	return name
 }
 
 // natsSink is a broker sink with the NATS driver. TRAM creates no streams, so
-// the benchmark sets its stream up first, like a deployment does.
+// the benchmark sets its line up first, like a deployment does.
 func (e *env) natsSink(name, from string) domain.SinkSpec {
-	stream := e.stream(name)
+	line := e.line(name)
 	if _, err := e.js.CreateStream(context.Background(), jetstream.StreamConfig{
-		Name:      stream,
-		Subjects:  []string{stream + ".>"},
+		Name:      line,
+		Subjects:  []string{line + ".>"},
 		MaxBytes:  256 << 20,
 		Retention: jetstream.LimitsPolicy,
 		MaxAge:    time.Minute,
@@ -258,13 +258,13 @@ func (e *env) natsSink(name, from string) domain.SinkSpec {
 		"destination": map[string]any{
 			"logs": fmt.Sprintf(
 				"'%s.' + logs.resource_logs[0].resource.attributes.get_attr('service.name')",
-				stream,
+				line,
 			),
 		},
 	}}
 }
 
-func startStream(b *testing.B, in domain.SourceSpec, stages []domain.StageSpec, sinks []domain.SinkSpec) {
+func startLine(b *testing.B, in domain.SourceSpec, stages []domain.StageSpec, sinks []domain.SinkSpec) {
 	logger := slog.New(slog.DiscardHandler)
 	c := core.New(
 		context.Background(),
@@ -274,9 +274,9 @@ func startStream(b *testing.B, in domain.SourceSpec, stages []domain.StageSpec, 
 		sink.NewFactory(logger),
 	)
 	b.Cleanup(func() { _ = c.Close(context.Background()) })
-	_, err := c.UpsertStream(
+	_, err := c.UpsertLine(
 		context.Background(),
-		domain.StreamSpec{Name: "scenario", Source: in, Stages: stages, Sinks: sinks},
+		domain.LineSpec{Name: "scenario", Source: in, Stages: stages, Sinks: sinks},
 	)
 	if err != nil {
 		b.Fatal(err)
@@ -286,7 +286,7 @@ func startStream(b *testing.B, in domain.SourceSpec, stages []domain.StageSpec, 
 func benchmarkOTLP(b *testing.B, e *env, sc scenario, shape otlpgen.Shape, concurrency int) {
 	port := freePort(b)
 	stages, sinks := sc.build(e)
-	startStream(
+	startLine(
 		b,
 		domain.SourceSpec{Name: "in", Type: "otlp", Spec: map[string]any{"http_port": float64(port)}},
 		stages,
@@ -360,7 +360,7 @@ func sendUntilDone(b *testing.B, send func() (time.Duration, error), latencies [
 
 func benchmarkNATS(b *testing.B, e *env, sc scenario, shape otlpgen.Shape, concurrency int) {
 	ctx := context.Background()
-	input := e.stream("in")
+	input := e.line("in")
 	if _, err := e.js.CreateStream(
 		ctx,
 		jetstream.StreamConfig{Name: input, Subjects: []string{input + ".logs"}},
@@ -374,15 +374,15 @@ func benchmarkNATS(b *testing.B, e *env, sc scenario, shape otlpgen.Shape, concu
 	publish(b, e.js, input+".logs", payload, b.N)
 
 	stages, sinks := sc.build(e)
-	output := e.streams[len(e.streams)-1]
+	output := e.lines[len(e.lines)-1]
 	want := uint64(b.N * shape.Resources)
 
 	b.ReportAllocs()
 	b.ResetTimer()
 	cpuStart := cpuTime()
-	// Building the stream is timed too, because it starts consuming at once.
+	// Building the line is timed too, because it starts consuming at once.
 	// It takes milliseconds, against about a second of benchmark time.
-	startStream(b, domain.SourceSpec{Name: "in", Type: "broker", Spec: map[string]any{
+	startLine(b, domain.SourceSpec{Name: "in", Type: "broker", Spec: map[string]any{
 		"driver":  "nats",
 		"signal":  "logs",
 		"workers": float64(concurrency),

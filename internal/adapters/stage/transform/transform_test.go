@@ -46,7 +46,7 @@ func (c *capture) Notify(_ context.Context, e *domain.Event) error {
 func newStage(t *testing.T, spec map[string]any) (*transform.Transform, *capture) {
 	t.Helper()
 	s, err := transform.New(domain.StageSpec{Name: "normalize", Type: transform.Type, From: "in", Spec: spec},
-		validator.New(), slog.New(slog.DiscardHandler), noop.NewMeterProvider(), "stream-1")
+		validator.New(), slog.New(slog.DiscardHandler), noop.NewMeterProvider(), "line-1")
 	require.NoError(t, err)
 	c := &capture{}
 	require.NoError(t, s.Subscribe(c))
@@ -281,7 +281,7 @@ func TestFailuresAreCounted(t *testing.T) {
 	provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
 	s, err := transform.New(domain.StageSpec{Name: "normalize", Type: transform.Type, Spec: celSpec("", "logs",
 		map[string]any{"set": "attributes['x']", "value": "attr(record.attributes, 'nope')"})},
-		validator.New(), slog.New(slog.DiscardHandler), provider, "stream-1")
+		validator.New(), slog.New(slog.DiscardHandler), provider, "line-1")
 	require.NoError(t, err)
 	require.NoError(t, s.Subscribe(&capture{}))
 
@@ -296,8 +296,8 @@ func TestFailuresAreCounted(t *testing.T) {
 	require.True(t, ok)
 	require.Len(t, sum.DataPoints, 1)
 	assert.Equal(t, int64(2), sum.DataPoints[0].Value, "both records failed the statement")
-	stream, _ := sum.DataPoints[0].Attributes.Value("stream")
+	line, _ := sum.DataPoints[0].Attributes.Value("line")
 	signal, _ := sum.DataPoints[0].Attributes.Value("signal")
-	assert.Equal(t, "stream-1", stream.AsString())
+	assert.Equal(t, "line-1", line.AsString())
 	assert.Equal(t, "logs", signal.AsString())
 }

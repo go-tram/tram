@@ -4,23 +4,23 @@ This example sends OTLP logs, metrics and traces to the SeaweedFS S3-compatible 
 
 ## Kubernetes
 
-Run `task quickstart:up` and leave it running. In another terminal, deploy SeaweedFS and the S3 Stream from the repository root. The Stream uses the `demo` Engine on port `4333`, so it can run alongside the quickstart Stream on port `4318`. [Quickstart setup](../quickstart/README.md)
+Run `task quickstart:up` and leave it running. In another terminal, deploy SeaweedFS and the S3 Line from the repository root. The Line uses the `demo` Depot on port `4333`, so it can run alongside the quickstart Line on port `4318`. [Quickstart setup](../quickstart/README.md)
 
 ```sh
 kubectl --context kind-tram-quickstart -n default apply \
   -f examples/s3/seaweedfs.yaml \
-  -f examples/k8s/examples/engine.yaml \
+  -f examples/k8s/examples/depot.yaml \
   -f examples/k8s/examples/otlp_s3.yaml
 kubectl --context kind-tram-quickstart -n default rollout status deployment/seaweedfs --timeout=120s
-kubectl --context kind-tram-quickstart -n default wait stream/otlp-s3 --for=jsonpath='{.status.mounted}'=true --timeout=120s
-kubectl --context kind-tram-quickstart -n default port-forward service/tram-engine-demo 4333:4333
+kubectl --context kind-tram-quickstart -n default wait line/otlp-s3 --for=jsonpath='{.status.mounted}'=true --timeout=120s
+kubectl --context kind-tram-quickstart -n default port-forward service/tram-depot-demo 4333:4333
 ```
 
-For an existing cluster with the Tram manager installed, use its kubeconfig context. Deploy the Engine, Stream and SeaweedFS in the same namespace. The SeaweedFS Deployment uses an `emptyDir` volume, so it loses the archive when Kubernetes replaces the Pod.
+For an existing cluster with the Tram dispatcher installed, use its kubeconfig context. Deploy the Depot, Line and SeaweedFS in the same namespace. The SeaweedFS Deployment uses an `emptyDir` volume, so it loses the archive when Kubernetes replaces the Pod.
 
 ### Send a log and verify the upload
 
-With the Engine port forward running, send the sample OTLP log from another terminal at the repository root.
+With the Depot port forward running, send the sample OTLP log from another terminal at the repository root.
 
 ```sh
 curl -fsS -X POST http://localhost:4333/v1/logs \
@@ -46,4 +46,4 @@ The sample writes a gzip-compressed OTLP protobuf object under `logs/quickstart/
 
 ## Standalone Tram
 
-The [JSON stream](../config/otlp_s3.json) uses `http://localhost:8333`. To use the Kubernetes SeaweedFS instance from standalone Tram, forward it with `kubectl port-forward service/seaweedfs 8333:8333`. For another S3 endpoint, set the endpoint, bucket and credentials under `s3` in the JSON stream.
+The [JSON line](../config/otlp_s3.json) uses `http://localhost:8333`. To use the Kubernetes SeaweedFS instance from standalone Tram, forward it with `kubectl port-forward service/seaweedfs 8333:8333`. For another S3 endpoint, set the endpoint, bucket and credentials under `s3` in the JSON line.

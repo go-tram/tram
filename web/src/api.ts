@@ -1,4 +1,4 @@
-// The client of the manager's API. Changes carry the CSRF header the server
+// The client of the dispatcher's API. Changes carry the CSRF header the server
 // requires; a 401 sends the browser to the sign-in.
 
 export class ApiError extends Error {
@@ -45,7 +45,7 @@ async function request<T>(method: string, path: string, body?: unknown, contentT
     data = { error: text }
   }
   if (!resp.ok) {
-    // The proxy passes the API server's Status through; the manager's own
+    // The proxy passes the API server's Status through; the dispatcher's own
     // endpoints answer with { error, reason, causes }.
     const causes = (data?.causes ?? data?.details?.causes)?.map((c: unknown) =>
       typeof c === 'string' ? c : `${(c as { field: string }).field}: ${(c as { message: string }).message}`)
@@ -62,7 +62,7 @@ export const api = {
   del: (path: string) => request<void>('DELETE', path),
 }
 
-export type Kind = 'engines' | 'streams'
+export type Kind = 'depots' | 'lines'
 
 export function resourcePath(kind: Kind, namespace: string, name?: string) {
   const base = `/api/namespaces/${encodeURIComponent(namespace)}/${kind}`

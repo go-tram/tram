@@ -6,12 +6,12 @@
 package domain
 
 type Tree struct {
-	Spec    StreamSpec
+	Spec    LineSpec
 	treeMap map[string]*Node
 	root    *Node
 }
 
-func NewTree(spec StreamSpec) (*Tree, error) {
+func NewTree(spec LineSpec) (*Tree, error) {
 	treeMap := make(map[string]*Node)
 	root := &Node{
 		Children: []*Node{},

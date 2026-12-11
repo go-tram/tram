@@ -1,0 +1,147 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "tram.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "tram.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "tram.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "tram.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "tram.serviceAccountName" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: dispatcher
+          image: {{ include "tram.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - dispatch
+            - --log-level={{ .Values.dispatcher.logLevel }}
+            - --leader-elect={{ .Values.dispatcher.leaderElect }}
+            - --depot-image={{ default (include "tram.image" .) .Values.dispatcher.depotImage }}
+            {{- with (include "tram.watchNamespaces" . | fromJsonArray) }}
+            - --watch-namespace={{ join "," . }}
+            {{- end }}
+            {{- if .Values.ui.enabled }}
+            # The UI listens on loopback only: the oauth2-proxy sidecar, or a
+            # port forward with ui.auth=none, is its only way in (ADR 0022).
+            - --ui-address=127.0.0.1:{{ .Values.ui.port }}
+            - --ui-auth={{ include "tram.uiAuth" . }}
+            {{- end }}
+            {{- with .Values.dispatcher.extraArgs }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.dispatcher.extraEnv }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          {{- if .Values.ui.enabled }}
+          volumeMounts:
+            # Validating a line in the UI checks buffers in a temporary
+            # directory; the root file system is read-only.
+            - name: tmp
+              mountPath: /tmp
+          {{- end }}
+        {{- if and .Values.ui.enabled (eq (include "tram.uiAuth" .) "proxy") }}
+        # Signs users in with the OIDC provider and passes them on to the UI on
+        # loopback, in headers the UI trusts for that reason (ADR 0022).
+        - name: oauth2-proxy
+          image: "{{ .Values.ui.oauth2Proxy.image.repository }}:{{ .Values.ui.oauth2Proxy.image.tag }}"
+          imagePullPolicy: {{ .Values.ui.oauth2Proxy.image.pullPolicy }}
+          args:
+            - --alpha-config=/etc/oauth2-proxy/config/alpha.yaml
+            - --cookie-secret-file=/etc/oauth2-proxy/secret/cookie-secret
+            - --cookie-secure={{ hasPrefix "https://" .Values.ui.oidc.redirectURL }}
+            - --cookie-expire={{ .Values.ui.sessionTTL }}
+            - --cookie-refresh={{ .Values.ui.oauth2Proxy.cookieRefresh }}
+            - --redirect-url={{ required "ui.oidc.redirectURL is required" .Values.ui.oidc.redirectURL }}
+            - --skip-provider-button=true
+            - --reverse-proxy=true
+            {{- range .Values.ui.oauth2Proxy.trustedProxyIPs }}
+            - --trusted-proxy-ip={{ . }}
+            {{- end }}
+            {{- range .Values.ui.oauth2Proxy.emailDomains }}
+            - --email-domain={{ . }}
+            {{- end }}
+            {{- with .Values.ui.oauth2Proxy.extraArgs }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: ui
+              containerPort: {{ .Values.ui.oauth2Proxy.port }}
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: ui
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: ui
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.ui.oauth2Proxy.resources | nindent 12 }}
+          volumeMounts:
+            - name: oauth2-proxy-config
+              mountPath: /etc/oauth2-proxy/config
+              readOnly: true
+            - name: oauth2-proxy-secret
+              mountPath: /etc/oauth2-proxy/secret
+              readOnly: true
+        {{- end }}
+      {{- if .Values.ui.enabled }}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        {{- if eq (include "tram.uiAuth" .) "proxy" }}
+        - name: oauth2-proxy-config
+          configMap:
+            name: {{ include "tram.fullname" . }}-oauth2-proxy
+        - name: oauth2-proxy-secret
+          secret:
+            secretName: {{ include "tram.uiSecretName" . }}
+        {{- end }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

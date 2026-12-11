@@ -85,9 +85,9 @@ func durationBuckets() []float64 {
 	}
 }
 
-func nodeAttributes(stream string, node *domain.Node) func(key, value string) metric.MeasurementOption {
+func nodeAttributes(line string, node *domain.Node) func(key, value string) metric.MeasurementOption {
 	base := []attribute.KeyValue{
-		attribute.String(metricnames.LabelStream, stream),
+		attribute.String(metricnames.LabelLine, line),
 		attribute.String(metricnames.LabelNode, node.Name),
 		attribute.String(metricnames.LabelKind, string(node.Kind)),
 	}
@@ -116,7 +116,7 @@ func newRecordCounter(
 	}
 }
 
-// count does nothing for the zero recordCounter, the one of nodes whose stream
+// count does nothing for the zero recordCounter, the one of nodes whose line
 // leaves out their records.
 func (c *recordCounter) count(ctx context.Context, event *domain.Event) {
 	if c.counter == nil {
@@ -134,17 +134,17 @@ func (c *recordCounter) add(ctx context.Context, records int, signal []metric.Ad
 	}
 }
 
-func (m *metrics) output(spec domain.StreamSpec, node *domain.Node) recordCounter {
+func (m *metrics) output(spec domain.LineSpec, node *domain.Node) recordCounter {
 	if !spec.Metrics.Records.Enabled(node.Kind) {
 		return recordCounter{}
 	}
 	return newRecordCounter(m.recordsOut, nodeAttributes(spec.Name, node))
 }
 
-// instrument returns the subscriber unchanged if its stream leaves out every
+// instrument returns the subscriber unchanged if its line leaves out every
 // metric of the node.
 func (m *metrics) instrument(
-	spec domain.StreamSpec,
+	spec domain.LineSpec,
 	node *domain.Node,
 	subscriber domain.Subscriber,
 ) domain.Subscriber {
@@ -188,9 +188,9 @@ type sizeOptions struct {
 	received, decoded metric.RecordOption
 }
 
-func newRequestSizes(histogram metric.Int64Histogram, stream string, node *domain.Node) *requestSizes {
+func newRequestSizes(histogram metric.Int64Histogram, line string, node *domain.Node) *requestSizes {
 	r := &requestSizes{histogram: histogram, base: []attribute.KeyValue{
-		attribute.String(metricnames.LabelStream, stream),
+		attribute.String(metricnames.LabelLine, line),
 		attribute.String(metricnames.LabelNode, node.Name),
 		attribute.String(metricnames.LabelKind, string(node.Kind)),
 	}}
@@ -220,7 +220,7 @@ type instrumentedSubscriber struct {
 	domain.Subscriber
 
 	records recordCounter
-	// duration is nil if the stream leaves out the duration of the node.
+	// duration is nil if the line leaves out the duration of the node.
 	duration                        metric.Float64Histogram
 	ok, rejected, cancelled, failed []metric.RecordOption
 	// requests is set for sources only.

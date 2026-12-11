@@ -5,7 +5,7 @@
 
 // Package buffer is the buffer source: it reads a queue from the data
 // directory of the instance, through the driver its spec names, e.g. sqlite,
-// and delivers every message to its stream. A [buffer sink](../sink/buffer)
+// and delivers every message to its line. A [buffer sink](../sink/buffer)
 // of the same instance writes the queue. Deliveries that fail are retried
 // with exponential backoff; entries older than the queue's max_age are
 // removed.

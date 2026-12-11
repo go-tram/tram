@@ -1,5 +1,5 @@
 {
-  "stream": {
+  "line": {
     "name": "otlp_insecure_dev",
     "source": {
       "name": "generator_source",

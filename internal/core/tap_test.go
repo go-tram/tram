@@ -21,8 +21,8 @@ import (
 )
 
 // tappedSpec is source -> stage -> sinks ok and failing.
-func tappedSpec() domain.StreamSpec {
-	spec := streamSpec(1,
+func tappedSpec() domain.LineSpec {
+	spec := lineSpec(1,
 		domain.SinkSpec{Name: "ok", Type: "fake", From: "stage"},
 		domain.SinkSpec{Name: "failing", Type: failingType, From: "stage"},
 	)
@@ -42,7 +42,7 @@ func bodyOf(event *domain.Event) string {
 	return event.Logs.GetResourceLogs()[0].GetScopeLogs()[0].GetLogRecords()[0].GetBody().GetStringValue()
 }
 
-// emit delivers event from the source of the running stream.
+// emit delivers event from the source of the running line.
 func emit(t *testing.T, reg *registry, event *domain.Event) {
 	t.Helper()
 	source := reg.source(reg.sourceCount() - 1)
@@ -51,10 +51,10 @@ func emit(t *testing.T, reg *registry, event *domain.Event) {
 	}
 }
 
-func startTapped(t *testing.T, spec domain.StreamSpec) (*core.Core, *registry) {
+func startTapped(t *testing.T, spec domain.LineSpec) (*core.Core, *registry) {
 	t.Helper()
 	c, reg := newCore(t)
-	_, err := c.UpsertStream(t.Context(), spec)
+	_, err := c.UpsertLine(t.Context(), spec)
 	require.NoError(t, err)
 	<-reg.source(0).started
 	return c, reg
@@ -62,7 +62,7 @@ func startTapped(t *testing.T, spec domain.StreamSpec) (*core.Core, *registry) {
 
 func tap(t *testing.T, c *core.Core, opts domain.TapOptions) ports.Tap {
 	t.Helper()
-	tp, err := c.Tap(t.Context(), "stream", opts)
+	tp, err := c.Tap(t.Context(), "line", opts)
 	require.NoError(t, err)
 	return tp
 }
@@ -120,17 +120,17 @@ func TestTapOfOneComponent(t *testing.T) {
 	}
 }
 
-func TestTapDoesNotHoldUpTheStream(t *testing.T) {
+func TestTapDoesNotHoldUpTheLine(t *testing.T) {
 	t.Parallel()
 
-	c, reg := startTapped(t, streamSpec(1, sink("sink", "fake")))
+	c, reg := startTapped(t, lineSpec(1, sink("sink", "fake")))
 	tp := tap(t, c, domain.TapOptions{Component: "source"})
 
 	const events = 200
 	for range events {
 		emit(t, reg, bodyEvent("x"))
 	}
-	assert.Equal(t, events, reg.receivedBy("sink"), "the stream delivers while nobody reads the tap")
+	assert.Equal(t, events, reg.receivedBy("sink"), "the line delivers while nobody reads the tap")
 
 	first, err := next(t, tp)
 	require.NoError(t, err)
@@ -153,7 +153,7 @@ func TestTapDoesNotHoldUpTheStream(t *testing.T) {
 func TestTapRate(t *testing.T) {
 	t.Parallel()
 
-	c, reg := startTapped(t, streamSpec(1, sink("sink", "fake")))
+	c, reg := startTapped(t, lineSpec(1, sink("sink", "fake")))
 	tp := tap(t, c, domain.TapOptions{Component: "source", Rate: 1})
 
 	for range 10 {
@@ -168,10 +168,10 @@ func TestTapRate(t *testing.T) {
 func TestTapKeepsRunningWhenStagesAndSinksAreReplaced(t *testing.T) {
 	t.Parallel()
 
-	c, reg := startTapped(t, streamSpec(1, sink("old", "fake")))
+	c, reg := startTapped(t, lineSpec(1, sink("old", "fake")))
 	tp := tap(t, c, domain.TapOptions{Component: "source"})
 
-	_, err := c.UpsertStream(t.Context(), streamSpec(1, sink("new", "fake")))
+	_, err := c.UpsertLine(t.Context(), lineSpec(1, sink("new", "fake")))
 	require.NoError(t, err)
 	require.Equal(t, 1, reg.sourceCount(), "the source keeps running")
 
@@ -181,13 +181,13 @@ func TestTapKeepsRunningWhenStagesAndSinksAreReplaced(t *testing.T) {
 	assert.Equal(t, "after replace", bodyOf(event.Event))
 }
 
-func TestTapKeepsRunningWhenTheStreamIsRebuilt(t *testing.T) {
+func TestTapKeepsRunningWhenTheLineIsRebuilt(t *testing.T) {
 	t.Parallel()
 
-	c, reg := startTapped(t, streamSpec(1, sink("sink", "fake")))
+	c, reg := startTapped(t, lineSpec(1, sink("sink", "fake")))
 	tp := tap(t, c, domain.TapOptions{Component: "sink"})
 
-	_, err := c.UpsertStream(t.Context(), streamSpec(2, sink("sink", "fake")))
+	_, err := c.UpsertLine(t.Context(), lineSpec(2, sink("sink", "fake")))
 	require.NoError(t, err)
 	require.Equal(t, 2, reg.sourceCount(), "the source is replaced")
 	<-reg.source(1).started
@@ -211,7 +211,7 @@ func TestTapEnds(t *testing.T) {
 			name:      "when its component is removed",
 			component: "old",
 			end: func(t *testing.T, c *core.Core, _ context.CancelFunc) {
-				_, err := c.UpsertStream(t.Context(), streamSpec(1, sink("new", "fake")))
+				_, err := c.UpsertLine(t.Context(), lineSpec(1, sink("new", "fake")))
 				require.NoError(t, err)
 			},
 			want: domain.ErrComponentNotFound,
@@ -220,18 +220,18 @@ func TestTapEnds(t *testing.T) {
 			name:      "when its component is removed by a rebuild",
 			component: "old",
 			end: func(t *testing.T, c *core.Core, _ context.CancelFunc) {
-				// Another port is another source, so the stream is rebuilt.
-				_, err := c.UpsertStream(t.Context(), streamSpec(2, sink("new", "fake")))
+				// Another port is another source, so the line is rebuilt.
+				_, err := c.UpsertLine(t.Context(), lineSpec(2, sink("new", "fake")))
 				require.NoError(t, err)
 			},
 			want: domain.ErrComponentNotFound,
 		},
 		{
-			name: "when the stream is deleted",
+			name: "when the line is deleted",
 			end: func(t *testing.T, c *core.Core, _ context.CancelFunc) {
-				require.NoError(t, c.DeleteStream(t.Context(), "stream"))
+				require.NoError(t, c.DeleteLine(t.Context(), "line"))
 			},
-			want: domain.ErrStreamNotFound,
+			want: domain.ErrLineNotFound,
 		},
 		{
 			name: "when the core is closed",
@@ -253,10 +253,10 @@ func TestTapEnds(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			c, _ := startTapped(t, streamSpec(1, sink("old", "fake")))
+			c, _ := startTapped(t, lineSpec(1, sink("old", "fake")))
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
-			tp, err := c.Tap(ctx, "stream", domain.TapOptions{Component: tc.component})
+			tp, err := c.Tap(ctx, "line", domain.TapOptions{Component: tc.component})
 			require.NoError(t, err)
 
 			tc.end(t, c, cancel)
@@ -270,34 +270,34 @@ func TestTapEnds(t *testing.T) {
 func TestTapHandsOutEventsTakenBeforeItEnded(t *testing.T) {
 	t.Parallel()
 
-	c, reg := startTapped(t, streamSpec(1, sink("sink", "fake")))
+	c, reg := startTapped(t, lineSpec(1, sink("sink", "fake")))
 	tp := tap(t, c, domain.TapOptions{Component: "source"})
 
 	emit(t, reg, bodyEvent("last"))
-	require.NoError(t, c.DeleteStream(t.Context(), "stream"))
+	require.NoError(t, c.DeleteLine(t.Context(), "line"))
 
 	event, err := next(t, tp)
 	require.NoError(t, err)
 	assert.Equal(t, "last", bodyOf(event.Event))
 	_, err = next(t, tp)
-	require.ErrorIs(t, err, domain.ErrStreamNotFound)
+	require.ErrorIs(t, err, domain.ErrLineNotFound)
 }
 
 func TestTapRejects(t *testing.T) {
 	t.Parallel()
 
-	c, _ := startTapped(t, streamSpec(1, sink("sink", "fake")))
+	c, _ := startTapped(t, lineSpec(1, sink("sink", "fake")))
 
 	_, err := c.Tap(t.Context(), "unknown", domain.TapOptions{})
-	require.ErrorIs(t, err, domain.ErrStreamNotFound)
+	require.ErrorIs(t, err, domain.ErrLineNotFound)
 
-	_, err = c.Tap(t.Context(), "stream", domain.TapOptions{Component: "unknown"})
+	_, err = c.Tap(t.Context(), "line", domain.TapOptions{Component: "unknown"})
 	require.ErrorIs(t, err, domain.ErrComponentNotFound)
 
-	_, err = c.Tap(t.Context(), "stream", domain.TapOptions{Rate: -1})
+	_, err = c.Tap(t.Context(), "line", domain.TapOptions{Rate: -1})
 	require.ErrorIs(t, err, domain.ErrInvalidTapOptions)
 
 	require.NoError(t, c.Close(t.Context()))
-	_, err = c.Tap(t.Context(), "stream", domain.TapOptions{})
+	_, err = c.Tap(t.Context(), "line", domain.TapOptions{})
 	require.ErrorIs(t, err, domain.ErrCoreClosed)
 }

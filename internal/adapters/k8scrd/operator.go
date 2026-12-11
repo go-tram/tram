@@ -7,11 +7,11 @@
 // The CRDs and roles go to manifests/ of the repository and, the same, to the
 // templates of the Helm chart in charts/tram.
 //go:generate controller-gen crd paths="./..." output:crd:dir=../../../manifests/crds
-//go:generate controller-gen rbac:roleName=manager-role paths="./internal/controller/..." output:rbac:dir=../../../manifests/tram-manager/rbac/engine
-//go:generate controller-gen rbac:roleName=tram-manager paths="./internal/engines/..." output:rbac:dir=../../../manifests/tram-manager/rbac/manager
+//go:generate controller-gen rbac:roleName=tram-depot paths="./internal/controller/..." output:rbac:dir=../../../manifests/tram-dispatcher/rbac/depot
+//go:generate controller-gen rbac:roleName=tram-dispatcher paths="./internal/depots/..." output:rbac:dir=../../../manifests/tram-dispatcher/rbac/dispatcher
 //go:generate controller-gen crd paths="./..." output:crd:dir=../../../charts/tram/crds
-//go:generate controller-gen rbac:roleName=manager-role paths="./internal/controller/..." output:rbac:dir=../../../charts/tram/templates/tram-manager/rbac/engine
-//go:generate controller-gen rbac:roleName=tram-manager paths="./internal/engines/..." output:rbac:dir=../../../charts/tram/templates/tram-manager/rbac/manager
+//go:generate controller-gen rbac:roleName=tram-depot paths="./internal/controller/..." output:rbac:dir=../../../charts/tram/templates/tram-dispatcher/rbac/depot
+//go:generate controller-gen rbac:roleName=tram-dispatcher paths="./internal/depots/..." output:rbac:dir=../../../charts/tram/templates/tram-dispatcher/rbac/dispatcher
 
 package k8scrd
 
@@ -50,11 +50,11 @@ type Operator struct {
 type Options struct {
 	Kubeconfig string
 	Namespaces []string
-	Engine     string
+	Depot      string
 	// HasDataDir tells whether the instance has a data directory for
-	// buffers; without one, Streams with a buffer are not run.
+	// buffers; without one, Lines with a buffer are not run.
 	HasDataDir bool
-	// Drain runs only the Streams that read from a buffer, for `tram drain`.
+	// Drain runs only the Lines that read from a buffer, for `tram drain`.
 	Drain              bool
 	skipNameValidation bool
 }
@@ -66,8 +66,8 @@ var loggerSet sync.Once
 
 // setLogger sets the global logger of controller-runtime. Its package-level
 // loggers, like those of the client config, cache and sources, use it instead
-// of the manager's logger. A process runs one operator or manager, so the
-// first logger is the only one; managers started concurrently, as in tests,
+// of the dispatcher's logger. A process runs one operator or dispatcher, so the
+// first logger is the only one; dispatchers started concurrently, as in tests,
 // would otherwise set it at the same time.
 func setLogger(logger *slog.Logger) {
 	loggerSet.Do(func() {
@@ -101,7 +101,7 @@ func New(core ports.Core, opts Options, logger *slog.Logger) (*Operator, error) 
 	}
 
 	logger.Info("Connecting to Kubernetes", slog.String("host", cfg.Host),
-		slog.Any("namespaces", opts.Namespaces), slog.String("engine", opts.Engine))
+		slog.Any("namespaces", opts.Namespaces), slog.String("depot", opts.Depot))
 
 	mgr, err := ctrl.NewManager(cfg, ctrl.Options{
 		Scheme:         scheme,
@@ -117,12 +117,12 @@ func New(core ports.Core, opts Options, logger *slog.Logger) (*Operator, error) 
 		return nil, err
 	}
 
-	if err = (&controller.StreamReconciler{
+	if err = (&controller.LineReconciler{
 		Client:     mgr.GetClient(),
 		Scheme:     mgr.GetScheme(),
 		Core:       core,
 		References: mgr.GetAPIReader(),
-		Engine:     opts.Engine,
+		Depot:      opts.Depot,
 		HasDataDir: opts.HasDataDir,
 		Drain:      opts.Drain,
 	}).SetupWithManager(mgr); err != nil {
@@ -132,9 +132,9 @@ func New(core ports.Core, opts Options, logger *slog.Logger) (*Operator, error) 
 	return &Operator{mgr: mgr, core: core, logger: logger}, nil
 }
 
-// cacheOptions limits the cache to the selected Stream resources. The
+// cacheOptions limits the cache to the selected Line resources. The
 // reconciler reads through the cache, so a resource that leaves the selection,
-// e.g. because its label was removed, is reconciled as deleted and its stream
+// e.g. because its label was removed, is reconciled as deleted and its line
 // stops.
 func cacheOptions(opts Options) (cache.Options, error) {
 	var cacheOpts cache.Options
@@ -151,13 +151,13 @@ func cacheOptions(opts Options) (cache.Options, error) {
 		}
 	}
 
-	if opts.Engine != "" {
-		selector, err := engineSelector(opts.Engine)
+	if opts.Depot != "" {
+		selector, err := depotSelector(opts.Depot)
 		if err != nil {
 			return cache.Options{}, err
 		}
 		cacheOpts.DefaultLabelSelector = selector
-		// The selector chooses Stream resources, not the secrets and config
+		// The selector chooses Line resources, not the secrets and config
 		// maps they refer to, whose metadata is watched to notice changes.
 		cacheOpts.ByObject = map[client.Object]cache.ByObject{
 			&metav1.PartialObjectMetadata{APIVersion: "v1", Kind: "Secret"}: {
@@ -172,15 +172,15 @@ func cacheOptions(opts Options) (cache.Options, error) {
 	return cacheOpts, nil
 }
 
-// engineSelector selects the Streams that carry the label of engine, so the
-// operator runs only the Streams whose spec.engineRefs name the engine.
-func engineSelector(engine string) (labels.Selector, error) {
-	if errs := validation.IsDNS1123Label(engine); len(errs) > 0 {
-		return nil, fmt.Errorf("%w %q: %s", ErrInvalidEngine, engine, strings.Join(errs, "; "))
+// depotSelector selects the Lines that carry the label of depot, so the
+// operator runs only the Lines whose spec.depotRefs name the depot.
+func depotSelector(depot string) (labels.Selector, error) {
+	if errs := validation.IsDNS1123Label(depot); len(errs) > 0 {
+		return nil, fmt.Errorf("%w %q: %s", ErrInvalidDepot, depot, strings.Join(errs, "; "))
 	}
-	exists, err := labels.NewRequirement(tramv1.EngineLabel(engine), selection.Exists, nil)
+	exists, err := labels.NewRequirement(tramv1.DepotLabel(depot), selection.Exists, nil)
 	if err != nil {
-		return nil, fmt.Errorf("%w %q: %w", ErrInvalidEngine, engine, err)
+		return nil, fmt.Errorf("%w %q: %w", ErrInvalidDepot, depot, err)
 	}
 	return labels.NewSelector().Add(*exists), nil
 }

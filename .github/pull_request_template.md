@@ -1,7 +1,7 @@
 <!--
 The title becomes the commit message on main, since pull requests are
 squash-merged, and has to follow Conventional Commits, e.g.
-`feat(sink): add a Loki sink` or `fix(k8s): keep volumes of suspended streams`.
+`feat(sink): add a Loki sink` or `fix(k8s): keep volumes of suspended lines`.
 See CONTRIBUTING.md.
 -->
 

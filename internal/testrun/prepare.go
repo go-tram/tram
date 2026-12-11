@@ -3,7 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // SPDX-License-Identifier: MPL-2.0
 
-// Package testrun prepares a stream spec for a local test run.
+// Package testrun prepares a line spec for a local test run.
 package testrun
 
 import (
@@ -30,17 +30,17 @@ var ErrUnresolvableRef = errors.New("unresolvable reference")
 // left untouched: a test run never instantiates them, the source is a test
 // source and every sink is a capture sink. A reference that cannot be
 // resolved is an error naming the reference, never its value.
-func Prepare(spec domain.StreamSpec, secrets map[string]string) (domain.StreamSpec, error) {
+func Prepare(spec domain.LineSpec, secrets map[string]string) (domain.LineSpec, error) {
 	out := spec
 	out.Stages = make([]domain.StageSpec, len(spec.Stages))
 	for i, stage := range spec.Stages {
 		resolved, err := resolveRefs(stage.Spec, secrets)
 		if err != nil {
-			return domain.StreamSpec{}, fmt.Errorf("stage %s: %w", stage.Name, err)
+			return domain.LineSpec{}, fmt.Errorf("stage %s: %w", stage.Name, err)
 		}
 		resolvedMap, ok := resolved.(map[string]any)
 		if !ok {
-			return domain.StreamSpec{}, fmt.Errorf("stage %s: spec is not an object", stage.Name)
+			return domain.LineSpec{}, fmt.Errorf("stage %s: spec is not an object", stage.Name)
 		}
 		stage.Spec = resolvedMap
 		out.Stages[i] = stage
@@ -50,18 +50,18 @@ func Prepare(spec domain.StreamSpec, secrets map[string]string) (domain.StreamSp
 
 // PrepareAll is Prepare for every component: the references in the specs of
 // the source and the sinks are resolved too, for a check that creates them.
-func PrepareAll(spec domain.StreamSpec, secrets map[string]string) (domain.StreamSpec, error) {
+func PrepareAll(spec domain.LineSpec, secrets map[string]string) (domain.LineSpec, error) {
 	out, err := Prepare(spec, secrets)
 	if err != nil {
-		return domain.StreamSpec{}, err
+		return domain.LineSpec{}, err
 	}
 	if out.Source.Spec, err = resolveSpec(spec.Source.Name, spec.Source.Spec, secrets); err != nil {
-		return domain.StreamSpec{}, err
+		return domain.LineSpec{}, err
 	}
 	out.Sinks = make([]domain.SinkSpec, len(spec.Sinks))
 	for i, sink := range spec.Sinks {
 		if sink.Spec, err = resolveSpec(sink.Name, sink.Spec, secrets); err != nil {
-			return domain.StreamSpec{}, err
+			return domain.LineSpec{}, err
 		}
 		out.Sinks[i] = sink
 	}

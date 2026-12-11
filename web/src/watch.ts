@@ -1,5 +1,5 @@
 // The watches of the UI: instead of reading the lists again and again, the
-// UI subscribes to the API server's watch stream, which the manager's proxy
+// UI subscribes to the API server's watch stream, which the dispatcher's proxy
 // passes through (ADR 0021). One watch per list runs, however many
 // components read it; a stream that ends is read again and watched on. A
 // user whom RBAC lets list but not watch falls back to reading on an
@@ -29,8 +29,8 @@ const watchless = new Set<string>()
 
 // Events wait for the next frame and are applied to their list together:
 // one pass over the list for all of them instead of a copy of the list per
-// event, which made a burst of events, e.g. every Stream of a restarted
-// Engine changing its status, cost the square of the list's length. Of
+// event, which made a burst of events, e.g. every Line of a restarted
+// Depot changing its status, cost the square of the list's length. Of
 // several events of one object, the last counts.
 interface Batch {
   client: QueryClient
@@ -41,7 +41,7 @@ const batches = new Map<string, Batch>()
 let frame = 0
 
 // listKey is the string under which the watch module knows a list.
-export const listKey = (list: 'engines' | 'streams', ns: string) => JSON.stringify([list, ns])
+export const listKey = (list: 'depots' | 'lines', ns: string) => JSON.stringify([list, ns])
 
 // rememberVersion notes the version a list was read at, so its watch starts
 // where the read ended and misses nothing.
@@ -151,7 +151,7 @@ function applyBatch(skey: string) {
 // useListWatch watches the list at path once it is read, for every component
 // that reads it; the query stays current without polling.
 export function useListWatch<T extends Watched>(
-  client: QueryClient, ns: MaybeRefOrGetter<string>, list: 'engines' | 'streams', path: () => string,
+  client: QueryClient, ns: MaybeRefOrGetter<string>, list: 'depots' | 'lines', path: () => string,
 ) {
   const skey = computed(() => listKey(list, toValue(ns)))
   watch(

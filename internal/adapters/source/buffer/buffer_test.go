@@ -233,7 +233,7 @@ func logsBody(t *testing.T) []byte {
 	return data
 }
 
-// A stored message is delivered to the stream as an event and acknowledged.
+// A stored message is delivered to the line as an event and acknowledged.
 func TestSourceDeliversAndAcks(t *testing.T) {
 	t.Parallel()
 
@@ -267,8 +267,8 @@ func TestSourceDeliversAndAcks(t *testing.T) {
 	assert.Len(t, got.Logs.GetResourceLogs(), 1)
 }
 
-// A message the stream rejects for good is rejected, not retried.
-func TestSourceRejectsWhatTheStreamRejects(t *testing.T) {
+// A message the line rejects for good is rejected, not retried.
+func TestSourceRejectsWhatTheLineRejects(t *testing.T) {
 	t.Parallel()
 
 	drv := &fakeDriver{}
