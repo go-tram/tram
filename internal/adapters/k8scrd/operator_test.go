@@ -18,7 +18,7 @@ import (
 	"github.com/go-tram/tram/internal/adapters/k8scrd"
 )
 
-const mapperLabel = "engine.tram.io/mapper"
+const mapperLabel = "depot.tram.io/mapper"
 
 func TestCacheOptionsWithoutLimitsWatchesEverything(t *testing.T) {
 	t.Parallel()
@@ -46,7 +46,7 @@ func TestCacheOptionsRejectsEmptyNamespace(t *testing.T) {
 	require.ErrorIs(t, err, k8scrd.ErrEmptyNamespace)
 }
 
-func TestCacheOptionsEngineSelectsItsStreams(t *testing.T) {
+func TestCacheOptionsDepotSelectsItsLines(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -54,32 +54,32 @@ func TestCacheOptionsEngineSelectsItsStreams(t *testing.T) {
 		labels labels.Set
 		want   bool
 	}{
-		{"stream of the engine", labels.Set{mapperLabel: ""}, true},
-		{"engine label with any value", labels.Set{mapperLabel: "yes"}, true},
-		{"stream of the engine and another",
-			labels.Set{mapperLabel: "", "engine.tram.io/routers": ""}, true},
-		{"stream of another engine", labels.Set{"engine.tram.io/routers": ""}, false},
-		{"stream without engine", labels.Set{"team": "telemetry"}, false},
+		{"line of the depot", labels.Set{mapperLabel: ""}, true},
+		{"depot label with any value", labels.Set{mapperLabel: "yes"}, true},
+		{"line of the depot and another",
+			labels.Set{mapperLabel: "", "depot.tram.io/routers": ""}, true},
+		{"line of another depot", labels.Set{"depot.tram.io/routers": ""}, false},
+		{"line without depot", labels.Set{"team": "telemetry"}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			opts, err := k8scrd.CacheOptions(k8scrd.Options{Engine: "mapper"})
+			opts, err := k8scrd.CacheOptions(k8scrd.Options{Depot: "mapper"})
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, opts.DefaultLabelSelector.Matches(tt.labels))
 			assert.Contains(t, opts.ByObject, client.Object(&metav1.PartialObjectMetadata{
 				APIVersion: "v1", Kind: "Secret",
-			}), "secrets are watched without the engine's label")
+			}), "secrets are watched without the depot's label")
 		})
 	}
 }
 
-func TestCacheOptionsRejectsInvalidEngine(t *testing.T) {
+func TestCacheOptionsRejectsInvalidDepot(t *testing.T) {
 	t.Parallel()
 
-	for _, engine := range []string{"Mapper", "mapper_v2", "-mapper", strings.Repeat("a", 64)} {
-		_, err := k8scrd.CacheOptions(k8scrd.Options{Engine: engine})
-		require.ErrorIs(t, err, k8scrd.ErrInvalidEngine, engine)
+	for _, depot := range []string{"Mapper", "mapper_v2", "-mapper", strings.Repeat("a", 64)} {
+		_, err := k8scrd.CacheOptions(k8scrd.Options{Depot: depot})
+		require.ErrorIs(t, err, k8scrd.ErrInvalidDepot, depot)
 	}
 }

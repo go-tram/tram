@@ -87,7 +87,7 @@ func componentChecker(t *testing.T) func(component, map[string]any) error {
 		case domain.KindStage:
 			s, err := stages.New(
 				domain.StageSpec{Name: "c", Type: c.Type, From: "in", Spec: spec},
-				domain.StreamContext{Name: "stream"},
+				domain.LineContext{Name: "line"},
 			)
 			if err == nil {
 				err = s.Stop()

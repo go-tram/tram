@@ -1,0 +1,412 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "tram/v1/line.proto",
+    "version": "version not set"
+  },
+  "tags": [
+    {
+      "name": "LineService"
+    }
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "paths": {
+    "/v1/lines": {
+      "get": {
+        "operationId": "LineService_ListLines",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListLinesResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/googlerpcStatus"
+            }
+          }
+        },
+        "tags": [
+          "LineService"
+        ]
+      }
+    },
+    "/v1/lines/{line.name}": {
+      "put": {
+        "operationId": "LineService_PutLine",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PutLineResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/googlerpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "line.name",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/LineServicePutLineBody"
+            }
+          }
+        ],
+        "tags": [
+          "LineService"
+        ]
+      }
+    },
+    "/v1/lines/{name}": {
+      "get": {
+        "operationId": "LineService_GetLine",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetLineResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/googlerpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "LineService"
+        ]
+      },
+      "delete": {
+        "operationId": "LineService_DeleteLine",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteLineResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/googlerpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "tags": [
+          "LineService"
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "LineServicePutLineBody": {
+      "type": "object",
+      "properties": {
+        "line": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "$ref": "#/definitions/v1Source"
+            },
+            "stages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "$ref": "#/definitions/v1Stage"
+              }
+            },
+            "sinks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "$ref": "#/definitions/v1Sink"
+              }
+            },
+            "metrics": {
+              "$ref": "#/definitions/v1Metrics"
+            },
+            "suspended": {
+              "type": "boolean",
+              "description": "When true, the line is defined but its source does not run: no ports\nare opened and no consumers are attached. Used to pause a line, e.g.\nthe writer of a buffer while its queue is drained."
+            }
+          }
+        },
+        "dryRun": {
+          "type": "boolean",
+          "description": "When true, the line is validated and planned but not applied; the\nresponse holds the plan instead of changing the running line."
+        }
+      }
+    },
+    "googlerpcStatus": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/protobufAny"
+          }
+        }
+      }
+    },
+    "protobufAny": {
+      "type": "object",
+      "properties": {
+        "@type": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": {}
+    },
+    "protobufNullValue": {
+      "type": "string",
+      "enum": [
+        "NULL_VALUE"
+      ],
+      "default": "NULL_VALUE",
+      "description": "`NullValue` is a singleton enumeration to represent the null value for the\n`Value` type union.\n\nThe JSON representation for `NullValue` is JSON `null`.\n\n - NULL_VALUE: Null value."
+    },
+    "v1DeleteLineResponse": {
+      "type": "object"
+    },
+    "v1GetLineResponse": {
+      "type": "object",
+      "properties": {
+        "line": {
+          "$ref": "#/definitions/v1Line"
+        }
+      }
+    },
+    "v1Line": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/definitions/v1Source"
+        },
+        "stages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1Stage"
+          }
+        },
+        "sinks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1Sink"
+          }
+        },
+        "metrics": {
+          "$ref": "#/definitions/v1Metrics"
+        },
+        "suspended": {
+          "type": "boolean",
+          "description": "When true, the line is defined but its source does not run: no ports\nare opened and no consumers are attached. Used to pause a line, e.g.\nthe writer of a buffer while its queue is drained."
+        }
+      }
+    },
+    "v1LinePlan": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "$ref": "#/definitions/v1LinePlanAction"
+        },
+        "sourceReplaced": {
+          "type": "boolean",
+          "description": "True when the source would be replaced, i.e. the action is REBUILD and\nthe line already existed with another source."
+        },
+        "createdNodes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Stages and sinks that would be created, by name."
+        },
+        "stoppedNodes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Stages and sinks that would be stopped, by name."
+        }
+      },
+      "description": "The plan of an upsert, computed by a dry run. Node names are unique within\na line."
+    },
+    "v1LinePlanAction": {
+      "type": "string",
+      "enum": [
+        "LINE_PLAN_ACTION_UNSPECIFIED",
+        "LINE_PLAN_ACTION_NOOP",
+        "LINE_PLAN_ACTION_HOT_SWAP",
+        "LINE_PLAN_ACTION_REBUILD"
+      ],
+      "default": "LINE_PLAN_ACTION_UNSPECIFIED",
+      "description": "What an upsert of a line would do, without applying it.\n\n - LINE_PLAN_ACTION_NOOP: The line is unchanged, nothing would happen.\n - LINE_PLAN_ACTION_HOT_SWAP: The source is unchanged and keeps running; its stages and sinks are\nreplaced below it (\"hot swap\").\n - LINE_PLAN_ACTION_REBUILD: The line is new, stopped, or its source changed: it is stopped and\nrebuilt completely."
+    },
+    "v1ListLinesResponse": {
+      "type": "object",
+      "properties": {
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1Line"
+          },
+          "description": "All lines, ordered by name."
+        }
+      }
+    },
+    "v1Metrics": {
+      "type": "object",
+      "properties": {
+        "records": {
+          "$ref": "#/definitions/v1NodeMetrics",
+          "description": "tram.node.records and tram.node.records.out."
+        },
+        "duration": {
+          "$ref": "#/definitions/v1NodeMetrics",
+          "description": "tram.node.duration."
+        },
+        "requestSize": {
+          "type": "boolean",
+          "description": "tram.source.request.size. Defaults to true."
+        },
+        "lookups": {
+          "type": "boolean",
+          "description": "The lookup outcomes and values of value map stages, counted per record.\nDefaults to false."
+        },
+        "tables": {
+          "type": "boolean",
+          "description": "The state of the tables of value map stages: entries, staleness,\nconnection and updates. Defaults to true."
+        }
+      },
+      "description": "Chooses the metrics a line records. Unset fields keep their defaults."
+    },
+    "v1NodeMetrics": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "boolean",
+          "description": "Defaults to true."
+        },
+        "stages": {
+          "type": "boolean",
+          "description": "Defaults to false."
+        },
+        "sinks": {
+          "type": "boolean",
+          "description": "Defaults to true."
+        }
+      },
+      "description": "Enables a metric per kind of node. Unset fields keep their defaults."
+    },
+    "v1PutLineResponse": {
+      "type": "object",
+      "properties": {
+        "line": {
+          "$ref": "#/definitions/v1Line"
+        },
+        "plan": {
+          "$ref": "#/definitions/v1LinePlan",
+          "description": "Set when the request's dry_run is true."
+        }
+      }
+    },
+    "v1Sink": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "spec": {
+          "type": "object"
+        }
+      }
+    },
+    "v1Source": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "spec": {
+          "type": "object"
+        }
+      }
+    },
+    "v1Stage": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "spec": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

@@ -1,5 +1,5 @@
 {
-  "stream": {
+  "line": {
     "name": "otlp_s3",
     "source": {
       "name": "otlp_source",

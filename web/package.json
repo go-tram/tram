@@ -1,5 +1,5 @@
 {
-  "name": "tram-manager-ui",
+  "name": "tram-dispatcher-ui",
   "private": true,
   "type": "module",
   "scripts": {

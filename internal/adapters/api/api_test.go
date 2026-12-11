@@ -83,14 +83,14 @@ func TestRunStopsWithContext(t *testing.T) {
 	}
 }
 
-func TestListStreams(t *testing.T) {
+func TestListLines(t *testing.T) {
 	t.Parallel()
 
 	logger := slog.New(slog.DiscardHandler)
 	c := core.New(t.Context(), logger, source.NewFactory(logger), stage.NewFactory(logger), sink.NewFactory(logger))
 	t.Cleanup(func() { assert.NoError(t, c.Close(context.Background())) })
 	for _, name := range []string{"b", "a"} {
-		_, err := c.UpsertStream(t.Context(), domain.StreamSpec{
+		_, err := c.UpsertLine(t.Context(), domain.LineSpec{
 			Name:   name,
 			Source: domain.SourceSpec{Name: "in", Type: "generator", Spec: map[string]any{"interval": "1h"}},
 			Sinks:  []domain.SinkSpec{{Name: "out", Type: "debug", From: "in"}},
@@ -101,12 +101,12 @@ func TestListStreams(t *testing.T) {
 	httpAddr := serveAPI(t, c, nil, logger)
 
 	var body struct {
-		Streams []struct {
+		Lines []struct {
 			Name string `json:"name"`
-		} `json:"streams"`
+		} `json:"lines"`
 	}
 	require.Eventually(t, func() bool {
-		req, reqErr := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+httpAddr+"/v1/streams", nil)
+		req, reqErr := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+httpAddr+"/v1/lines", nil)
 		require.NoError(t, reqErr)
 		resp, getErr := http.DefaultClient.Do(req)
 		if getErr != nil {
@@ -116,9 +116,9 @@ func TestListStreams(t *testing.T) {
 		return resp.StatusCode == http.StatusOK && json.NewDecoder(resp.Body).Decode(&body) == nil
 	}, 5*time.Second, 20*time.Millisecond)
 
-	require.Len(t, body.Streams, 2)
-	assert.Equal(t, "a", body.Streams[0].Name, "ordered by name")
-	assert.Equal(t, "b", body.Streams[1].Name)
+	require.Len(t, body.Lines, 2)
+	assert.Equal(t, "a", body.Lines[0].Name, "ordered by name")
+	assert.Equal(t, "b", body.Lines[1].Name)
 }
 
 func TestMetricsEndpoint(t *testing.T) {
@@ -155,14 +155,14 @@ func freeAddr(t *testing.T) string {
 	return addr
 }
 
-func putStream(t *testing.T, httpAddr, name string, body map[string]any) (int, map[string]any) {
+func putLine(t *testing.T, httpAddr, name string, body map[string]any) (int, map[string]any) {
 	t.Helper()
 	data, err := json.Marshal(body)
 	require.NoError(t, err)
 	req, err := http.NewRequestWithContext(
 		t.Context(),
 		http.MethodPut,
-		"http://"+httpAddr+"/v1/streams/"+name,
+		"http://"+httpAddr+"/v1/lines/"+name,
 		bytes.NewReader(data),
 	)
 	require.NoError(t, err)
@@ -175,20 +175,20 @@ func putStream(t *testing.T, httpAddr, name string, body map[string]any) (int, m
 	return resp.StatusCode, out
 }
 
-func TestPutStreamDryRun(t *testing.T) {
+func TestPutLineDryRun(t *testing.T) {
 	t.Parallel()
 
 	logger := slog.New(slog.DiscardHandler)
 	c := core.New(t.Context(), logger, source.NewFactory(logger), stage.NewFactory(logger), sink.NewFactory(logger))
 	t.Cleanup(func() { assert.NoError(t, c.Close(context.Background())) })
 
-	stream := map[string]any{
+	line := map[string]any{
 		"name":   "s",
 		"source": map[string]any{"name": "in", "type": "generator", "spec": map[string]any{"interval": "1h"}},
 		"sinks":  []any{map[string]any{"name": "out", "type": "debug", "from": "in"}},
 	}
 	httpAddr := serveAPI(t, c, nil, logger)
-	created, _ := putStream(t, httpAddr, "s", map[string]any{"stream": stream})
+	created, _ := putLine(t, httpAddr, "s", map[string]any{"line": line})
 	require.Equal(t, http.StatusOK, created)
 
 	t.Run("plans a hot swap without applying it", func(t *testing.T) {
@@ -199,31 +199,31 @@ func TestPutStreamDryRun(t *testing.T) {
 			"source": map[string]any{"name": "in", "type": "generator", "spec": map[string]any{"interval": "1h"}},
 			"sinks":  []any{map[string]any{"name": "out2", "type": "debug", "from": "in"}},
 		}
-		status, resp := putStream(t, httpAddr, "s", map[string]any{"stream": updated, "dry_run": true})
+		status, resp := putLine(t, httpAddr, "s", map[string]any{"line": updated, "dry_run": true})
 		require.Equal(t, http.StatusOK, status)
 		plan, ok := resp["plan"].(map[string]any)
 		require.True(t, ok, "dry run must return a plan: %v", resp)
-		assert.Equal(t, "STREAM_PLAN_ACTION_HOT_SWAP", plan["action"])
+		assert.Equal(t, "LINE_PLAN_ACTION_HOT_SWAP", plan["action"])
 		assert.Equal(t, []any{"out2"}, plan["createdNodes"])
 		assert.Equal(t, []any{"out"}, plan["stoppedNodes"])
 
-		got, err := c.GetStream(t.Context(), "s")
+		got, err := c.GetLine(t.Context(), "s")
 		require.NoError(t, err)
 		require.Len(t, got.Sinks, 1)
-		assert.Equal(t, "out", got.Sinks[0].Name, "the dry run did not change the running stream")
+		assert.Equal(t, "out", got.Sinks[0].Name, "the dry run did not change the running line")
 	})
 
-	t.Run("plans a rebuild for a new stream", func(t *testing.T) {
+	t.Run("plans a rebuild for a new line", func(t *testing.T) {
 		t.Parallel()
 
-		status, resp := putStream(t, httpAddr, "new", map[string]any{"stream": stream, "dry_run": true})
+		status, resp := putLine(t, httpAddr, "new", map[string]any{"line": line, "dry_run": true})
 		require.Equal(t, http.StatusOK, status)
 		plan := resp["plan"].(map[string]any)
-		assert.Equal(t, "STREAM_PLAN_ACTION_REBUILD", plan["action"])
+		assert.Equal(t, "LINE_PLAN_ACTION_REBUILD", plan["action"])
 		assert.Equal(t, false, plan["sourceReplaced"])
 
-		_, err := c.GetStream(t.Context(), "new")
-		require.ErrorIs(t, err, domain.ErrStreamNotFound)
+		_, err := c.GetLine(t.Context(), "new")
+		require.ErrorIs(t, err, domain.ErrLineNotFound)
 	})
 
 	t.Run("rejects an invalid spec", func(t *testing.T) {
@@ -234,7 +234,7 @@ func TestPutStreamDryRun(t *testing.T) {
 			"source": map[string]any{"name": "in", "type": "generator", "spec": map[string]any{"interval": "1h"}},
 			"sinks":  []any{map[string]any{"name": "bad", "type": "does-not-exist", "from": "in"}},
 		}
-		status, _ := putStream(t, httpAddr, "s", map[string]any{"stream": broken, "dry_run": true})
+		status, _ := putLine(t, httpAddr, "s", map[string]any{"line": broken, "dry_run": true})
 		assert.Equal(t, http.StatusBadRequest, status)
 	})
 }

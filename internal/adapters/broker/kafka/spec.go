@@ -23,15 +23,15 @@ type TLSSpec struct {
 	InsecureSkipVerify bool `json:"insecure_skip_verify,omitempty"`
 }
 
-// SASLSpec authenticates with a username and password. In a Stream resource,
+// SASLSpec authenticates with a username and password. In a Line resource,
 // take them from a secret with valueFrom.secretKeyRef.
 type SASLSpec struct {
 	// The SASL mechanism: `plain`, `scram-sha-256` or `scram-sha-512`.
 	Mechanism string `json:"mechanism" validate:"required,oneof=plain scram-sha-256 scram-sha-512"`
-	// User name. In a `Stream` resource, take it from a secret with
+	// User name. In a `Line` resource, take it from a secret with
 	// `valueFrom.secretKeyRef`.
 	Username string `json:"username" validate:"required"`
-	// Password. In a `Stream` resource, take it from a secret with
+	// Password. In a `Line` resource, take it from a secret with
 	// `valueFrom.secretKeyRef`.
 	Password string `json:"password" validate:"required"`
 }

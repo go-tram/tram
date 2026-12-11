@@ -43,7 +43,7 @@ flowchart LR
 
     ---
 
-    Configure streams through the HTTP/gRPC API, JSON files or Kubernetes custom resources. Everything runs in memory.
+    Configure lines through the HTTP/gRPC API, JSON files or Kubernetes custom resources. Everything runs in memory.
 
 - :material-puzzle-outline:{ .lg .middle } **Extensible**
 
@@ -73,7 +73,7 @@ flowchart LR
 
     ---
 
-    On Kubernetes, the manager serves a [UI](deployment/kubernetes/ui.md) to edit, validate, test and tap Engines and Streams, as the signed-in user.
+    On Kubernetes, the dispatcher serves a [UI](deployment/kubernetes/ui.md) to edit, validate, test and tap Depots and Lines, as the signed-in user.
 
 </div>
 
@@ -86,13 +86,13 @@ go build -o tram ./cmd/tram
 ./tram server
 ```
 
-The HTTP API then listens on `localhost:8080`. Create a first stream that logs a generated event every 5 seconds:
+The HTTP API then listens on `localhost:8080`. Create a first line that logs a generated event every 5 seconds:
 
 ```bash
 curl -X PUT http://localhost:8080/v1/streams/my-pipeline \
   -H "Content-Type: application/json" \
   -d '{
-    "stream": {
+    "line": {
       "source": { "name": "event-generator", "type": "generator", "spec": { "interval": "5s" } },
       "sinks": [ { "name": "console", "type": "debug", "from": "event-generator" } ]
     }
@@ -105,11 +105,11 @@ curl -X PUT http://localhost:8080/v1/streams/my-pipeline \
 
 - :material-rocket-launch-outline: **[Getting Started](guide/getting-started.md)**
 
-    Install TRAM, run it and create your first streams
+    Install TRAM, run it and create your first lines
 
-- :material-sitemap-outline: **[Streams](guide/streams.md)**
+- :material-sitemap-outline: **[Lines](guide/lines.md)**
 
-    How sources, stages and sinks form a stream, and how to update one while it runs
+    How sources, stages and sinks form a line, and how to update one while it runs
 
 - :material-puzzle: **[Components](components/index.md)**
 
@@ -117,7 +117,7 @@ curl -X PUT http://localhost:8080/v1/streams/my-pipeline \
 
 - :material-kubernetes: **[Kubernetes Operator](deployment/kubernetes/index.md)**
 
-    Run streams described by `Stream` custom resources
+    Run lines described by `Line` custom resources
 
 - :material-speedometer: **[Benchmarks](operations/benchmarks.md)**
 

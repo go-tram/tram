@@ -8,7 +8,7 @@ import {
 import { themeOverrides } from './theme'
 import hljs from 'highlight.js/lib/core'
 import json from 'highlight.js/lib/languages/json'
-import { managerVersion } from './version'
+import { dispatcherVersion } from './version'
 import { GridOutline, ServerOutline, GitNetworkOutline, ExtensionPuzzleOutline, MoonOutline, SunnyOutline, LogOutOutline } from '@vicons/ionicons5'
 import { useNamespaces, useSession } from './queries'
 import { state } from './state'
@@ -32,15 +32,15 @@ function link(to: string, label: string) {
 
 const menu: MenuOption[] = [
   { key: 'overview', label: link('/', 'Overview'), icon: icon(GridOutline) },
-  { key: 'engines', label: link('/engines', 'Engines'), icon: icon(ServerOutline) },
-  { key: 'streams', label: link('/streams', 'Streams'), icon: icon(GitNetworkOutline) },
+  { key: 'depots', label: link('/depots', 'Depots'), icon: icon(ServerOutline) },
+  { key: 'lines', label: link('/lines', 'Lines'), icon: icon(GitNetworkOutline) },
   { type: 'divider', key: 'd1' },
   { key: 'components', label: link('/components', 'Components'), icon: icon(ExtensionPuzzleOutline) },
 ]
 const active = computed(() => {
   const name = String(route.name ?? '')
-  if (name === 'engine') return 'engines'
-  if (name === 'stream' || name === 'new-stream') return 'streams'
+  if (name === 'depot') return 'depots'
+  if (name === 'line' || name === 'new-line') return 'lines'
   if (name === 'new') return String(route.params.kind)
   return name
 })
@@ -89,7 +89,7 @@ const overrides = computed(() => themeOverrides(state.dark))
           >
             <RouterLink to="/" class="brand" :class="{ collapsed: state.collapsed }">
               <img :src="state.collapsed ? '/favicon.png' : '/logo.png'" alt="TRAM" />
-              <span v-if="!state.collapsed">Manager</span>
+              <span v-if="!state.collapsed">Dispatcher</span>
             </RouterLink>
             <NMenu
               inverted
@@ -100,8 +100,8 @@ const overrides = computed(() => themeOverrides(state.dark))
               :collapsed-icon-size="22"
             />
             <!-- The trigger that folds the sidebar sits at its bottom right;
-                 the version of the manager's image sits at its bottom left. -->
-            <div v-if="!state.collapsed" class="version">{{ managerVersion }}</div>
+                 the version of the dispatcher's image sits at its bottom left. -->
+            <div v-if="!state.collapsed" class="version">{{ dispatcherVersion }}</div>
           </NLayoutSider>
           <NLayout>
             <NLayoutHeader bordered class="header">
@@ -121,7 +121,7 @@ const overrides = computed(() => themeOverrides(state.dark))
                   <template #trigger>
                     <NText>{{ state.session.user }}</NText>
                   </template>
-                  <div v-if="state.session.auth === 'none'">No sign-in: the UI uses the manager's credentials.</div>
+                  <div v-if="state.session.auth === 'none'">No sign-in: the UI uses the dispatcher's credentials.</div>
                   <div v-else>Groups: {{ state.session.groups?.join(', ') || 'none' }}</div>
                 </NTooltip>
                 <NButton quaternary circle @click="state.dark = !state.dark">

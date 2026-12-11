@@ -14,17 +14,17 @@ import (
 	"github.com/go-tram/tram/internal/core/domain"
 )
 
-func TestValidateStreamName(t *testing.T) {
+func TestValidateLineName(t *testing.T) {
 	t.Parallel()
 
 	valid := []string{
-		"stream",
+		"line",
 		"otlp_basic",
-		"Stream-2",
-		"default.my-stream.v1",
+		"Line-2",
+		"default.my-line.v1",
 	}
 	for _, name := range valid {
-		require.NoError(t, domain.ValidateStreamName(name), name)
+		require.NoError(t, domain.ValidateLineName(name), name)
 	}
 
 	invalid := []string{
@@ -41,7 +41,7 @@ func TestValidateStreamName(t *testing.T) {
 		"nul\x00byte",
 	}
 	for _, name := range invalid {
-		assert.ErrorIs(t, domain.ValidateStreamName(name), domain.ErrInvalidStreamName, name)
+		assert.ErrorIs(t, domain.ValidateLineName(name), domain.ErrInvalidLineName, name)
 	}
 }
 
@@ -60,11 +60,11 @@ func TestParseSpecRejectsUnknownFields(t *testing.T) {
 	assert.ErrorContains(t, err, "max_record")
 }
 
-func TestStreamSpecEqual(t *testing.T) {
+func TestLineSpecEqual(t *testing.T) {
 	t.Parallel()
 
-	base := func() domain.StreamSpec {
-		return domain.StreamSpec{
+	base := func() domain.LineSpec {
+		return domain.LineSpec{
 			Name:   "s",
 			Source: domain.SourceSpec{Name: "in", Type: "otlp", Spec: map[string]any{"http_port": float64(4318)}},
 			Stages: []domain.StageSpec{
@@ -81,46 +81,46 @@ func TestStreamSpecEqual(t *testing.T) {
 
 	cases := []struct {
 		name     string
-		change   func(*domain.StreamSpec)
+		change   func(*domain.LineSpec)
 		expected bool
 	}{
 		{
 			name: "identical",
-			change: func(*domain.StreamSpec) {
+			change: func(*domain.LineSpec) {
 				// Leaves the spec unchanged.
 			},
 			expected: true,
 		},
 		{
 			name:     "removed stages",
-			change:   func(s *domain.StreamSpec) { s.Stages = nil; s.Sinks[0].From = "in" },
+			change:   func(s *domain.LineSpec) { s.Stages = nil; s.Sinks[0].From = "in" },
 			expected: false,
 		},
 		{
 			name:     "empty instead of missing component spec",
-			change:   func(s *domain.StreamSpec) { s.Sinks[0].Spec = map[string]any{} },
+			change:   func(s *domain.LineSpec) { s.Sinks[0].Spec = map[string]any{} },
 			expected: true,
 		},
 		{
 			name:     "changed component spec",
-			change:   func(s *domain.StreamSpec) { s.Source.Spec["http_port"] = float64(4319) },
+			change:   func(s *domain.LineSpec) { s.Source.Spec["http_port"] = float64(4319) },
 			expected: false,
 		},
 		{
 			name:     "number of another Go type",
-			change:   func(s *domain.StreamSpec) { s.Source.Spec["http_port"] = int64(4318) },
+			change:   func(s *domain.LineSpec) { s.Source.Spec["http_port"] = int64(4318) },
 			expected: true,
 		},
 		{
 			name: "duplicate name instead of another stage",
-			change: func(s *domain.StreamSpec) {
+			change: func(s *domain.LineSpec) {
 				s.Stages = append(s.Stages, s.Stages[0])
 			},
 			expected: false,
 		},
-		{name: "changed source type", change: func(s *domain.StreamSpec) { s.Source.Type = "nats" }, expected: false},
-		{name: "changed from", change: func(s *domain.StreamSpec) { s.Sinks[0].From = "in" }, expected: false},
-		{name: "added sink", change: func(s *domain.StreamSpec) {
+		{name: "changed source type", change: func(s *domain.LineSpec) { s.Source.Type = "nats" }, expected: false},
+		{name: "changed from", change: func(s *domain.LineSpec) { s.Sinks[0].From = "in" }, expected: false},
+		{name: "added sink", change: func(s *domain.LineSpec) {
 			s.Sinks = append(s.Sinks, domain.SinkSpec{Name: "out2", Type: "debug", From: "f"})
 		}, expected: false},
 	}
@@ -137,10 +137,10 @@ func TestStreamSpecEqual(t *testing.T) {
 	}
 }
 
-func TestStreamSpecEqualIgnoresOrder(t *testing.T) {
+func TestLineSpecEqualIgnoresOrder(t *testing.T) {
 	t.Parallel()
 
-	spec := domain.StreamSpec{
+	spec := domain.LineSpec{
 		Name:   "s",
 		Source: domain.SourceSpec{Name: "in", Type: "generator"},
 		Stages: []domain.StageSpec{
@@ -160,11 +160,11 @@ func TestStreamSpecEqualIgnoresOrder(t *testing.T) {
 	assert.True(t, reordered.Equal(spec))
 }
 
-func TestStreamSpecEqualTreatsMissingAndEmptyListsAlike(t *testing.T) {
+func TestLineSpecEqualTreatsMissingAndEmptyListsAlike(t *testing.T) {
 	t.Parallel()
 
-	withNil := domain.StreamSpec{Name: "s", Source: domain.SourceSpec{Name: "in", Type: "generator"}}
-	withEmpty := domain.StreamSpec{
+	withNil := domain.LineSpec{Name: "s", Source: domain.SourceSpec{Name: "in", Type: "generator"}}
+	withEmpty := domain.LineSpec{
 		Name:   "s",
 		Source: domain.SourceSpec{Name: "in", Type: "generator", Spec: map[string]any{}},
 		Stages: []domain.StageSpec{},

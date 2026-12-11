@@ -16,7 +16,7 @@ Then open:
 |-----|------|
 | http://localhost:3000 | Grafana, without login. Opens the **Logs through Tram** dashboard; **Metrics through Tram**, **Traces through Tram** and **Tram internals** are linked at the top |
 | http://localhost:5080 | OpenObserve UI, login `root@example.com` / `Complexpass#123` |
-| http://localhost:8080 | Tram HTTP API, e.g. `curl localhost:8080/v1/streams` |
+| http://localhost:8080 | Tram HTTP API, e.g. `curl localhost:8080/v1/lines` |
 
 Data shows up in the dashboards a few seconds after start. Stop the demo with:
 
@@ -30,7 +30,7 @@ Task uses Podman if it is installed and Docker otherwise; set `CONTAINER_TOOL=do
 
 | Service | Image | Role |
 |---------|-------|------|
-| `tram` | built from the repository | Runs the stream from [`config/otlp_to_openobserve.json`](config/otlp_to_openobserve.json) through the file sync |
+| `tram` | built from the repository | Runs the line from [`config/otlp_to_openobserve.json`](config/otlp_to_openobserve.json) through the file sync |
 | `checkout` | telemetrygen | Sends INFO logs of the `checkout` service, one log per request, 200 workers at 10 requests/s each: about 2,000 requests/s |
 | `debug-noise` | telemetrygen | Sends DEBUG logs of the `debug-noise` service, 100 workers at 50 logs/s each, batched into large requests like an OpenTelemetry SDK |
 | `checkout-metrics` | telemetrygen | Sends the cumulative counter `checkout.orders`, 10 workers at 10 data points/s each |
@@ -43,7 +43,7 @@ Task uses Podman if it is installed and Docker otherwise; set `CONTAINER_TOOL=do
 
 All clients send OTLP/HTTP to Tram's source on port 4318, which is also published on localhost, so you can send your own data.
 
-## The Stream
+## The Line
 
 ```
                  ┌─ logs ──── batch-logs ──── openobserve-logs     → stream tram_logs
@@ -57,7 +57,7 @@ otlp (:4318) ────┼─ metrics ─ batch-metrics ─ openobserve-metric
 - **`batch-logs`**, **`batch-metrics`** and **`batch-traces`** merge concurrent requests, flushing at 100, 10 and 5 records or after 5s. A batch stage answers a request only after its batch has been delivered, so the clients wait for OpenObserve to accept their data and slow down when it cannot keep up. A client that sends one request at a time gets one request through per flush, so `max_records` has to fit the number of requests that arrive at the same time: with 200 `checkout` workers, the batches of `batch-logs` fill up long before the timeout. The 5s stay below the OTLP source's `delivery_timeout` of 8s, which Tram requires, see [Hold Times](../../COMPONENTS.md#hold-times).
 - **`openobserve-logs`**, **`openobserve-metrics`** and **`openobserve-traces`** are `otlp` sinks that send to OpenObserve's OTLP endpoint `http://openobserve:5080/api/default` with Basic auth. The `stream-name` header puts logs into the OpenObserve stream `tram_logs` and traces into `tram_traces`.
 
-The file sync reads the configuration at startup. After editing the stream, restart Tram with `docker compose -f examples/demo/compose.yaml restart tram`.
+The file sync reads the configuration at startup. After editing the line, restart Tram with `docker compose -f examples/demo/compose.yaml restart tram`.
 
 ## Grafana
 

@@ -44,7 +44,7 @@ func BenchmarkNotify(b *testing.B) {
 	}); err != nil {
 		b.Fatal(err)
 	}
-	// Many subjects per event, as when a stream routes the records of a
+	// Many subjects per event, as when a line routes the records of a
 	// batch to hundreds of tenants: with 1,000, every record is a message.
 	fanOut := []otlpgen.Shape{
 		{Records: 1000, Resources: 10, Teams: 100, Attributes: 4},

@@ -55,7 +55,7 @@ func newStage(t *testing.T, spec map[string]any) (*valuemap.ValueMap, *capture) 
 	logger := slog.Default()
 	s, err := valuemap.New(
 		domain.StageSpec{Name: "mapper", From: "source", Spec: spec},
-		validator.New(), logger, otel.GetMeterProvider(), domain.StreamContext{Name: "stream"},
+		validator.New(), logger, otel.GetMeterProvider(), domain.LineContext{Name: "line"},
 	)
 	require.NoError(t, err)
 	c := &capture{}
@@ -273,7 +273,7 @@ func TestNew(t *testing.T) {
 			t.Parallel()
 
 			_, err := valuemap.New(domain.StageSpec{Name: "mapper", Spec: c.spec},
-				validator.New(), slog.Default(), otel.GetMeterProvider(), domain.StreamContext{Name: "stream"})
+				validator.New(), slog.Default(), otel.GetMeterProvider(), domain.LineContext{Name: "line"})
 			if !c.expectErr {
 				assert.NoError(t, err)
 				return
@@ -550,9 +550,9 @@ func TestInputStaysUntouched(t *testing.T) {
 	assert.Equal(t, "other", mapped)
 }
 
-// TestLookupMetricsCarryStream proves the stage's own counters are labeled
-// with the stream, node and signal, like the node metrics of the core.
-func TestLookupMetricsCarryStream(t *testing.T) {
+// TestLookupMetricsCarryLine proves the stage's own counters are labeled
+// with the line, node and signal, like the node metrics of the core.
+func TestLookupMetricsCarryLine(t *testing.T) {
 	t.Parallel()
 
 	reader := sdkmetric.NewManualReader()
@@ -562,7 +562,7 @@ func TestLookupMetricsCarryStream(t *testing.T) {
 	s, err := valuemap.New(
 		domain.StageSpec{Name: "mapper", From: "source", Spec: mappedSpec(map[string]string{team0: "cart"})},
 		validator.New(), slog.Default(), provider,
-		domain.StreamContext{Name: "telemetry", Metrics: domain.MetricsSpec{Lookups: new(true), Tables: new(false)}},
+		domain.LineContext{Name: "telemetry", Metrics: domain.MetricsSpec{Lookups: new(true), Tables: new(false)}},
 	)
 	require.NoError(t, err)
 	require.NoError(t, s.Subscribe(&capture{}))
@@ -588,15 +588,15 @@ func TestLookupMetricsCarryStream(t *testing.T) {
 	}
 
 	expectSet := attribute.NewSet(
-		attribute.String("stream", "telemetry"),
+		attribute.String("line", "telemetry"),
 		attribute.String("node", "mapper"),
 		attribute.String("signal", "logs"),
 	)
 	expect := expectSet.Equivalent()
 	assert.Contains(t, distinct["tram.stage.value_map.mapped"], expect,
-		"the mapped counter carries the stream, node and signal")
+		"the mapped counter carries the line, node and signal")
 	assert.Contains(t, distinct["tram.stage.value_map.lookup_no_entry"], expect,
-		"the no-entry counter carries the stream, node and signal")
+		"the no-entry counter carries the line, node and signal")
 }
 
 func without(spec map[string]any, key string) map[string]any {

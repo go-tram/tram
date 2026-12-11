@@ -1,10 +1,10 @@
 # otlp_multi_sink.yaml - Multiple OTLP sinks from a single source
 apiVersion: io.tram.core/v1
-kind: Stream
+kind: Line
 metadata:
   name: otlp-multi-sink
 spec:
-  engineRefs:
+  depotRefs:
     - name: demo
   source:
     type: otlp

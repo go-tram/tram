@@ -22,8 +22,8 @@ func NewWithDrivers(
 	validator *validator.Validate,
 	logger *slog.Logger,
 	provider metric.MeterProvider,
-	stream domain.StreamContext,
+	line domain.LineContext,
 	driverFactory driver.Factory[table.Driver],
 ) (*ValueMap, error) {
-	return newValueMap(stage, validator, logger, provider, stream, driverFactory)
+	return newValueMap(stage, validator, logger, provider, line, driverFactory)
 }

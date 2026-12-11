@@ -1,5 +1,5 @@
 {
-  "stream": {
+  "line": {
     "name": "otlp_multi_sink",
     "source": {
       "name": "otlp_source",

@@ -24,8 +24,8 @@ import (
 )
 
 const (
-	// defaultHTTPPort is the port of an Engine's HTTP API, which serves
-	// /metrics, if the Engine sets none.
+	// defaultHTTPPort is the port of a Depot's HTTP API, which serves
+	// /metrics, if the Depot sets none.
 	defaultHTTPPort = 8080
 	// scrapeTimeout bounds the port forward and the scrape of one pod.
 	scrapeTimeout = 8 * time.Second
@@ -40,7 +40,7 @@ const (
 )
 
 // nodeCounts are the counters of a component, summed over the pods. A
-// counter the pods do not have, e.g. because the Stream's metrics turn it
+// counter the pods do not have, e.g. because the Line's metrics turn it
 // off, is left out.
 type nodeCounts struct {
 	In     *float64 `json:"in,omitempty"`
@@ -49,22 +49,22 @@ type nodeCounts struct {
 	Failed *float64 `json:"failed,omitempty"`
 }
 
-type streamMetrics struct {
+type lineMetrics struct {
 	Pods     int                    `json:"pods"`
 	Nodes    map[string]*nodeCounts `json:"nodes"`
 	Problems []string               `json:"problems,omitempty"`
 }
 
-// streamMetricsOf answers the counters of a Stream's components, read from
-// /metrics of every ready pod of its Engines through port forwards as the
+// lineMetricsOf answers the counters of a Line's components, read from
+// /metrics of every ready pod of its Depots through port forwards as the
 // user, like the tap. The UI computes rates from two readings.
-func (s *Server) streamMetricsOf(w http.ResponseWriter, r *http.Request) {
+func (s *Server) lineMetricsOf(w http.ResponseWriter, r *http.Request) {
 	c := s.clients(w, r)
 	if c == nil {
 		return
 	}
 	ns, name := r.PathValue("ns"), r.PathValue("name")
-	target, err := streamTarget(r.Context(), c, ns, name, func(e *tramv1alpha1.Engine) int {
+	target, err := lineTarget(r.Context(), c, ns, name, func(e *tramv1alpha1.Depot) int {
 		if e.Spec.Runtime.API.HTTPPort != 0 {
 			return int(e.Spec.Runtime.API.HTTPPort)
 		}
@@ -82,7 +82,7 @@ func (s *Server) streamMetricsOf(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	out := streamMetrics{Nodes: map[string]*nodeCounts{}}
+	out := lineMetrics{Nodes: map[string]*nodeCounts{}}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	for i := range list.Items {
@@ -91,7 +91,7 @@ func (s *Server) streamMetricsOf(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		out.Pods++
-		port, ok := target.ports[pod.Labels[tramv1alpha1.EngineLabel]]
+		port, ok := target.ports[pod.Labels[tramv1alpha1.DepotLabel]]
 		if !ok {
 			port = defaultHTTPPort
 		}
@@ -137,8 +137,8 @@ func scrape(ctx context.Context, target *tapTarget, pod string, port int) (map[s
 	return parser.TextToMetricFamilies(io.LimitReader(resp.Body, maxScrape))
 }
 
-// addCounts adds the counters of stream's components in families to nodes.
-func addCounts(nodes map[string]*nodeCounts, families map[string]*dto.MetricFamily, stream string) {
+// addCounts adds the counters of line's components in families to nodes.
+func addCounts(nodes map[string]*nodeCounts, families map[string]*dto.MetricFamily, line string) {
 	add := func(node string, field func(*nodeCounts) **float64, value float64) {
 		counts := nodes[node]
 		if counts == nil {
@@ -161,7 +161,7 @@ func addCounts(nodes map[string]*nodeCounts, families map[string]*dto.MetricFami
 			for _, l := range m.GetLabel() {
 				labels[l.GetName()] = l.GetValue()
 			}
-			if labels["stream"] == stream && labels["node"] != "" {
+			if labels["line"] == line && labels["node"] != "" {
 				fn(labels["node"], labels, m)
 			}
 		}

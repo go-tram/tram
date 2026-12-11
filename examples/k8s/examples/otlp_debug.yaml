@@ -1,10 +1,10 @@
 # otlp_debug.yaml - OTLP to the debug sink, which logs every record it receives
 apiVersion: io.tram.core/v1
-kind: Stream
+kind: Line
 metadata:
   name: otlp-debug
 spec:
-  engineRefs:
+  depotRefs:
     - name: demo
   source:
     type: otlp

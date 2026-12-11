@@ -8,9 +8,9 @@ package ports
 import "github.com/go-tram/tram/internal/core/domain"
 
 // Factory creates the components of one kind: sources, stages or sinks. The
-// stream is the stream the component belongs to: components that record
+// line is the line the component belongs to: components that record
 // metrics of their own label them with its name and record those its metrics
 // settings enable.
 type Factory[S, T any] interface {
-	New(spec S, stream domain.StreamContext) (T, error)
+	New(spec S, line domain.LineContext) (T, error)
 }

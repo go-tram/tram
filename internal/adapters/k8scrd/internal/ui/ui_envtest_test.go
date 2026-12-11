@@ -75,15 +75,15 @@ func startUI(t *testing.T) *envCluster {
 	logger := slog.New(slog.DiscardHandler)
 	stages := stage.NewFactory(logger)
 	opts.Checks = ui.Checks{
-		Validate: func(spec domain.StreamSpec) error {
+		Validate: func(spec domain.LineSpec) error {
 			dir := t.TempDir()
-			return core.ValidateStream(spec, core.Checks{
+			return core.ValidateLine(spec, core.Checks{
 				Source: source.NewFactory(logger, source.WithDataDir(dir)).Check,
 				Sink:   sink.NewFactory(logger, sink.WithDataDir(dir)).Check,
 			}, stages)
 		},
-		Test: func(ctx context.Context, spec domain.StreamSpec) ([]ui.TestResult, error) {
-			results, testErr := core.RunStreamTests(ctx, spec, stages, logger)
+		Test: func(ctx context.Context, spec domain.LineSpec) ([]ui.TestResult, error) {
+			results, testErr := core.RunLineTests(ctx, spec, stages, logger)
 			out := make([]ui.TestResult, 0, len(results))
 			for _, r := range results {
 				out = append(out, ui.TestResult{Name: r.Name, Passed: r.Passed, Problems: r.Problems})
@@ -91,7 +91,7 @@ func startUI(t *testing.T) *envCluster {
 			return out, testErr
 		},
 	}
-	// The admin of envtest may impersonate anyone, as the manager's role
+	// The admin of envtest may impersonate anyone, as the dispatcher's role
 	// allows.
 	server, err := ui.New(opts, cfg, scheme, mapper, logger)
 	require.NoError(t, err)
@@ -107,14 +107,14 @@ func (c *envCluster) namespace(t *testing.T) string {
 	return ns.Name
 }
 
-// allow lets user edit Streams and Engines in ns.
+// allow lets user edit Lines and Depots in ns.
 func (c *envCluster) allow(t *testing.T, ns, user string) {
 	t.Helper()
 	role := &rbacv1.Role{
 		Namespace: ns, Name: "tram-editor",
 		Rules: []rbacv1.PolicyRule{{
 			APIGroups: []string{tramv1.GroupVersion.Group},
-			Resources: []string{"streams", "engines"},
+			Resources: []string{"lines", "depots"},
 			Verbs:     []string{"get", "list", "watch", "create", "update", "patch", "delete"},
 		}},
 	}
@@ -153,15 +153,15 @@ func (c *envCluster) call(t *testing.T, user, method, path string, body any, out
 	return resp.StatusCode
 }
 
-func streamObject(ns, name, sinkType string) map[string]any {
+func lineObject(ns, name, sinkType string) map[string]any {
 	return map[string]any{
 		"apiVersion": "io.tram.core/v1",
-		"kind":       "Stream",
+		"kind":       "Line",
 		"metadata":   map[string]any{"name": name, "namespace": ns},
 		"spec": map[string]any{
-			"engineRefs": []any{map[string]any{"name": "telemetry"}},
-			"source":     map[string]any{"name": "in", "type": "otlp", "spec": map[string]any{"http_port": 4318}},
-			"sinks":      []any{map[string]any{"name": "out", "type": sinkType, "from": "in"}},
+			"depotRefs": []any{map[string]any{"name": "telemetry"}},
+			"source":    map[string]any{"name": "in", "type": "otlp", "spec": map[string]any{"http_port": 4318}},
+			"sinks":     []any{map[string]any{"name": "out", "type": sinkType, "from": "in"}},
 		},
 	}
 }
@@ -176,23 +176,23 @@ func TestUIImpersonatesTheSignedInUser(t *testing.T) {
 	assert.Equal(
 		t,
 		http.StatusForbidden,
-		c.call(t, "bob", http.MethodGet, "/api/namespaces/"+ns+"/streams", nil, &list),
-		"bob may not list streams, although the manager may",
+		c.call(t, "bob", http.MethodGet, "/api/namespaces/"+ns+"/lines", nil, &list),
+		"bob may not list lines, although the dispatcher may",
 	)
 	assert.Equal(t, http.StatusForbidden,
-		c.call(t, "bob", http.MethodPost, "/api/namespaces/"+ns+"/streams", streamObject(ns, "s", "debug"), nil))
+		c.call(t, "bob", http.MethodPost, "/api/namespaces/"+ns+"/lines", lineObject(ns, "s", "debug"), nil))
 
-	var created tramv1.Stream
+	var created tramv1.Line
 	require.Equal(t, http.StatusCreated,
-		c.call(t, "ada", http.MethodPost, "/api/namespaces/"+ns+"/streams", streamObject(ns, "s", "debug"), &created))
+		c.call(t, "ada", http.MethodPost, "/api/namespaces/"+ns+"/lines", lineObject(ns, "s", "debug"), &created))
 	assert.Equal(t, "s", created.Name)
 
-	require.Equal(t, http.StatusOK, c.call(t, "ada", http.MethodGet, "/api/namespaces/"+ns+"/streams", nil, &list))
+	require.Equal(t, http.StatusOK, c.call(t, "ada", http.MethodGet, "/api/namespaces/"+ns+"/lines", nil, &list))
 	assert.Len(t, list["items"], 1)
 
 	var other map[string]any
 	assert.Equal(t, http.StatusForbidden,
-		c.call(t, "ada", http.MethodGet, "/api/namespaces/default/streams", nil, &other), "ada's role is in ns only")
+		c.call(t, "ada", http.MethodGet, "/api/namespaces/default/lines", nil, &other), "ada's role is in ns only")
 }
 
 func TestUIDetectsConflictingChanges(t *testing.T) {
@@ -203,37 +203,37 @@ func TestUIDetectsConflictingChanges(t *testing.T) {
 
 	var created map[string]any
 	require.Equal(t, http.StatusCreated,
-		c.call(t, "ada", http.MethodPost, "/api/namespaces/"+ns+"/streams", streamObject(ns, "s", "debug"), &created))
+		c.call(t, "ada", http.MethodPost, "/api/namespaces/"+ns+"/lines", lineObject(ns, "s", "debug"), &created))
 
-	// Someone else changes the Stream after ada opened it.
+	// Someone else changes the Line after ada opened it.
 	var changed map[string]any
-	require.Equal(t, http.StatusOK, c.call(t, "ada", http.MethodPatch, "/api/namespaces/"+ns+"/streams/s",
+	require.Equal(t, http.StatusOK, c.call(t, "ada", http.MethodPatch, "/api/namespaces/"+ns+"/lines/s",
 		map[string]any{"spec": map[string]any{"suspended": true}}, &changed))
 
-	edited := streamObject(ns, "s", "noop")
+	edited := lineObject(ns, "s", "noop")
 	edited["metadata"].(map[string]any)["resourceVersion"] = created["metadata"].(map[string]any)["resourceVersion"]
 	var errBody map[string]any
 	assert.Equal(t, http.StatusConflict,
-		c.call(t, "ada", http.MethodPut, "/api/namespaces/"+ns+"/streams/s", edited, &errBody))
+		c.call(t, "ada", http.MethodPut, "/api/namespaces/"+ns+"/lines/s", edited, &errBody))
 
 	edited["metadata"].(map[string]any)["resourceVersion"] = changed["metadata"].(map[string]any)["resourceVersion"]
-	var updated tramv1.Stream
+	var updated tramv1.Line
 	require.Equal(
 		t,
 		http.StatusOK,
-		c.call(t, "ada", http.MethodPut, "/api/namespaces/"+ns+"/streams/s", edited, &updated),
+		c.call(t, "ada", http.MethodPut, "/api/namespaces/"+ns+"/lines/s", edited, &updated),
 	)
 	assert.Equal(t, "noop", updated.Spec.Sinks[0].Type)
 
-	unknown := streamObject(ns, "s", "noop")
+	unknown := lineObject(ns, "s", "noop")
 	unknown["metadata"].(map[string]any)["resourceVersion"] = updated.ResourceVersion
 	unknown["spec"].(map[string]any)["sinkz"] = []any{}
 	assert.Equal(t, http.StatusBadRequest,
-		c.call(t, "ada", http.MethodPut, "/api/namespaces/"+ns+"/streams/s", unknown, &errBody),
+		c.call(t, "ada", http.MethodPut, "/api/namespaces/"+ns+"/lines/s", unknown, &errBody),
 		"unknown fields are refused, not dropped")
 }
 
-func TestUIValidatesAndTestsStreams(t *testing.T) {
+func TestUIValidatesAndTestsLines(t *testing.T) {
 	t.Parallel()
 	c := startUI(t)
 	ns := c.namespace(t)
@@ -247,23 +247,23 @@ func TestUIValidatesAndTestsStreams(t *testing.T) {
 		} `json:"problems"`
 	}
 	require.Equal(t, http.StatusOK, c.call(t, "ada", http.MethodPost, "/api/check/validate",
-		map[string]any{"stream": streamObject(ns, "ok", "debug")}, &result))
+		map[string]any{"line": lineObject(ns, "ok", "debug")}, &result))
 	assert.True(t, result.Valid, "%+v", result.Problems)
 
 	require.Equal(t, http.StatusOK, c.call(t, "ada", http.MethodPost, "/api/check/validate",
-		map[string]any{"stream": streamObject(ns, "bad", "teleporter")}, &result))
+		map[string]any{"line": lineObject(ns, "bad", "teleporter")}, &result))
 	assert.False(t, result.Valid)
 	require.NotEmpty(t, result.Problems)
 	assert.Equal(t, "tram", result.Problems[0].Source)
 	assert.Contains(t, result.Problems[0].Message, "teleporter")
 
-	var list tramv1.StreamList
+	var list tramv1.LineList
 	require.NoError(t, c.admin.List(t.Context(), &list, client.InNamespace(ns)))
 	assert.Empty(t, list.Items, "validating creates nothing")
 
 	require.Equal(t, http.StatusOK, c.call(t, "bob", http.MethodPost, "/api/check/validate",
-		map[string]any{"stream": streamObject(ns, "ok", "debug")}, &result))
-	assert.False(t, result.Valid, "the dry run runs as bob, who may not create streams")
+		map[string]any{"line": lineObject(ns, "ok", "debug")}, &result))
+	assert.False(t, result.Valid, "the dry run runs as bob, who may not create lines")
 
 	logs := map[string]any{"logs": map[string]any{"resourceLogs": []any{map[string]any{"scopeLogs": []any{
 		map[string]any{"logRecords": []any{map[string]any{"body": map[string]any{"stringValue": "hi"}}}},
@@ -272,7 +272,7 @@ func TestUIValidatesAndTestsStreams(t *testing.T) {
 		Results []ui.TestResult `json:"results"`
 	}
 	require.Equal(t, http.StatusOK, c.call(t, "ada", http.MethodPost, "/api/check/test", map[string]any{
-		"stream": streamObject(ns, "ok", "debug"),
+		"line": lineObject(ns, "ok", "debug"),
 		"tests": []any{
 			map[string]any{"name": "passes", "input": logs, "expect": map[string]any{"out": logs}},
 			map[string]any{"name": "fails", "input": logs, "expect": map[string]any{"out": "drop"}},

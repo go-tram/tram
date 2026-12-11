@@ -92,7 +92,7 @@ func fakeStage(
 	s, err := valuemap.NewWithDrivers(
 		domain.StageSpec{Name: "mapper", From: "source", Spec: spec},
 		validator.New(), slog.Default(), provider,
-		domain.StreamContext{Name: "telemetry", Metrics: metrics},
+		domain.LineContext{Name: "telemetry", Metrics: metrics},
 		driver.Set[table.Driver]{"fake": fakeDriver{table: tbl}},
 	)
 	require.NoError(t, err)
@@ -108,7 +108,7 @@ func TestTableIsNotStartedByNew(t *testing.T) {
 	tbl := newFakeTable(nil)
 	s, _ := fakeStage(t, tbl, "", otel.GetMeterProvider(), domain.MetricsSpec{})
 	started, _ := tbl.state()
-	assert.False(t, started, "a stage created only to validate a stream does not load its table")
+	assert.False(t, started, "a stage created only to validate a line does not load its table")
 
 	require.NoError(t, s.Stop())
 	started, closed := tbl.state()
@@ -235,8 +235,8 @@ func TestMetricsDefaults(t *testing.T) {
 	for _, dp := range updates.DataPoints {
 		op, _ := dp.Attributes.Value("op")
 		byOp[op.AsString()] = dp.Value
-		stream, _ := dp.Attributes.Value("stream")
-		assert.Equal(t, "telemetry", stream.AsString())
+		line, _ := dp.Attributes.Value("line")
+		assert.Equal(t, "telemetry", line.AsString())
 	}
 	assert.Equal(t, map[string]int64{"put": 2, "delete": 0, "resync": 1}, byOp)
 

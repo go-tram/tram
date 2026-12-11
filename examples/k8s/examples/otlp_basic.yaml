@@ -1,10 +1,10 @@
 # otlp_basic.yaml - Basic OTLP to OTLP forwarding
 apiVersion: io.tram.core/v1
-kind: Stream
+kind: Line
 metadata:
   name: otlp-basic
 spec:
-  engineRefs:
+  depotRefs:
     - name: demo
   source:
     type: otlp

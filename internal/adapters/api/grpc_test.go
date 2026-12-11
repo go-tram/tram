@@ -27,10 +27,10 @@ func TestToStatus(t *testing.T) {
 		err      error
 		expected codes.Code
 	}{
-		{name: "not found", err: domain.ErrStreamNotFound, expected: codes.NotFound},
+		{name: "not found", err: domain.ErrLineNotFound, expected: codes.NotFound},
 		{
 			name:     "build failed",
-			err:      errors.Join(domain.ErrStreamBuildFailed, domain.ErrGraphNotTree),
+			err:      errors.Join(domain.ErrLineBuildFailed, domain.ErrGraphNotTree),
 			expected: codes.InvalidArgument,
 		},
 		{name: "core closed", err: fmt.Errorf("upsert: %w", domain.ErrCoreClosed), expected: codes.Unavailable},

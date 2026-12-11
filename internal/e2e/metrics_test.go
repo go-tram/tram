@@ -25,7 +25,7 @@ import (
 // TestMetricsFollowTheNamingContract sends one event through a pipeline whose
 // value map stage records metrics of its own next to the core's node metrics,
 // and asserts every instrument the instance exported conforms to the naming
-// contract in internal/metrics: the name schema, the label keys, a set stream
+// contract in internal/metrics: the name schema, the label keys, a set line
 // label, and a description and unit. A component that breaks the contract
 // fails this test instead of a dashboard.
 func TestMetricsFollowTheNamingContract(t *testing.T) {
@@ -61,7 +61,7 @@ func TestMetricsFollowTheNamingContract(t *testing.T) {
 	require.NotEmpty(t, rm.ScopeMetrics, "nothing was measured")
 
 	var names []string
-	streams := map[string]bool{}
+	lines := map[string]bool{}
 	for _, sm := range rm.ScopeMetrics {
 		// The Docker client used by parallel container tests records its own HTTP metrics.
 		if sm.Scope.Name == "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp" {
@@ -85,10 +85,10 @@ func TestMetricsFollowTheNamingContract(t *testing.T) {
 						"%s: every label key comes from the naming contract", m.Name)
 				}
 				// Parallel tests record into the same global provider, so
-				// series of other streams show up too; each has to name one.
-				assert.NotEmptyf(t, labels[metricnames.LabelStream],
-					"%s: every series names its stream", m.Name)
-				streams[labels[metricnames.LabelStream]] = true
+				// series of other lines show up too; each has to name one.
+				assert.NotEmptyf(t, labels[metricnames.LabelLine],
+					"%s: every series names its line", m.Name)
+				lines[labels[metricnames.LabelLine]] = true
 			}
 		}
 	}
@@ -98,7 +98,7 @@ func TestMetricsFollowTheNamingContract(t *testing.T) {
 	assert.Contains(t, names, "tram.node.records")
 	assert.Contains(t, names, "tram.stage.value_map.mapped")
 	assert.Contains(t, names, "tram.stage.value_map.table.keys")
-	assert.True(t, streams["e2e"], "the test's own stream was measured")
+	assert.True(t, lines["e2e"], "the test's own line was measured")
 }
 
 // teamRequest is one log record whose team attribute the value map maps.
@@ -112,7 +112,7 @@ func teamRequest() *logspb.LogsData {
 
 func allowedLabelKeys() []string {
 	return []string{
-		metricnames.LabelStream,
+		metricnames.LabelLine,
 		metricnames.LabelNode,
 		metricnames.LabelKind,
 		metricnames.LabelSignal,

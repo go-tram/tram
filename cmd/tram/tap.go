@@ -43,24 +43,24 @@ func newTapCmd(plugin bool) *cobra.Command {
 	var opts tapOptions
 	var target targetFlags
 	cmd := &cobra.Command{
-		Use:   "tap <stream>",
-		Short: "Show the events passing a running stream",
-		Long: `Show the events passing a running stream of a TRAM server.
+		Use:   "tap <line>",
+		Short: "Show the events passing a running line",
+		Long: `Show the events passing a running line of a TRAM server.
 
 The server hands out copies of the events at the source, at every stage and
 at every sink, or at the one component --component names: what a source or
-stage passed on, and what a sink received and whether it took it. The stream
+stage passed on, and what a sink received and whether it took it. The line
 is not changed and never waits for the tap: events the tap cannot take in
 time, or beyond --rate, are dropped and reported.
 
-The tap keeps running when the stream is replaced, and ends when the stream
+The tap keeps running when the line is replaced, and ends when the line
 is deleted or the tapped component is removed. It talks to the admin API of
 the server (tram server --admin-endpoint, localhost:50052 by default).
 
-In Kubernetes, the stream of a Stream resource is its name, in the namespace
+In Kubernetes, the line of a Line resource is its name, in the namespace
 of -n or the kubeconfig, or <namespace>.<name>. --kube taps every pod of the
-Engines the stream's Stream resource names, from the kubeconfig's current context; --engine or
---selector name the pods instead. Every pod runs the stream with its share
+Depots the line's Line resource names, from the kubeconfig's current context; --depot or
+--selector name the pods instead. Every pod runs the line with its share
 of the data. The CLI forwards a port to each pod, as kubectl port-forward
 does, follows scaling and rollouts, and shows the pod of every event.
 --rate and --limit count for all pods together.
@@ -72,12 +72,12 @@ record.attributes["http.route"], resource.attributes["service.name"],
 scope.name, span.name, span.status, metric.name, and pod for the pod an
 event came from. An item none of the fields applies to, e.g. a span for
 only record fields, keeps its usual line.`,
-		Example: `  tram tap my-stream
-  tram tap my-stream --component loki --rate 10
-  tram tap my-stream --output json --limit 100 > events.ndjson
-  tram tap logs --kube -n observability      # the Stream resource logs
-  tram tap my-stream --engine telemetry -n observability
-  tram tap my-stream --fields 'record.severity_text,record.body,resource.attributes["service.name"]'`,
+		Example: `  tram tap my-line
+  tram tap my-line --component loki --rate 10
+  tram tap my-line --output json --limit 100 > events.ndjson
+  tram tap logs --kube -n observability      # the Line resource logs
+  tram tap my-line --depot telemetry -n observability
+  tram tap my-line --fields 'record.severity_text,record.body,resource.attributes["service.name"]'`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if opts.output != outputText && opts.output != outputJSON {
@@ -96,7 +96,7 @@ only record fields, keeps its usual line.`,
 			}
 			// From here on, errors come from the server, not from the usage.
 			cmd.SilenceUsage = true
-			name, err := t.streamName(args[0])
+			name, err := t.lineName(args[0])
 			if err != nil {
 				return err
 			}
@@ -137,7 +137,7 @@ type tapOutput struct {
 	done func()
 }
 
-func (o *tapOutput) write(pod string, resp *v1.TapStreamResponse) error {
+func (o *tapOutput) write(pod string, resp *v1.TapLineResponse) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.opts.limit > 0 && o.shown >= o.opts.limit {
@@ -181,7 +181,7 @@ func runTap(
 		// them together.
 		output.limiter = rate.NewLimiter(rate.Limit(opts.rate), max(1, int(opts.rate)))
 	}
-	req := &v1.TapStreamRequest{Name: name, Component: opts.component, Rate: opts.rate}
+	req := &v1.TapLineRequest{Name: name, Component: opts.component, Rate: opts.rate}
 
 	return c.each(ctx, func(ctx context.Context, in instance) error {
 		where := t.address
@@ -197,10 +197,10 @@ func tapInstance(
 	ctx context.Context,
 	in instance,
 	where string,
-	req *v1.TapStreamRequest,
+	req *v1.TapLineRequest,
 	output *tapOutput,
 ) error {
-	stream, err := v1.NewTapServiceClient(in.conn).TapStream(ctx, req)
+	stream, err := v1.NewTapServiceClient(in.conn).TapLine(ctx, req)
 	if err != nil {
 		return tapError(where, err)
 	}
@@ -245,7 +245,7 @@ func tapError(where string, err error) error {
 
 // writeJSON writes resp as one line of JSON, with the field "pod" in front
 // for a pod.
-func writeJSON(out io.Writer, pod string, resp *v1.TapStreamResponse) error {
+func writeJSON(out io.Writer, pod string, resp *v1.TapLineResponse) error {
 	data, err := protojson.MarshalOptions{Multiline: false}.Marshal(resp)
 	if err != nil {
 		return err
@@ -267,7 +267,7 @@ func writeJSON(out io.Writer, pod string, resp *v1.TapStreamResponse) error {
 
 // writeText writes a line about the event, with its pod for a pod, then a
 // line per log record, metric or span: the fields if any are given.
-func writeText(out io.Writer, pod string, resp *v1.TapStreamResponse, fields []tapField) error {
+func writeText(out io.Writer, pod string, resp *v1.TapLineResponse, fields []tapField) error {
 	var b strings.Builder
 	kind := strings.ToLower(strings.TrimPrefix(resp.GetKind().String(), "COMPONENT_KIND_"))
 	b.WriteString(resp.GetTime().AsTime().Local().Format("15:04:05.000"))
@@ -361,7 +361,7 @@ func writeSpans(w itemWriter, traces *tracepb.TracesData) {
 
 // summary returns the signal of the event and its number of log records,
 // metrics or spans.
-func summary(resp *v1.TapStreamResponse) (string, int) {
+func summary(resp *v1.TapLineResponse) (string, int) {
 	var logs, metrics, spans int
 	for _, resource := range resp.GetLogs().GetResourceLogs() {
 		for _, scope := range resource.GetScopeLogs() {

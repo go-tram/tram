@@ -38,7 +38,7 @@ const (
 // Harness connects the suite to one driver.
 type Harness struct {
 	Driver broker.Driver
-	// Setup prepares a fresh destination on the broker, e.g. a stream that
+	// Setup prepares a fresh destination on the broker, e.g. a line that
 	// holds it, and returns the options of a publisher and of a durable
 	// subscriber reading it.
 	Setup func(t *testing.T) Setup

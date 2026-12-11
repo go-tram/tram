@@ -23,14 +23,14 @@ type testOptions struct {
 func newTestCmd(logger *slog.Logger) *cobra.Command {
 	var opts testOptions
 	cmd := &cobra.Command{
-		Use:   "test <stream.json>",
-		Short: "Run the test cases of a stream file locally",
-		Long: `Run the test cases of a stream file locally.
+		Use:   "test <line.json>",
+		Short: "Run the test cases of a line file locally",
+		Long: `Run the test cases of a line file locally.
 
-The file holds either a bare stream object or a file sync file that wraps it
-in {"stream": {...}}, like the examples in examples/config/.
+The file holds either a bare line object or a file sync file that wraps it
+in {"line": {...}}, like the examples in examples/config/.
 
-The stream is loaded into its own in-memory tree: the source is replaced by
+The line is loaded into its own in-memory tree: the source is replaced by
 a test source that emits the test inputs and every sink by a capture sink, so
 no external system is contacted. Stages are the real stages and process the
 events. References in stage specs are resolved from the secrets file, keyed
@@ -46,12 +46,12 @@ events. References in stage specs are resolved from the secrets file, keyed
 }
 
 func runTest(cmd *cobra.Command, logger *slog.Logger, opts testOptions, path string) error {
-	spec, err := testrun.LoadStream(path)
+	spec, err := testrun.LoadLine(path)
 	if err != nil {
 		return err
 	}
 	if len(spec.Tests) == 0 {
-		return fmt.Errorf("stream %s has no tests", spec.Name)
+		return fmt.Errorf("line %s has no tests", spec.Name)
 	}
 
 	var secrets map[string]string
@@ -66,7 +66,7 @@ func runTest(cmd *cobra.Command, logger *slog.Logger, opts testOptions, path str
 		return err
 	}
 
-	results, err := core.RunStreamTests(cmd.Context(), prepared, stage.NewFactory(logger), logger)
+	results, err := core.RunLineTests(cmd.Context(), prepared, stage.NewFactory(logger), logger)
 	if err != nil {
 		return err
 	}

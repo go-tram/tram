@@ -22,7 +22,7 @@ func TestFactoryUnknownType(t *testing.T) {
 	t.Parallel()
 
 	_, err := sink.NewFactory(slog.New(slog.DiscardHandler)).
-		New(domain.SinkSpec{Name: "s", Type: "unknown"}, domain.StreamContext{Name: "stream"})
+		New(domain.SinkSpec{Name: "s", Type: "unknown"}, domain.LineContext{Name: "line"})
 	require.ErrorIs(t, err, domain.ErrInvalidSinkType)
 	assert.ErrorContains(t, err, `"unknown"`)
 }
@@ -40,7 +40,7 @@ func TestFactoryOTLPSink(t *testing.T) {
 		},
 	}
 
-	sink, err := factory.New(spec, domain.StreamContext{Name: "stream"})
+	sink, err := factory.New(spec, domain.LineContext{Name: "line"})
 	require.NoError(t, err)
 	assert.NotNil(t, sink)
 	assert.Equal(t, "otlp-sink", sink.Name())

@@ -25,7 +25,7 @@ Thank you for your interest in contributing to TRAM! This document provides guid
 - Go 1.26+
 - [Task](https://taskfile.dev), recommended, to run the common commands (see [Tasks](#tasks))
 - Docker or Podman, optional, for the container image, a local NATS server and the tests and benchmarks that use Testcontainers
-- Node.js 24+ with corepack (or pnpm), only to build the web UI of `tram manager` (`task ui:build`). Without it, `go build` works and embeds no frontend; the UI then says how to build it
+- Node.js 24+ with corepack (or pnpm), only to build the web UI of `tram dispatch` (`task ui:build`). Without it, `go build` works and embeds no frontend; the UI then says how to build it
 
 Only needed to regenerate code (`task generate`), installed with `task tools`:
 
@@ -64,7 +64,7 @@ task nats:up
 |------|--------------|
 | `task build` / `task run` | Build the binary, or run the server (`task run -- --enable-file-sync`) |
 | `task check` | Lint, unit and end-to-end tests: what a change should pass |
-| `task ci` / `task ci:lint` / `task ci:test` / `task ci:containers` / `task ci:envtest` / `task ci:ui` / `task ci:docs` | What the CI workflows run: the pinned golangci-lint and govulncheck (`ci:lint`), unit and end-to-end tests without the broker packages (`ci:test`), the broker tests against containers (`ci:containers`), the operator, manager and web UI tests against a real API server (`ci:envtest`), linting, type-checking and building the web UI (`ci:ui`), and building the documentation site (`ci:docs`) |
+| `task ci` / `task ci:lint` / `task ci:test` / `task ci:containers` / `task ci:envtest` / `task ci:ui` / `task ci:docs` | What the CI workflows run: the pinned golangci-lint and govulncheck (`ci:lint`), unit and end-to-end tests without the broker packages (`ci:test`), the broker tests against containers (`ci:containers`), the operator, dispatcher and web UI tests against a real API server (`ci:envtest`), linting, type-checking and building the web UI (`ci:ui`), and building the documentation site (`ci:docs`) |
 | `task vuln` | Checks the code and its dependencies for known vulnerabilities with govulncheck; fails only on vulnerable code that TRAM calls |
 | `task test:all` | `task check` plus the container and operator (envtest) tests; fails instead of skipping if Podman/Docker or setup-envtest is missing |
 | `task test` | All tests; tests that need containers are skipped without Docker or Podman |
@@ -79,9 +79,9 @@ task nats:up
 | `task bench:compare` | Compare two benchmark outputs with benchstat |
 | `task bench:report` | Run all benchmarks and regenerate [BENCHMARK.md](BENCHMARK.md) |
 | `task image:build` / `task image:run` | Build the container image `tram:dev`, with the web UI, or run it with the APIs on localhost |
-| `task ui:build` / `task ui:dev` / `task ui:lint` | Build the web UI of `tram manager` into the binary (build tram afterwards), serve it with hot reload against `tram manager --ui-address=127.0.0.1:8443 --ui-auth=none`, or lint it with ESLint, including the cognitive complexity of functions |
+| `task ui:build` / `task ui:dev` / `task ui:lint` | Build the web UI of `tram dispatch` into the binary (build tram afterwards), serve it with hot reload against `tram dispatch --ui-address=127.0.0.1:8443 --ui-auth=none`, or lint it with ESLint, including the cognitive complexity of functions |
 | `task nats:up` / `task nats:down` | Start or stop a local NATS server with JetStream |
-| `task k8s:crd` | Install the Stream CRD into the current Kubernetes context |
+| `task k8s:crd` | Install the Line CRD into the current Kubernetes context |
 | `task tools` | Install the code generators, golangci-lint, benchstat and setup-envtest |
 | `task release:next` / `release:patch` / `release:minor` / `release:major` | Tag the next version on main and push it, which publishes the image (see [Releases](#releases)) |
 
@@ -134,7 +134,7 @@ When updating the API:
 ```
 tram/
 ├── api/
-│   ├── proto/tram/v1/                # API definition (stream.proto, tap.proto)
+│   ├── proto/tram/v1/                # API definition (line.proto, tap.proto)
 │   └── swagger/                      # Generated OpenAPI description
 ├── cmd/tram/                         # CLI entry point and `tram server`
 ├── internal/                         # Private application code
@@ -143,18 +143,18 @@ tram/
 │   │   ├── broker/                   # Broker driver contract, drivers (nats/, kafka/, amqp/), conformance tests
 │   │   ├── configsync/               # File sync (--enable-file-sync)
 │   │   ├── driver/                   # Resolves the `driver` of a component spec and splits off its options
-│   │   ├── k8scrd/                   # Kubernetes operator (--enable-k8s-operator), `tram manager` and its web UI (internal/ui/)
+│   │   ├── k8scrd/                   # Kubernetes operator (--enable-k8s-operator), `tram dispatch` and its web UI (internal/ui/)
 │   │   ├── source/                   # Sources, base/ and factory.go
 │   │   ├── stage/                    # Stages, base/ and factory.go; filter/ and validation/ with their drivers (cel/)
 │   │   └── sink/                     # Sinks, base/ and factory.go
-│   ├── core/                         # Builds, runs and stops streams
-│   │   └── domain/                   # Events, specs, the stream tree, record filtering
+│   ├── core/                         # Builds, runs and stops lines
+│   │   └── domain/                   # Events, specs, the line tree, record filtering
 │   ├── ports/                        # Interfaces between core and adapters
 │   ├── e2e/                          # End-to-end pipeline tests
 │   ├── scenario/                     # End-to-end pipeline benchmarks
 │   └── testutil/                     # Test helpers: OTLP payloads (otlpgen), broker containers (natstest, kafkatest, amqptest), tcpproxy
 ├── pkg/gen/go/tram/v1/               # Generated protobuf, gRPC and gateway code
-├── web/                              # Frontend of the manager's web UI (Vue, Vite); its own go.mod keeps node_modules out of the Go module
+├── web/                              # Frontend of the dispatcher's web UI (Vue, Vite); its own go.mod keeps node_modules out of the Go module
 ├── examples/                            # Example configurations: config/, k8s/, nats/
 ├── tools/benchreport/                # Generates BENCHMARK.md
 ├── docs/adr/                         # Architecture Decision Records
@@ -172,8 +172,8 @@ TRAM is designed to be easily extensible. Each component is a package in `intern
 
 ### Common Patterns
 
-1. **Define a `Spec` type** for the configuration. `base.New` decodes the stream's `spec` into it and checks its `validate` tags ([go-playground/validator](https://github.com/go-playground/validator)); there is no `Validate()` method
-2. **Implement the component** by embedding `base.Source[Spec]`, `base.Stage[Spec]` or `base.Sink[Spec]`. Checks the tags cannot express, like parsing durations, belong into `New`, so an invalid spec fails when the stream is created
+1. **Define a `Spec` type** for the configuration. `base.New` decodes the line's `spec` into it and checks its `validate` tags ([go-playground/validator](https://github.com/go-playground/validator)); there is no `Validate()` method
+2. **Implement the component** by embedding `base.Source[Spec]`, `base.Stage[Spec]` or `base.Sink[Spec]`. Checks the tags cannot express, like parsing durations, belong into `New`, so an invalid spec fails when the line is created
 3. **Register it** in the `switch` of `factory.go` in a new branch
 4. **Document it** in [COMPONENTS.md](COMPONENTS.md)
 
@@ -182,7 +182,7 @@ Rules all components follow:
 - **Events are read-only.** One event is passed to all branches concurrently. To change data, build a new event, e.g. with `domain.FilterLogs`, `FilterMetrics` and `FilterSpans`, which share unchanged records instead of copying them
 - **`Notify` returns the delivery result.** Return an error wrapping `domain.ErrEventRejected` when retrying the same data cannot succeed; sources then reject it (OTLP: HTTP 422, broker: reject the message). Any other error is treated as temporary (OTLP: HTTP 503, broker: redelivery)
 - **`Notify` may block** while it delivers the event downstream, or when waiting is its documented purpose (`batch`, `delay`). It has to return when `ctx` is done
-- **Lifecycle:** `New` may acquire resources such as connections. `Stop` is called exactly once and must release them; it may be called without `Run`, e.g. when building the stream failed. The core stops the source first, waits for its `Run` to return, and then stops stages and sinks from the root down
+- **Lifecycle:** `New` may acquire resources such as connections. `Stop` is called exactly once and must release them; it may be called without `Run`, e.g. when building the line failed. The core stops the source first, waits for its `Run` to return, and then stops stages and sinks from the root down
 - **Updates:** when an update changes only stages or sinks, the source keeps running. The core builds the new stages and sinks, switches the source over with `SetSubscribers`, which waits until no event is delivered to the old ones anymore, and then stops the old stages and sinks. Stages and sinks therefore have to be independent of a particular source instance
 
 ### Adding a New Source
@@ -240,7 +240,7 @@ func New(source domain.SourceSpec, validator *validator.Validate, logger *slog.L
 	}
 
 	// Checks the tags cannot express belong here too, so an invalid spec
-	// fails when the stream is created.
+	// fails when the line is created.
 	interval, err := time.ParseDuration(base.Spec().Interval)
 	if err != nil {
 		return nil, fmt.Errorf("invalid interval: %w", err)
@@ -283,7 +283,7 @@ func (h *Heartbeat) Run(ctx context.Context) error {
 }
 
 // Stop makes Run return. It may be called without Run, e.g. when building
-// the stream failed, and must release everything New acquired.
+// the line failed, and must release everything New acquired.
 func (h *Heartbeat) Stop() error {
 	h.stopOnce.Do(func() { close(h.shutdown) })
 	return nil
@@ -635,7 +635,7 @@ func TestMyFunction(t *testing.T) {
 
 ### End-to-End Tests
 
-`internal/e2e` tests complete pipelines without external dependencies: streams are built by the core from the real source and stage factories, OTLP data is sent over HTTP, and capturing sinks record exactly which records arrive where. They cover batching, splitting, cancelled requests, the status codes clients receive, and updates under load, and run with `go test ./...`.
+`internal/e2e` tests complete pipelines without external dependencies: lines are built by the core from the real source and stage factories, OTLP data is sent over HTTP, and capturing sinks record exactly which records arrive where. They cover batching, splitting, cancelled requests, the status codes clients receive, and updates under load, and run with `go test ./...`.
 
 `TestBrokerNATS` in the same package runs pipelines against a NATS server in a container (see `internal/testutil/natstest`) and checks what actually ends up in JetStream: subjects, plain OTLP bodies without headers, and records with their resource and scope. It also sends data from the broker sink through the broker source, reads plain OTLP that another producer published, and checks partitioning, buffering and the answers clients get. `TestBrokerKafka` and `TestBrokerAMQP` do the same against Kafka and against ActiveMQ Artemis over AMQP 1.0 (see `internal/testutil/kafkatest` and `amqptest`). They are skipped without Docker or Podman; with Podman on macOS, set the variables described under [Benchmarks](#benchmarks).
 
@@ -658,7 +658,7 @@ Each stage is laid out like the broker components: the contract package (`rules`
 
 ### Kubernetes Operator Tests
 
-The `TestOperator*` tests in `internal/adapters/k8scrd` run the operator against a real kube-apiserver and etcd from [envtest](https://book.kubebuilder.io/reference/envtest), one per test. They check which `Stream` resources an instance runs with `--watch-namespace` and `--engine`, and that the generated RBAC role works with a namespaced `RoleBinding`. They are skipped unless `KUBEBUILDER_ASSETS` is set; `task test:envtest` downloads the binaries with `setup-envtest` and sets it.
+The `TestOperator*` tests in `internal/adapters/k8scrd` run the operator against a real kube-apiserver and etcd from [envtest](https://book.kubebuilder.io/reference/envtest), one per test. They check which `Line` resources an instance runs with `--watch-namespace` and `--depot`, and that the generated RBAC role works with a namespaced `RoleBinding`. They are skipped unless `KUBEBUILDER_ASSETS` is set; `task test:envtest` downloads the binaries with `setup-envtest` and sets it.
 
 ### Integration Tests
 
@@ -672,7 +672,7 @@ Benchmarks cover the per-event hot path:
 | Benchmark | Package | Measures |
 |-----------|---------|----------|
 | `BenchmarkNotifySubscribers` | `source/base`, `stage/base` | Fan-out cost per event and child |
-| `BenchmarkPipeline` | `core` | A full stream with real stages, in records/s |
+| `BenchmarkPipeline` | `core` | A full line with real stages, in records/s |
 | `BenchmarkCELValidator` | `stage/validation/cel` | Expression evaluation per payload size |
 | `BenchmarkCELFilter` | `stage/filter/cel` | Per-record filtering for different keep ratios |
 | `BenchmarkFilter` | `core/domain` | The record filtering helpers without CEL |
@@ -682,7 +682,7 @@ Benchmarks cover the per-event hot path:
 | `BenchmarkHandleLogs` | `source/otlp` | Reading and decoding OTLP requests |
 | `BenchmarkOTLPDataRoundTrip` | `core/domain` | Serializing events as OTLP data, as the broker sink and source do |
 | `BenchmarkScenario` | `scenario` | Complete pipelines end to end: throughput, CPU per record, latency (container) |
-| `BenchmarkStreams` | `scenario` | Cost of idle streams for 10 to 1,000 streams per instance: build time, heap, goroutines, NATS connections and requests of the broker sources and sinks, idle CPU (container; each case takes about 20 seconds, run it with `-benchtime 1x`) |
+| `BenchmarkLines` | `scenario` | Cost of idle lines for 10 to 1,000 lines per instance: build time, heap, goroutines, NATS connections and requests of the broker sources and sinks, idle CPU (container; each case takes about 20 seconds, run it with `-benchtime 1x`) |
 
 [BENCHMARK.md](BENCHMARK.md) presents these results. After performance-relevant changes, regenerate it with `task bench:report` (see the page for details); add new scenarios to `internal/scenario` and new components to the lists in `tools/benchreport`.
 
@@ -766,7 +766,7 @@ Each job caches the Go modules and builds, and the lint job golangci-lint's resu
 
 The actions the workflows use are pinned to the commit of a release, with the version in a comment; update both together.
 
-**Upgrade test.** Pull requests that change the operator, the chart, the manifests, the image or the test itself also run `.github/workflows/upgrade.yml`. In a kind cluster, it installs the latest release, creates an Engine with storage whose streams buffer records for a receiver that does not exist yet, upgrades to the chart and image of the pull request, and checks that the Engine runs the new image, its streams are mounted again, the CRDs match the repository, and every buffered record reaches the receiver once it exists. The release workflow runs it from the previous release before it publishes. Run it locally with `task test:upgrade`; the steps are in `test/upgrade/run.sh`.
+**Upgrade test.** Pull requests that change the operator, the chart, the manifests, the image or the test itself also run `.github/workflows/upgrade.yml`. In a kind cluster, it installs the latest release, creates a Depot with storage whose lines buffer records for a receiver that does not exist yet, upgrades to the chart and image of the pull request, and checks that the Depot runs the new image, its lines are mounted again, the CRDs match the repository, and every buffered record reaches the receiver once it exists. The release workflow runs it from the previous release before it publishes. Run it locally with `task test:upgrade`; the steps are in `test/upgrade/run.sh`.
 
 ### Releases
 
@@ -781,7 +781,7 @@ task release:minor   # v0.1.0 → v0.2.0
 task release:major   # v0.1.0 → v1.0.0
 ```
 
-A breaking change is a pull request title with `!` before the colon, e.g. `feat(api)!: remove the v1alpha1 Stream API`, or a `BREAKING CHANGE:` line in its description, which becomes the body of the squashed commit. While the version is `0.x`, `release:next` bumps the minor version for a breaking change instead of the major one, so `v1.0.0` is only tagged on purpose, with `release:major`.
+A breaking change is a pull request title with `!` before the colon, e.g. `feat(api)!: remove the v1alpha1 Line API`, or a `BREAKING CHANGE:` line in its description, which becomes the body of the squashed commit. While the version is `0.x`, `release:next` bumps the minor version for a breaking change instead of the major one, so `v1.0.0` is only tagged on purpose, with `release:major`.
 ---
 
 ## 🤔 Getting Help

@@ -77,7 +77,7 @@ type notice struct {
 	Message string `json:"message"`
 }
 
-// tapTarget is where a tap goes: the pods of the Engines a Stream names.
+// tapTarget is where a tap goes: the pods of the Depots a Line names.
 type tapTarget struct {
 	c        *kubeClients
 	ns       string
@@ -85,8 +85,8 @@ type tapTarget struct {
 	ports    map[string]int
 }
 
-// tap streams the events passing a running stream as server-sent events, from
-// every ready pod of the Engines the Stream names, like tram tap --kube. The
+// tap streams the events passing a running line as server-sent events, from
+// every ready pod of the Depots the Line names, like tram tap --kube. The
 // pods are reached through port forwards as the user, so the user needs
 // permission to create pods/portforward.
 func (s *Server) tap(w http.ResponseWriter, r *http.Request) {
@@ -113,10 +113,10 @@ func (s *Server) tap(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	req := &v1.TapStreamRequest{Name: ns + "." + name, Component: query.Get("component"), Rate: limit}
+	req := &v1.TapLineRequest{Name: ns + "." + name, Component: query.Get("component"), Rate: limit}
 
 	h := w.Header()
-	h.Set("Content-Type", "text/event-stream")
+	h.Set("Content-Type", "text/event-line")
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)
@@ -131,7 +131,7 @@ func (s *Server) tap(w http.ResponseWriter, r *http.Request) {
 }
 
 func tapTargetOf(ctx context.Context, c *kubeClients, ns, name string) (*tapTarget, error) {
-	return streamTarget(ctx, c, ns, name, func(e *tramv1alpha1.Engine) int {
+	return lineTarget(ctx, c, ns, name, func(e *tramv1alpha1.Depot) int {
 		if e.Spec.Runtime.API.AdminPort != 0 {
 			return int(e.Spec.Runtime.API.AdminPort)
 		}
@@ -139,30 +139,30 @@ func tapTargetOf(ctx context.Context, c *kubeClients, ns, name string) (*tapTarg
 	})
 }
 
-// streamTarget is the pods of the Engines a Stream names, with the port of
-// each Engine that port returns; an Engine that cannot be read gets the port
-// of an empty Engine.
-func streamTarget(
-	ctx context.Context, c *kubeClients, ns, name string, port func(*tramv1alpha1.Engine) int,
+// lineTarget is the pods of the Depots a Line names, with the port of
+// each Depot that port returns; a Depot that cannot be read gets the port
+// of an empty Depot.
+func lineTarget(
+	ctx context.Context, c *kubeClients, ns, name string, port func(*tramv1alpha1.Depot) int,
 ) (*tapTarget, error) {
-	var stream tramv1.Stream
-	if err := c.client.Get(ctx, types.NamespacedName{Namespace: ns, Name: name}, &stream); err != nil {
+	var line tramv1.Line
+	if err := c.client.Get(ctx, types.NamespacedName{Namespace: ns, Name: name}, &line); err != nil {
 		return nil, err
 	}
-	if len(stream.Spec.EngineRefs) == 0 {
-		return nil, fmt.Errorf("the Stream %s names no Engine", name)
+	if len(line.Spec.DepotRefs) == 0 {
+		return nil, fmt.Errorf("the Line %s names no Depot", name)
 	}
 	target := &tapTarget{c: c, ns: ns, ports: map[string]int{}}
-	names := make([]string, 0, len(stream.Spec.EngineRefs))
-	for _, ref := range stream.Spec.EngineRefs {
-		var engine tramv1alpha1.Engine
-		if err := c.client.Get(ctx, types.NamespacedName{Namespace: ns, Name: ref.Name}, &engine); err != nil {
-			engine = tramv1alpha1.Engine{}
+	names := make([]string, 0, len(line.Spec.DepotRefs))
+	for _, ref := range line.Spec.DepotRefs {
+		var depot tramv1alpha1.Depot
+		if err := c.client.Get(ctx, types.NamespacedName{Namespace: ns, Name: ref.Name}, &depot); err != nil {
+			depot = tramv1alpha1.Depot{}
 		}
-		target.ports[ref.Name] = port(&engine)
+		target.ports[ref.Name] = port(&depot)
 		names = append(names, ref.Name)
 	}
-	requirement, err := labels.NewRequirement(tramv1alpha1.EngineLabel, selection.In, names)
+	requirement, err := labels.NewRequirement(tramv1alpha1.DepotLabel, selection.In, names)
 	if err != nil {
 		return nil, err
 	}
@@ -174,7 +174,7 @@ func streamTarget(
 // rollouts.
 type tapRun struct {
 	target  *tapTarget
-	req     *v1.TapStreamRequest
+	req     *v1.TapLineRequest
 	out     *sse
 	limiter *rate.Limiter
 
@@ -239,7 +239,7 @@ func (t *tapRun) pods(ctx context.Context) ([]tapPod, error) {
 }
 
 func (t *tapRun) portOf(pod *corev1.Pod) int {
-	if port, ok := t.target.ports[pod.Labels[tramv1alpha1.EngineLabel]]; ok {
+	if port, ok := t.target.ports[pod.Labels[tramv1alpha1.DepotLabel]]; ok {
 		return port
 	}
 	return tramv1alpha1.DefaultAdminPort
@@ -280,12 +280,12 @@ func (t *tapRun) tapPod(ctx context.Context, pod tapPod) {
 		return
 	}
 	defer conn.Close()
-	stream, err := v1.NewTapServiceClient(conn).TapStream(ctx, t.req)
+	stream, err := v1.NewTapServiceClient(conn).TapLine(ctx, t.req)
 	if err == nil {
 		_ = t.out.send("info", notice{Pod: pod.name, Message: "tapping"})
 	}
 	for err == nil {
-		var resp *v1.TapStreamResponse
+		var resp *v1.TapLineResponse
 		if resp, err = stream.Recv(); err == nil {
 			err = t.write(pod.name, resp)
 		}
@@ -300,7 +300,7 @@ func (t *tapRun) tapPod(ctx context.Context, pod tapPod) {
 	_ = t.out.send("info", notice{Pod: pod.name, Message: message})
 }
 
-func (t *tapRun) write(pod string, resp *v1.TapStreamResponse) error {
+func (t *tapRun) write(pod string, resp *v1.TapLineResponse) error {
 	t.mu.Lock()
 	if t.limiter != nil && !t.limiter.Allow() {
 		t.dropped += 1 + resp.GetDropped()

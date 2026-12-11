@@ -36,7 +36,7 @@ export default tseslint.config(
     },
   },
   {
-    // The views are named after their routes: Streams, Engines.
+    // The views are named after their routes: Lines, Depots.
     files: ['src/views/**'],
     rules: { 'vue/multi-word-component-names': 'off' },
   },

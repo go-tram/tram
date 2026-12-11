@@ -1,4 +1,4 @@
-// Where a component of a Stream resource is in its YAML.
+// Where a component of a Line resource is in its YAML.
 import { parseDocument, isMap, isSeq, type Node as YamlNode } from 'yaml'
 
 export interface ComponentAt {
@@ -7,7 +7,7 @@ export interface ComponentAt {
   driver?: string
 }
 
-// componentAt finds the component of a Stream resource in YAML whose block
+// componentAt finds the component of a Line resource in YAML whose block
 // holds offset, e.g. the cursor of an editor.
 export function componentAt(text: string, offset: number): ComponentAt | undefined {
   let doc

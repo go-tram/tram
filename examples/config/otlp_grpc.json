@@ -1,5 +1,5 @@
 {
-  "stream": {
+  "line": {
     "name": "otlp_grpc",
     "source": {
       "name": "otlp_source",

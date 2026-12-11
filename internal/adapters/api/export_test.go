@@ -14,10 +14,10 @@ func ToStatus(err error) error {
 	return toStatus(err)
 }
 
-func PBStreamToStreamSpec(stream *v1.Stream) domain.StreamSpec {
-	return pbStreamToStreamSpec(stream)
+func PBLineToLineSpec(line *v1.Line) domain.LineSpec {
+	return pbLineToLineSpec(line)
 }
 
-func StreamSpecToPBStream(spec domain.StreamSpec) *v1.Stream {
-	return streamSpecToPBStream(spec)
+func LineSpecToPBLine(spec domain.LineSpec) *v1.Line {
+	return lineSpecToPBLine(spec)
 }

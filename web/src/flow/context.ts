@@ -1,8 +1,8 @@
-// What the nodes and edges of a StreamFlow need from it: whether it edits,
+// What the nodes and edges of a LineFlow need from it: whether it edits,
 // the rates to show, and the menus and actions of the builder.
 import type { InjectionKey, Ref } from 'vue'
 import type { NodeRates } from '../types'
-import type { Mark } from '../streamEditor'
+import type { Mark } from '../lineEditor'
 
 export interface FlowContext {
   editable: Ref<boolean>

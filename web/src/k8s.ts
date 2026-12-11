@@ -1,6 +1,6 @@
 // The raw objects of the Kubernetes API, which the UI's proxy passes through,
 // and what the views read out of them: lists, label selectors of the
-// manager's resources, and the rows the tables show.
+// dispatcher's resources, and the rows the tables show.
 import type { EventInfo, JobInfo, Part, PodInfo, VolumeInfo } from './types'
 import { errorText } from './api'
 
@@ -18,7 +18,7 @@ export interface ObjectMeta {
   annotations?: Record<string, string>
   deletionTimestamp?: string
   creationTimestamp?: string
-  // What the API server's field managers wrote; the UI drops it.
+  // What the API server's field dispatchers wrote; the UI drops it.
   managedFields?: unknown
 }
 
@@ -70,28 +70,28 @@ export interface Namespace {
   metadata: ObjectMeta
 }
 
-// StorageClass is the class of an Engine's volumes, by name and default.
+// StorageClass is the class of a Depot's volumes, by name and default.
 export interface StorageClass {
   metadata: ObjectMeta
 }
 
-// The labels of the manager's generated resources: the label that names the
-// Engine a resource belongs to, and the label that assigns a Stream to one.
-export const engineLabel = 'tram.io/engine'
-export const engineStreamLabel = (engine: string) => `engine.tram.io/${engine}`
-// drainLabel names the Engine on its drain Jobs, which do not carry
-// engineLabel: the Engine's Service and disruption budget select by it.
+// The labels of the dispatcher's generated resources: the label that names the
+// Depot a resource belongs to, and the label that assigns a Line to one.
+export const depotLabel = 'tram.io/depot'
+export const depotLineLabel = (depot: string) => `depot.tram.io/${depot}`
+// drainLabel names the Depot on its drain Jobs, which do not carry
+// depotLabel: the Depot's Service and disruption budget select by it.
 export const drainLabel = 'tram.io/drain'
 
-// byEngine selects the resources the manager generated for an Engine, and
-// streamsOf the Streams that name it.
-export const byEngine = (engine: string) => encodeURIComponent(`${engineLabel}=${engine}`)
-export const streamsOf = (engine: string) => encodeURIComponent(engineStreamLabel(engine))
-// drainsOf selects the drain Jobs of an Engine.
-export const drainsOf = (engine: string) => encodeURIComponent(`${drainLabel}=${engine}`)
-// ofAnEngine selects the pods of every Engine at once: the engines page
-// reads them for the version of each Engine's instances.
-export const ofAnEngine = encodeURIComponent(engineLabel)
+// byDepot selects the resources the dispatcher generated for a Depot, and
+// linesOf the Lines that name it.
+export const byDepot = (depot: string) => encodeURIComponent(`${depotLabel}=${depot}`)
+export const linesOf = (depot: string) => encodeURIComponent(depotLineLabel(depot))
+// drainsOf selects the drain Jobs of a Depot.
+export const drainsOf = (depot: string) => encodeURIComponent(`${drainLabel}=${depot}`)
+// ofAnDepot selects the pods of every Depot at once: the depots page
+// reads them for the version of each Depot's instances.
+export const ofAnDepot = encodeURIComponent(depotLabel)
 
 // about selects the events about an object of kind.
 export const about = (kind: string, name: string) =>
@@ -104,7 +104,7 @@ export function withoutManagedFields<T extends { metadata: ObjectMeta }>(obj: T)
   return { ...obj, metadata }
 }
 
-// podRow is the pod as the Engine's table shows it, derived like the columns
+// podRow is the pod as the Depot's table shows it, derived like the columns
 // of the old API: ready from the PodReady condition, restarts summed over
 // the containers, and the first waiting reason as the status to show.
 export function podRow(pod: Pod): PodInfo {

@@ -55,8 +55,8 @@ func writeReference(out io.Writer) error {
      task generate after changing a command. Do not edit. -->
 
 Every command of the ` + "`tram`" + ` binary with its flags, as ` + "`--help`" + ` shows them. As the
-kubectl plugin ` + "`kubectl tram`" + `, the binary has the commands that work with streams
-and stream files, and Kubernetes is their default target; see
+kubectl plugin ` + "`kubectl tram`" + `, the binary has the commands that work with lines
+and line files, and Kubernetes is their default target; see
 [The tram CLI](../docs.md#the-tram-cli).
 `)
 	writeCommand(&b, root)

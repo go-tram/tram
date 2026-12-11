@@ -19,9 +19,9 @@ import (
 	"github.com/go-tram/tram/internal/ports"
 )
 
-// coreChanges collects the streams that changed in the core, through the API,
-// the file sync or the operator itself, so the Stream resources they belong
-// to are reconciled: a resource owns its stream, and a change from another
+// coreChanges collects the lines that changed in the core, through the API,
+// the file sync or the operator itself, so the Line resources they belong
+// to are reconciled: a resource owns its line, and a change from another
 // source is undone right away. Receiving never waits for the controller, which
 // starts later and may be slow, so the core is never held up by the operator.
 type coreChanges struct {
@@ -36,10 +36,10 @@ func newCoreChanges() *coreChanges {
 }
 
 // watch receives the changes of the core until ctx ends. It runs as a
-// runnable of the manager, which starts it before the controllers, so no
+// runnable of the dispatcher, which starts it before the controllers, so no
 // change between the initial reconciles and the watch is missed.
 func (c *coreChanges) watch(ctx context.Context, core ports.Core) error {
-	events := make(chan domain.StreamSpecWatchEvent)
+	events := make(chan domain.LineSpecWatchEvent)
 	if err := core.Watch(ctx, events); err != nil {
 		return err
 	}
@@ -48,15 +48,15 @@ func (c *coreChanges) watch(ctx context.Context, core ports.Core) error {
 		case <-ctx.Done():
 			return nil
 		case event := <-events:
-			c.add(event.StreamSpec.Name)
+			c.add(event.LineSpec.Name)
 		}
 	}
 }
 
-// add records the stream name if it can be one of a Stream resource,
+// add records the line name if it can be one of a Line resource,
 // <namespace>.<name>; namespaces cannot contain dots.
-func (c *coreChanges) add(stream string) {
-	namespace, name, ok := strings.Cut(stream, ".")
+func (c *coreChanges) add(line string) {
+	namespace, name, ok := strings.Cut(line, ".")
 	if !ok || namespace == "" || name == "" {
 		return
 	}
@@ -80,8 +80,8 @@ func (c *coreChanges) take() []types.NamespacedName {
 	return names
 }
 
-// forward queues the reconciles of the changed streams whose Stream resource
-// owns them, until ctx ends. A stream without such a resource, e.g. one
+// forward queues the reconciles of the changed lines whose Line resource
+// owns them, until ctx ends. A line without such a resource, e.g. one
 // created through the API under a name that only looks like one, is not
 // touched.
 func (c *coreChanges) forward(
@@ -103,14 +103,14 @@ func (c *coreChanges) forward(
 	}
 }
 
-// owns reports whether the instance runs the Stream resource name: it is in
-// the cache, which holds only the selected namespaces and, with an engine,
-// the Streams labeled for it, and with an engine its spec.engineRefs name it.
-func (r *StreamReconciler) owns(ctx context.Context, name types.NamespacedName) bool {
-	var stream tramv1.Stream
-	if err := r.Get(ctx, name, &stream); err != nil {
+// owns reports whether the instance runs the Line resource name: it is in
+// the cache, which holds only the selected namespaces and, with a depot,
+// the Lines labeled for it, and with a depot its spec.depotRefs name it.
+func (r *LineReconciler) owns(ctx context.Context, name types.NamespacedName) bool {
+	var line tramv1.Line
+	if err := r.Get(ctx, name, &line); err != nil {
 		// Not found, or a namespace the cache does not hold.
 		return false
 	}
-	return r.Engine == "" || stream.RefersToEngine(r.Engine)
+	return r.Depot == "" || line.RefersToDepot(r.Depot)
 }

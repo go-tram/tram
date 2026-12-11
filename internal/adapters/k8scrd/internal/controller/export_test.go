@@ -23,25 +23,25 @@ func ReplaceRefs(value any, replace func(name, key string) any) (any, bool, erro
 	})
 }
 
-// ConfigMapSelectors returns the config map selectors of a Stream resource as
+// ConfigMapSelectors returns the config map selectors of a Line resource as
 // strings.
-func ConfigMapSelectors(stream *tramv1.Stream) []string {
+func ConfigMapSelectors(line *tramv1.Line) []string {
 	var out []string
-	for _, s := range configMapSelectors(stream) {
+	for _, s := range configMapSelectors(line) {
 		out = append(out, s.String())
 	}
 	return out
 }
 
-// StreamsSelecting returns the names of the streams in namespace that select a
+// LinesSelecting returns the names of the lines in namespace that select a
 // config map with any of the label sets.
-func (r *StreamReconciler) StreamsSelecting(
+func (r *LineReconciler) LinesSelecting(
 	ctx context.Context,
 	namespace string,
 	labelSets ...map[string]string,
 ) []string {
 	var names []string
-	for _, req := range r.streamsSelecting(ctx, namespace, labelSets...) {
+	for _, req := range r.linesSelecting(ctx, namespace, labelSets...) {
 		names = append(names, req.Name)
 	}
 	return names
@@ -49,13 +49,13 @@ func (r *StreamReconciler) StreamsSelecting(
 
 const ConfigMapIndex = configMapIndex
 
-func ConfigMapIndexValues(stream *tramv1.Stream) []string {
-	if len(configMapSelectors(stream)) == 0 {
+func ConfigMapIndexValues(line *tramv1.Line) []string {
+	if len(configMapSelectors(line)) == 0 {
 		return nil
 	}
 	return []string{configMapIndexValue}
 }
 
-func SecretNames(stream *tramv1.Stream) []string {
-	return secretNames(stream)
+func SecretNames(line *tramv1.Line) []string {
+	return secretNames(line)
 }

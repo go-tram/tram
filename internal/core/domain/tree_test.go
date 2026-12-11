@@ -15,9 +15,9 @@ import (
 )
 
 const (
-	emptySpecName         = "empty stream spec"
-	specWithSource        = "stream spec with source"
-	specWithSourceAndSink = "stream spec with source and sink"
+	emptySpecName         = "empty line spec"
+	specWithSource        = "line spec with source"
+	specWithSourceAndSink = "line spec with source and sink"
 )
 
 func TestTreeString(t *testing.T) {
@@ -25,18 +25,18 @@ func TestTreeString(t *testing.T) {
 
 	cases := []struct {
 		name        string
-		streamSpec  domain.StreamSpec
+		lineSpec    domain.LineSpec
 		expected    string
 		expectedErr error
 	}{
 		{
-			name:       "empty stream tree",
-			streamSpec: domain.StreamSpec{},
-			expected:   "source:->[]",
+			name:     "empty line tree",
+			lineSpec: domain.LineSpec{},
+			expected: "source:->[]",
 		},
 		{
 			name: "single node",
-			streamSpec: domain.StreamSpec{
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -45,7 +45,7 @@ func TestTreeString(t *testing.T) {
 		},
 		{
 			name: "single node with child",
-			streamSpec: domain.StreamSpec{
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -60,7 +60,7 @@ func TestTreeString(t *testing.T) {
 		},
 		{
 			name: "multiple nodes with children",
-			streamSpec: domain.StreamSpec{
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -89,7 +89,7 @@ func TestTreeString(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 
-			tree, err := domain.NewTree(c.streamSpec)
+			tree, err := domain.NewTree(c.lineSpec)
 			assert.Equal(t, c.expectedErr, err)
 			actual := tree.String()
 			if actual != c.expected {
@@ -200,16 +200,16 @@ func TestNewTree(t *testing.T) {
 
 	cases := []struct {
 		name        string
-		streamSpec  domain.StreamSpec
+		lineSpec    domain.LineSpec
 		expectedErr error
 	}{
 		{
-			name:       emptySpecName,
-			streamSpec: domain.StreamSpec{},
+			name:     emptySpecName,
+			lineSpec: domain.LineSpec{},
 		},
 		{
 			name: specWithSource,
-			streamSpec: domain.StreamSpec{
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -218,7 +218,7 @@ func TestNewTree(t *testing.T) {
 		},
 		{
 			name: specWithSourceAndSink,
-			streamSpec: domain.StreamSpec{
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -232,8 +232,8 @@ func TestNewTree(t *testing.T) {
 			expectedErr: nil,
 		},
 		{
-			name: "stream spec with duplicate stages",
-			streamSpec: domain.StreamSpec{
+			name: "line spec with duplicate stages",
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -251,8 +251,8 @@ func TestNewTree(t *testing.T) {
 			expectedErr: domain.ErrStageDuplicate,
 		},
 		{
-			name: "stream spec with invalid stage from",
-			streamSpec: domain.StreamSpec{
+			name: "line spec with invalid stage from",
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -270,8 +270,8 @@ func TestNewTree(t *testing.T) {
 			expectedErr: domain.ErrStageInvalidFrom,
 		},
 		{
-			name: "stream spec with duplicate sinks",
-			streamSpec: domain.StreamSpec{
+			name: "line spec with duplicate sinks",
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -289,8 +289,8 @@ func TestNewTree(t *testing.T) {
 			expectedErr: domain.ErrSinkDuplicate,
 		},
 		{
-			name: "stream spec with invalid sink from",
-			streamSpec: domain.StreamSpec{
+			name: "line spec with invalid sink from",
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -313,7 +313,7 @@ func TestNewTree(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := domain.NewTree(c.streamSpec)
+			_, err := domain.NewTree(c.lineSpec)
 			assert.Equal(t, c.expectedErr, err)
 		})
 	}
@@ -323,13 +323,13 @@ func TestLeafNodes(t *testing.T) {
 	t.Parallel()
 
 	cases := []struct {
-		name       string
-		streamSpec domain.StreamSpec
-		expected   []string
+		name     string
+		lineSpec domain.LineSpec
+		expected []string
 	}{
 		{
-			name: "empty stream tree",
-			streamSpec: domain.StreamSpec{
+			name: "empty line tree",
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "source",
 				},
@@ -338,7 +338,7 @@ func TestLeafNodes(t *testing.T) {
 		},
 		{
 			name: "single node with child",
-			streamSpec: domain.StreamSpec{
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -353,7 +353,7 @@ func TestLeafNodes(t *testing.T) {
 		},
 		{
 			name: "multiple nodes with children",
-			streamSpec: domain.StreamSpec{
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -382,7 +382,7 @@ func TestLeafNodes(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 
-			tree, err := domain.NewTree(c.streamSpec)
+			tree, err := domain.NewTree(c.lineSpec)
 			require.NoError(t, err)
 			var actual []string
 			for _, node := range tree.LeafNodes() {
@@ -397,18 +397,18 @@ func TestIsTree(t *testing.T) {
 	t.Parallel()
 
 	cases := []struct {
-		name       string
-		streamSpec domain.StreamSpec
-		expected   bool
+		name     string
+		lineSpec domain.LineSpec
+		expected bool
 	}{
 		{
-			name:       emptySpecName,
-			streamSpec: domain.StreamSpec{},
-			expected:   true,
+			name:     emptySpecName,
+			lineSpec: domain.LineSpec{},
+			expected: true,
 		},
 		{
 			name: specWithSource,
-			streamSpec: domain.StreamSpec{
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -417,7 +417,7 @@ func TestIsTree(t *testing.T) {
 		},
 		{
 			name: specWithSourceAndSink,
-			streamSpec: domain.StreamSpec{
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -431,8 +431,8 @@ func TestIsTree(t *testing.T) {
 			expected: true,
 		},
 		{
-			name: "stream spec with source and stage",
-			streamSpec: domain.StreamSpec{
+			name: "line spec with source and stage",
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -446,8 +446,8 @@ func TestIsTree(t *testing.T) {
 			expected: true,
 		},
 		{
-			name: "stream spec with source, stage, and sink",
-			streamSpec: domain.StreamSpec{
+			name: "line spec with source, stage, and sink",
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -467,8 +467,8 @@ func TestIsTree(t *testing.T) {
 			expected: true,
 		},
 		{
-			name: "stream spec with source, stage, and sink from source",
-			streamSpec: domain.StreamSpec{
+			name: "line spec with source, stage, and sink from source",
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -488,8 +488,8 @@ func TestIsTree(t *testing.T) {
 			expected: true,
 		},
 		{
-			name: "stream spec with source, stage, and sink from another stage",
-			streamSpec: domain.StreamSpec{
+			name: "line spec with source, stage, and sink from another stage",
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -513,8 +513,8 @@ func TestIsTree(t *testing.T) {
 			expected: true,
 		},
 		{
-			name: "stream spec with source, multiple stages, and sinks",
-			streamSpec: domain.StreamSpec{
+			name: "line spec with source, multiple stages, and sinks",
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -547,7 +547,7 @@ func TestIsTree(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 
-			tree, err := domain.NewTree(c.streamSpec)
+			tree, err := domain.NewTree(c.lineSpec)
 			require.NoError(t, err)
 			actual := tree.IsTree()
 			if actual != c.expected {
@@ -561,13 +561,13 @@ func TestIsConnected(t *testing.T) {
 	t.Parallel()
 
 	cases := []struct {
-		name       string
-		streamSpec domain.StreamSpec
-		expected   bool
+		name     string
+		lineSpec domain.LineSpec
+		expected bool
 	}{
 		{
 			name: specWithSourceAndSink,
-			streamSpec: domain.StreamSpec{
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -581,8 +581,8 @@ func TestIsConnected(t *testing.T) {
 			expected: true,
 		},
 		{
-			name: "stream spec with source and stage",
-			streamSpec: domain.StreamSpec{
+			name: "line spec with source and stage",
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -596,8 +596,8 @@ func TestIsConnected(t *testing.T) {
 			expected: true,
 		},
 		{
-			name: "stream spec with source and circular stages",
-			streamSpec: domain.StreamSpec{
+			name: "line spec with source and circular stages",
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -615,8 +615,8 @@ func TestIsConnected(t *testing.T) {
 			expected: false,
 		},
 		{
-			name: "stream spec with source, stage, and sink",
-			streamSpec: domain.StreamSpec{
+			name: "line spec with source, stage, and sink",
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -636,8 +636,8 @@ func TestIsConnected(t *testing.T) {
 			expected: true,
 		},
 		{
-			name: "stream spec with source, stage, and sink from source",
-			streamSpec: domain.StreamSpec{
+			name: "line spec with source, stage, and sink from source",
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -657,8 +657,8 @@ func TestIsConnected(t *testing.T) {
 			expected: true,
 		},
 		{
-			name: "stream spec with source, stage, and sink from another stage",
-			streamSpec: domain.StreamSpec{
+			name: "line spec with source, stage, and sink from another stage",
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -682,8 +682,8 @@ func TestIsConnected(t *testing.T) {
 			expected: true,
 		},
 		{
-			name: "stream spec with source, multiple stages, and sinks",
-			streamSpec: domain.StreamSpec{
+			name: "line spec with source, multiple stages, and sinks",
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -716,7 +716,7 @@ func TestIsConnected(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 
-			tree, err := domain.NewTree(c.streamSpec)
+			tree, err := domain.NewTree(c.lineSpec)
 			require.NoError(t, err)
 			actual := tree.IsConnected()
 			if actual != c.expected {
@@ -728,16 +728,16 @@ func TestIsConnected(t *testing.T) {
 
 func BenchmarkNewTree(b *testing.B) {
 	cases := []struct {
-		name       string
-		streamSpec domain.StreamSpec
+		name     string
+		lineSpec domain.LineSpec
 	}{
 		{
-			name:       emptySpecName,
-			streamSpec: domain.StreamSpec{},
+			name:     emptySpecName,
+			lineSpec: domain.LineSpec{},
 		},
 		{
 			name: specWithSource,
-			streamSpec: domain.StreamSpec{
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -745,7 +745,7 @@ func BenchmarkNewTree(b *testing.B) {
 		},
 		{
 			name: specWithSourceAndSink,
-			streamSpec: domain.StreamSpec{
+			lineSpec: domain.LineSpec{
 				Source: domain.SourceSpec{
 					Name: "testSource",
 				},
@@ -762,7 +762,7 @@ func BenchmarkNewTree(b *testing.B) {
 	for _, c := range cases {
 		b.Run(c.name, func(b *testing.B) {
 			for range b.N {
-				_, _ = domain.NewTree(c.streamSpec)
+				_, _ = domain.NewTree(c.lineSpec)
 			}
 		})
 	}

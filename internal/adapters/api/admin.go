@@ -22,11 +22,11 @@ import (
 	v1 "github.com/go-tram/tram/pkg/gen/go/tram/v1"
 )
 
-// Admin serves the admin API, the API of the CLI: the StreamService, like the
-// stream API, and the services that look into the running TRAM, today the
-// TapService. It hands out the data of the streams, so it has an endpoint of
+// Admin serves the admin API, the API of the CLI: the LineService, like the
+// line API, and the services that look into the running TRAM, today the
+// TapService. It hands out the data of the lines, so it has an endpoint of
 // its own, localhost by default, which is opened to others on the network
-// level, e.g. with kubectl port-forward, and not together with the stream
+// level, e.g. with kubectl port-forward, and not together with the line
 // API.
 //
 // gRPC and its HTTP gateway share the endpoint: a request with a gRPC content
@@ -54,7 +54,7 @@ func (a *Admin) Run(ctx context.Context) error {
 // Serve serves the admin API on listener until ctx ends.
 func (a *Admin) Serve(ctx context.Context, listener net.Listener) error {
 	grpcServer := grpc.NewServer()
-	v1.RegisterStreamServiceServer(grpcServer, &streamServer{core: a.core, logger: a.logger})
+	v1.RegisterLineServiceServer(grpcServer, &lineServer{core: a.core, logger: a.logger})
 	// Taps run until the client leaves, so they are ended when ctx ends.
 	v1.RegisterTapServiceServer(grpcServer, &tapServer{tapper: a.tapper, logger: a.logger, shutdown: ctx})
 
@@ -64,7 +64,7 @@ func (a *Admin) Serve(ctx context.Context, listener net.Listener) error {
 	opts := []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}
 	endpoint := dialAddr(listener.Addr())
 	for _, register := range []func(context.Context, *runtime.ServeMux, string, []grpc.DialOption) error{
-		v1.RegisterStreamServiceHandlerFromEndpoint,
+		v1.RegisterLineServiceHandlerFromEndpoint,
 		v1.RegisterTapServiceHandlerFromEndpoint,
 	} {
 		if err := register(ctx, mux, endpoint, opts); err != nil {

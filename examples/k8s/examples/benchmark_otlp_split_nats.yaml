@@ -2,11 +2,11 @@
 # Matches the otlp-split-nats scenario from BENCHMARK.md: OTLP → 2 × filter → 2 × NATS
 # Note: splits into team-0 and other teams as specified in benchmarks
 apiVersion: io.tram.core/v1
-kind: Stream
+kind: Line
 metadata:
   name: benchmark-otlp-split-nats
 spec:
-  engineRefs:
+  depotRefs:
     - name: demo
   source:
     type: otlp

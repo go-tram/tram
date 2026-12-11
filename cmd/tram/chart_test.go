@@ -17,10 +17,10 @@ import (
 	"sigs.k8s.io/yaml"
 )
 
-// TestChartArgumentsAreManagerFlags renders the Helm chart with several values
-// and parses the manager's arguments with the command tree of the binary, so
-// the chart never passes a flag `tram manager` does not know.
-func TestChartArgumentsAreManagerFlags(t *testing.T) {
+// TestChartArgumentsAreDispatcherFlags renders the Helm chart with several values
+// and parses the dispatcher's arguments with the command tree of the binary, so
+// the chart never passes a flag `tram dispatch` does not know.
+func TestChartArgumentsAreDispatcherFlags(t *testing.T) {
 	t.Parallel()
 	helm, err := exec.LookPath("helm")
 	if err != nil {
@@ -29,22 +29,22 @@ func TestChartArgumentsAreManagerFlags(t *testing.T) {
 
 	variants := map[string][]string{
 		"defaults":           nil,
-		"watched namespaces": {"--set", "manager.watchNamespaces={telemetry,edge}"},
+		"watched namespaces": {"--set", "dispatcher.watchNamespaces={telemetry,edge}"},
 		"everything set": {
-			"--set", "manager.engineImage=registry.example.com/tram:1.2.3",
-			"--set", "manager.leaderElect=false",
-			"--set", "manager.logLevel=debug",
-			"--set", "manager.extraArgs={--engine-cluster-role=custom}",
+			"--set", "dispatcher.depotImage=registry.example.com/tram:1.2.3",
+			"--set", "dispatcher.leaderElect=false",
+			"--set", "dispatcher.logLevel=debug",
+			"--set", "dispatcher.extraArgs={--depot-cluster-role=custom}",
 		},
 	}
 	for name, values := range variants {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			args := renderedManagerArgs(t, helm, values)
+			args := renderedDispatcherArgs(t, helm, values)
 			root := newRootCmd(slog.New(slog.DiscardHandler), &slog.LevelVar{})
 			cmd, flags, findErr := root.Find(args)
 			require.NoError(t, findErr)
-			require.Equal(t, "manager", cmd.Name(), "arguments %v", args)
+			require.Equal(t, "dispatch", cmd.Name(), "arguments %v", args)
 			// Parsing on the subcommand includes the flags it inherits.
 			require.NoError(t, cmd.ParseFlags(flags), "arguments %v", args)
 			assert.Empty(t, cmd.Flags().Args(), "no stray arguments")
@@ -52,9 +52,9 @@ func TestChartArgumentsAreManagerFlags(t *testing.T) {
 	}
 }
 
-// renderedManagerArgs renders the chart and returns the arguments of the
-// manager's container.
-func renderedManagerArgs(t *testing.T, helm string, values []string) []string {
+// renderedDispatcherArgs renders the chart and returns the arguments of the
+// dispatcher's container.
+func renderedDispatcherArgs(t *testing.T, helm string, values []string) []string {
 	t.Helper()
 	chart := filepath.Join("..", "..", "charts", "tram")
 	out, err := exec.CommandContext(t.Context(), helm,
@@ -80,17 +80,17 @@ func renderedManagerArgs(t *testing.T, helm string, values []string) []string {
 			continue
 		}
 		for _, c := range obj.Spec.Template.Spec.Containers {
-			if c.Name == "manager" {
+			if c.Name == "dispatcher" {
 				return c.Args
 			}
 		}
 	}
-	t.Fatal("the chart renders no manager container")
+	t.Fatal("the chart renders no dispatcher container")
 	return nil
 }
 
 // TestChartRunsAsNumericNonRootUser renders the chart and checks that the
-// manager's pod names its user by number: the image's user is named, and the
+// dispatcher's pod names its user by number: the image's user is named, and the
 // kubelet refuses to start a pod with runAsNonRoot unless it can verify a
 // numeric user. envtest has no kubelet, so the API server accepts it anyway.
 func TestChartRunsAsNumericNonRootUser(t *testing.T) {
@@ -132,35 +132,35 @@ func TestChartRunsAsNumericNonRootUser(t *testing.T) {
 	t.Fatal("the chart renders no Deployment")
 }
 
-// TestChartSetsEngineImage checks that the manager knows the image of the
-// Engines that set no spec.image: without --engine-image, every such Engine
+// TestChartSetsDepotImage checks that the dispatcher knows the image of the
+// Depots that set no spec.image: without --depot-image, every such Depot
 // fails.
-func TestChartSetsEngineImage(t *testing.T) {
+func TestChartSetsDepotImage(t *testing.T) {
 	t.Parallel()
 	helm, err := exec.LookPath("helm")
 	if err != nil {
 		t.Skip("helm is not installed")
 	}
 
-	args := renderedManagerArgs(t, helm, []string{"--set", "image.tag=1.2.3"})
-	assert.Contains(t, args, "--engine-image=ghcr.io/go-tram/tram:1.2.3", "the manager's own image by default")
+	args := renderedDispatcherArgs(t, helm, []string{"--set", "image.tag=1.2.3"})
+	assert.Contains(t, args, "--depot-image=ghcr.io/go-tram/tram:1.2.3", "the dispatcher's own image by default")
 
-	args = renderedManagerArgs(t, helm, []string{"--set", "manager.engineImage=registry.example.com/tram:dev"})
-	assert.Contains(t, args, "--engine-image=registry.example.com/tram:dev")
+	args = renderedDispatcherArgs(t, helm, []string{"--set", "dispatcher.depotImage=registry.example.com/tram:dev"})
+	assert.Contains(t, args, "--depot-image=registry.example.com/tram:dev")
 }
 
 // TestChartTreatsEmptyWatchNamespacesAsAll checks the list Helm makes of
-// `--set 'manager.watchNamespaces={}'`, [""]: it means every namespace, so the
-// manager gets no --watch-namespace= and keeps its ClusterRoleBinding.
+// `--set 'dispatcher.watchNamespaces={}'`, [""]: it means every namespace, so the
+// dispatcher gets no --watch-namespace= and keeps its ClusterRoleBinding.
 func TestChartTreatsEmptyWatchNamespacesAsAll(t *testing.T) {
 	t.Parallel()
 	helm, err := exec.LookPath("helm")
 	if err != nil {
 		t.Skip("helm is not installed")
 	}
-	values := []string{"--set", "manager.watchNamespaces={}"}
+	values := []string{"--set", "dispatcher.watchNamespaces={}"}
 
-	for _, arg := range renderedManagerArgs(t, helm, values) {
+	for _, arg := range renderedDispatcherArgs(t, helm, values) {
 		assert.NotContains(t, arg, "--watch-namespace")
 	}
 

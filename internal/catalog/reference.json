@@ -210,13 +210,13 @@
           "name": "username",
           "type": "string",
           "required": "With `password`",
-          "description": "User name for SASL PLAIN, together with `password`; without both, the connection uses SASL ANONYMOUS. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef`"
+          "description": "User name for SASL PLAIN, together with `password`; without both, the connection uses SASL ANONYMOUS. In a `Line` resource, take it from a secret with `valueFrom.secretKeyRef`"
         },
         {
           "name": "password",
           "type": "string",
           "required": "With `username`",
-          "description": "Password for SASL PLAIN, together with `username`. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef`"
+          "description": "Password for SASL PLAIN, together with `username`. In a `Line` resource, take it from a secret with `valueFrom.secretKeyRef`"
         },
         {
           "name": "insecure_skip_verify",
@@ -369,13 +369,13 @@
             "name": "username",
             "type": "string",
             "required": "With `password`",
-            "description": "User name for SASL PLAIN, together with `password`; without both, the connection uses SASL ANONYMOUS. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef`"
+            "description": "User name for SASL PLAIN, together with `password`; without both, the connection uses SASL ANONYMOUS. In a `Line` resource, take it from a secret with `valueFrom.secretKeyRef`"
           },
           {
             "name": "password",
             "type": "string",
             "required": "With `username`",
-            "description": "Password for SASL PLAIN, together with `username`. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef`"
+            "description": "Password for SASL PLAIN, together with `username`. In a `Line` resource, take it from a secret with `valueFrom.secretKeyRef`"
           },
           {
             "name": "insecure_skip_verify",
@@ -451,13 +451,13 @@
             "name": "username",
             "type": "string",
             "required": "Yes",
-            "description": "User name. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef`"
+            "description": "User name. In a `Line` resource, take it from a secret with `valueFrom.secretKeyRef`"
           },
           {
             "name": "password",
             "type": "string",
             "required": "Yes",
-            "description": "Password. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef`"
+            "description": "Password. In a `Line` resource, take it from a secret with `valueFrom.secretKeyRef`"
           }
         ]
       },
@@ -601,11 +601,11 @@
             },
             "username": {
               "type": "string",
-              "description": "User name for SASL PLAIN, together with `password`; without both, the\nconnection uses SASL ANONYMOUS. In a `Stream` resource, take it from a\nsecret with `valueFrom.secretKeyRef`."
+              "description": "User name for SASL PLAIN, together with `password`; without both, the\nconnection uses SASL ANONYMOUS. In a `Line` resource, take it from a\nsecret with `valueFrom.secretKeyRef`."
             },
             "password": {
               "type": "string",
-              "description": "Password for SASL PLAIN, together with `username`. In a `Stream` resource,\ntake it from a secret with `valueFrom.secretKeyRef`."
+              "description": "Password for SASL PLAIN, together with `username`. In a `Line` resource,\ntake it from a secret with `valueFrom.secretKeyRef`."
             },
             "insecure_skip_verify": {
               "type": "boolean",
@@ -660,11 +660,11 @@
                 },
                 "username": {
                   "type": "string",
-                  "description": "User name. In a `Stream` resource, take it from a secret with\n`valueFrom.secretKeyRef`."
+                  "description": "User name. In a `Line` resource, take it from a secret with\n`valueFrom.secretKeyRef`."
                 },
                 "password": {
                   "type": "string",
-                  "description": "Password. In a `Stream` resource, take it from a secret with\n`valueFrom.secretKeyRef`."
+                  "description": "Password. In a `Line` resource, take it from a secret with\n`valueFrom.secretKeyRef`."
                 }
               },
               "additionalProperties": false,
@@ -1642,7 +1642,7 @@
         "type": "string",
         "required": "No",
         "default": "1m",
-        "description": "How long the stage waits for the first complete copy of its table before the stream's source starts, and an event before it fails. A table kept outside the spec, like `nats_kv`, is loaded when the stream starts"
+        "description": "How long the stage waits for the first complete copy of its table before the line's source starts, and an event before it fails. A table kept outside the spec, like `nats_kv`, is loaded when the line starts"
       },
       {
         "name": "nats_kv",
@@ -1690,7 +1690,7 @@
           "name": "table",
           "type": "map of []string",
           "required": "One of `table`, `table_ref`",
-          "description": "Embedded lookup table: a source value maps to a target value or a list of target values, e.g. `{\"tenant-a\": [\"router-1\", \"router-2\"]}`; a single string is a list of one. In a Kubernetes `Stream` resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps"
+          "description": "Embedded lookup table: a source value maps to a target value or a list of target values, e.g. `{\"tenant-a\": [\"router-1\", \"router-2\"]}`; a single string is a list of one. In a Kubernetes `Line` resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps"
         },
         {
           "name": "table_ref",
@@ -1739,7 +1739,7 @@
             "type": "string",
             "required": "No",
             "default": "1m",
-            "description": "How long the stage waits for the first complete copy of its table before the stream's source starts, and an event before it fails. A table kept outside the spec, like `nats_kv`, is loaded when the stream starts"
+            "description": "How long the stage waits for the first complete copy of its table before the line's source starts, and an event before it fails. A table kept outside the spec, like `nats_kv`, is loaded when the line starts"
           },
           {
             "name": "nats_kv",
@@ -1792,7 +1792,7 @@
             "name": "table",
             "type": "map of []string",
             "required": "One of `table`, `table_ref`",
-            "description": "Embedded lookup table: a source value maps to a target value or a list of target values, e.g. `{\"tenant-a\": [\"router-1\", \"router-2\"]}`; a single string is a list of one. In a Kubernetes `Stream` resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps"
+            "description": "Embedded lookup table: a source value maps to a target value or a list of target values, e.g. `{\"tenant-a\": [\"router-1\", \"router-2\"]}`; a single string is a list of one. In a Kubernetes `Line` resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps"
           },
           {
             "name": "table_ref",
@@ -1873,7 +1873,7 @@
         },
         "ready_timeout": {
           "type": "string",
-          "description": "How long the stage waits for the first complete copy of its table before\nthe stream's source starts, and an event before it fails. A table kept\noutside the spec, like `nats_kv`, is loaded when the stream starts.",
+          "description": "How long the stage waits for the first complete copy of its table before\nthe line's source starts, and an event before it fails. A table kept\noutside the spec, like `nats_kv`, is loaded when the line starts.",
           "default": "1m"
         },
         "nats_kv": {
@@ -1939,7 +1939,7 @@
                 ]
               },
               "type": "object",
-              "description": "Embedded lookup table: a source value maps to a target value or a list of\ntarget values, e.g. `{\"tenant-a\": [\"router-1\", \"router-2\"]}`; a single\nstring is a list of one. In a Kubernetes `Stream` resource, the table can\ncome from config maps selected by label, which keeps large tables out of\nthe resource; see Config Maps."
+              "description": "Embedded lookup table: a source value maps to a target value or a list of\ntarget values, e.g. `{\"tenant-a\": [\"router-1\", \"router-2\"]}`; a single\nstring is a list of one. In a Kubernetes `Line` resource, the table can\ncome from config maps selected by label, which keeps large tables out of\nthe resource; see Config Maps."
             },
             "table_ref": {
               "type": "string",
@@ -3538,13 +3538,13 @@
           "name": "username",
           "type": "string",
           "required": "With `password`",
-          "description": "User name for SASL PLAIN, together with `password`; without both, the connection uses SASL ANONYMOUS. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef`"
+          "description": "User name for SASL PLAIN, together with `password`; without both, the connection uses SASL ANONYMOUS. In a `Line` resource, take it from a secret with `valueFrom.secretKeyRef`"
         },
         {
           "name": "password",
           "type": "string",
           "required": "With `username`",
-          "description": "Password for SASL PLAIN, together with `username`. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef`"
+          "description": "Password for SASL PLAIN, together with `username`. In a `Line` resource, take it from a secret with `valueFrom.secretKeyRef`"
         },
         {
           "name": "insecure_skip_verify",
@@ -3738,13 +3738,13 @@
             "name": "username",
             "type": "string",
             "required": "With `password`",
-            "description": "User name for SASL PLAIN, together with `password`; without both, the connection uses SASL ANONYMOUS. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef`"
+            "description": "User name for SASL PLAIN, together with `password`; without both, the connection uses SASL ANONYMOUS. In a `Line` resource, take it from a secret with `valueFrom.secretKeyRef`"
           },
           {
             "name": "password",
             "type": "string",
             "required": "With `username`",
-            "description": "Password for SASL PLAIN, together with `username`. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef`"
+            "description": "Password for SASL PLAIN, together with `username`. In a `Line` resource, take it from a secret with `valueFrom.secretKeyRef`"
           },
           {
             "name": "insecure_skip_verify",
@@ -3823,13 +3823,13 @@
             "name": "username",
             "type": "string",
             "required": "Yes",
-            "description": "User name. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef`"
+            "description": "User name. In a `Line` resource, take it from a secret with `valueFrom.secretKeyRef`"
           },
           {
             "name": "password",
             "type": "string",
             "required": "Yes",
-            "description": "Password. In a `Stream` resource, take it from a secret with `valueFrom.secretKeyRef`"
+            "description": "Password. In a `Line` resource, take it from a secret with `valueFrom.secretKeyRef`"
           }
         ]
       },
@@ -4017,11 +4017,11 @@
             },
             "username": {
               "type": "string",
-              "description": "User name for SASL PLAIN, together with `password`; without both, the\nconnection uses SASL ANONYMOUS. In a `Stream` resource, take it from a\nsecret with `valueFrom.secretKeyRef`."
+              "description": "User name for SASL PLAIN, together with `password`; without both, the\nconnection uses SASL ANONYMOUS. In a `Line` resource, take it from a\nsecret with `valueFrom.secretKeyRef`."
             },
             "password": {
               "type": "string",
-              "description": "Password for SASL PLAIN, together with `username`. In a `Stream` resource,\ntake it from a secret with `valueFrom.secretKeyRef`."
+              "description": "Password for SASL PLAIN, together with `username`. In a `Line` resource,\ntake it from a secret with `valueFrom.secretKeyRef`."
             },
             "insecure_skip_verify": {
               "type": "boolean",
@@ -4081,11 +4081,11 @@
                 },
                 "username": {
                   "type": "string",
-                  "description": "User name. In a `Stream` resource, take it from a secret with\n`valueFrom.secretKeyRef`."
+                  "description": "User name. In a `Line` resource, take it from a secret with\n`valueFrom.secretKeyRef`."
                 },
                 "password": {
                   "type": "string",
-                  "description": "Password. In a `Stream` resource, take it from a secret with\n`valueFrom.secretKeyRef`."
+                  "description": "Password. In a `Line` resource, take it from a secret with\n`valueFrom.secretKeyRef`."
                 }
               },
               "additionalProperties": false,

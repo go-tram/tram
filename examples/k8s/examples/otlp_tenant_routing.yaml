@@ -4,11 +4,11 @@
 # anything the client sent there, and the broker sink routes each record to
 # router.<router-id>.<signal>. Let only the ingress reach the ports.
 apiVersion: io.tram.core/v1
-kind: Stream
+kind: Line
 metadata:
   name: otlp-tenant-routing
 spec:
-  engineRefs:
+  depotRefs:
     - name: demo
   source:
     type: otlp

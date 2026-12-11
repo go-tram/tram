@@ -19,7 +19,7 @@ import (
 func TestMapperMapsMetrics(t *testing.T) {
 	t.Parallel()
 
-	stream := &v1.Stream{
+	line := &v1.Line{
 		Name:   "s",
 		Source: &v1.Source{Name: "in", Type: "otlp"},
 		Metrics: &v1.Metrics{
@@ -29,39 +29,39 @@ func TestMapperMapsMetrics(t *testing.T) {
 		},
 	}
 
-	spec := api.PBStreamToStreamSpec(stream)
+	spec := api.PBLineToLineSpec(line)
 	assert.Equal(t, domain.MetricsSpec{
 		Records:     domain.NodeMetrics{Stages: new(true)},
 		Duration:    domain.NodeMetrics{Sinks: new(false)},
 		RequestSize: new(false),
 	}, spec.Metrics)
-	assert.True(t, proto.Equal(stream.GetMetrics(), api.StreamSpecToPBStream(spec).GetMetrics()),
-		"a response shows the metrics the stream sets")
+	assert.True(t, proto.Equal(line.GetMetrics(), api.LineSpecToPBLine(spec).GetMetrics()),
+		"a response shows the metrics the line sets")
 }
 
 func TestMapperLeavesOutDefaultMetrics(t *testing.T) {
 	t.Parallel()
 
-	spec := api.PBStreamToStreamSpec(&v1.Stream{Name: "s", Source: &v1.Source{Name: "in", Type: "otlp"}})
+	spec := api.PBLineToLineSpec(&v1.Line{Name: "s", Source: &v1.Source{Name: "in", Type: "otlp"}})
 	assert.Equal(t, domain.MetricsSpec{}, spec.Metrics)
-	assert.Nil(t, api.StreamSpecToPBStream(spec).GetMetrics())
+	assert.Nil(t, api.LineSpecToPBLine(spec).GetMetrics())
 }
 
 func TestMapperMapsSuspended(t *testing.T) {
 	t.Parallel()
 
-	stream := &v1.Stream{
+	line := &v1.Line{
 		Name:      "s",
 		Source:    &v1.Source{Name: "in", Type: "otlp"},
 		Suspended: new(true),
 	}
 
-	spec := api.PBStreamToStreamSpec(stream)
+	spec := api.PBLineToLineSpec(line)
 	assert.True(t, spec.Suspended)
-	assert.True(t, api.StreamSpecToPBStream(spec).GetSuspended(),
-		"a response shows the stream as suspended")
+	assert.True(t, api.LineSpecToPBLine(spec).GetSuspended(),
+		"a response shows the line as suspended")
 
-	spec = api.PBStreamToStreamSpec(&v1.Stream{Name: "s", Source: &v1.Source{Name: "in", Type: "otlp"}})
+	spec = api.PBLineToLineSpec(&v1.Line{Name: "s", Source: &v1.Source{Name: "in", Type: "otlp"}})
 	assert.False(t, spec.Suspended)
-	assert.False(t, api.StreamSpecToPBStream(spec).GetSuspended())
+	assert.False(t, api.LineSpecToPBLine(spec).GetSuspended())
 }

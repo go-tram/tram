@@ -67,7 +67,7 @@ func addPoints(points map[attribute.Distinct]int64, data metricdata.Aggregation)
 
 func attrs(node, kind string, kv ...attribute.KeyValue) attribute.Distinct {
 	set := attribute.NewSet(append([]attribute.KeyValue{
-		attribute.String("stream", "stream"),
+		attribute.String("line", "line"),
 		attribute.String("node", node),
 		attribute.String("kind", kind),
 	}, kv...)...)
@@ -92,7 +92,7 @@ func TestMetricsCountRecordsPerSignal(t *testing.T) {
 	t.Parallel()
 
 	c, reg, reader := newMeteredCore(t)
-	_, err := c.UpsertStream(t.Context(), streamSpec(1, sink("sink", "fake")))
+	_, err := c.UpsertLine(t.Context(), lineSpec(1, sink("sink", "fake")))
 	require.NoError(t, err)
 
 	event := &domain.Event{
@@ -118,7 +118,7 @@ func TestMetricsCountSourceOncePerEvent(t *testing.T) {
 	t.Parallel()
 
 	c, reg, reader := newMeteredCore(t)
-	_, err := c.UpsertStream(t.Context(), streamSpec(1, sink("a", "fake"), sink("b", "fake"), sink("c", "fake")))
+	_, err := c.UpsertLine(t.Context(), lineSpec(1, sink("a", "fake"), sink("b", "fake"), sink("c", "fake")))
 	require.NoError(t, err)
 
 	require.NoError(t, deliver(t, reg, logs(2)))
@@ -147,7 +147,7 @@ func TestMetricsRecordOutcome(t *testing.T) {
 			t.Parallel()
 
 			c, reg, reader := newMeteredCore(t)
-			_, err := c.UpsertStream(t.Context(), streamSpec(1, sink("ok", "fake"), sink("broken", tc.sinkType)))
+			_, err := c.UpsertLine(t.Context(), lineSpec(1, sink("ok", "fake"), sink("broken", tc.sinkType)))
 			require.NoError(t, err)
 
 			require.Error(t, deliver(t, reg, logs(1)))
@@ -161,8 +161,8 @@ func TestMetricsRecordOutcome(t *testing.T) {
 	}
 }
 
-func stagedSpec(metrics domain.MetricsSpec) domain.StreamSpec {
-	spec := streamSpec(1, domain.SinkSpec{Name: "sink", Type: "fake", From: "stage"})
+func stagedSpec(metrics domain.MetricsSpec) domain.LineSpec {
+	spec := lineSpec(1, domain.SinkSpec{Name: "sink", Type: "fake", From: "stage"})
 	spec.Stages = []domain.StageSpec{{Name: "stage", Type: forwardingType, From: "source"}}
 	spec.Metrics = metrics
 	return spec
@@ -172,7 +172,7 @@ func TestMetricsLeaveOutStagesByDefault(t *testing.T) {
 	t.Parallel()
 
 	c, reg, reader := newMeteredCore(t)
-	_, err := c.UpsertStream(t.Context(), stagedSpec(domain.MetricsSpec{}))
+	_, err := c.UpsertLine(t.Context(), stagedSpec(domain.MetricsSpec{}))
 	require.NoError(t, err)
 
 	require.NoError(t, deliver(t, reg, logs(1)))
@@ -194,7 +194,7 @@ func TestMetricsCoverStagesWhenEnabled(t *testing.T) {
 	t.Parallel()
 
 	c, reg, reader := newMeteredCore(t)
-	_, err := c.UpsertStream(t.Context(), stagedSpec(domain.MetricsSpec{
+	_, err := c.UpsertLine(t.Context(), stagedSpec(domain.MetricsSpec{
 		Records:  domain.NodeMetrics{Stages: new(true)},
 		Duration: domain.NodeMetrics{Stages: new(true)},
 	}))
@@ -218,7 +218,7 @@ func TestMetricsLeaveOutDisabledMetrics(t *testing.T) {
 	t.Parallel()
 
 	c, reg, reader := newMeteredCore(t)
-	_, err := c.UpsertStream(t.Context(), stagedSpec(domain.MetricsSpec{
+	_, err := c.UpsertLine(t.Context(), stagedSpec(domain.MetricsSpec{
 		Records:     domain.NodeMetrics{Source: new(false)},
 		Duration:    domain.NodeMetrics{Sinks: new(false)},
 		RequestSize: new(false),
@@ -243,10 +243,10 @@ func TestMetricsFollowChangedSettings(t *testing.T) {
 	t.Parallel()
 
 	c, reg, reader := newMeteredCore(t)
-	_, err := c.UpsertStream(t.Context(), stagedSpec(domain.MetricsSpec{}))
+	_, err := c.UpsertLine(t.Context(), stagedSpec(domain.MetricsSpec{}))
 	require.NoError(t, err)
 
-	_, err = c.UpsertStream(t.Context(), stagedSpec(domain.MetricsSpec{Records: domain.NodeMetrics{Stages: new(true)}}))
+	_, err = c.UpsertLine(t.Context(), stagedSpec(domain.MetricsSpec{Records: domain.NodeMetrics{Stages: new(true)}}))
 	require.NoError(t, err)
 	require.Equal(t, 1, reg.sourceCount(), "a change of the metrics keeps the source running")
 
@@ -260,10 +260,10 @@ func TestMetricsSurviveReplacedReceivers(t *testing.T) {
 	t.Parallel()
 
 	c, reg, reader := newMeteredCore(t)
-	_, err := c.UpsertStream(t.Context(), streamSpec(1, sink("old", "fake")))
+	_, err := c.UpsertLine(t.Context(), lineSpec(1, sink("old", "fake")))
 	require.NoError(t, err)
 
-	_, err = c.UpsertStream(t.Context(), streamSpec(1, sink("new", "fake")))
+	_, err = c.UpsertLine(t.Context(), lineSpec(1, sink("new", "fake")))
 	require.NoError(t, err)
 	require.Equal(t, 1, reg.sourceCount(), "source must keep running")
 
@@ -279,7 +279,7 @@ func TestMetricsCountRecordsOut(t *testing.T) {
 	t.Parallel()
 
 	c, reg, reader := newMeteredCore(t)
-	spec := streamSpec(1,
+	spec := lineSpec(1,
 		domain.SinkSpec{Name: "a", Type: "fake", From: "forward"},
 		domain.SinkSpec{Name: "b", Type: "fake", From: "forward"},
 		domain.SinkSpec{Name: "c", Type: "fake", From: "swallow"},
@@ -289,7 +289,7 @@ func TestMetricsCountRecordsOut(t *testing.T) {
 		{Name: "swallow", Type: "fake", From: "source"},
 	}
 	spec.Metrics.Records.Stages = new(true)
-	_, err := c.UpsertStream(t.Context(), spec)
+	_, err := c.UpsertLine(t.Context(), spec)
 	require.NoError(t, err)
 
 	require.NoError(t, deliver(t, reg, logs(2)))
@@ -340,7 +340,7 @@ func TestMetricsRecordCancellation(t *testing.T) {
 			t.Parallel()
 
 			c, reg, reader := newMeteredCore(t)
-			_, err := c.UpsertStream(t.Context(), streamSpec(1, sink("waiting", blockingType)))
+			_, err := c.UpsertLine(t.Context(), lineSpec(1, sink("waiting", blockingType)))
 			require.NoError(t, err)
 
 			require.Error(t, reg.sources[0].subs[0].Notify(tc.ctx(t), logs(1)))
@@ -379,7 +379,7 @@ func TestMetricsRecordRequestSizeOfSources(t *testing.T) {
 	t.Parallel()
 
 	c, reg, reader := newMeteredCore(t)
-	_, err := c.UpsertStream(t.Context(), streamSpec(1, sink("sink", "fake")))
+	_, err := c.UpsertLine(t.Context(), lineSpec(1, sink("sink", "fake")))
 	require.NoError(t, err)
 
 	event := logs(2)

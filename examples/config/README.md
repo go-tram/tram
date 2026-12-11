@@ -1,6 +1,6 @@
 # TRAM Example Configurations
 
-This directory contains example JSON configurations for TRAM streams. The examples demonstrate various pipeline patterns including OTLP sinks, broker sources over NATS, and benchmark scenarios.
+This directory contains example JSON configurations for TRAM lines. The examples demonstrate various pipeline patterns including OTLP sinks, broker sources over NATS, and benchmark scenarios.
 
 ## Quick Start
 
@@ -35,7 +35,7 @@ Archives OTLP logs, metrics and traces as gzip-compressed protobuf in S3. [Stand
 - **Kubernetes version**: [../k8s/examples/otlp_tenant_routing.yaml](../k8s/examples/otlp_tenant_routing.yaml)
 
 #### [`otlp_grpc.json`](otlp_grpc.json)
-**Purpose**: Receive OTLP over gRPC and HTTP in one stream.
+**Purpose**: Receive OTLP over gRPC and HTTP in one line.
 - Receives OTLP/gRPC on port 4317, the default of most OpenTelemetry SDKs, and OTLP/HTTP on port 4329
 - Forwards both to another OTLP endpoint
 - Send to it e.g. with `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317`, or from an OpenTelemetry Collector with the `otlp` exporter and `tls.insecure: true`
@@ -65,11 +65,11 @@ Archives OTLP logs, metrics and traces as gzip-compressed protobuf in S3. [Stand
 - **Kubernetes version**: [../k8s/examples/otlp_batch.yaml](../k8s/examples/otlp_batch.yaml)
 
 #### [`otlp_to_buffer.json`](otlp_to_buffer.json) and [`buffer_to_otlp.json`](buffer_to_otlp.json)
-**Purpose**: OTLP forwarding that rides out outages of the destination, with two streams around a buffer queue.
+**Purpose**: OTLP forwarding that rides out outages of the destination, with two lines around a buffer queue.
 - `otlp_to_buffer` stores every request in the queue `outbox` before answering the client
 - `buffer_to_otlp` delivers the queue to the destination, retrying for up to the queue's `max_age` (24 hours)
 - Both run on the same instance, with `tram server --data-dir` on a persistent volume
-- **Kubernetes version**: [../k8s/examples/otlp_to_buffer.yaml](../k8s/examples/otlp_to_buffer.yaml) and [../k8s/examples/buffer_to_otlp.yaml](../k8s/examples/buffer_to_otlp.yaml), on an Engine with `storage`
+- **Kubernetes version**: [../k8s/examples/otlp_to_buffer.yaml](../k8s/examples/otlp_to_buffer.yaml) and [../k8s/examples/buffer_to_otlp.yaml](../k8s/examples/buffer_to_otlp.yaml), on a Depot with `storage`
 
 #### [`otlp_with_filters.json`](../tests/otlp_with_filters.json)
 **Purpose**: OTLP forwarding with CEL filtering. Lives in `../tests/` because it carries test cases.
@@ -96,7 +96,7 @@ Archives OTLP logs, metrics and traces as gzip-compressed protobuf in S3. [Stand
 
 #### [`otlp_multi_sink.json`](otlp_multi_sink.json)
 **Purpose**: Multiple OTLP sinks from a single source (fan-out architecture).
-- Splits data into different streams using filters
+- Splits data into different lines using filters
 - Sends error/warn logs to one endpoint
 - Sends all data to another endpoint
 - **Kubernetes version**: [../k8s/examples/otlp_multi_sink.yaml](../k8s/examples/otlp_multi_sink.yaml)
@@ -120,7 +120,7 @@ Archives OTLP logs, metrics and traces as gzip-compressed protobuf in S3. [Stand
 
 ### Benchmark Configurations
 
-These configurations match the exact scenarios used in the TRAM benchmarks (see [BENCHMARK.md](../../BENCHMARK.md)). They demonstrate pipelines with OTLP sources, various processing stages, and broker sinks over NATS. The JetStream streams have to exist, since TRAM creates none.
+These configurations match the exact scenarios used in the TRAM benchmarks (see [BENCHMARK.md](../../BENCHMARK.md)). They demonstrate pipelines with OTLP sources, various processing stages, and broker sinks over NATS. The JetStream lines have to exist, since TRAM creates none.
 
 #### [`benchmark_otlp_nats.json`](benchmark_otlp_nats.json)
 **Purpose**: Exact configuration for the `otlp-nats` benchmark scenario: **OTLP → NATS**
@@ -170,7 +170,7 @@ The OTLP sink automatically uses the correct paths:
 
 ### Broker Source/Sink Reference (NATS driver)
 
-TRAM creates no streams: set them up before the stream starts, e.g. `nats stream add input-stream --subjects 'telemetry.>' --defaults`. See [COMPONENTS.md](../../COMPONENTS.md#broker-source) for all fields.
+TRAM creates no NATS streams: set them up before the line starts, e.g. `nats stream add input-stream --subjects 'telemetry.>' --defaults`. See [COMPONENTS.md](../../COMPONENTS.md#broker-source) for all fields.
 
 **Broker Source Fields:**
 - `driver`: `nats`

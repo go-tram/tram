@@ -122,7 +122,7 @@ func TestChangesNeedTheCSRFHeader(t *testing.T) {
 	t.Parallel()
 	s := newServer(t, proxyOptions())
 
-	req := asUser(httptest.NewRequest(http.MethodDelete, "/api/namespaces/default/streams/x", nil), "ada")
+	req := asUser(httptest.NewRequest(http.MethodDelete, "/api/namespaces/default/lines/x", nil), "ada")
 	rec := httptest.NewRecorder()
 	s.ServeHTTP(rec, req)
 	assert.Equal(t, http.StatusForbidden, rec.Code)
@@ -133,7 +133,7 @@ func TestSecurityHeadersAndSPAFallback(t *testing.T) {
 	t.Parallel()
 	s := newServer(t, proxyOptions())
 	rec := httptest.NewRecorder()
-	s.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/streams/default/x", nil))
+	s.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/lines/default/x", nil))
 	assert.Contains(t, rec.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'")
 	assert.Equal(t, "nosniff", rec.Header().Get("X-Content-Type-Options"))
 	// Either the built UI or the hint how to build it.

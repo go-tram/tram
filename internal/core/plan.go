@@ -13,17 +13,17 @@ import (
 	"github.com/go-tram/tram/internal/core/domain"
 )
 
-// PlanStream validates spec and resolved like an upsert would and reports
-// what applying them would do, without changing the running stream. It
+// PlanLine validates spec and resolved like an upsert would and reports
+// what applying them would do, without changing the running line. It
 // instantiates the components to validate their specs, then stops them again
-// without running them. The source of a running stream is not instantiated
+// without running them. The source of a running line is not instantiated
 // again, because e.g. an OTLP source binds its port in New; a changed source
-// is validated by the real upsert once it stopped the old stream.
+// is validated by the real upsert once it stopped the old line.
 //
-// It holds the lock of the stream's name, so the stream it compares with is
-// not replaced meanwhile; plans of other streams and changes to them run in
+// It holds the lock of the line's name, so the line it compares with is
+// not replaced meanwhile; plans of other lines and changes to them run in
 // parallel.
-func (c *Core) PlanStream(_ context.Context, spec, resolved domain.StreamSpec) (*domain.StreamPlan, error) {
+func (c *Core) PlanLine(_ context.Context, spec, resolved domain.LineSpec) (*domain.LinePlan, error) {
 	tree, err := newResolvedTree(spec, resolved)
 	if err != nil {
 		return nil, err
@@ -39,15 +39,15 @@ func (c *Core) PlanStream(_ context.Context, spec, resolved domain.StreamSpec) (
 	old, exists := c.lookup(spec.Name)
 	running := exists && old.running()
 
-	plan := &domain.StreamPlan{Stream: spec.Name}
+	plan := &domain.LinePlan{Line: spec.Name}
 	switch {
 	case running && old.tree.Spec.Equal(resolved) && old.spec.Equal(spec):
-		plan.Action = domain.StreamPlanActionNoop
+		plan.Action = domain.LinePlanActionNoop
 		return plan, nil
 	case running && old.tree.Spec.Source.Equal(resolved.Source):
-		plan.Action = domain.StreamPlanActionHotSwap
+		plan.Action = domain.LinePlanActionHotSwap
 	default:
-		plan.Action = domain.StreamPlanActionRebuild
+		plan.Action = domain.LinePlanActionRebuild
 		plan.SourceReplaced = exists
 	}
 
@@ -57,7 +57,7 @@ func (c *Core) PlanStream(_ context.Context, spec, resolved domain.StreamSpec) (
 		err = c.validateAll(tree)
 	}
 	if err != nil {
-		return nil, errors.Join(domain.ErrStreamBuildFailed, err)
+		return nil, errors.Join(domain.ErrLineBuildFailed, err)
 	}
 
 	plan.CreatedNodes, plan.StoppedNodes = planNodes(old, exists, resolved)
@@ -67,7 +67,7 @@ func (c *Core) PlanStream(_ context.Context, spec, resolved domain.StreamSpec) (
 // validateWithSource builds the stages and sinks of tree on the running
 // source of old, so hold times can be checked against its delivery timeout,
 // and stops them again. The running source is not stopped.
-func (c *Core) validateWithSource(tree *domain.Tree, old *stream) error {
+func (c *Core) validateWithSource(tree *domain.Tree, old *line) error {
 	source, err := old.tree.Root().GetSource()
 	if err != nil {
 		return err
@@ -82,7 +82,7 @@ func (c *Core) validateWithSource(tree *domain.Tree, old *stream) error {
 	return checkHoldTimes(tree)
 }
 
-// validateAll builds the whole tree and stops it again. No stream is
+// validateAll builds the whole tree and stops it again. No line is
 // running, so the source's resources, e.g. its port, are free.
 func (c *Core) validateAll(tree *domain.Tree) error {
 	defer c.stopUnbuilt(tree, true)
@@ -93,7 +93,7 @@ func (c *Core) validateAll(tree *domain.Tree) error {
 }
 
 // planNodes lists the stages and sinks the upsert would create and stop.
-func planNodes(old *stream, exists bool, resolved domain.StreamSpec) ([]string, []string) {
+func planNodes(old *line, exists bool, resolved domain.LineSpec) ([]string, []string) {
 	created := nodeNames(resolved)
 	var stopped []string
 	if exists {
@@ -103,7 +103,7 @@ func planNodes(old *stream, exists bool, resolved domain.StreamSpec) ([]string, 
 }
 
 // nodeNames returns the sorted names of the stages and sinks of spec.
-func nodeNames(spec domain.StreamSpec) []string {
+func nodeNames(spec domain.LineSpec) []string {
 	var names []string
 	for _, stage := range spec.Stages {
 		names = append(names, stage.Name)

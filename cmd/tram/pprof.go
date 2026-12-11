@@ -50,7 +50,7 @@ func servePprof(ctx context.Context, listener net.Listener, logger *slog.Logger)
 	mux.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
 	mux.HandleFunc("/debug/pprof/trace", pprof.Trace)
 
-	// No write timeout: CPU profiles and traces stream for as long as asked.
+	// No write timeout: CPU profiles and traces line for as long as asked.
 	server := &http.Server{Handler: mux, ReadHeaderTimeout: pprofReadHeaderTimeout}
 
 	go func() {

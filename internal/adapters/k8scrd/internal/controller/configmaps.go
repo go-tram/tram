@@ -24,10 +24,10 @@ import (
 	tramv1 "github.com/go-tram/tram/internal/adapters/k8scrd/api/v1"
 )
 
-// configMapIndex indexes Stream resources that select config maps.
+// configMapIndex indexes Line resources that select config maps.
 const configMapIndex = "spec.configMapSelectors"
 
-// configMapIndexValue is the index value of every stream that selects config
+// configMapIndexValue is the index value of every line that selects config
 // maps; which ones it selects needs its selectors.
 const configMapIndexValue = "true"
 
@@ -64,7 +64,7 @@ type configMapSelector struct {
 }
 
 // key identifies the selector and its merge, for the tables resolved once
-// per stream.
+// per line.
 func (s *configMapSelector) key() string {
 	if s.union {
 		return mergeUnion + ":" + s.String()
@@ -171,10 +171,10 @@ func unionOf(configMaps []corev1.ConfigMap) map[string]any {
 	return merged
 }
 
-// configMapSelectors returns the config map selectors of a Stream resource.
-func configMapSelectors(stream *tramv1.Stream) []*configMapSelector {
+// configMapSelectors returns the config map selectors of a Line resource.
+func configMapSelectors(line *tramv1.Line) []*configMapSelector {
 	var selectors []*configMapSelector
-	for _, r := range streamRefs(stream) {
+	for _, r := range lineRefs(line) {
 		if r.configMaps != nil {
 			selectors = append(selectors, r.configMaps)
 		}
@@ -182,23 +182,23 @@ func configMapSelectors(stream *tramv1.Stream) []*configMapSelector {
 	return selectors
 }
 
-// streamsSelecting returns the Stream resources in the namespace of the config
+// linesSelecting returns the Line resources in the namespace of the config
 // maps with any of the label sets, so a config map that is created, changed,
-// deleted, or no longer matches after a label change updates their streams.
-func (r *StreamReconciler) streamsSelecting(
+// deleted, or no longer matches after a label change updates their lines.
+func (r *LineReconciler) linesSelecting(
 	ctx context.Context,
 	namespace string,
 	labelSets ...map[string]string,
 ) []reconcile.Request {
-	var streams tramv1.StreamList
-	if err := r.List(ctx, &streams,
+	var lines tramv1.LineList
+	if err := r.List(ctx, &lines,
 		client.InNamespace(namespace),
 		client.MatchingFields{configMapIndex: configMapIndexValue}); err != nil {
-		logf.FromContext(ctx).Error(err, "Could not list streams selecting config maps", "namespace", namespace)
+		logf.FromContext(ctx).Error(err, "Could not list lines selecting config maps", "namespace", namespace)
 		return nil
 	}
 	var requests []reconcile.Request
-	for _, s := range streams.Items {
+	for _, s := range lines.Items {
 		if selectsAny(configMapSelectors(&s), labelSets) {
 			requests = append(requests, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(&s)})
 		}

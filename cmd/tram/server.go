@@ -35,7 +35,7 @@ type serverOptions struct {
 	enableK8sOperator bool
 	kubeconfig        string
 	watchNamespaces   []string
-	engine            string
+	depot             string
 	enableFileSync    bool
 	adminEndpoint     string
 	pprofEndpoint     string
@@ -46,7 +46,7 @@ func newServerCmd(logger *slog.Logger) *cobra.Command {
 	var opts serverOptions
 	cmd := &cobra.Command{
 		Use:   "server",
-		Short: "Run a TRAM instance: its streams, its APIs and its configuration sources",
+		Short: "Run a TRAM instance: its lines, its APIs and its configuration sources",
 		Long:  `Start the gRPC Gateway HTTP server that proxies requests to the gRPC backend.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return runServer(cmd.Context(), logger, opts)
@@ -61,10 +61,10 @@ func newServerCmd(logger *slog.Logger) *cobra.Command {
 	flags.BoolVar(&opts.enableFileSync, "enable-file-sync", false, "Enable the file sync")
 	flags.StringVar(&opts.kubeconfig, "kubeconfig", "", "Kubernetes config file")
 	flags.StringSliceVar(&opts.watchNamespaces, "watch-namespace", nil,
-		"Namespaces whose Stream resources the operator runs, comma-separated (default all)")
-	flags.StringVar(&opts.engine, "engine", "", "Engine whose Stream resources the operator runs")
+		"Namespaces whose Line resources the operator runs, comma-separated (default all)")
+	flags.StringVar(&opts.depot, "depot", "", "Depot whose Line resources the operator runs")
 	flags.StringVar(&opts.adminEndpoint, "admin-endpoint", "localhost:50052",
-		"Endpoint of the admin API (gRPC and HTTP), which shows the events of running streams, "+
+		"Endpoint of the admin API (gRPC and HTTP), which shows the events of running lines, "+
 			"e.g. to tram tap; empty disables it")
 	flags.StringVar(&opts.pprofEndpoint, "pprof-endpoint", "",
 		"Endpoint serving the Go profiles under /debug/pprof/, e.g. localhost:6060 (default disabled)")
@@ -72,12 +72,12 @@ func newServerCmd(logger *slog.Logger) *cobra.Command {
 		&opts.dataDir,
 		"data-dir",
 		"",
-		"Directory the buffer sink and source keep their queues in, e.g. on a persistent volume (default none: streams with a buffer fail to build)",
+		"Directory the buffer sink and source keep their queues in, e.g. on a persistent volume (default none: lines with a buffer fail to build)",
 	)
 	return cmd
 }
 
-// coreCloseTimeout bounds how long stopping the streams may take on shutdown.
+// coreCloseTimeout bounds how long stopping the lines may take on shutdown.
 const coreCloseTimeout = 25 * time.Second
 
 func runServer(ctx context.Context, logger *slog.Logger, opts serverOptions) (err error) {
@@ -141,7 +141,7 @@ func runServer(ctx context.Context, logger *slog.Logger, opts serverOptions) (er
 			op, opErr := k8scrd.New(c, k8scrd.Options{
 				Kubeconfig: opts.kubeconfig,
 				Namespaces: opts.watchNamespaces,
-				Engine:     opts.engine,
+				Depot:      opts.depot,
 				HasDataDir: opts.dataDir != "",
 			}, logger)
 			if opErr != nil {
@@ -161,7 +161,7 @@ func runServer(ctx context.Context, logger *slog.Logger, opts serverOptions) (er
 }
 
 // checkDataDir fails early if the data directory is set but missing, instead
-// of failing every stream with a buffer.
+// of failing every line with a buffer.
 func checkDataDir(dir string) error {
 	if dir == "" {
 		return nil

@@ -19,21 +19,21 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	TapService_TapStream_FullMethodName = "/tram.v1.TapService/TapStream"
+	TapService_TapLine_FullMethodName = "/tram.v1.TapService/TapLine"
 )
 
 // TapServiceClient is the client API for TapService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// TapService hands out copies of the events passing a running stream. A tap
-// never changes the stream and never holds it up: events the client does not
+// TapService hands out copies of the events passing a running line. A tap
+// never changes the line and never holds it up: events the client does not
 // read in time are dropped and counted.
 type TapServiceClient interface {
-	// TapStream taps a running stream until the client cancels, the stream is
+	// TapLine taps a running line until the client cancels, the line is
 	// deleted (NOT_FOUND) or the tapped component is removed from it
-	// (NOT_FOUND). The tap keeps running when the stream is replaced.
-	TapStream(ctx context.Context, in *TapStreamRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[TapStreamResponse], error)
+	// (NOT_FOUND). The tap keeps running when the line is replaced.
+	TapLine(ctx context.Context, in *TapLineRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[TapLineResponse], error)
 }
 
 type tapServiceClient struct {
@@ -44,13 +44,13 @@ func NewTapServiceClient(cc grpc.ClientConnInterface) TapServiceClient {
 	return &tapServiceClient{cc}
 }
 
-func (c *tapServiceClient) TapStream(ctx context.Context, in *TapStreamRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[TapStreamResponse], error) {
+func (c *tapServiceClient) TapLine(ctx context.Context, in *TapLineRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[TapLineResponse], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &TapService_ServiceDesc.Streams[0], TapService_TapStream_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &TapService_ServiceDesc.Streams[0], TapService_TapLine_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
-	x := &grpc.GenericClientStream[TapStreamRequest, TapStreamResponse]{ClientStream: stream}
+	x := &grpc.GenericClientStream[TapLineRequest, TapLineResponse]{ClientStream: stream}
 	if err := x.ClientStream.SendMsg(in); err != nil {
 		return nil, err
 	}
@@ -61,20 +61,20 @@ func (c *tapServiceClient) TapStream(ctx context.Context, in *TapStreamRequest, 
 }
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
-type TapService_TapStreamClient = grpc.ServerStreamingClient[TapStreamResponse]
+type TapService_TapLineClient = grpc.ServerStreamingClient[TapLineResponse]
 
 // TapServiceServer is the server API for TapService service.
 // All implementations must embed UnimplementedTapServiceServer
 // for forward compatibility.
 //
-// TapService hands out copies of the events passing a running stream. A tap
-// never changes the stream and never holds it up: events the client does not
+// TapService hands out copies of the events passing a running line. A tap
+// never changes the line and never holds it up: events the client does not
 // read in time are dropped and counted.
 type TapServiceServer interface {
-	// TapStream taps a running stream until the client cancels, the stream is
+	// TapLine taps a running line until the client cancels, the line is
 	// deleted (NOT_FOUND) or the tapped component is removed from it
-	// (NOT_FOUND). The tap keeps running when the stream is replaced.
-	TapStream(*TapStreamRequest, grpc.ServerStreamingServer[TapStreamResponse]) error
+	// (NOT_FOUND). The tap keeps running when the line is replaced.
+	TapLine(*TapLineRequest, grpc.ServerStreamingServer[TapLineResponse]) error
 	mustEmbedUnimplementedTapServiceServer()
 }
 
@@ -85,8 +85,8 @@ type TapServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedTapServiceServer struct{}
 
-func (UnimplementedTapServiceServer) TapStream(*TapStreamRequest, grpc.ServerStreamingServer[TapStreamResponse]) error {
-	return status.Errorf(codes.Unimplemented, "method TapStream not implemented")
+func (UnimplementedTapServiceServer) TapLine(*TapLineRequest, grpc.ServerStreamingServer[TapLineResponse]) error {
+	return status.Errorf(codes.Unimplemented, "method TapLine not implemented")
 }
 func (UnimplementedTapServiceServer) mustEmbedUnimplementedTapServiceServer() {}
 func (UnimplementedTapServiceServer) testEmbeddedByValue()                    {}
@@ -109,16 +109,16 @@ func RegisterTapServiceServer(s grpc.ServiceRegistrar, srv TapServiceServer) {
 	s.RegisterService(&TapService_ServiceDesc, srv)
 }
 
-func _TapService_TapStream_Handler(srv interface{}, stream grpc.ServerStream) error {
-	m := new(TapStreamRequest)
+func _TapService_TapLine_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(TapLineRequest)
 	if err := stream.RecvMsg(m); err != nil {
 		return err
 	}
-	return srv.(TapServiceServer).TapStream(m, &grpc.GenericServerStream[TapStreamRequest, TapStreamResponse]{ServerStream: stream})
+	return srv.(TapServiceServer).TapLine(m, &grpc.GenericServerStream[TapLineRequest, TapLineResponse]{ServerStream: stream})
 }
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
-type TapService_TapStreamServer = grpc.ServerStreamingServer[TapStreamResponse]
+type TapService_TapLineServer = grpc.ServerStreamingServer[TapLineResponse]
 
 // TapService_ServiceDesc is the grpc.ServiceDesc for TapService service.
 // It's only intended for direct use with grpc.RegisterService,
@@ -129,8 +129,8 @@ var TapService_ServiceDesc = grpc.ServiceDesc{
 	Methods:     []grpc.MethodDesc{},
 	Streams: []grpc.StreamDesc{
 		{
-			StreamName:    "TapStream",
-			Handler:       _TapService_TapStream_Handler,
+			StreamName:    "TapLine",
+			Handler:       _TapService_TapLine_Handler,
 			ServerStreams: true,
 		},
 	},

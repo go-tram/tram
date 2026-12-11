@@ -28,6 +28,7 @@ This directory records the decisions that shape TRAM, as Architecture Decision R
 | [0022](0022-oauth2-proxy-signs-in-to-the-ui.md) | An oauth2-proxy signs users in to the UI | Accepted |
 | [0023](0023-component-reference-from-go.md) | The Go specs are the source of the component reference | Accepted |
 | [0024](0024-value-map-drivers-and-fan-out.md) | value_map gets drivers and maps a key to a list of values | Accepted |
+| [0025](0025-lines-depots-and-the-dispatcher.md) | Streams become Lines, Engines Depots, and the Manager the Dispatcher | Accepted |
 
 ## Writing a Record
 

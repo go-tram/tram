@@ -16,11 +16,11 @@ import (
 	"github.com/go-tram/tram/internal/core/domain"
 )
 
-func TestStreamFileMapsMetrics(t *testing.T) {
+func TestLineFileMapsMetrics(t *testing.T) {
 	t.Parallel()
 
-	var stream configsync.Stream
-	require.NoError(t, json.Unmarshal([]byte(`{"stream": {
+	var line configsync.Line
+	require.NoError(t, json.Unmarshal([]byte(`{"line": {
 		"name": "s",
 		"source": {"name": "in", "type": "otlp"},
 		"sinks": [{"name": "out", "type": "nats", "from": "in"}],
@@ -29,51 +29,51 @@ func TestStreamFileMapsMetrics(t *testing.T) {
 			"duration": {"source": false},
 			"request_size": false
 		}
-	}}`), &stream))
+	}}`), &line))
 
 	want := domain.MetricsSpec{
 		Records:     domain.NodeMetrics{Stages: new(true)},
 		Duration:    domain.NodeMetrics{Source: new(false)},
 		RequestSize: new(false),
 	}
-	assert.Equal(t, want, stream.AsDomain().Metrics)
-	assert.Equal(t, stream.Stream.Metrics, configsync.StreamFromDomain(*stream.AsDomain()).Stream.Metrics,
-		"writing the stream back keeps its metrics")
+	assert.Equal(t, want, line.AsDomain().Metrics)
+	assert.Equal(t, line.Line.Metrics, configsync.LineFromDomain(*line.AsDomain()).Line.Metrics,
+		"writing the line back keeps its metrics")
 }
 
-func TestStreamFileLeavesOutDefaultMetrics(t *testing.T) {
+func TestLineFileLeavesOutDefaultMetrics(t *testing.T) {
 	t.Parallel()
 
-	written, err := json.Marshal(configsync.StreamFromDomain(domain.StreamSpec{
+	written, err := json.Marshal(configsync.LineFromDomain(domain.LineSpec{
 		Name:   "s",
 		Source: domain.SourceSpec{Name: "in", Type: "otlp"},
 	}))
 	require.NoError(t, err)
 
-	assert.NotContains(t, string(written), "metrics", "a stream with the defaults writes no metrics")
+	assert.NotContains(t, string(written), "metrics", "a line with the defaults writes no metrics")
 }
 
-func TestStreamFileMapsSuspended(t *testing.T) {
+func TestLineFileMapsSuspended(t *testing.T) {
 	t.Parallel()
 
-	var stream configsync.Stream
-	require.NoError(t, json.Unmarshal([]byte(`{"stream": {
+	var line configsync.Line
+	require.NoError(t, json.Unmarshal([]byte(`{"line": {
 		"name": "s",
 		"suspended": true,
 		"source": {"name": "in", "type": "otlp"},
 		"sinks": [{"name": "out", "type": "nats", "from": "in"}]
-	}}`), &stream))
+	}}`), &line))
 
-	spec := stream.AsDomain()
+	spec := line.AsDomain()
 	assert.True(t, spec.Suspended)
-	assert.True(t, configsync.StreamFromDomain(*spec).Stream.Suspended != nil &&
-		*configsync.StreamFromDomain(*spec).Stream.Suspended,
-		"writing the stream back keeps suspended")
+	assert.True(t, configsync.LineFromDomain(*spec).Line.Suspended != nil &&
+		*configsync.LineFromDomain(*spec).Line.Suspended,
+		"writing the line back keeps suspended")
 
-	written, err := json.Marshal(configsync.StreamFromDomain(domain.StreamSpec{
+	written, err := json.Marshal(configsync.LineFromDomain(domain.LineSpec{
 		Name:   "s",
 		Source: domain.SourceSpec{Name: "in", Type: "otlp"},
 	}))
 	require.NoError(t, err)
-	assert.NotContains(t, string(written), "suspended", "a running stream writes no suspended field")
+	assert.NotContains(t, string(written), "suspended", "a running line writes no suspended field")
 }
