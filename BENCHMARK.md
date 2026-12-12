@@ -23,7 +23,7 @@ Absolute numbers depend on the machine, its load and the network to NATS, so tre
 <!-- BEGIN benchreport:environment -->
 | | |
 |---|---|
-| Commit | `e3adf40` |
+| Commit | `2ff1331` |
 | Date | 2026-12-12 |
 | CPU | 13th Gen Intel(R) Core(TM) i7-13700K |
 | Go | go1.27.5 |
@@ -51,57 +51,85 @@ Configuration used in all scenarios:
 
 | Callers | Records per event | Records/s | Events/s | CPU per record | Records/s per core | p50 latency | p99 latency | Allocs per record | Spread |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | 1 (1 service) | 11 k | 11 k | 100.15 µs | 10.0 k | 0.09 ms | 0.20 ms | 202 | ±4% |
-| 1 | 100 (1 service) | 184 k | 1.8 k | 7.86 µs | 127 k | 0.58 ms | 1.03 ms | 51 | ±3% |
-| 1 | 1000 (10 services) | 233 k | 233 | 6.44 µs | 155 k | 4.75 ms | 5.58 ms | 50 | ±0% |
-| 4 | 1 (1 service) | 36 k | 36 k | 89.68 µs | 11 k | 0.10 ms | 0.30 ms | 202 | ±0% |
-| 4 | 100 (1 service) | 617 k | 6.2 k | 7.70 µs | 130 k | 0.64 ms | 1.14 ms | 51 | ±1% |
-| 4 | 1000 (10 services) | 889 k | 889 | 5.86 µs | 171 k | 4.29 ms | 6.13 ms | 50 | ±2% |
-| 8 | 1 (1 service) | 55 k | 55 k | 94.59 µs | 11 k | 0.13 ms | 0.37 ms | 202 | ±2% |
-| 8 | 100 (1 service) | 965 k | 9.6 k | 7.88 µs | 127 k | 0.83 ms | 1.39 ms | 51 | ±1% |
-| 8 | 1000 (10 services) | 1.54 M | 1.5 k | 5.84 µs | 171 k | 5.08 ms | 7.00 ms | 50 | ±1% |
+| 1 | 1 (1 service) | 11 k | 11 k | 98.58 µs | 10 k | 0.09 ms | 0.20 ms | 202 | ±3% |
+| 1 | 100 (1 service) | 181 k | 1.8 k | 7.95 µs | 126 k | 0.59 ms | 1.04 ms | 51 | ±2% |
+| 1 | 1000 (10 services) | 227 k | 227 | 6.51 µs | 154 k | 4.83 ms | 5.67 ms | 50 | ±4% |
+| 4 | 1 (1 service) | 36 k | 36 k | 90.45 µs | 11 k | 0.10 ms | 0.30 ms | 202 | ±0% |
+| 4 | 100 (1 service) | 618 k | 6.2 k | 7.76 µs | 129 k | 0.64 ms | 1.13 ms | 51 | ±1% |
+| 4 | 1000 (10 services) | 881 k | 881 | 5.92 µs | 169 k | 4.33 ms | 6.17 ms | 50 | ±2% |
+| 8 | 1 (1 service) | 56 k | 56 k | 94.93 µs | 11 k | 0.13 ms | 0.37 ms | 202 | ±3% |
+| 8 | 100 (1 service) | 965 k | 9.7 k | 7.94 µs | 126 k | 0.83 ms | 1.40 ms | 51 | ±8% |
+| 8 | 1000 (10 services) | 1.53 M | 1.5 k | 5.90 µs | 169 k | 5.16 ms | 7.11 ms | 50 | ±1% |
 
 #### `otlp-batch-nats`: OTLP → batch → NATS
 
 | Callers | Records per event | Records/s | Events/s | CPU per record | Records/s per core | p50 latency | p99 latency | Allocs per record | Spread |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | 1 (1 service) | 96 | 96 | 275.30 µs | 3.6 k | 10.40 ms | 10.68 ms | 217 | ±0% |
-| 1 | 100 (1 service) | 9.1 k | 91 | 11.92 µs | 84 k | 10.97 ms | 11.86 ms | 51 | ±1% |
-| 1 | 1000 (10 services) | 237 k | 237 | 6.37 µs | 157 k | 4.74 ms | 5.54 ms | 50 | ±5% |
-| 4 | 1 (1 service) | 382 | 382 | 149.41 µs | 6.7 k | 10.41 ms | 10.75 ms | 185 | ±0% |
-| 4 | 100 (1 service) | 35 k | 347 | 8.12 µs | 123 k | 11.30 ms | 12.33 ms | 51 | ±1% |
-| 4 | 1000 (10 services) | 884 k | 884 | 5.89 µs | 170 k | 4.30 ms | 6.11 ms | 50 | ±1% |
-| 8 | 1 (1 service) | 760 | 760 | 155.21 µs | 6.4 k | 10.50 ms | 10.88 ms | 180 | ±0% |
-| 8 | 100 (1 service) | 63 k | 626 | 9.57 µs | 105 k | 12.91 ms | 13.83 ms | 51 | ±1% |
-| 8 | 1000 (10 services) | 1.55 M | 1.5 k | 5.83 µs | 171 k | 5.04 ms | 7.00 ms | 50 | ±1% |
+| 1 | 1 (1 service) | 97 | 97 | 238.02 µs | 4.2 k | 10.34 ms | 10.61 ms | 217 | ±0% |
+| 1 | 100 (1 service) | 9.1 k | 91 | 11.28 µs | 89 k | 10.97 ms | 11.82 ms | 51 | ±1% |
+| 1 | 1000 (10 services) | 235 k | 235 | 6.39 µs | 157 k | 4.69 ms | 5.56 ms | 50 | ±2% |
+| 4 | 1 (1 service) | 384 | 384 | 145.91 µs | 6.9 k | 10.38 ms | 10.71 ms | 185 | ±0% |
+| 4 | 100 (1 service) | 35 k | 347 | 8.62 µs | 116 k | 11.36 ms | 12.24 ms | 51 | ±2% |
+| 4 | 1000 (10 services) | 876 k | 876 | 5.93 µs | 169 k | 4.35 ms | 6.14 ms | 50 | ±1% |
+| 8 | 1 (1 service) | 761 | 761 | 150.91 µs | 6.6 k | 10.48 ms | 10.86 ms | 180 | ±0% |
+| 8 | 100 (1 service) | 63 k | 629 | 9.42 µs | 106 k | 12.84 ms | 13.88 ms | 51 | ±1% |
+| 8 | 1000 (10 services) | 1.55 M | 1.5 k | 5.88 µs | 170 k | 5.03 ms | 7.01 ms | 50 | ±1% |
 
 #### `otlp-split-nats`: OTLP → 2 × filter → 2 × NATS
 
 | Callers | Records per event | Records/s | Events/s | CPU per record | Records/s per core | p50 latency | p99 latency | Allocs per record | Spread |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | 1 (1 service) | 9.2 k | 9.2 k | 123.75 µs | 8.1 k | 0.10 ms | 0.23 ms | 243 | ±3% |
-| 1 | 100 (1 service) | 159 k | 1.6 k | 11.93 µs | 84 k | 0.59 ms | 1.10 ms | 76 | ±2% |
-| 1 | 1000 (10 services) | 204 k | 204 | 9.93 µs | 101 k | 5.04 ms | 5.88 ms | 74 | ±2% |
-| 4 | 1 (1 service) | 30 k | 30 k | 113.92 µs | 8.8 k | 0.12 ms | 0.33 ms | 243 | ±1% |
-| 4 | 100 (1 service) | 511 k | 5.1 k | 12.30 µs | 81 k | 0.76 ms | 1.29 ms | 76 | ±0% |
-| 4 | 1000 (10 services) | 765 k | 765 | 9.29 µs | 108 k | 5.31 ms | 6.66 ms | 74 | ±1% |
-| 8 | 1 (1 service) | 48 k | 48 k | 119.32 µs | 8.4 k | 0.15 ms | 0.44 ms | 244 | ±2% |
-| 8 | 100 (1 service) | 787 k | 7.9 k | 12.96 µs | 77 k | 1.01 ms | 1.60 ms | 76 | ±2% |
-| 8 | 1000 (10 services) | 1.25 M | 1.3 k | 10.05 µs | 100 k | 6.38 ms | 8.13 ms | 74 | ±0% |
+| 1 | 1 (1 service) | 9.1 k | 9.1 k | 124.59 µs | 8.0 k | 0.10 ms | 0.24 ms | 243 | ±2% |
+| 1 | 100 (1 service) | 157 k | 1.6 k | 12.06 µs | 83 k | 0.60 ms | 1.11 ms | 76 | ±2% |
+| 1 | 1000 (10 services) | 202 k | 202 | 10.06 µs | 99 k | 5.12 ms | 5.88 ms | 74 | ±1% |
+| 4 | 1 (1 service) | 30 k | 30 k | 113.71 µs | 8.8 k | 0.12 ms | 0.34 ms | 243 | ±1% |
+| 4 | 100 (1 service) | 510 k | 5.1 k | 12.36 µs | 81 k | 0.76 ms | 1.28 ms | 76 | ±1% |
+| 4 | 1000 (10 services) | 757 k | 757 | 9.42 µs | 106 k | 5.37 ms | 6.62 ms | 74 | ±1% |
+| 8 | 1 (1 service) | 48 k | 48 k | 120.21 µs | 8.3 k | 0.15 ms | 0.44 ms | 244 | ±2% |
+| 8 | 100 (1 service) | 778 k | 7.8 k | 13.15 µs | 76 k | 1.02 ms | 1.58 ms | 76 | ±0% |
+| 8 | 1000 (10 services) | 1.24 M | 1.2 k | 10.14 µs | 99 k | 6.42 ms | 8.22 ms | 74 | ±1% |
+
+#### `otlp-batch-nats-claimcheck`: OTLP → batch → NATS with claim check (SeaweedFS)
+
+| Callers | Records per event | Records/s | Events/s | CPU per record | Records/s per core | p50 latency | p99 latency | Allocs per record | Spread |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1 (1 service) | 90 | 90 | 671.34 µs | 1.5 k | 11.10 ms | 11.90 ms | 538 | ±0% |
+| 1 | 100 (1 service) | 8.5 k | 85 | 15.70 µs | 64 k | 11.79 ms | 12.73 ms | 56 | ±1% |
+| 1 | 1000 (10 services) | 191 k | 191 | 9.82 µs | 102 k | 5.01 ms | 6.58 ms | 55 | ±2% |
+| 4 | 1 (1 service) | 357 | 357 | 222.69 µs | 4.5 k | 11.15 ms | 11.54 ms | 268 | ±1% |
+| 4 | 100 (1 service) | 31 k | 313 | 11.02 µs | 91 k | 12.59 ms | 14.11 ms | 53 | ±1% |
+| 4 | 1000 (10 services) | 636 k | 636 | 9.84 µs | 102 k | 6.15 ms | 8.12 ms | 55 | ±1% |
+| 8 | 1 (1 service) | 710 | 710 | 190.38 µs | 5.3 k | 11.21 ms | 11.70 ms | 223 | ±1% |
+| 8 | 100 (1 service) | 55 k | 553 | 11.09 µs | 90 k | 14.47 ms | 15.65 ms | 53 | ±1% |
+| 8 | 1000 (10 services) | 921 k | 921 | 10.44 µs | 96 k | 8.35 ms | 11.87 ms | 55 | ±86% ⚠️ |
 
 #### `nats-filter-nats`: NATS → filter → NATS
 
 | Callers | Records per event | Records/s | Events/s | CPU per record | Records/s per core | p50 latency | p99 latency | Allocs per record | Spread |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | 1 (1 service) | 8.8 k | 8.8 k | 96.87 µs | 10 k | – | – | 148 | ±1% |
-| 1 | 100 (1 service) | 177 k | 1.8 k | 7.38 µs | 136 k | – | – | 55 | ±4% |
-| 1 | 1000 (10 services) | 215 k | 215 | 6.81 µs | 147 k | – | – | 55 | ±1% |
-| 4 | 1 (1 service) | 30 k | 30 k | 73.06 µs | 14 k | – | – | 145 | ±1% |
-| 4 | 100 (1 service) | 637 k | 6.4 k | 7.41 µs | 135 k | – | – | 55 | ±0% |
-| 4 | 1000 (10 services) | 852 k | 852 | 6.06 µs | 165 k | – | – | 55 | ±1% |
-| 8 | 1 (1 service) | 50 k | 50 k | 65.97 µs | 15 k | – | – | 144 | ±1% |
-| 8 | 100 (1 service) | 1.08 M | 11 k | 7.45 µs | 134 k | – | – | 55 | ±2% |
-| 8 | 1000 (10 services) | 1.51 M | 1.5 k | 6.04 µs | 166 k | – | – | 55 | ±1% |
+| 1 | 1 (1 service) | 8.5 k | 8.5 k | 101.39 µs | 9.9 k | – | – | 148 | ±4% |
+| 1 | 100 (1 service) | 176 k | 1.8 k | 7.54 µs | 133 k | – | – | 55 | ±3% |
+| 1 | 1000 (10 services) | 213 k | 213 | 6.91 µs | 145 k | – | – | 55 | ±3% |
+| 4 | 1 (1 service) | 30 k | 30 k | 75.16 µs | 13 k | – | – | 145 | ±1% |
+| 4 | 100 (1 service) | 640 k | 6.4 k | 7.35 µs | 136 k | – | – | 55 | ±1% |
+| 4 | 1000 (10 services) | 848 k | 848 | 6.08 µs | 165 k | – | – | 55 | ±0% |
+| 8 | 1 (1 service) | 50 k | 50 k | 66.86 µs | 15 k | – | – | 144 | ±3% |
+| 8 | 100 (1 service) | 1.08 M | 11 k | 7.47 µs | 134 k | – | – | 55 | ±0% |
+| 8 | 1000 (10 services) | 1.50 M | 1.5 k | 6.08 µs | 165 k | – | – | 55 | ±1% |
+
+#### `nats-claimcheck-filter-nats`: NATS with claim check (SeaweedFS) → filter → NATS
+
+| Callers | Records per event | Records/s | Events/s | CPU per record | Records/s per core | p50 latency | p99 latency | Allocs per record | Spread |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1 (1 service) | 1.3 k | 1.3 k | 362.08 µs | 2.8 k | – | – | 556 | ±2% |
+| 1 | 100 (1 service) | 81 k | 809 | 11.04 µs | 91 k | – | – | 59 | ±1% |
+| 1 | 1000 (10 services) | 184 k | 184 | 7.30 µs | 137 k | – | – | 55 | ±4% |
+| 4 | 1 (1 service) | 5.4 k | 5.4 k | 298.67 µs | 3.3 k | – | – | 538 | ±1% |
+| 4 | 100 (1 service) | 306 k | 3.1 k | 10.05 µs | 100 k | – | – | 59 | ±1% |
+| 4 | 1000 (10 services) | 690 k | 690 | 6.78 µs | 148 k | – | – | 55 | ±1% |
+| 8 | 1 (1 service) | 9.6 k | 9.6 k | 298.75 µs | 3.3 k | – | – | 536 | ±1% |
+| 8 | 100 (1 service) | 526 k | 5.3 k | 10.51 µs | 95 k | – | – | 59 | ±0% |
+| 8 | 1000 (10 services) | 1.20 M | 1.2 k | 6.91 µs | 145 k | – | – | 55 | ±0% |
 
 <!-- END benchreport:scenarios -->
 
@@ -112,12 +140,12 @@ CPU needed for pure processing, from the CPU per record of the scenarios above. 
 <!-- BEGIN benchreport:sizing -->
 | Pipeline | CPU per record | Cores for 100 k records/s | Cores for 1 M records/s |
 |---|---|---|---|
-| Batched: OTLP → batch → NATS, 1,000 records per request, 8 callers | 5.83 µs | 0.6 | 5.8 |
-| Split: OTLP → 2 × filter → 2 × NATS, 1,000 records per request, 8 callers | 10.05 µs | 1.0 | 10.0 |
-| Forwarding: NATS → filter → NATS, 1,000 records per message, 8 workers | 6.04 µs | 0.6 | 6.0 |
-| Batched: OTLP → batch → Kafka, 1,000 records per request, 8 callers | 5.03 µs | 0.5 | 5.0 |
-| Batched: OTLP → batch → AMQP, 1,000 records per request, 8 callers | 4.37 µs | 0.4 | 4.4 |
-| Unbatched: OTLP → NATS, 1 record per request, 8 callers | 94.59 µs | 9.5 | 94.6 |
+| Batched: OTLP → batch → NATS, 1,000 records per request, 8 callers | 5.88 µs | 0.6 | 5.9 |
+| Split: OTLP → 2 × filter → 2 × NATS, 1,000 records per request, 8 callers | 10.14 µs | 1.0 | 10.1 |
+| Forwarding: NATS → filter → NATS, 1,000 records per message, 8 workers | 6.08 µs | 0.6 | 6.1 |
+| Batched: OTLP → batch → Kafka, 1,000 records per request, 8 callers | 5.02 µs | 0.5 | 5.0 |
+| Batched: OTLP → batch → AMQP, 1,000 records per request, 8 callers | 4.32 µs | 0.4 | 4.3 |
+| Unbatched: OTLP → NATS, 1 record per request, 8 callers | 94.93 µs | 9.5 | 94.9 |
 <!-- END benchreport:sizing -->
 
 Scaling out works because TRAM keeps no state between events, with two conditions:
@@ -142,15 +170,15 @@ Idle CPU is shown for 1,000 lines only; for fewer lines it is below the noise of
 <!-- BEGIN benchreport:lines -->
 | Line | Lines | Build | Heap | Goroutines | NATS connections | NATS messages/s, idle | Idle CPU of a core |
 |---|---|---|---|---|---|---|---|
-| NATS (1 worker) → filter → NATS | 10 | 1.4 ms | 378 KiB | 10.0 | 2.0 | 0.00 | – |
-| NATS (1 worker) → filter → NATS | 100 | 1.1 ms | 374 KiB | 10.0 | 2.0 | 0.00 | – |
+| NATS (1 worker) → filter → NATS | 10 | 1.3 ms | 380 KiB | 10.0 | 2.0 | 0.00 | – |
+| NATS (1 worker) → filter → NATS | 100 | 1.2 ms | 373 KiB | 10.0 | 2.0 | 0.00 | – |
 | NATS (1 worker) → filter → NATS | 1,000 | 1.1 ms | 372 KiB | 10.0 | 2.0 | 0.00 | 0.0031 % |
 | NATS (4 workers) → filter → NATS | 10 | 1.2 ms | 375 KiB | 10.0 | 2.0 | 0.00 | – |
-| NATS (4 workers) → filter → NATS | 100 | 1.1 ms | 371 KiB | 10.0 | 2.0 | 0.00 | – |
+| NATS (4 workers) → filter → NATS | 100 | 1.2 ms | 372 KiB | 10.0 | 2.0 | 0.00 | – |
 | NATS (4 workers) → filter → NATS | 1,000 | 1.1 ms | 372 KiB | 10.0 | 2.0 | 0.00 | 0.0029 % |
-| OTLP → batch → NATS | 10 | 678.80 µs | 200 KiB | 5.0 | 1.0 | 0.00 | – |
-| OTLP → batch → NATS | 100 | 572.90 µs | 196 KiB | 5.0 | 1.0 | 0.00 | – |
-| OTLP → batch → NATS | 1,000 | 546.60 µs | 196 KiB | 5.0 | 1.0 | 0.00 | 0.0014 % |
+| OTLP → batch → NATS | 10 | 646.50 µs | 200 KiB | 5.0 | 1.0 | 0.00 | – |
+| OTLP → batch → NATS | 100 | 552.20 µs | 196 KiB | 5.0 | 1.0 | 0.00 | – |
+| OTLP → batch → NATS | 1,000 | 536.70 µs | 196 KiB | 5.0 | 1.0 | 0.00 | 0.0014 % |
 <!-- END benchreport:lines -->
 
 What a number of lines costs when every replica runs all of them, projected from the 1,000-line rows. Heap and CPU are per replica; connections and messages add up on the NATS server over all replicas:
@@ -188,40 +216,42 @@ Costs of single components, measured in isolation, to compare them with each oth
 <!-- BEGIN benchreport:components-per-record -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| Broker sink (NATS): group and publish, 10 subjects | 2.89 µs | 3.95 µs | 24.2 | 347 k | ±7% |
-| Broker sink (NATS): group and publish, 1 subject | 3.30 µs | 3.99 µs | 23.1 | 303 k | ±6% |
-| Broker sink (NATS): group and publish, 100 subjects | 3.78 µs | 5.41 µs | 30.3 | 265 k | ±3% |
-| Broker sink (NATS): group and publish, 1,000 subjects (a message per record) | 5.62 µs | 8.40 µs | 55.1 | 178 k | ±3% |
-| Serializing OTLP data and back (logs) | 2.49 µs | 3.31 µs | 34.2 | 401 k | ±5% |
-| Broker source (NATS), 1 worker | 1.73 µs | 2.51 µs | 34.2 | 580 k | ±2% |
-| Broker source (NATS), 8 workers | 271.1 ns | 2.47 µs | 34.2 | 3.69 M | ±1% |
-| OTLP source: decoding a request | 1.53 µs | 1.95 µs | 34.3 | 655 k | ±8% |
-| filter (CEL), keeping half of the records | 1.06 µs | 1.25 µs | 12.1 | 942 k | ±10% |
-| filter (CEL), keeping all records | 456.7 ns | 557.8 ns | 5.0 | 2.19 M | ±11% ⚠️ |
-| validation (CEL), record-level expression | 417.1 ns | 521.2 ns | 5.1 | 2.40 M | ±6% |
-| validation (CEL), resource-level expression | 8.9 ns | 10.6 ns | 0.1 | 111.79 M | ±6% |
-| Record filter helper without CEL | 10.2 ns | 16.2 ns | 0.0 | 97.72 M | ±6% |
-| batch, 8 concurrent callers | 0.5 ns | 2.6 ns | 0.0 | 2.06 G | ±1% |
-| OTLP source over gRPC: request with the client's encoding | 2.74 µs | 3.15 µs | 34.4 | 365 k | ±20% ⚠️ |
-| Broker source (Kafka), 8 workers | 259.0 ns | 2.14 µs | 34.2 | 3.86 M | ±2% |
-| Broker source (AMQP), 8 workers | 282.1 ns | 2.63 µs | 34.3 | 3.54 M | ±1% |
-| Buffer source (SQLite), 1 worker | 1.68 µs | 3.27 µs | 34.3 | 597 k | ±5% |
-| Buffer source (SQLite), 8 workers | 363.1 ns | 2.84 µs | 34.3 | 2.75 M | ±0% |
-| OTLP sink: encode and send over loopback | 1.02 µs | 1.19 µs | 0.1 | 982 k | ±11% ⚠️ |
-| Broker sink (Kafka): group and publish, 10 topics | 13.27 µs | 4.76 µs | 24.2 | 75 k | ±10% ⚠️ |
-| Broker sink (AMQP): group and publish, 10 queues | 3.12 µs | 4.35 µs | 24.2 | 321 k | ±3% |
-| Buffer sink (SQLite), one caller | 1.08 µs | 1.19 µs | 0.0 | 929 k | ±12% ⚠️ |
-| Buffer sink (SQLite), concurrent callers | 148.7 ns | 1.48 µs | 0.0 | 6.72 M | ±4% |
-| value_map, mapping a record attribute | 150.8 ns | 359.2 ns | 5.0 | 6.63 M | ±2% |
-| value_map, mapping a resource attribute | 151.9 ns | 360.1 ns | 5.0 | 6.58 M | ±3% |
-| transform (CEL), one entry statement | 757.1 ns | 1.20 µs | 13.1 | 1.32 M | ±10% |
-| transform (CEL), four entry statements of a normalization | 1.03 µs | 1.60 µs | 18.1 | 970 k | ±6% |
-| transform (CEL), one resource statement | 102.7 ns | 259.7 ns | 3.2 | 9.73 M | ±1% |
-| encryption, body only | 666.7 ns | 1.36 µs | 13.0 | 1.50 M | ±2% |
-| encryption, body and attributes | 1.56 µs | 3.18 µs | 18.0 | 643 k | ±3% |
-| decryption, body only | 639.1 ns | 974.0 ns | 12.0 | 1.56 M | ±3% |
-| decryption, body and attributes | 2.33 µs | 3.25 µs | 57.0 | 430 k | ±2% |
-| noop stage | 1.1 ns | 1.4 ns | 0.0 | 909.09 M | ±3% |
+| Broker sink (NATS): group and publish, 10 subjects | 2.88 µs | 3.95 µs | 24.2 | 347 k | ±5% |
+| Broker sink (NATS): group and publish, 1 subject | 3.06 µs | 3.68 µs | 23.1 | 327 k | ±3% |
+| Broker sink (NATS): group and publish, 100 subjects | 3.87 µs | 5.50 µs | 30.3 | 258 k | ±3% |
+| Broker sink (NATS): group and publish, 1,000 subjects (a message per record) | 5.73 µs | 8.53 µs | 55.1 | 174 k | ±4% |
+| Serializing OTLP data and back (logs) | 2.58 µs | 3.39 µs | 34.2 | 388 k | ±4% |
+| Broker source (NATS), 1 worker | 1.75 µs | 2.54 µs | 34.2 | 570 k | ±3% |
+| Broker source (NATS), 8 workers | 267.5 ns | 2.44 µs | 34.2 | 3.74 M | ±1% |
+| OTLP source: decoding a request | 1.57 µs | 2.00 µs | 34.3 | 636 k | ±5% |
+| filter (CEL), keeping half of the records | 1.05 µs | 1.23 µs | 12.1 | 956 k | ±2% |
+| filter (CEL), keeping all records | 447.8 ns | 552.3 ns | 5.0 | 2.23 M | ±3% |
+| validation (CEL), record-level expression | 455.6 ns | 569.2 ns | 5.1 | 2.19 M | ±4% |
+| validation (CEL), resource-level expression | 10.4 ns | 12.3 ns | 0.1 | 95.85 M | ±24% ⚠️ |
+| Record filter helper without CEL | 10.4 ns | 16.2 ns | 0.0 | 95.98 M | ±7% |
+| batch, 8 concurrent callers | 0.5 ns | 2.7 ns | 0.0 | 2.07 G | ±3% |
+| OTLP source over gRPC: request with the client's encoding | 2.54 µs | 2.94 µs | 34.4 | 394 k | ±1% |
+| Broker source (Kafka), 8 workers | 261.6 ns | 2.13 µs | 34.2 | 3.82 M | ±2% |
+| Broker source (AMQP), 8 workers | 280.6 ns | 2.63 µs | 34.3 | 3.56 M | ±1% |
+| Buffer source (SQLite), 1 worker | 1.72 µs | 3.42 µs | 34.3 | 583 k | ±8% |
+| Buffer source (SQLite), 8 workers | 355.8 ns | 2.85 µs | 34.3 | 2.81 M | ±0% |
+| OTLP sink: encode and send over loopback | 1.01 µs | 1.18 µs | 0.1 | 988 k | ±8% |
+| Broker sink (Kafka): group and publish, 10 topics | 13.35 µs | 4.64 µs | 24.2 | 75 k | ±4% |
+| Broker sink (AMQP): group and publish, 10 queues | 3.41 µs | 4.65 µs | 24.2 | 293 k | ±6% |
+| Broker sink (in-memory broker): group and publish, 10 destinations | 1.82 µs | 1.90 µs | 12.0 | 551 k | ±38% ⚠️ |
+| Broker sink (in-memory broker): the same with claim check (in-memory store), 10 objects | 2.69 µs | 3.98 µs | 24.1 | 371 k | ±13% ⚠️ |
+| Buffer sink (SQLite), one caller | 1.06 µs | 1.18 µs | 0.0 | 941 k | ±3% |
+| Buffer sink (SQLite), concurrent callers | 151.9 ns | 1.49 µs | 0.0 | 6.58 M | ±4% |
+| value_map, mapping a record attribute | 157.4 ns | 371.1 ns | 5.0 | 6.35 M | ±3% |
+| value_map, mapping a resource attribute | 153.6 ns | 364.0 ns | 5.0 | 6.51 M | ±1% |
+| transform (CEL), one entry statement | 823.9 ns | 1.27 µs | 13.1 | 1.21 M | ±7% |
+| transform (CEL), four entry statements of a normalization | 1.04 µs | 1.63 µs | 18.1 | 963 k | ±4% |
+| transform (CEL), one resource statement | 106.9 ns | 267.5 ns | 3.2 | 9.35 M | ±3% |
+| encryption, body only | 683.7 ns | 1.39 µs | 13.0 | 1.46 M | ±2% |
+| encryption, body and attributes | 1.58 µs | 3.23 µs | 18.0 | 632 k | ±4% |
+| decryption, body only | 644.2 ns | 972.7 ns | 12.0 | 1.55 M | ±3% |
+| decryption, body and attributes | 2.23 µs | 3.13 µs | 57.0 | 448 k | ±3% |
+| noop stage | 1.1 ns | 1.4 ns | 0.0 | 917.43 M | ±1% |
 <!-- END benchreport:components-per-record -->
 
 Fixed costs per event, independent of its size. They dominate when events are small:
@@ -229,19 +259,33 @@ Fixed costs per event, independent of its size. They dominate when events are sm
 <!-- BEGIN benchreport:components-per-event -->
 | Component | Per event | CPU per event | Allocs per event | Spread |
 |---|---|---|---|---|
-| Broker sink (NATS): one record (waits for the acknowledgement) | 44.56 µs | 32.32 µs | 60 | ±11% ⚠️ |
-| OTLP source: request with one record | 6.76 µs | 10.29 µs | 87 | ±6% |
-| OTLP source over gRPC: request with one record | 31.84 µs | 42.36 µs | 235 | ±5% |
-| Broker sink (Kafka): one record (waits for the acknowledgement) | 10.5 ms | 283.61 µs | 79 | ±18% ⚠️ |
-| Broker sink (AMQP): one record (waits for the acknowledgement) | 72.48 µs | 48.84 µs | 64 | ±79% ⚠️ |
-| OTLP sink: one record (waits for the answer) | 31.93 µs | 48.39 µs | 92 | ±16% ⚠️ |
-| Buffer sink (SQLite): one record, one caller (waits for the sync) | 24.80 µs | 28.17 µs | 42 | ±19% ⚠️ |
-| Buffer sink (SQLite): one record, concurrent callers | 8.82 µs | 16.41 µs | 23 | ±5% |
-| Buffer source (SQLite): one record, 1 worker | 60.12 µs | 71.90 µs | 106 | ±45% ⚠️ |
-| batch, one caller | 1.72 µs | 2.66 µs | 15 | ±16% ⚠️ |
-| Passing an event to 1 child | 375.0 ns | 456.0 ns | 6 | ±2% |
-| Passing an event to 8 children | 1.73 µs | 2.53 µs | 20 | ±1% |
-| Each additional noop stage | 494.6 ns | 667.6 ns | 7 | ±3% |
+| Broker sink (NATS): one record (waits for the acknowledgement) | 43.55 µs | 30.96 µs | 60 | ±7% |
+| OTLP source: request with one record | 6.80 µs | 10.21 µs | 87 | ±8% |
+| OTLP source over gRPC: request with one record | 31.83 µs | 42.20 µs | 235 | ±2% |
+| Broker sink (Kafka): one record (waits for the acknowledgement) | 10.6 ms | 212.50 µs | 79 | ±18% ⚠️ |
+| Broker sink (AMQP): one record (waits for the acknowledgement) | 67.37 µs | 48.62 µs | 64 | ±89% ⚠️ |
+| Broker sink (NATS): 64 KiB body in the message | 108.79 µs | 98.03 µs | 40 | ±2% |
+| Broker sink (NATS): 64 KiB body with claim check (SeaweedFS) | 1.1 ms | 500.47 µs | 411 | ±198% ⚠️ |
+| Broker sink (NATS): 512 KiB body in the message | 495.46 µs | 444.56 µs | 41 | ±20% ⚠️ |
+| Broker sink (NATS): 512 KiB body with claim check (SeaweedFS) | 3.8 ms | 1.6 ms | 756 | ±4% |
+| Broker sink (NATS): 1 MiB body with claim check (SeaweedFS) | 7.1 ms | 2.9 ms | 1144 | ±5% |
+| Broker sink (NATS): 8 MiB body with claim check (SeaweedFS) | 40.0 ms | 14.1 ms | 6547 | ±6% |
+| Broker sink (Kafka): 1 MiB body with claim check (SeaweedFS) | 18.3 ms | 3.1 ms | 1199 | ±340% ⚠️ |
+| Broker sink (AMQP): 1 MiB body with claim check (SeaweedFS) | 7.2 ms | 3.0 ms | 1152 | ±435% ⚠️ |
+| Broker source (NATS), 8 workers: 64 KiB body in the message | 58.87 µs | 143.05 µs | 34 | ±3% |
+| Broker source (NATS), 8 workers: 64 KiB body with claim check (SeaweedFS) | 119.26 µs | 473.13 µs | 429 | ±1% |
+| Broker source (NATS), 8 workers: 512 KiB body in the message | 268.96 µs | 691.43 µs | 35 | ±14% ⚠️ |
+| Broker source (NATS), 8 workers: 512 KiB body with claim check (SeaweedFS) | 250.13 µs | 1.2 ms | 436 | ±4% |
+| Broker source (NATS), 8 workers: 1 MiB body with claim check (SeaweedFS) | 369.12 µs | 1.9 ms | 439 | ±2% |
+| Broker source (NATS), 8 workers: 8 MiB body with claim check (SeaweedFS) | 2.3 ms | 12.0 ms | 442 | ±7% |
+| OTLP sink: one record (waits for the answer) | 31.37 µs | 47.66 µs | 92 | ±8% |
+| Buffer sink (SQLite): one record, one caller (waits for the sync) | 25.62 µs | 29.12 µs | 42 | ±22% ⚠️ |
+| Buffer sink (SQLite): one record, concurrent callers | 8.26 µs | 15.96 µs | 23 | ±10% |
+| Buffer source (SQLite): one record, 1 worker | 65.16 µs | 77.90 µs | 106 | ±23% ⚠️ |
+| batch, one caller | 1.61 µs | 2.47 µs | 15 | ±6% |
+| Passing an event to 1 child | 376.8 ns | 463.1 ns | 6 | ±3% |
+| Passing an event to 8 children | 1.73 µs | 2.52 µs | 20 | ±3% |
+| Each additional noop stage | 497.4 ns | 666.6 ns | 7 | ±1% |
 <!-- END benchreport:components-per-event -->
 
 ## Tuning

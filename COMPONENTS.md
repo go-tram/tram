@@ -233,15 +233,15 @@ Each request costs a fixed amount on top of its records, so small requests are e
 <!-- BEGIN benchreport:component:otlp-source -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| OTLP source: decoding a request | 1.53 µs | 1.95 µs | 34.3 | 655 k | ±8% |
-| OTLP source over gRPC: request with the client's encoding | 2.74 µs | 3.15 µs | 34.4 | 365 k | ±20% ⚠️ |
+| OTLP source: decoding a request | 1.57 µs | 2.00 µs | 34.3 | 636 k | ±5% |
+| OTLP source over gRPC: request with the client's encoding | 2.54 µs | 2.94 µs | 34.4 | 394 k | ±1% |
 
 | Component | Per event | CPU per event | Allocs per event | Spread |
 |---|---|---|---|---|
-| OTLP source: request with one record | 6.76 µs | 10.29 µs | 87 | ±6% |
-| OTLP source over gRPC: request with one record | 31.84 µs | 42.36 µs | 235 | ±5% |
+| OTLP source: request with one record | 6.80 µs | 10.21 µs | 87 | ±8% |
+| OTLP source over gRPC: request with one record | 31.83 µs | 42.20 µs | 235 | ±2% |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:otlp-source -->
 
 ### Broker Source
@@ -376,12 +376,21 @@ Workers process messages in parallel; more `workers` lower the cost per record u
 <!-- BEGIN benchreport:component:broker-source -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| Broker source (NATS), 1 worker | 1.73 µs | 2.51 µs | 34.2 | 580 k | ±2% |
-| Broker source (NATS), 8 workers | 271.1 ns | 2.47 µs | 34.2 | 3.69 M | ±1% |
-| Broker source (Kafka), 8 workers | 259.0 ns | 2.14 µs | 34.2 | 3.86 M | ±2% |
-| Broker source (AMQP), 8 workers | 282.1 ns | 2.63 µs | 34.3 | 3.54 M | ±1% |
+| Broker source (NATS), 1 worker | 1.75 µs | 2.54 µs | 34.2 | 570 k | ±3% |
+| Broker source (NATS), 8 workers | 267.5 ns | 2.44 µs | 34.2 | 3.74 M | ±1% |
+| Broker source (Kafka), 8 workers | 261.6 ns | 2.13 µs | 34.2 | 3.82 M | ±2% |
+| Broker source (AMQP), 8 workers | 280.6 ns | 2.63 µs | 34.3 | 3.56 M | ±1% |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+| Component | Per event | CPU per event | Allocs per event | Spread |
+|---|---|---|---|---|
+| Broker source (NATS), 8 workers: 64 KiB body in the message | 58.87 µs | 143.05 µs | 34 | ±3% |
+| Broker source (NATS), 8 workers: 64 KiB body with claim check (SeaweedFS) | 119.26 µs | 473.13 µs | 429 | ±1% |
+| Broker source (NATS), 8 workers: 512 KiB body in the message | 268.96 µs | 691.43 µs | 35 | ±14% ⚠️ |
+| Broker source (NATS), 8 workers: 512 KiB body with claim check (SeaweedFS) | 250.13 µs | 1.2 ms | 436 | ±4% |
+| Broker source (NATS), 8 workers: 1 MiB body with claim check (SeaweedFS) | 369.12 µs | 1.9 ms | 439 | ±2% |
+| Broker source (NATS), 8 workers: 8 MiB body with claim check (SeaweedFS) | 2.3 ms | 12.0 ms | 442 | ±7% |
+
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:broker-source -->
 
 ---
@@ -438,14 +447,14 @@ Every delivered event is removed from the queue, which writes to disk too, so si
 <!-- BEGIN benchreport:component:buffer-source -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| Buffer source (SQLite), 1 worker | 1.68 µs | 3.27 µs | 34.3 | 597 k | ±5% |
-| Buffer source (SQLite), 8 workers | 363.1 ns | 2.84 µs | 34.3 | 2.75 M | ±0% |
+| Buffer source (SQLite), 1 worker | 1.72 µs | 3.42 µs | 34.3 | 583 k | ±8% |
+| Buffer source (SQLite), 8 workers | 355.8 ns | 2.85 µs | 34.3 | 2.81 M | ±0% |
 
 | Component | Per event | CPU per event | Allocs per event | Spread |
 |---|---|---|---|---|
-| Buffer source (SQLite): one record, 1 worker | 60.12 µs | 71.90 µs | 106 | ±45% ⚠️ |
+| Buffer source (SQLite): one record, 1 worker | 65.16 µs | 77.90 µs | 106 | ±23% ⚠️ |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:buffer-source -->
 
 ## 🔧 Stages
@@ -561,10 +570,10 @@ The expression runs once per log record, data point or span. Put filters early i
 <!-- BEGIN benchreport:component:filter -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| filter (CEL), keeping half of the records | 1.06 µs | 1.25 µs | 12.1 | 942 k | ±10% |
-| filter (CEL), keeping all records | 456.7 ns | 557.8 ns | 5.0 | 2.19 M | ±11% ⚠️ |
+| filter (CEL), keeping half of the records | 1.05 µs | 1.23 µs | 12.1 | 956 k | ±2% |
+| filter (CEL), keeping all records | 447.8 ns | 552.3 ns | 5.0 | 2.23 M | ±3% |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:filter -->
 
 ### Validation Stage
@@ -665,10 +674,10 @@ An expression that only looks at resources is far cheaper than one that walks ev
 <!-- BEGIN benchreport:component:validation -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| validation (CEL), record-level expression | 417.1 ns | 521.2 ns | 5.1 | 2.40 M | ±6% |
-| validation (CEL), resource-level expression | 8.9 ns | 10.6 ns | 0.1 | 111.79 M | ±6% |
+| validation (CEL), record-level expression | 455.6 ns | 569.2 ns | 5.1 | 2.19 M | ±4% |
+| validation (CEL), resource-level expression | 10.4 ns | 12.3 ns | 0.1 | 95.85 M | ±24% ⚠️ |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:validation -->
 
 ### Batch Stage
@@ -719,13 +728,13 @@ Batching costs little per record and lowers the fixed costs per event of everyth
 <!-- BEGIN benchreport:component:batch -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| batch, 8 concurrent callers | 0.5 ns | 2.6 ns | 0.0 | 2.06 G | ±1% |
+| batch, 8 concurrent callers | 0.5 ns | 2.7 ns | 0.0 | 2.07 G | ±3% |
 
 | Component | Per event | CPU per event | Allocs per event | Spread |
 |---|---|---|---|---|
-| batch, one caller | 1.72 µs | 2.66 µs | 15 | ±16% ⚠️ |
+| batch, one caller | 1.61 µs | 2.47 µs | 15 | ±6% |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:batch -->
 
 ### Delay Stage
@@ -987,10 +996,10 @@ Encrypting several fields of an entry costs one encryption; every field adds the
 <!-- BEGIN benchreport:component:encryption -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| encryption, body only | 666.7 ns | 1.36 µs | 13.0 | 1.50 M | ±2% |
-| encryption, body and attributes | 1.56 µs | 3.18 µs | 18.0 | 643 k | ±3% |
+| encryption, body only | 683.7 ns | 1.39 µs | 13.0 | 1.46 M | ±2% |
+| encryption, body and attributes | 1.58 µs | 3.23 µs | 18.0 | 632 k | ±4% |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:encryption -->
 
 ### Decryption Stage
@@ -1118,10 +1127,10 @@ Decrypting an entry costs one decryption plus reading its fields back; every fie
 <!-- BEGIN benchreport:component:decryption -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| decryption, body only | 639.1 ns | 974.0 ns | 12.0 | 1.56 M | ±3% |
-| decryption, body and attributes | 2.33 µs | 3.25 µs | 57.0 | 430 k | ±2% |
+| decryption, body only | 644.2 ns | 972.7 ns | 12.0 | 1.55 M | ±3% |
+| decryption, body and attributes | 2.23 µs | 3.13 µs | 57.0 | 448 k | ±3% |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:decryption -->
 
 ### No-op Stage
@@ -1151,13 +1160,13 @@ The baseline cost of a stage: what passing an event through one more stage costs
 <!-- BEGIN benchreport:component:noop -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| noop stage | 1.1 ns | 1.4 ns | 0.0 | 909.09 M | ±3% |
+| noop stage | 1.1 ns | 1.4 ns | 0.0 | 917.43 M | ±1% |
 
 | Component | Per event | CPU per event | Allocs per event | Spread |
 |---|---|---|---|---|
-| Each additional noop stage | 494.6 ns | 667.6 ns | 7 | ±3% |
+| Each additional noop stage | 497.4 ns | 666.6 ns | 7 | ±1% |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:noop -->
 
 ### Value Map Stage
@@ -1276,10 +1285,10 @@ Mapping a resource attribute runs once per resource instead of once per record, 
 <!-- BEGIN benchreport:component:value-map -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| value_map, mapping a record attribute | 150.8 ns | 359.2 ns | 5.0 | 6.63 M | ±2% |
-| value_map, mapping a resource attribute | 151.9 ns | 360.1 ns | 5.0 | 6.58 M | ±3% |
+| value_map, mapping a record attribute | 157.4 ns | 371.1 ns | 5.0 | 6.35 M | ±3% |
+| value_map, mapping a resource attribute | 153.6 ns | 364.0 ns | 5.0 | 6.51 M | ±1% |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:value-map -->
 
 ### Transform Stage
@@ -1406,11 +1415,11 @@ Entry statements are evaluated once per log record, data point or span, and ever
 <!-- BEGIN benchreport:component:transform -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| transform (CEL), one entry statement | 757.1 ns | 1.20 µs | 13.1 | 1.32 M | ±10% |
-| transform (CEL), four entry statements of a normalization | 1.03 µs | 1.60 µs | 18.1 | 970 k | ±6% |
-| transform (CEL), one resource statement | 102.7 ns | 259.7 ns | 3.2 | 9.73 M | ±1% |
+| transform (CEL), one entry statement | 823.9 ns | 1.27 µs | 13.1 | 1.21 M | ±7% |
+| transform (CEL), four entry statements of a normalization | 1.04 µs | 1.63 µs | 18.1 | 963 k | ±4% |
+| transform (CEL), one resource statement | 106.9 ns | 267.5 ns | 3.2 | 9.35 M | ±3% |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:transform -->
 
 ---
@@ -1609,13 +1618,13 @@ Every request waits for the destination's answer, which dominates small events; 
 <!-- BEGIN benchreport:component:otlp-sink -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| OTLP sink: encode and send over loopback | 1.02 µs | 1.19 µs | 0.1 | 982 k | ±11% ⚠️ |
+| OTLP sink: encode and send over loopback | 1.01 µs | 1.18 µs | 0.1 | 988 k | ±8% |
 
 | Component | Per event | CPU per event | Allocs per event | Spread |
 |---|---|---|---|---|
-| OTLP sink: one record (waits for the answer) | 31.93 µs | 48.39 µs | 92 | ±16% ⚠️ |
+| OTLP sink: one record (waits for the answer) | 31.37 µs | 47.66 µs | 92 | ±8% |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:otlp-sink -->
 
 ### Object Storage Sink
@@ -1926,20 +1935,30 @@ Every message waits for the broker's acknowledgement, which dominates small even
 <!-- BEGIN benchreport:component:broker-sink -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| Broker sink (NATS): group and publish, 10 subjects | 2.89 µs | 3.95 µs | 24.2 | 347 k | ±7% |
-| Broker sink (NATS): group and publish, 1 subject | 3.30 µs | 3.99 µs | 23.1 | 303 k | ±6% |
-| Broker sink (NATS): group and publish, 100 subjects | 3.78 µs | 5.41 µs | 30.3 | 265 k | ±3% |
-| Broker sink (NATS): group and publish, 1,000 subjects (a message per record) | 5.62 µs | 8.40 µs | 55.1 | 178 k | ±3% |
-| Broker sink (Kafka): group and publish, 10 topics | 13.27 µs | 4.76 µs | 24.2 | 75 k | ±10% ⚠️ |
-| Broker sink (AMQP): group and publish, 10 queues | 3.12 µs | 4.35 µs | 24.2 | 321 k | ±3% |
+| Broker sink (NATS): group and publish, 10 subjects | 2.88 µs | 3.95 µs | 24.2 | 347 k | ±5% |
+| Broker sink (NATS): group and publish, 1 subject | 3.06 µs | 3.68 µs | 23.1 | 327 k | ±3% |
+| Broker sink (NATS): group and publish, 100 subjects | 3.87 µs | 5.50 µs | 30.3 | 258 k | ±3% |
+| Broker sink (NATS): group and publish, 1,000 subjects (a message per record) | 5.73 µs | 8.53 µs | 55.1 | 174 k | ±4% |
+| Broker sink (Kafka): group and publish, 10 topics | 13.35 µs | 4.64 µs | 24.2 | 75 k | ±4% |
+| Broker sink (AMQP): group and publish, 10 queues | 3.41 µs | 4.65 µs | 24.2 | 293 k | ±6% |
+| Broker sink (in-memory broker): group and publish, 10 destinations | 1.82 µs | 1.90 µs | 12.0 | 551 k | ±38% ⚠️ |
+| Broker sink (in-memory broker): the same with claim check (in-memory store), 10 objects | 2.69 µs | 3.98 µs | 24.1 | 371 k | ±13% ⚠️ |
 
 | Component | Per event | CPU per event | Allocs per event | Spread |
 |---|---|---|---|---|
-| Broker sink (NATS): one record (waits for the acknowledgement) | 44.56 µs | 32.32 µs | 60 | ±11% ⚠️ |
-| Broker sink (Kafka): one record (waits for the acknowledgement) | 10.5 ms | 283.61 µs | 79 | ±18% ⚠️ |
-| Broker sink (AMQP): one record (waits for the acknowledgement) | 72.48 µs | 48.84 µs | 64 | ±79% ⚠️ |
+| Broker sink (NATS): one record (waits for the acknowledgement) | 43.55 µs | 30.96 µs | 60 | ±7% |
+| Broker sink (Kafka): one record (waits for the acknowledgement) | 10.6 ms | 212.50 µs | 79 | ±18% ⚠️ |
+| Broker sink (AMQP): one record (waits for the acknowledgement) | 67.37 µs | 48.62 µs | 64 | ±89% ⚠️ |
+| Broker sink (NATS): 64 KiB body in the message | 108.79 µs | 98.03 µs | 40 | ±2% |
+| Broker sink (NATS): 64 KiB body with claim check (SeaweedFS) | 1.1 ms | 500.47 µs | 411 | ±198% ⚠️ |
+| Broker sink (NATS): 512 KiB body in the message | 495.46 µs | 444.56 µs | 41 | ±20% ⚠️ |
+| Broker sink (NATS): 512 KiB body with claim check (SeaweedFS) | 3.8 ms | 1.6 ms | 756 | ±4% |
+| Broker sink (NATS): 1 MiB body with claim check (SeaweedFS) | 7.1 ms | 2.9 ms | 1144 | ±5% |
+| Broker sink (NATS): 8 MiB body with claim check (SeaweedFS) | 40.0 ms | 14.1 ms | 6547 | ±6% |
+| Broker sink (Kafka): 1 MiB body with claim check (SeaweedFS) | 18.3 ms | 3.1 ms | 1199 | ±340% ⚠️ |
+| Broker sink (AMQP): 1 MiB body with claim check (SeaweedFS) | 7.2 ms | 3.0 ms | 1152 | ±435% ⚠️ |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:broker-sink -->
 
 ### Buffer Sink
@@ -2019,15 +2038,15 @@ Every commit is synced to disk, so one caller pays a sync per event; concurrent 
 <!-- BEGIN benchreport:component:buffer-sink -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| Buffer sink (SQLite), one caller | 1.08 µs | 1.19 µs | 0.0 | 929 k | ±12% ⚠️ |
-| Buffer sink (SQLite), concurrent callers | 148.7 ns | 1.48 µs | 0.0 | 6.72 M | ±4% |
+| Buffer sink (SQLite), one caller | 1.06 µs | 1.18 µs | 0.0 | 941 k | ±3% |
+| Buffer sink (SQLite), concurrent callers | 151.9 ns | 1.49 µs | 0.0 | 6.58 M | ±4% |
 
 | Component | Per event | CPU per event | Allocs per event | Spread |
 |---|---|---|---|---|
-| Buffer sink (SQLite): one record, one caller (waits for the sync) | 24.80 µs | 28.17 µs | 42 | ±19% ⚠️ |
-| Buffer sink (SQLite): one record, concurrent callers | 8.82 µs | 16.41 µs | 23 | ±5% |
+| Buffer sink (SQLite): one record, one caller (waits for the sync) | 25.62 µs | 29.12 µs | 42 | ±22% ⚠️ |
+| Buffer sink (SQLite): one record, concurrent callers | 8.26 µs | 15.96 µs | 23 | ±10% |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:buffer-sink -->
 
 ## 🗜️ Compression
