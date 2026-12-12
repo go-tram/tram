@@ -175,8 +175,11 @@ func (c *syncCore) UpsertResolvedLine(_ context.Context, s, resolved domain.Line
 	c.inFlight++
 	c.most = max(c.most, c.inFlight)
 	gate := c.buildGate
-	if gate != nil && c.inFlight == c.gateSize {
+	if gate != nil && c.inFlight >= c.gateSize {
+		// Opens once: in-flight builds go up and down, so the size is
+		// reached more than once; later builds need not wait.
 		close(gate)
+		c.buildGate = nil
 	}
 	c.mu.Unlock()
 	if gate != nil {

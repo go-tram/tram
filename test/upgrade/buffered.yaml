@@ -61,4 +61,4 @@ spec:
       type: otlp
       from: outbox
       spec:
-        url: http://tram-engine-receiver:4318
+        url: http://tram-depot-receiver:4318
