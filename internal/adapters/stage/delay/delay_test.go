@@ -20,6 +20,20 @@ import (
 	"github.com/go-tram/tram/internal/core/domain"
 )
 
+// subscriber records the events a stage forwards to it.
+type subscriber struct {
+	from   string
+	events []*domain.Event
+}
+
+func (s *subscriber) Name() string { return "collector" }
+func (s *subscriber) From() string { return s.from }
+func (s *subscriber) Stop() error  { return nil }
+func (s *subscriber) Notify(_ context.Context, event *domain.Event) error {
+	s.events = append(s.events, event)
+	return nil
+}
+
 func TestNotifyReturnsEarly(t *testing.T) {
 	t.Parallel()
 
@@ -68,6 +82,23 @@ func TestNotifyReturnsEarly(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestNotifyForwardsAfterTheDelay(t *testing.T) {
+	t.Parallel()
+
+	d, err := delay.New(domain.StageSpec{Name: "delay", Spec: map[string]any{"delay": "20ms"}},
+		validator.New(), slog.Default())
+	require.NoError(t, err)
+
+	sub := &subscriber{from: "delay"}
+	require.NoError(t, d.Subscribe(sub))
+
+	start := time.Now()
+	require.NoError(t, d.Notify(t.Context(), &domain.Event{}))
+
+	assert.GreaterOrEqual(t, time.Since(start), 20*time.Millisecond, "the event was held")
+	require.Len(t, sub.events, 1, "the event is forwarded to the subscriber")
 }
 
 func TestStopIsIdempotent(t *testing.T) {

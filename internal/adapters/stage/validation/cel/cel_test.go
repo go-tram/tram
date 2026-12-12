@@ -6,6 +6,7 @@
 package cel_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -504,4 +505,69 @@ func TestCELValidatorSharedFunctions(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A drop removes only the mismatching signal: the kept ones are forwarded
+// unchanged, so a subscriber can tell a drop from a forward.
+func TestCELValidatorDropForwardsOnlyTheKeptSignals(t *testing.T) {
+	t.Parallel()
+
+	stage, err := newStage("", map[string]any{
+		"logs":        "false",
+		"metrics":     metricsServiceIsTest,
+		"on_mismatch": "drop",
+	})
+	require.NoError(t, err)
+	sub := &subscriber{}
+	require.NoError(t, stage.Subscribe(sub))
+
+	metrics := metricsWithService("test")
+	require.NoError(t, stage.Notify(t.Context(), &domain.Event{Logs: &logspb.LogsData{}, Metrics: metrics}))
+
+	require.Len(t, sub.events, 1, "the kept signals are forwarded")
+	forwarded := sub.events[0]
+	assert.Nil(t, forwarded.Logs, "the mismatching signal is dropped")
+	assert.Same(t, metrics, forwarded.Metrics, "the kept signal passes unchanged")
+}
+
+// Nothing is forwarded when every signal of the event mismatches.
+func TestCELValidatorDropOfEverySignalForwardsNothing(t *testing.T) {
+	t.Parallel()
+
+	stage, err := newStage("", map[string]any{
+		"logs":        "false",
+		"metrics":     "false",
+		"on_mismatch": "drop",
+	})
+	require.NoError(t, err)
+	sub := &subscriber{}
+	require.NoError(t, stage.Subscribe(sub))
+
+	require.NoError(t, stage.Notify(t.Context(), &domain.Event{
+		Logs:    &logspb.LogsData{},
+		Metrics: metricsWithService("test"),
+	}))
+	assert.Empty(t, sub.events, "nothing is forwarded when every signal mismatches")
+}
+
+func metricsWithService(name string) *metricspb.MetricsData {
+	return &metricspb.MetricsData{ResourceMetrics: []*metricspb.ResourceMetrics{{
+		Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{{
+			Key:   serviceNameKey,
+			Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: name}},
+		}}},
+	}}}
+}
+
+// subscriber records the events the stage forwards.
+type subscriber struct {
+	events []*domain.Event
+}
+
+func (s *subscriber) Name() string { return "collector" }
+func (s *subscriber) From() string { return "" }
+func (s *subscriber) Stop() error  { return nil }
+func (s *subscriber) Notify(_ context.Context, event *domain.Event) error {
+	s.events = append(s.events, event)
+	return nil
 }

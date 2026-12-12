@@ -234,3 +234,72 @@ func TestStopWaitsForMessagesBeingHandled(t *testing.T) {
 	require.NoError(t, <-done)
 	assert.Equal(t, brokertest.Outcome{Acked: 1}, m.Outcome(logsSubject, "d"), "the message is still acknowledged")
 }
+
+// The source holds as many deliveries in flight as its workers say: a
+// subscriber that reports when four of them overlap proves the concurrency,
+// and every message is acknowledged afterwards.
+func TestSourceDeliversWorkersAtOnce(t *testing.T) {
+	t.Parallel()
+
+	m := brokertest.NewMemory(0)
+	m.Declare(logsSubject, "d")
+	src, err := newSource(m, spec(map[string]any{"workers": float64(4)}))
+	require.NoError(t, err)
+	sub := &concurrence{want: 4, reached: make(chan struct{})}
+	src.SetSubscribers([]domain.Subscriber{sub})
+	done := make(chan error, 1)
+	go func() { done <- src.Run(context.Background()) }()
+	t.Cleanup(func() {
+		require.NoError(t, src.Stop())
+		select {
+		case runErr := <-done:
+			assert.NoError(t, runErr)
+		case <-time.After(waitFor):
+			t.Error("source did not stop")
+		}
+	})
+
+	for range 8 {
+		m.Inject(logsSubject, logsBody(t, 1))
+	}
+
+	select {
+	case <-sub.reached:
+	case <-time.After(waitFor):
+		t.Fatal("no four deliveries were in flight at once")
+	}
+	require.Eventually(t, func() bool {
+		return m.Outcome(logsSubject, "d") == brokertest.Outcome{Acked: 8}
+	}, waitFor, tick)
+}
+
+// concurrence counts the deliveries in flight and reports once it holds
+// want of them at once.
+type concurrence struct {
+	want    int
+	reached chan struct{}
+	once    sync.Once
+
+	mu       sync.Mutex
+	inFlight int
+}
+
+func (c *concurrence) Name() string { return "concurrence" }
+func (c *concurrence) From() string { return "in" }
+func (c *concurrence) Stop() error  { return nil }
+
+func (c *concurrence) Notify(_ context.Context, _ *domain.Event) error {
+	c.mu.Lock()
+	c.inFlight++
+	if c.inFlight == c.want {
+		c.once.Do(func() { close(c.reached) })
+	}
+	c.mu.Unlock()
+
+	time.Sleep(50 * time.Millisecond) // hold the delivery, so the workers overlap
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.inFlight--
+	return nil
+}
