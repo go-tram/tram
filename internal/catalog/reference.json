@@ -1978,7 +1978,7 @@
         "type": "string",
         "required": "No",
         "default": "aes-256-gcm",
-        "description": "Content encryption; the JWE `enc` it writes is `A256GCM`"
+        "description": "Content encryption; `aes-256-gcm` is the only one, the JWE `enc` `A256GCM`"
       },
       {
         "name": "target",
@@ -2088,7 +2088,7 @@
             "type": "string",
             "required": "No",
             "default": "aes-256-gcm",
-            "description": "Content encryption; the JWE `enc` it writes is `A256GCM`"
+            "description": "Content encryption; `aes-256-gcm` is the only one, the JWE `enc` `A256GCM`"
           },
           {
             "name": "target",
@@ -2265,7 +2265,7 @@
           "enum": [
             "aes-256-gcm"
           ],
-          "description": "Content encryption; the JWE `enc` it writes is `A256GCM`.",
+          "description": "Content encryption; `aes-256-gcm` is the only one, the JWE `enc` `A256GCM`.",
           "default": "aes-256-gcm"
         },
         "target": {

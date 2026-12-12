@@ -12,7 +12,7 @@ type Spec struct {
 	// Key source: `local` or `stackit-kms`; its options go under a key of the same
 	// name.
 	Driver string `json:"driver" validate:"required"`
-	// Content encryption; the JWE `enc` it writes is `A256GCM`.
+	// Content encryption; `aes-256-gcm` is the only one, the JWE `enc` `A256GCM`.
 	Algorithm string `json:"algorithm,omitempty" validate:"omitempty,oneof=aes-256-gcm" default:"aes-256-gcm"`
 	// Attribute that holds the encrypted fields of an entry, as one JWE
 	// (RFC 7516) in compact serialization. The listed fields are removed; the

@@ -752,7 +752,7 @@ Holds every event back for a fixed duration; the caller waits meanwhile, concurr
 
 ### Encryption Stage
 
-Takes the fields listed in `fields` out of every log record, span or metric data point, encrypts them together and stores the result in a single attribute, the `target`, as a standard JWE that any JOSE library can decrypt with the key. The fields are removed: from outside, an encrypted entry shows only the target, not which fields it held, whether the entry had them at all, or how long each value was. Fields it does not list — e.g. the ones a sink's destination expression routes by — stay in cleartext. The [Decryption Stage](#decryption-stage) reverses it, so the entry looks as it did before. The key comes from a `driver`: `local` (a raw AES-256 key, in a Kubernetes `Line` resource via `secretKeyRef`) or `stackit-kms` (envelope encryption against the STACKIT KMS, which wraps a per-stage data key once).
+Takes the fields listed in `fields` out of every log record, span or metric data point, encrypts them together and stores the result in a single attribute, the `target`, as a standard JWE that any JOSE library can decrypt with the key. The fields are removed: from outside, an encrypted entry shows only the target, not which fields it held, whether the entry had them at all, or how long each value was. Fields it does not list — e.g. the ones a sink's destination expression routes by — stay in cleartext. The [Decryption Stage](#decryption-stage) reverses it, so the entry looks as it did before. The key comes from a `driver`: `local` (an AES-256 key in the spec, in a Kubernetes `Line` resource via `secretKeyRef`) or `stackit-kms` (a key in the STACKIT KMS). Either key only wraps the data keys that encrypt the entries and that the stage replaces by itself, see [Keys](#keys).
 
 **Type:** `encryption`
 
@@ -762,7 +762,7 @@ Takes the fields listed in `fields` out of every log record, span or metric data
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `driver` | string | Yes | - | Key source: `local` or `stackit-kms`; its options go under a key of the same name |
-| `algorithm` | string | No | `aes-256-gcm` | Content encryption; the JWE `enc` it writes is `A256GCM` |
+| `algorithm` | string | No | `aes-256-gcm` | Content encryption; `aes-256-gcm` is the only one, the JWE `enc` `A256GCM` |
 | `target` | string | No | `tram.encrypted` | Attribute that holds the encrypted fields of an entry, as one JWE (RFC 7516) in compact serialization. The listed fields are removed; the decryption stage, or any JWE library with the key, reads it |
 | `fields` | object | No | - | Fields to encrypt, per signal; at least one signal needs fields. A signal without fields passes unchanged |
 | `local` | object | With `driver: local` | - | Options of the `local` driver, see below |
@@ -799,7 +799,22 @@ Takes the fields listed in `fields` out of every log record, span or metric data
 
 **Fields** are named per signal like in CEL expressions: `body` (log records only) and `attributes["key"]` (or `attributes['key']`) of the log record, span or data point. Values of every type can be encrypted — strings, numbers, booleans, bytes, arrays and maps — and come back with their type.
 
-**Example:**
+**Example:** the smallest stage encrypts one attribute of every log record into `tram.encrypted`:
+
+```json
+{
+  "name": "encrypt",
+  "type": "encryption",
+  "from": "otlp",
+  "spec": {
+    "driver": "local",
+    "local": { "key": "<base64-encoded 32-byte key>" },
+    "fields": { "logs": ["attributes[\"user.email\"]"] }
+  }
+}
+```
+
+Several fields and signals, with a target of its own:
 
 ```json
 {
@@ -894,7 +909,7 @@ spec:
 ??? note "Behavior"
 
     - The target holds one JWE ([RFC 7516](https://www.rfc-editor.org/rfc/rfc7516)) in compact serialization: header, encrypted key, IV, ciphertext and tag, base64url-encoded and joined by dots. The header names `alg` (`A256KW` for `local`, `stackit-kms` for the KMS; the encrypted key is the data key, wrapped with the driver's key), `enc: A256GCM`, `kid`, and the target and signal the bundle was sealed for (`tram.target`, `tram.signal`). JWE authenticates the header with the ciphertext; the decryption stage also checks that target and signal match where it finds the JWE, so a JWE moved to another attribute or signal does not decrypt. The payload is the OTLP JSON of the fields, see [Decrypting Outside TRAM](#decrypting-outside-tram)
-    - Entries are encrypted with a random data key, which the driver's key wraps: `local` with AES Key Wrap (`A256KW`), `stackit-kms` via the KMS `encrypt` operation, one call per data key. The data key is replaced every hour or after 2^30 encryptions, whichever comes first, far below the 2^32 encryptions AES-GCM allows per key; the replacement is created in the background while the current key goes on encrypting. If it cannot be created, e.g. because the KMS is down, the current key is used further and the stage retries every minute; only a key used 2^32 times rejects events. Data keys live in memory only: every JWE carries its wrapped data key, so a restart needs no state and starts with a new data key. Replacing the driver's key itself (`key`, `key_version`) is a change of the line on both sides
+    - Entries are encrypted with data keys the stage replaces every hour; restarts need no state, see [Keys](#keys)
     - Every entry of a signal with fields gets the target, also one that has none of the fields, so the target's presence does not tell whether an entry had any. A field an entry does not have is skipped. Signals without fields pass through unchanged
     - The target is a plain string attribute, so a backend stores it like any other: an encrypted log record can be stored, e.g. in Loki, and decrypted later by a line with a decryption stage or by any JWE library. Backends limit attributes, e.g. Loki's structured metadata to 64 KB per entry by default (`max_structured_metadata_size`); with `body` in `fields`, the target grows with the body
     - Attributes identify a metric's time series. Every encryption produces a different ciphertext, so encrypting data point attributes makes every data point a series of its own in a time-series database: encrypt metrics only on their way to a decryption stage, not into a time-series database
@@ -902,6 +917,23 @@ spec:
     - Routing is unaffected as long as routing attributes are not listed: the broker and OTLP sinks evaluate their destination expressions on the encrypted event
     - The stage never modifies the incoming event; it forwards a copy, so sibling branches see the plaintext
     - The stage holds no events back and does not count toward the [Hold Times](#hold-times)
+
+#### Keys
+
+Two keys are involved: the data key encrypts the entries, the driver's key only wraps the data key, and every JWE carries its data key in wrapped form:
+
+```text
+fields ──AES-256-GCM, data key──▶ ciphertext ┐
+data key ──wrapped by the driver's key──────▶ ├─▶ JWE in the target
+            local: AES Key Wrap (A256KW)      │
+            stackit-kms: KMS encrypt          ┘
+```
+
+- **The data key is random and replaced by the stage**, every hour or after 2^30 encryptions, whichever comes first — far below the 2^32 encryptions AES-GCM allows under one key. The next data key is created in the background; the current one goes on encrypting meanwhile, so entries never wait for the KMS
+- **A failed replacement does not stop the stage**, e.g. while the KMS is down: the current data key is used further, the stage logs a warning and retries every minute. Only a data key used 2^32 times rejects events
+- **There is no state to keep.** Data keys live in memory only; a restart, a crash or another instance starts with a data key of its own, and the JWEs of the old one still carry it
+- **The KMS is called once per data key:** with `stackit-kms`, once an hour per encrypting instance to wrap, and once per data key on the decrypting side to unwrap. `local` wraps without any call
+- **The driver's key is not replaced by the stage.** Replacing `key` or `key_version` is a change of the line, on the encrypting and the decrypting side; the decryption stage reads entries of its own key only, so switch both together, and keep the old key for entries stored with it
 
 #### Decrypting Outside TRAM
 
@@ -1064,7 +1096,7 @@ spec:
 ??? note "Behavior"
 
     - After decryption the entry has its fields back and no target, so downstream stages and sinks see the entry as it was before the encryption stage and routing on decrypted attributes works. Restored attributes follow the entry's other attributes, so their order may differ
-    - An entry whose `kid` or `alg` differs from the driver's key (e.g. after a key rotation), whose JWE was altered or moved to another attribute or signal, or whose target is no JWE at all, rejects the event (the OTLP source answers with 422)
+    - An entry whose `kid` or `alg` differs from the driver's key (e.g. after `key` or `key_version` changed; the stage's own data keys rotate without that), whose JWE was altered or moved to another attribute or signal, or whose target is no JWE at all, rejects the event (the OTLP source answers with 422)
     - A restored field never overwrites: an entry that has one of the bundled fields again, e.g. added on the way, rejects the event
     - Every data key is unwrapped once and kept in memory (up to 1024), so entries of the same data key do not unwrap it again; with `stackit-kms`, that is one KMS `decrypt` call per data key, e.g. one per hour and encrypting instance, and again after a restart
     - The stage never modifies the incoming event; it forwards a copy, so sibling branches see the ciphertext
