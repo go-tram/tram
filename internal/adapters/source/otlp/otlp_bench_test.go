@@ -43,7 +43,7 @@ func BenchmarkHandleLogs(b *testing.B) {
 			b.Fatal(err)
 		}
 		_ = src.Subscribe(discardSubscriber{})
-		o := &otlp.OTLP{Source: src}
+		o := otlp.NewWithoutListener(src, otlp.DefaultDeliveryTimeout)
 
 		b.Run(shape.String(), func(b *testing.B) {
 			b.SetBytes(int64(len(body)))
