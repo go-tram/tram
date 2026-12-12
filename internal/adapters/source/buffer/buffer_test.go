@@ -354,3 +354,82 @@ func TestSourceRejectsMessageWithoutSignal(t *testing.T) {
 	}, 5*time.Second, time.Millisecond)
 	assert.Empty(t, rec.received())
 }
+
+// The source holds as many deliveries in flight as its workers say: a
+// subscriber that reports when four of them overlap proves the concurrency,
+// and every message is delivered and acknowledged afterwards.
+func TestSourceDeliversWorkersAtOnce(t *testing.T) {
+	t.Parallel()
+
+	drv := &fakeDriver{}
+	s, err := newSourceForTest(
+		sourceSpec(map[string]any{"workers": float64(4), "retry_initial": "1ms"}),
+		driver.Set[buffer.Driver]{"fake": drv},
+	)
+	require.NoError(t, err)
+
+	sub := &concurrence{want: 4, reached: make(chan struct{})}
+	require.NoError(t, s.Subscribe(sub))
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go func() { _ = s.Run(ctx) }()
+	defer func() { require.NoError(t, s.Stop()) }()
+
+	deliveries := make([]*fakeDelivery, 8)
+	for i := range deliveries {
+		deliveries[i] = &fakeDelivery{body: logsBody(t), signal: "logs"}
+		drv.subscriber.offer(deliveries[i])
+	}
+
+	select {
+	case <-sub.reached:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no four deliveries were in flight at once")
+	}
+	require.Eventually(t, func() bool { return len(sub.received()) == 8 }, 5*time.Second, time.Millisecond)
+	for _, d := range deliveries {
+		acked, rejected, _ := d.state()
+		require.True(t, acked, "every delivered message is acknowledged")
+		require.False(t, rejected)
+	}
+}
+
+// concurrence counts the deliveries in flight and reports once it holds
+// want of them at once.
+type concurrence struct {
+	want    int
+	reached chan struct{}
+	once    sync.Once
+
+	mu       sync.Mutex
+	inFlight int
+	events   []*domain.Event
+}
+
+func (c *concurrence) Name() string { return "concurrence" }
+func (c *concurrence) From() string { return "buf" }
+func (c *concurrence) Stop() error  { return nil }
+
+func (c *concurrence) Notify(_ context.Context, event *domain.Event) error {
+	c.mu.Lock()
+	c.inFlight++
+	if c.inFlight == c.want {
+		c.once.Do(func() { close(c.reached) })
+	}
+	c.mu.Unlock()
+
+	time.Sleep(50 * time.Millisecond) // hold the delivery, so the workers overlap
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.inFlight--
+	c.events = append(c.events, event)
+	return nil
+}
+
+func (c *concurrence) received() []*domain.Event {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]*domain.Event(nil), c.events...)
+}

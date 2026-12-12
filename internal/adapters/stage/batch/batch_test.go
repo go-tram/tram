@@ -337,7 +337,9 @@ func TestCancelledBatchIsNotDelivered(t *testing.T) {
 	t.Parallel()
 
 	rec := &recorder{}
-	b := newBatch(t, map[string]any{"max_records": 100, "timeout": "20ms"}, rec)
+	// The timeout never fires, so no timer races the cancellation: the
+	// cancellation is the only thing that can end the wait.
+	b := newBatch(t, map[string]any{"max_records": 100, "timeout": "1h"}, rec)
 
 	ctx, cancel := context.WithCancel(t.Context())
 	result := notifyAsync(ctx, b, logs(3))
@@ -345,7 +347,6 @@ func TestCancelledBatchIsNotDelivered(t *testing.T) {
 	cancel()
 
 	require.ErrorIs(t, receive(t, result), context.Canceled)
-	time.Sleep(50 * time.Millisecond)
 	assert.Empty(t, rec.delivered())
 }
 

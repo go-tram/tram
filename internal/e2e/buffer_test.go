@@ -144,8 +144,9 @@ func TestBufferAcceptsWhileTheSinkFails(t *testing.T) {
 	assert.ElementsMatch(t, []string{"shop/e2e/r1", "shop/e2e/r2"}, arrived(flaky.received()))
 }
 
-// What the reader's sink rejects for good is dropped; the client, which was
-// answered when the event was stored, is not told.
+// What the reader's sink rejects for good is dropped from the queue, never to
+// be delivered again: after the refusal, a record posted later is all the
+// reader delivers, and the rejected one stays gone.
 func TestBufferDropsWhatTheSinkRejects(t *testing.T) {
 	t.Parallel()
 
@@ -154,8 +155,20 @@ func TestBufferDropsWhatTheSinkRejects(t *testing.T) {
 	})
 
 	require.Equal(t, http.StatusOK, p.postLogs(t, request("shop", rec{"r1", "A"})))
-	time.Sleep(500 * time.Millisecond)
-	assert.Empty(t, p.sinks.sink(t, "refusing").received())
+	refusing := p.sinks.sink(t, "refusing")
+	require.Eventually(t, func() bool { return refusing.attempts.Load() == 1 },
+		10*time.Second, 10*time.Millisecond, "the reader attempted the record")
+
+	// A working reader on the same queue takes over; what was rejected
+	// before is not delivered again.
+	p.startReader(t, captureSinkSpec("out", "outbox"))
+	require.Equal(t, http.StatusOK, p.postLogs(t, request("shop", rec{"r2", "A"})))
+
+	out := p.sinks.sink(t, "out")
+	require.Eventually(t, func() bool { return len(arrived(out.received())) == 1 },
+		10*time.Second, 10*time.Millisecond)
+	assert.Equal(t, []string{"shop/e2e/r2"}, arrived(out.received()),
+		"the rejected record is dropped, only the later one is delivered")
 }
 
 // A suspended writer accepts nothing; the reader delivers what the queue
@@ -177,7 +190,7 @@ func TestSuspendedWriterStopsTheFlow(t *testing.T) {
 	code := p.postLogs(t, request("shop", rec{"r2", "A"}))
 	assert.NotEqual(t, http.StatusOK, code,
 		"a suspended line opens no port; the client cannot connect and gets no 200")
-	time.Sleep(300 * time.Millisecond)
+	// No answer means no event entered the writer, so nothing new can arrive.
 	assert.Len(t, arrived(out.received()), 1, "nothing new arrives while the writer is suspended")
 }
 

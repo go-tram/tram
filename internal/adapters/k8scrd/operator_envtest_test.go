@@ -144,10 +144,14 @@ type syncCore struct {
 	resolved map[string]domain.LineSpec
 	// buildTime makes every upsert take that long, like lines whose
 	// sinks connect to a broker; inFlight and most count how many ran at
-	// once.
+	// once. buildGate, when set, blocks every upsert until gateSize of
+	// them are in flight at once and then opens, so a test can prove
+	// parallelism without depending on how the scheduler overlaps builds.
 	buildTime time.Duration
 	inFlight  int
 	most      int
+	buildGate chan struct{}
+	gateSize  int
 	// watchers receive a change of a line, like those of the real core,
 	// which the operator watches to restore lines changed elsewhere.
 	watchers []syncWatcher
@@ -170,7 +174,19 @@ func (c *syncCore) UpsertResolvedLine(_ context.Context, s, resolved domain.Line
 	c.mu.Lock()
 	c.inFlight++
 	c.most = max(c.most, c.inFlight)
+	gate := c.buildGate
+	if gate != nil && c.inFlight == c.gateSize {
+		close(gate)
+	}
 	c.mu.Unlock()
+	if gate != nil {
+		select {
+		case <-gate:
+		case <-time.After(10 * time.Second):
+			// The builds ran one by one, so the gate never opened; let
+			// them finish and fail on mostAtOnce below instead of hanging.
+		}
+	}
 	time.Sleep(c.buildTime)
 
 	c.mu.Lock()
@@ -636,6 +652,11 @@ func TestOperatorBuildsLinesInParallel(t *testing.T) {
 
 	core := newSyncCore()
 	core.buildTime = 300 * time.Millisecond
+	// The first builds block until 4 are in flight at once (well below
+	// controller.MaxConcurrentReconciles), so the assertion does not
+	// depend on the scheduler overlapping them.
+	core.gateSize = 4
+	core.buildGate = make(chan struct{})
 	runOperator(t, core, k8scrd.Options{Kubeconfig: c.adminKubeconfig(t), Namespaces: []string{ns}})
 
 	requireLines(t, core, want...)
