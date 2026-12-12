@@ -46,6 +46,9 @@ type captureSink struct {
 	fail       string
 	// failFirst is how many deliveries fail temporarily before the sink works.
 	failFirst atomic.Int64
+	// attempts counts the deliveries the sink was asked to handle, the
+	// failing ones included; tests watch it to know a refusal happened.
+	attempts atomic.Int64
 
 	hold     chan struct{}
 	released sync.Once
@@ -63,6 +66,7 @@ func (s *captureSink) release() {
 }
 
 func (s *captureSink) Notify(_ context.Context, e *domain.Event) error {
+	s.attempts.Add(1)
 	if s.hold != nil {
 		<-s.hold
 	}

@@ -399,3 +399,30 @@ func TestSharedFunctions(t *testing.T) {
 		})
 	}
 }
+
+// A signal that filters to nothing leaves no emptied containers behind: the
+// forwarded event holds the pruned logs beside the kept metrics, not shells.
+func TestNotifyPrunesTheContainersOfAFullyFilteredSignal(t *testing.T) {
+	t.Parallel()
+
+	f, out := newFilter(t, map[string]any{"logs": "false", "metrics": "true"})
+	event := &domain.Event{
+		Logs: &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{
+			ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{{}}}},
+		}}},
+		Metrics: &metricspb.MetricsData{ResourceMetrics: []*metricspb.ResourceMetrics{{
+			ScopeMetrics: []*metricspb.ScopeMetrics{{Metrics: []*metricspb.Metric{{
+				Name: "kept",
+				Data: &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{
+					DataPoints: []*metricspb.NumberDataPoint{{}},
+				}},
+			}}}},
+		}}},
+	}
+
+	require.NoError(t, f.Notify(t.Context(), event))
+	require.Len(t, out.events, 1, "the kept metrics are forwarded")
+	forwarded := out.events[0]
+	assert.Empty(t, forwarded.Logs.GetResourceLogs(), "the emptied logs containers are pruned")
+	assert.Equal(t, 1, forwarded.RecordCount(), "only the kept metric is left")
+}
