@@ -2655,6 +2655,8 @@
       
         
       
+        
+      
     
     
     
@@ -3408,6 +3410,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0027-claim-check-in-the-broker-source-and-sink/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0027: Claim Check in the Broker Source and Sink
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3541,6 +3570,13 @@
 <td>Reads the partition of a key from data a Broker Sink spread over partitions, see its fields below</td>
 </tr>
 <tr>
+<td><code>claim_check</code></td>
+<td>object</td>
+<td>No</td>
+<td>-</td>
+<td>Fetches the objects that claims of a Broker Sink's claim check point to. Messages without a claim are read as before</td>
+</tr>
+<tr>
 <td><code>amqp</code></td>
 <td>object</td>
 <td>With <code>driver: amqp</code></td>
@@ -3588,6 +3624,34 @@
 <td>Yes</td>
 <td>-</td>
 <td>The key whose partition the source reads, e.g. a tenant. <code>{partition}</code> in the options of the driver is replaced by its partition</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Fields of <code>claim_check</code>:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>driver</code></td>
+<td>string</td>
+<td>Yes</td>
+<td>-</td>
+<td>The object storage: <code>s3</code> (AWS and S3-compatible stores). Its options go under its name, as in the Object Storage Sink, and name the bucket the sink stores into</td>
+</tr>
+<tr>
+<td><code>timeout</code></td>
+<td>string</td>
+<td>No</td>
+<td><code>5s</code></td>
+<td>Timeout for each fetch as a Go duration. Use 0s for no timeout</td>
 </tr>
 </tbody>
 </table>
@@ -3825,6 +3889,7 @@
 <li>Up to <code>workers</code> messages are processed at the same time. The driver buffers only as many messages as there are workers, so no message waits long for a worker while its acknowledgement deadline runs</li>
 <li>A <code>batch</code> stage after the source holds up to <code>workers</code> messages, since every message waits for its batch to be delivered before it is acknowledged. To let batches fill up to <code>max_records</code> before their <code>timeout</code>, set <code>workers</code> to at least <code>max_records</code> divided by the records per message</li>
 <li>Stopping or updating the source interrupts waiting for new messages right away; messages being processed are still delivered and acknowledged</li>
+<li>With <code>claim_check</code>, a message holding a claim of the <a href="../../sinks/broker/#broker-claim-check">Broker Sink</a> is replaced by the object it names, from the bucket in the source's own options, before it is decompressed and decoded; messages without a claim are read as before. An object that is missing, e.g. removed by the bucket's lifecycle rule, or whose size or SHA-256 differs from the claim is rejected, so the broker's dead-letter handling applies; an object above 256 MiB is rejected unread. A store that fails or does not answer within <code>timeout</code> has the message redelivered after 5 seconds. Without <code>claim_check</code>, a claim is not valid OTLP data and is rejected</li>
 <li>With <code>partition</code>, the source computes the partition of <code>key</code> like the <a href="../../sinks/broker/#broker-partitioning">Broker Sink</a> and replaces <code>{partition}</code> in every option of the driver. Without <code>partition</code>, the options must not contain it; with it, at least one must</li>
 <li><strong>NATS:</strong> the consumer starts at the beginning of the stream. A durable consumer continues where it stopped. Its <code>MaxAckPending</code> is twice <code>workers</code>, at least 1,000, the JetStream default; the limit applies across all TRAM replicas that share a durable consumer</li>
 <li><strong>NATS:</strong> with large messages and many workers, NATS can have a lot of data to send to the source at once. If that exceeds what the server buffers for one connection (<code>max_pending</code>, 64 MB by default), the server disconnects the source as a slow consumer, and the messages it had sent come again after their acknowledgement deadline. Lower <code>workers</code>, or raise <code>max_pending</code> above <code>workers</code> × message size</li>
@@ -3852,39 +3917,94 @@
 <tbody>
 <tr>
 <td>Broker source (NATS), 1 worker</td>
-<td>1.73 µs</td>
-<td>2.51 µs</td>
+<td>1.75 µs</td>
+<td>2.54 µs</td>
 <td>34.2</td>
-<td>580 k</td>
-<td>±2%</td>
+<td>570 k</td>
+<td>±3%</td>
 </tr>
 <tr>
 <td>Broker source (NATS), 8 workers</td>
-<td>271.1 ns</td>
-<td>2.47 µs</td>
+<td>267.5 ns</td>
+<td>2.44 µs</td>
 <td>34.2</td>
-<td>3.69 M</td>
+<td>3.74 M</td>
 <td>±1%</td>
 </tr>
 <tr>
 <td>Broker source (Kafka), 8 workers</td>
-<td>259.0 ns</td>
-<td>2.14 µs</td>
+<td>261.6 ns</td>
+<td>2.13 µs</td>
 <td>34.2</td>
-<td>3.86 M</td>
+<td>3.82 M</td>
 <td>±2%</td>
 </tr>
 <tr>
 <td>Broker source (AMQP), 8 workers</td>
-<td>282.1 ns</td>
+<td>280.6 ns</td>
 <td>2.63 µs</td>
 <td>34.3</td>
-<td>3.54 M</td>
+<td>3.56 M</td>
 <td>±1%</td>
 </tr>
 </tbody>
 </table>
-<p>Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit <code>e3adf40</code>, 2026-12-12; compare with other components under <a href="../../../operations/benchmarks/#where-the-time-goes">Where the Time Goes</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Per event</th>
+<th>CPU per event</th>
+<th>Allocs per event</th>
+<th>Spread</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Broker source (NATS), 8 workers: 64 KiB body in the message</td>
+<td>58.87 µs</td>
+<td>143.05 µs</td>
+<td>34</td>
+<td>±3%</td>
+</tr>
+<tr>
+<td>Broker source (NATS), 8 workers: 64 KiB body with claim check (SeaweedFS)</td>
+<td>119.26 µs</td>
+<td>473.13 µs</td>
+<td>429</td>
+<td>±1%</td>
+</tr>
+<tr>
+<td>Broker source (NATS), 8 workers: 512 KiB body in the message</td>
+<td>268.96 µs</td>
+<td>691.43 µs</td>
+<td>35</td>
+<td>±14% ⚠️</td>
+</tr>
+<tr>
+<td>Broker source (NATS), 8 workers: 512 KiB body with claim check (SeaweedFS)</td>
+<td>250.13 µs</td>
+<td>1.2 ms</td>
+<td>436</td>
+<td>±4%</td>
+</tr>
+<tr>
+<td>Broker source (NATS), 8 workers: 1 MiB body with claim check (SeaweedFS)</td>
+<td>369.12 µs</td>
+<td>1.9 ms</td>
+<td>439</td>
+<td>±2%</td>
+</tr>
+<tr>
+<td>Broker source (NATS), 8 workers: 8 MiB body with claim check (SeaweedFS)</td>
+<td>2.3 ms</td>
+<td>12.0 ms</td>
+<td>442</td>
+<td>±7%</td>
+</tr>
+</tbody>
+</table>
+<p>Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit <code>2ff1331</code>, 2026-12-12; compare with other components under <a href="../../../operations/benchmarks/#where-the-time-goes">Where the Time Goes</a>.</p>
 <!-- END benchreport:component:broker-source -->
 
 

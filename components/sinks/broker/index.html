@@ -1518,6 +1518,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#broker-claim-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Broker Claim Check
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#performance" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2688,6 +2699,8 @@
       
         
       
+        
+      
     
     
     
@@ -3441,6 +3454,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0027-claim-check-in-the-broker-source-and-sink/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0027: Claim Check in the Broker Source and Sink
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3532,6 +3572,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#broker-claim-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Broker Claim Check
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#performance" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3563,7 +3614,7 @@
 
 
 <h1 id="broker-sink">Broker Sink<a class="headerlink" href="#broker-sink" title="Permanent link">&para;</a></h1>
-<p>Sends OTLP data to a message broker chosen by <code>driver</code> (driver options under <code>nats:</code>, <code>kafka:</code>, <code>amqp:</code>). A CEL expression per signal computes each record's destination; the records of one signal and destination become one message, optionally compressed (see <a href="#broker-compression">Compression</a>). The broker is set up outside TRAM: the sink creates no lines, topics or queues.</p>
+<p>Sends OTLP data to a message broker chosen by <code>driver</code> (driver options under <code>nats:</code>, <code>kafka:</code>, <code>amqp:</code>). A CEL expression per signal computes each record's destination; the records of one signal and destination become one message, optionally compressed (see <a href="#broker-compression">Compression</a>). With <code>claim_check</code>, the message bodies are stored in object storage and the broker carries only small claims (see <a href="#broker-claim-check">Claim Check</a>). The broker is set up outside TRAM: the sink creates no lines, topics or queues.</p>
 <p><strong>Type:</strong> <code>broker</code></p>
 <!-- reference: sink/broker -->
 <p><strong>Configuration:</strong></p>
@@ -3626,6 +3677,13 @@
 <td>No</td>
 <td><code>none</code></td>
 <td>Compresses every message body: <code>none</code>, <code>gzip</code> or <code>zstd</code>, see Compression. Sources read compressed and plain bodies alike, so it needs no setting there</td>
+</tr>
+<tr>
+<td><code>claim_check</code></td>
+<td>object</td>
+<td>No</td>
+<td>-</td>
+<td>Stores message bodies as objects and sends a claim in their place, see Claim check</td>
 </tr>
 <tr>
 <td><code>amqp</code></td>
@@ -3724,6 +3782,83 @@
 <td>No</td>
 <td>-</td>
 <td>CEL expression returning the key of a span, with <code>destination.traces</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Fields of <code>claim_check</code>:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>driver</code></td>
+<td>string</td>
+<td>Yes</td>
+<td>-</td>
+<td>The object storage: <code>s3</code> (AWS and S3-compatible stores). Its options go under its name, as in the Object Storage Sink</td>
+</tr>
+<tr>
+<td><code>key</code></td>
+<td>object</td>
+<td>Yes</td>
+<td>-</td>
+<td>CEL expressions per signal that return the key prefix of each record's object, e.g. a tenant. Only signals with an expression go through the claim check; the others stay in the message</td>
+</tr>
+<tr>
+<td><code>threshold_bytes</code></td>
+<td>int</td>
+<td>No</td>
+<td><code>0</code></td>
+<td>Bodies up to this size in bytes stay in the message; 0 stores every body. A body larger than the broker's limit is always stored</td>
+</tr>
+<tr>
+<td><code>timeout</code></td>
+<td>string</td>
+<td>No</td>
+<td><code>5s</code></td>
+<td>Timeout for each upload as a Go duration. Use 0s for no timeout</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Fields of <code>key</code>:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>logs</code></td>
+<td>string</td>
+<td>One of <code>logs</code>, <code>metrics</code>, <code>traces</code></td>
+<td>-</td>
+<td>CEL expression returning the key prefix of a log record's object</td>
+</tr>
+<tr>
+<td><code>metrics</code></td>
+<td>string</td>
+<td>One of <code>metrics</code>, <code>logs</code>, <code>traces</code></td>
+<td>-</td>
+<td>CEL expression returning the key prefix of a metric data point's object</td>
+</tr>
+<tr>
+<td><code>traces</code></td>
+<td>string</td>
+<td>One of <code>traces</code>, <code>logs</code>, <code>metrics</code></td>
+<td>-</td>
+<td>CEL expression returning the key prefix of a span's object</td>
 </tr>
 </tbody>
 </table>
@@ -3998,6 +4133,41 @@
 <li><code>max_payload_bytes</code>, the broker's limit and <code>oversize: split</code> measure the compressed body</li>
 <li><strong>Kafka</strong> can compress batches itself (producer option); compressing in the sink as well gains little there</li>
 </ul>
+<h2 id="broker-claim-check">Broker Claim Check<a class="headerlink" href="#broker-claim-check" title="Permanent link">&para;</a></h2>
+<p>With <code>claim_check</code>, the sink stores each message body as an object and publishes a small claim in its place; a <a href="../../sources/broker/">Broker Source</a> with <code>claim_check</code> fetches the object and passes on its data as if it had come in the message. The broker then carries only claims of about 200 bytes, so its message size limit and disk no longer bound the data, and the same works with every driver. The object storage is the one of the <a href="../object-storage/">Object Storage Sink</a>, with the same driver options:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># sink</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">broker</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="nt">spec</span><span class="p">:</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span><span class="nt">driver</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">nats</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">  </span><span class="nt">nats</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> url</span><span class="p">:</span><span class="w"> </span><span class="nv">nats</span><span class="p p-Indicator">:</span><span class="nv">//nats</span><span class="p p-Indicator">:</span><span class="nv">4222</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">  </span><span class="nt">destination</span><span class="p">:</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="nt">logs</span><span class="p">:</span><span class="w"> </span><span class="s">"'audit.'</span><span class="nv"> </span><span class="s">+</span><span class="nv"> </span><span class="s">resource.attributes.get_attr('tenant')</span><span class="nv"> </span><span class="s">+</span><span class="nv"> </span><span class="s">'.logs'"</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">  </span><span class="nt">compression</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">zstd</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">  </span><span class="nt">claim_check</span><span class="p">:</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="nt">driver</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">s3</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">    </span><span class="nt">s3</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> endpoint</span><span class="p">:</span><span class="w"> </span><span class="nv">https</span><span class="p p-Indicator">:</span><span class="nv">//s3.example.com</span><span class="p p-Indicator">,</span><span class="nt"> bucket</span><span class="p">:</span><span class="w"> </span><span class="nv">tram-claims</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">    </span><span class="nt">key</span><span class="p">:</span>
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">      </span><span class="nt">logs</span><span class="p">:</span><span class="w"> </span><span class="s">"resource.attributes.get_attr('tenant')</span><span class="nv"> </span><span class="s">+</span><span class="nv"> </span><span class="s">'/'</span><span class="nv"> </span><span class="s">+</span><span class="nv"> </span><span class="s">timefmt('%Y/%m/%d/')"</span>
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">    </span><span class="nt">threshold_bytes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">65536</span>
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="c1"># source</span>
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">broker</span>
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="nt">spec</span><span class="p">:</span>
+<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="w">  </span><span class="nt">driver</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">nats</span>
+<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a><span class="w">  </span><span class="nt">signal</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">logs</span>
+<a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a><span class="w">  </span><span class="nt">nats</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> url</span><span class="p">:</span><span class="w"> </span><span class="nv">nats</span><span class="p p-Indicator">:</span><span class="nv">//nats</span><span class="p p-Indicator">:</span><span class="nv">4222</span><span class="p p-Indicator">,</span><span class="nt"> subject</span><span class="p">:</span><span class="w"> </span><span class="nv">audit.tenant-a.logs</span><span class="p p-Indicator">,</span><span class="nt"> durable</span><span class="p">:</span><span class="w"> </span><span class="nv">audit</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="w">  </span><span class="nt">claim_check</span><span class="p">:</span>
+<a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a><span class="w">    </span><span class="nt">driver</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">s3</span>
+<a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a><span class="w">    </span><span class="nt">s3</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> endpoint</span><span class="p">:</span><span class="w"> </span><span class="nv">https</span><span class="p p-Indicator">:</span><span class="nv">//s3.example.com</span><span class="p p-Indicator">,</span><span class="nt"> bucket</span><span class="p">:</span><span class="w"> </span><span class="nv">tram-claims</span><span class="w"> </span><span class="p p-Indicator">}</span>
+</code></pre></div>
+<ul>
+<li><strong>Per signal and key.</strong> <code>key</code> holds a CEL expression per signal, with the variables of the destination expressions (and <code>timefmt</code>, as in the Object Storage Sink). It returns the key prefix of a record's object, e.g. its tenant, so each tenant's data lands under its own prefix. The records of one signal, destination and prefix become one object; one destination with several prefixes publishes one claim per prefix. Signals without an expression stay in the message</li>
+<li><strong>Order:</strong> the sink groups the records, encodes each group as OTLP protobuf, compresses it with <code>compression</code>, stores it as <code>&lt;prefix&gt;&lt;UUIDv7&gt;.otlp.pb</code> (<code>.gz</code>, <code>.zst</code> when compressed, with the content encoding set) and publishes the claim. All objects of an event are stored, up to 8 at once, before any of its messages is published</li>
+<li><strong>Threshold:</strong> bodies up to <code>threshold_bytes</code> stay in the message, larger ones are stored; with 0, every body of the signal is stored. A body above the broker's limit is stored whatever the threshold, so <code>oversize</code> and <code>max_payload_bytes</code> apply only to bodies that stay in the message</li>
+<li><strong>Failures:</strong> a store that fails or does not answer within <code>timeout</code> fails the event, and the source retries it; nothing of the event is published. A key the store refuses, e.g. with an empty path segment, rejects the event. Objects stored before a failure stay without a claim</li>
+<li><strong>Cleanup:</strong> TRAM deletes no objects: a claim may be delivered again, and several sources may read it. Give the bucket a lifecycle rule that expires objects after the longest time a message can stay in the broker, retries included. This also removes objects left by failed events</li>
+<li><strong>Access:</strong> the sink needs to put objects, the source to get them. The source reads only from the bucket in its own options; a claim names just the key</li>
+<li>The claim is JSON, <code>{"tram.claim":{"key":"…","size":…,"sha256":"…"}}</code>, with the size and SHA-256 of the object. Consumers other than TRAM fetch the object under <code>key</code> and read it like a message body</li>
+</ul>
 <h2 id="performance">Performance<a class="headerlink" href="#performance" title="Permanent link">&para;</a></h2>
 <p>Every message waits for the broker's acknowledgement, which dominates small events; put a batch stage before the sink, so fewer, larger messages are published. The drivers differ most there; in the benchmarks, a single Kafka publish waits much longer than one to NATS or AMQP, so with Kafka a batch stage or many concurrent callers matter even more. Up to about ten destinations per event change the cost per record little; with hundreds, e.g. when a line routes a batch to many tenants, messages get small and the cost per record grows several times, up to a message per record. Batch per destination where possible, or route to fewer, coarser destinations first.</p>
 <!-- BEGIN benchreport:component:broker-sink -->
@@ -4015,51 +4185,67 @@
 <tbody>
 <tr>
 <td>Broker sink (NATS): group and publish, 10 subjects</td>
-<td>2.89 µs</td>
+<td>2.88 µs</td>
 <td>3.95 µs</td>
 <td>24.2</td>
 <td>347 k</td>
-<td>±7%</td>
+<td>±5%</td>
 </tr>
 <tr>
 <td>Broker sink (NATS): group and publish, 1 subject</td>
-<td>3.30 µs</td>
-<td>3.99 µs</td>
+<td>3.06 µs</td>
+<td>3.68 µs</td>
 <td>23.1</td>
-<td>303 k</td>
-<td>±6%</td>
+<td>327 k</td>
+<td>±3%</td>
 </tr>
 <tr>
 <td>Broker sink (NATS): group and publish, 100 subjects</td>
-<td>3.78 µs</td>
-<td>5.41 µs</td>
+<td>3.87 µs</td>
+<td>5.50 µs</td>
 <td>30.3</td>
-<td>265 k</td>
+<td>258 k</td>
 <td>±3%</td>
 </tr>
 <tr>
 <td>Broker sink (NATS): group and publish, 1,000 subjects (a message per record)</td>
-<td>5.62 µs</td>
-<td>8.40 µs</td>
+<td>5.73 µs</td>
+<td>8.53 µs</td>
 <td>55.1</td>
-<td>178 k</td>
-<td>±3%</td>
+<td>174 k</td>
+<td>±4%</td>
 </tr>
 <tr>
 <td>Broker sink (Kafka): group and publish, 10 topics</td>
-<td>13.27 µs</td>
-<td>4.76 µs</td>
+<td>13.35 µs</td>
+<td>4.64 µs</td>
 <td>24.2</td>
 <td>75 k</td>
-<td>±10% ⚠️</td>
+<td>±4%</td>
 </tr>
 <tr>
 <td>Broker sink (AMQP): group and publish, 10 queues</td>
-<td>3.12 µs</td>
-<td>4.35 µs</td>
+<td>3.41 µs</td>
+<td>4.65 µs</td>
 <td>24.2</td>
-<td>321 k</td>
-<td>±3%</td>
+<td>293 k</td>
+<td>±6%</td>
+</tr>
+<tr>
+<td>Broker sink (in-memory broker): group and publish, 10 destinations</td>
+<td>1.82 µs</td>
+<td>1.90 µs</td>
+<td>12.0</td>
+<td>551 k</td>
+<td>±38% ⚠️</td>
+</tr>
+<tr>
+<td>Broker sink (in-memory broker): the same with claim check (in-memory store), 10 objects</td>
+<td>2.69 µs</td>
+<td>3.98 µs</td>
+<td>24.1</td>
+<td>371 k</td>
+<td>±13% ⚠️</td>
 </tr>
 </tbody>
 </table>
@@ -4076,28 +4262,84 @@
 <tbody>
 <tr>
 <td>Broker sink (NATS): one record (waits for the acknowledgement)</td>
-<td>44.56 µs</td>
-<td>32.32 µs</td>
+<td>43.55 µs</td>
+<td>30.96 µs</td>
 <td>60</td>
-<td>±11% ⚠️</td>
+<td>±7%</td>
 </tr>
 <tr>
 <td>Broker sink (Kafka): one record (waits for the acknowledgement)</td>
-<td>10.5 ms</td>
-<td>283.61 µs</td>
+<td>10.6 ms</td>
+<td>212.50 µs</td>
 <td>79</td>
 <td>±18% ⚠️</td>
 </tr>
 <tr>
 <td>Broker sink (AMQP): one record (waits for the acknowledgement)</td>
-<td>72.48 µs</td>
-<td>48.84 µs</td>
+<td>67.37 µs</td>
+<td>48.62 µs</td>
 <td>64</td>
-<td>±79% ⚠️</td>
+<td>±89% ⚠️</td>
+</tr>
+<tr>
+<td>Broker sink (NATS): 64 KiB body in the message</td>
+<td>108.79 µs</td>
+<td>98.03 µs</td>
+<td>40</td>
+<td>±2%</td>
+</tr>
+<tr>
+<td>Broker sink (NATS): 64 KiB body with claim check (SeaweedFS)</td>
+<td>1.1 ms</td>
+<td>500.47 µs</td>
+<td>411</td>
+<td>±198% ⚠️</td>
+</tr>
+<tr>
+<td>Broker sink (NATS): 512 KiB body in the message</td>
+<td>495.46 µs</td>
+<td>444.56 µs</td>
+<td>41</td>
+<td>±20% ⚠️</td>
+</tr>
+<tr>
+<td>Broker sink (NATS): 512 KiB body with claim check (SeaweedFS)</td>
+<td>3.8 ms</td>
+<td>1.6 ms</td>
+<td>756</td>
+<td>±4%</td>
+</tr>
+<tr>
+<td>Broker sink (NATS): 1 MiB body with claim check (SeaweedFS)</td>
+<td>7.1 ms</td>
+<td>2.9 ms</td>
+<td>1144</td>
+<td>±5%</td>
+</tr>
+<tr>
+<td>Broker sink (NATS): 8 MiB body with claim check (SeaweedFS)</td>
+<td>40.0 ms</td>
+<td>14.1 ms</td>
+<td>6547</td>
+<td>±6%</td>
+</tr>
+<tr>
+<td>Broker sink (Kafka): 1 MiB body with claim check (SeaweedFS)</td>
+<td>18.3 ms</td>
+<td>3.1 ms</td>
+<td>1199</td>
+<td>±340% ⚠️</td>
+</tr>
+<tr>
+<td>Broker sink (AMQP): 1 MiB body with claim check (SeaweedFS)</td>
+<td>7.2 ms</td>
+<td>3.0 ms</td>
+<td>1152</td>
+<td>±435% ⚠️</td>
 </tr>
 </tbody>
 </table>
-<p>Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit <code>e3adf40</code>, 2026-12-12; compare with other components under <a href="../../../operations/benchmarks/#where-the-time-goes">Where the Time Goes</a>.</p>
+<p>Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit <code>2ff1331</code>, 2026-12-12; compare with other components under <a href="../../../operations/benchmarks/#where-the-time-goes">Where the Time Goes</a>.</p>
 <!-- END benchreport:component:broker-sink -->
 
 

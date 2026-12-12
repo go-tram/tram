@@ -2655,6 +2655,8 @@
       
         
       
+        
+      
     
     
     
@@ -3408,6 +3410,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0027-claim-check-in-the-broker-source-and-sink/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0027: Claim Check in the Broker Source and Sink
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3762,31 +3791,31 @@
 <tbody>
 <tr>
 <td>transform (CEL), one entry statement</td>
-<td>757.1 ns</td>
-<td>1.20 µs</td>
+<td>823.9 ns</td>
+<td>1.27 µs</td>
 <td>13.1</td>
-<td>1.32 M</td>
-<td>±10%</td>
+<td>1.21 M</td>
+<td>±7%</td>
 </tr>
 <tr>
 <td>transform (CEL), four entry statements of a normalization</td>
-<td>1.03 µs</td>
-<td>1.60 µs</td>
+<td>1.04 µs</td>
+<td>1.63 µs</td>
 <td>18.1</td>
-<td>970 k</td>
-<td>±6%</td>
+<td>963 k</td>
+<td>±4%</td>
 </tr>
 <tr>
 <td>transform (CEL), one resource statement</td>
-<td>102.7 ns</td>
-<td>259.7 ns</td>
+<td>106.9 ns</td>
+<td>267.5 ns</td>
 <td>3.2</td>
-<td>9.73 M</td>
-<td>±1%</td>
+<td>9.35 M</td>
+<td>±3%</td>
 </tr>
 </tbody>
 </table>
-<p>Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit <code>e3adf40</code>, 2026-12-12; compare with other components under <a href="../../../operations/benchmarks/#where-the-time-goes">Where the Time Goes</a>.</p>
+<p>Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit <code>2ff1331</code>, 2026-12-12; compare with other components under <a href="../../../operations/benchmarks/#where-the-time-goes">Where the Time Goes</a>.</p>
 <!-- END benchreport:component:transform -->
 
 
