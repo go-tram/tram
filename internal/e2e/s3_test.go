@@ -18,23 +18,20 @@ import (
 	"uuid"
 
 	"github.com/minio/minio-go/v7"
-	"github.com/minio/minio-go/v7/pkg/credentials"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/testcontainers/testcontainers-go"
-	"github.com/testcontainers/testcontainers-go/wait"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/go-tram/tram/internal/core/domain"
-	"github.com/go-tram/tram/internal/testutil/containertest"
 	"github.com/go-tram/tram/internal/testutil/otlpgen"
+	"github.com/go-tram/tram/internal/testutil/s3test"
 )
 
 const (
-	s3TestBucket = "otlp"
-	s3TestRegion = "eu-central-1"
-	s3TestUser   = "admin"
-	s3TestSecret = "admin123"
+	s3TestBucket = s3test.Bucket
+	s3TestRegion = s3test.Region
+	s3TestUser   = s3test.User
+	s3TestSecret = s3test.Secret
 )
 
 func s3Sink(endpoint string, keys map[string]any) domain.SinkSpec {
@@ -145,38 +142,8 @@ func TestContainerS3SinkSeaweedFS(t *testing.T) {
 
 func startSeaweedFS(t *testing.T) (string, *minio.Client) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
-	defer cancel()
-	containertest.SkipWithoutRuntime(ctx, t)
-
-	const port = "8333/tcp"
-	container, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
-		Image:        "chrislusf/seaweedfs:4.56",
-		Cmd:          []string{"mini", "-dir=/data", "-ip.bind=0.0.0.0"},
-		ExposedPorts: []string{port},
-		Env: map[string]string{
-			"AWS_ACCESS_KEY_ID": s3TestUser, "AWS_SECRET_ACCESS_KEY": s3TestSecret, "S3_BUCKET": s3TestBucket,
-		},
-		WaitingFor: wait.ForListeningPort(port),
-		Started:    true,
-	})
-	testcontainers.CleanupContainer(t, container)
-	require.NoError(t, err)
-	endpoint, err := container.PortEndpoint(ctx, port, "")
-	require.NoError(t, err)
-	client, err := minio.New(endpoint, &minio.Options{
-		Creds:  credentials.NewStaticV4(s3TestUser, s3TestSecret, ""),
-		Region: s3TestRegion, BucketLookup: minio.BucketLookupPath,
-	})
-	require.NoError(t, err)
-	require.EventuallyWithT(t, func(c *assert.CollectT) {
-		probe, stop := context.WithTimeout(ctx, time.Second)
-		defer stop()
-		exists, checkErr := client.BucketExists(probe, s3TestBucket)
-		assert.NoError(c, checkErr)
-		assert.True(c, exists, "SeaweedFS must create the test bucket")
-	}, 15*time.Second, 100*time.Millisecond)
-	return "http://" + endpoint, client
+	store := s3test.Start(t)
+	return store.Endpoint, store.Client
 }
 
 func readS3Object(

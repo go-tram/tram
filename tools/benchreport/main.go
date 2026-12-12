@@ -349,7 +349,9 @@ func scenarioOrder() []struct{ name, title string } {
 		{"otlp-nats", "OTLP → NATS"},
 		{"otlp-batch-nats", "OTLP → batch → NATS"},
 		{"otlp-split-nats", "OTLP → 2 × filter → 2 × NATS"},
+		{"otlp-batch-nats-claimcheck", "OTLP → batch → NATS with claim check (SeaweedFS)"},
 		{scenarioNATSFilterNATS, "NATS → filter → NATS"},
+		{"nats-claimcheck-filter-nats", "NATS with claim check (SeaweedFS) → filter → NATS"},
 	}
 }
 
@@ -718,6 +720,10 @@ func perRecordDrivers() []component {
 			"NotifyKafka/records=1000/resources=10/teams=10", sectionBrokerSink},
 		{"Broker sink (AMQP): group and publish, 10 queues", pkgBrokerSink,
 			"NotifyAMQP/records=1000/resources=10/teams=10", sectionBrokerSink},
+		{"Broker sink (in-memory broker): group and publish, 10 destinations", pkgBrokerSink,
+			"NotifyClaimCheck/inline/records=1000/resources=10/teams=10", sectionBrokerSink},
+		{"Broker sink (in-memory broker): the same with claim check (in-memory store), 10 objects", pkgBrokerSink,
+			"NotifyClaimCheck/claim-check/records=1000/resources=10/teams=10", sectionBrokerSink},
 		{"Buffer sink (SQLite), one caller", pkgBufferSink,
 			"Notify/serial/records=1000/resources=10/teams=1", sectionBufferSink},
 		{"Buffer sink (SQLite), concurrent callers", pkgBufferSink,
@@ -788,7 +794,7 @@ func perRecordStages() []component {
 }
 
 func perEventComponents() []component {
-	return []component{
+	rows := []component{
 		{
 			"Broker sink (NATS): one record (waits for the acknowledgement)",
 			pkgBrokerSink,
@@ -805,6 +811,43 @@ func perEventComponents() []component {
 			"NotifyKafka/records=1/resources=1/teams=1", sectionBrokerSink},
 		{"Broker sink (AMQP): one record (waits for the acknowledgement)", pkgBrokerSink,
 			"NotifyAMQP/records=1/resources=1/teams=1", sectionBrokerSink},
+	}
+	return append(append(rows, claimCheckComponents()...), perEventRest()...)
+}
+
+// claimCheckComponents are the per-event rows of the claim check, with
+// SeaweedFS as the store, next to the same bodies in the message.
+func claimCheckComponents() []component {
+	sink := func(label, name string) component {
+		return component{label, pkgBrokerSink, "NotifyClaimCheckS3" + name, sectionBrokerSink}
+	}
+	source := func(label, name string) component {
+		return component{label, pkgBrokerSource, "ConsumeClaimCheckS3/" + name, sectionBrokerSource}
+	}
+	return []component{
+		sink("Broker sink (NATS): 64 KiB body in the message", "/inline/body=64KiB"),
+		sink("Broker sink (NATS): 64 KiB body with claim check (SeaweedFS)", "/claim-check/body=64KiB"),
+		sink("Broker sink (NATS): 512 KiB body in the message", "/inline/body=512KiB"),
+		sink("Broker sink (NATS): 512 KiB body with claim check (SeaweedFS)", "/claim-check/body=512KiB"),
+		sink("Broker sink (NATS): 1 MiB body with claim check (SeaweedFS)", "/claim-check/body=1MiB"),
+		sink("Broker sink (NATS): 8 MiB body with claim check (SeaweedFS)", "/claim-check/body=8MiB"),
+		sink("Broker sink (Kafka): 1 MiB body with claim check (SeaweedFS)", "Kafka/claim-check/body=1MiB"),
+		sink("Broker sink (AMQP): 1 MiB body with claim check (SeaweedFS)", "AMQP/claim-check/body=1MiB"),
+		source("Broker source (NATS), 8 workers: 64 KiB body in the message", "inline/workers=8/body=64KiB"),
+		source("Broker source (NATS), 8 workers: 64 KiB body with claim check (SeaweedFS)",
+			"claim-check/workers=8/body=64KiB"),
+		source("Broker source (NATS), 8 workers: 512 KiB body in the message", "inline/workers=8/body=512KiB"),
+		source("Broker source (NATS), 8 workers: 512 KiB body with claim check (SeaweedFS)",
+			"claim-check/workers=8/body=512KiB"),
+		source("Broker source (NATS), 8 workers: 1 MiB body with claim check (SeaweedFS)",
+			"claim-check/workers=8/body=1MiB"),
+		source("Broker source (NATS), 8 workers: 8 MiB body with claim check (SeaweedFS)",
+			"claim-check/workers=8/body=8MiB"),
+	}
+}
+
+func perEventRest() []component {
+	return []component{
 		{"OTLP sink: one record (waits for the answer)", pkgOTLPSink,
 			"Notify/records=1/resources=1/teams=1", sectionOTLPSink},
 		{"Buffer sink (SQLite): one record, one caller (waits for the sync)", pkgBufferSink,
