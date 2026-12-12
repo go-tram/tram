@@ -132,6 +132,7 @@ nav = [
           { "0023: The Go Specs Are the Source of the Component Reference" = "development/decisions/0023-component-reference-from-go.md" },
           { "0024: value_map Gets Drivers and Maps a Key to a List of Values" = "development/decisions/0024-value-map-drivers-and-fan-out.md" },
           { "0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher" = "development/decisions/0025-lines-depots-and-the-dispatcher.md" },
+          { "0026: Encryption Seals the Listed Fields into One Attribute" = "development/decisions/0026-encrypt-fields-as-one-sealed-attribute.md" },
       ] },
   ] },
 ]

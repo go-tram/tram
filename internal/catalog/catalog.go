@@ -99,8 +99,11 @@ func Components() []Component {
 			valuemap.Spec{}, valuemapdrivers.Specs(),
 		},
 		{
-			domain.KindStage, encryption.Type, "Encrypts the body and listed attributes of log records",
-			encryption.Spec{}, cryptodrivers.Specs(),
+			domain.KindStage,
+			encryption.Type,
+			"Encrypts the listed fields of log records, spans and data points into one attribute",
+			encryption.Spec{},
+			cryptodrivers.Specs(),
 		},
 		{
 			domain.KindStage, decryption.Type, "Decrypts what the encryption stage encrypted",

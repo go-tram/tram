@@ -10,6 +10,8 @@
 package crypto
 
 import (
+	"log/slog"
+
 	"github.com/go-playground/validator/v10"
 
 	"github.com/go-tram/tram/internal/ports"
@@ -18,6 +20,6 @@ import (
 // Driver creates a [ports.Crypter] and a [ports.Decrypter] from the driver's
 // options.
 type Driver interface {
-	NewCrypter(opts map[string]any, validator *validator.Validate) (ports.Crypter, error)
+	NewCrypter(opts map[string]any, validator *validator.Validate, logger *slog.Logger) (ports.Crypter, error)
 	NewDecrypter(opts map[string]any, validator *validator.Validate) (ports.Decrypter, error)
 }

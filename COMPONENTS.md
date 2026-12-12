@@ -26,8 +26,8 @@ flowchart LR
 | [`filter`](#filter-stage) | stage | `cel` | per signal | – | – | ✓ |
 | [`transform`](#transform-stage) | stage | `cel` | per signal | – | – | ✓ |
 | [`value_map`](#value-map-stage) | stage | `static`, `nats_kv` | all | – | – | ✓ |
-| [`encryption`](#encryption-stage) | stage | `local`, `stackit-kms` | logs | – | – | ✓ `local` |
-| [`decryption`](#decryption-stage) | stage | `local`, `stackit-kms` | logs | – | – | ✓ `local` |
+| [`encryption`](#encryption-stage) | stage | `local`, `stackit-kms` | per signal (`fields`) | – | – | ✓ `local` |
+| [`decryption`](#decryption-stage) | stage | `local`, `stackit-kms` | all | – | – | ✓ `local` |
 | [`batch`](#batch-stage) | stage | – | all | up to `timeout` | – | ✓ |
 | [`delay`](#delay-stage) | stage | – | all | for `delay` | – | – |
 | [`noop`](#no-op-stage) | stage | – | all | – | – | ✓ |
@@ -233,15 +233,15 @@ Each request costs a fixed amount on top of its records, so small requests are e
 <!-- BEGIN benchreport:component:otlp-source -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| OTLP source: decoding a request | 1.46 µs | 1.86 µs | 34.3 | 683 k | ±9% |
-| OTLP source over gRPC: request with the client's encoding | 2.51 µs | 2.90 µs | 34.4 | 398 k | ±2% |
+| OTLP source: decoding a request | 1.53 µs | 1.95 µs | 34.3 | 655 k | ±8% |
+| OTLP source over gRPC: request with the client's encoding | 2.74 µs | 3.15 µs | 34.4 | 365 k | ±20% ⚠️ |
 
 | Component | Per event | CPU per event | Allocs per event | Spread |
 |---|---|---|---|---|
-| OTLP source: request with one record | 5.47 µs | 8.50 µs | 85 | ±13% ⚠️ |
-| OTLP source over gRPC: request with one record | 25.46 µs | 33.95 µs | 235 | ±40% ⚠️ |
+| OTLP source: request with one record | 6.76 µs | 10.29 µs | 87 | ±6% |
+| OTLP source over gRPC: request with one record | 31.84 µs | 42.36 µs | 235 | ±5% |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `79dd4fb`, 2026-11-23; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:otlp-source -->
 
 ### Broker Source
@@ -367,12 +367,12 @@ Workers process messages in parallel; more `workers` lower the cost per record u
 <!-- BEGIN benchreport:component:broker-source -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| Broker source (NATS), 1 worker | 1.61 µs | 2.35 µs | 34.2 | 620 k | ±4% |
-| Broker source (NATS), 8 workers | 271.1 ns | 2.45 µs | 34.2 | 3.69 M | ±2% |
-| Broker source (Kafka), 8 workers | 260.7 ns | 2.08 µs | 34.2 | 3.84 M | ±4% |
-| Broker source (AMQP), 8 workers | 277.0 ns | 2.57 µs | 34.3 | 3.61 M | ±1% |
+| Broker source (NATS), 1 worker | 1.73 µs | 2.51 µs | 34.2 | 580 k | ±2% |
+| Broker source (NATS), 8 workers | 271.1 ns | 2.47 µs | 34.2 | 3.69 M | ±1% |
+| Broker source (Kafka), 8 workers | 259.0 ns | 2.14 µs | 34.2 | 3.86 M | ±2% |
+| Broker source (AMQP), 8 workers | 282.1 ns | 2.63 µs | 34.3 | 3.54 M | ±1% |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `79dd4fb`, 2026-11-23; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:broker-source -->
 
 ---
@@ -429,14 +429,14 @@ Every delivered event is removed from the queue, which writes to disk too, so si
 <!-- BEGIN benchreport:component:buffer-source -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| Buffer source (SQLite), 1 worker | 1.64 µs | 3.29 µs | 34.3 | 609 k | ±1% |
-| Buffer source (SQLite), 8 workers | 357.0 ns | 2.81 µs | 34.3 | 2.80 M | ±1% |
+| Buffer source (SQLite), 1 worker | 1.68 µs | 3.27 µs | 34.3 | 597 k | ±5% |
+| Buffer source (SQLite), 8 workers | 363.1 ns | 2.84 µs | 34.3 | 2.75 M | ±0% |
 
 | Component | Per event | CPU per event | Allocs per event | Spread |
 |---|---|---|---|---|
-| Buffer source (SQLite): one record, 1 worker | 67.68 µs | 79.69 µs | 111 | ±18% ⚠️ |
+| Buffer source (SQLite): one record, 1 worker | 60.12 µs | 71.90 µs | 106 | ±45% ⚠️ |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `79dd4fb`, 2026-11-23; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:buffer-source -->
 
 ## 🔧 Stages
@@ -448,9 +448,9 @@ Stages process, transform, or filter data between sources and sinks.
 | Type | Description |
 |------|-------------|
 | [`batch`](#batch-stage) | Merges concurrently arriving events into larger batches |
-| [`decryption`](#decryption-stage) | Decrypts log record bodies and selected attributes encrypted by the encryption stage |
+| [`decryption`](#decryption-stage) | Decrypts what the encryption stage encrypted and puts the fields back |
 | [`delay`](#delay-stage) | Holds every event back for a fixed duration |
-| [`encryption`](#encryption-stage) | Encrypts log record bodies and selected attributes before the sinks |
+| [`encryption`](#encryption-stage) | Encrypts the listed fields of log records, spans and data points into one attribute |
 | [`filter`](#filter-stage) | Keeps only the records that match the rules of its driver, e.g. CEL |
 | [`noop`](#no-op-stage) | Pass-through stage that does no processing (useful for testing) |
 | [`transform`](#transform-stage) | Sets, deletes, renames and truncates attributes with the statements of its driver, e.g. CEL |
@@ -552,10 +552,10 @@ The expression runs once per log record, data point or span. Put filters early i
 <!-- BEGIN benchreport:component:filter -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| filter (CEL), keeping half of the records | 1.70 µs | 2.05 µs | 16.6 | 587 k | ±14% ⚠️ |
-| filter (CEL), keeping all records | 767.2 ns | 938.6 ns | 8.0 | 1.30 M | ±32% ⚠️ |
+| filter (CEL), keeping half of the records | 1.06 µs | 1.25 µs | 12.1 | 942 k | ±10% |
+| filter (CEL), keeping all records | 456.7 ns | 557.8 ns | 5.0 | 2.19 M | ±11% ⚠️ |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `79dd4fb`, 2026-11-23; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:filter -->
 
 ### Validation Stage
@@ -656,10 +656,10 @@ An expression that only looks at resources is far cheaper than one that walks ev
 <!-- BEGIN benchreport:component:validation -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| validation (CEL), record-level expression | 1.14 µs | 1.38 µs | 9.1 | 873 k | ±3% |
-| validation (CEL), resource-level expression | 13.5 ns | 16.1 ns | 0.1 | 74.24 M | ±41% ⚠️ |
+| validation (CEL), record-level expression | 417.1 ns | 521.2 ns | 5.1 | 2.40 M | ±6% |
+| validation (CEL), resource-level expression | 8.9 ns | 10.6 ns | 0.1 | 111.79 M | ±6% |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `79dd4fb`, 2026-11-23; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:validation -->
 
 ### Batch Stage
@@ -710,13 +710,13 @@ Batching costs little per record and lowers the fixed costs per event of everyth
 <!-- BEGIN benchreport:component:batch -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| batch, 8 concurrent callers | 0.5 ns | 2.6 ns | 0.0 | 2.10 G | ±6% |
+| batch, 8 concurrent callers | 0.5 ns | 2.6 ns | 0.0 | 2.06 G | ±1% |
 
 | Component | Per event | CPU per event | Allocs per event | Spread |
 |---|---|---|---|---|
-| batch, one caller | 1.42 µs | 2.15 µs | 15 | ±13% ⚠️ |
+| batch, one caller | 1.72 µs | 2.66 µs | 15 | ±16% ⚠️ |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `79dd4fb`, 2026-11-23; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:batch -->
 
 ### Delay Stage
@@ -752,7 +752,7 @@ Holds every event back for a fixed duration; the caller waits meanwhile, concurr
 
 ### Encryption Stage
 
-Encrypts the body of every log record and the record attributes listed in `attributes`, so sinks send them encrypted. Attributes it does not list — e.g. the ones a sink's destination expression routes by — stay in cleartext, as do metrics and traces. The key comes from a `driver`: `local` (a raw AES-256 key, in a Kubernetes `Line` resource via `secretKeyRef`) or `stackit-kms` (envelope encryption against the STACKIT KMS, which wraps a per-stage data key once).
+Takes the fields listed in `fields` out of every log record, span or metric data point, encrypts them together and stores the result in a single attribute, the `target`, as a standard JWE that any JOSE library can decrypt with the key. The fields are removed: from outside, an encrypted entry shows only the target, not which fields it held, whether the entry had them at all, or how long each value was. Fields it does not list — e.g. the ones a sink's destination expression routes by — stay in cleartext. The [Decryption Stage](#decryption-stage) reverses it, so the entry looks as it did before. The key comes from a `driver`: `local` (an AES-256 key in the spec, in a Kubernetes `Line` resource via `secretKeyRef`) or `stackit-kms` (a key in the STACKIT KMS). Either key only wraps the data keys that encrypt the entries and that the stage replaces by itself, see [Keys](#keys).
 
 **Type:** `encryption`
 
@@ -762,11 +762,19 @@ Encrypts the body of every log record and the record attributes listed in `attri
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `driver` | string | Yes | - | Key source: `local` or `stackit-kms`; its options go under a key of the same name |
-| `algorithm` | string | No | `aes-256-gcm` | Payload encryption algorithm |
-| `attributes` | []string | No | - | Record attributes to encrypt besides the body (string values only) |
-| `marker_prefix` | string | No | `tram.encryption` | Prefix of the marker attributes set on every encrypted record (`<prefix>.algorithm`, `<prefix>.key_id`, `<prefix>.wrapped_key`); set a neutral prefix if the attribute names should not reveal the product |
+| `algorithm` | string | No | `aes-256-gcm` | Content encryption; `aes-256-gcm` is the only one, the JWE `enc` `A256GCM` |
+| `target` | string | No | `tram.encrypted` | Attribute that holds the encrypted fields of an entry, as one JWE (RFC 7516) in compact serialization. The listed fields are removed; the decryption stage, or any JWE library with the key, reads it |
+| `fields` | object | No | - | Fields to encrypt, per signal; at least one signal needs fields. A signal without fields passes unchanged |
 | `local` | object | With `driver: local` | - | Options of the `local` driver, see below |
 | `stackit-kms` | object | With `driver: stackit-kms` | - | Options of the `stackit-kms` driver, see below |
+
+**Fields of `fields`:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `logs` | []string | No | - | Fields of every log record, e.g. `body`, `attributes["user.email"]` |
+| `metrics` | []string | No | - | Fields of every metric data point, e.g. `attributes["customer.name"]`. Attributes identify a time series: every encrypted data point becomes a series of its own in a time-series database |
+| `traces` | []string | No | - | Fields of every span, e.g. `attributes["db.statement"]` |
 
 **Options of the `local` driver:**
 
@@ -784,12 +792,14 @@ Encrypts the body of every log record and the record attributes listed in `attri
 | `region` | string | Yes | - | Region of the key ring, e.g. `eu01` |
 | `keyring_id` | string | Yes | - | Key ring UUID |
 | `key_id` | string | Yes | - | Key UUID |
-| `key_version` | int | Yes | - | Version of the key that wraps the data key |
+| `key_version` | int | Yes | - | Version of the key that wraps the data keys |
 | `endpoint` | string | No | `https://kms.api.<region>.stackit.cloud` | KMS API base URL |
 | `token` | string | No | `SDK default auth` | Bearer token of a STACKIT service account |
 <!-- /reference -->
 
-**Example:**
+**Fields** are named per signal like in CEL expressions: `body` (log records only) and `attributes["key"]` (or `attributes['key']`) of the log record, span or data point. Values of every type can be encrypted — strings, numbers, booleans, bytes, arrays and maps — and come back with their type.
+
+**Example:** the smallest stage encrypts one attribute of every log record into `tram.encrypted`:
 
 ```json
 {
@@ -799,9 +809,39 @@ Encrypts the body of every log record and the record attributes listed in `attri
   "spec": {
     "driver": "local",
     "local": { "key": "<base64-encoded 32-byte key>" },
-    "attributes": ["user.email"]
+    "fields": { "logs": ["attributes[\"user.email\"]"] }
   }
 }
+```
+
+Several fields and signals, with a target of its own:
+
+```json
+{
+  "name": "encrypt",
+  "type": "encryption",
+  "from": "otlp",
+  "spec": {
+    "driver": "local",
+    "local": { "key": "<base64-encoded 32-byte key>" },
+    "target": "stackit.encrypted.data",
+    "fields": {
+      "logs": ["body", "attributes[\"user.email\"]", "attributes[\"client.ip\"]"],
+      "traces": ["attributes[\"db.statement\"]"]
+    }
+  }
+}
+```
+
+A log record before and after the stage:
+
+```yaml
+# before                                    # after
+body: "login failed for j.doe@…"            # no body
+attributes:                                 attributes:
+  stackit.resource.id: 5e92460a-…             stackit.resource.id: 5e92460a-…
+  user.email: j.doe@…                         stackit.encrypted.data: "eyJhbGciOiJBMjU2S1ci….….….…"   # JWE
+  client.ip: 203.0.113.…
 ```
 
 In a Kubernetes `Line` resource, the key can come from a secret instead of the spec:
@@ -817,10 +857,12 @@ spec:
         local:
           key:
             secretKeyRef: { name: tram-encryption-key, key: key }
-        attributes: ["user.email"]
+        target: stackit.encrypted.data
+        fields:
+          logs: ['body', 'attributes["user.email"]']
 ```
 
-With the `stackit-kms` driver, the stage generates a random data key once, wraps it via the KMS, and encrypts every record locally with AES-256-GCM:
+With the `stackit-kms` driver, the stage generates random data keys, wraps each via the KMS, and encrypts every entry locally with AES-256-GCM:
 
 ```json
 {
@@ -837,7 +879,7 @@ With the `stackit-kms` driver, the stage generates a random data key once, wraps
       "key_version": 1,
       "token": "<STACKIT service account token>"
     },
-    "attributes": ["user.email"]
+    "fields": { "logs": ["body", "attributes[\"user.email\"]"] }
   }
 }
 ```
@@ -860,33 +902,91 @@ spec:
           key_version: 1
           token:
             secretKeyRef: { name: stackit-kms-token, key: token }
-        attributes: ["user.email"]
+        fields:
+          logs: ['body', 'attributes["user.email"]']
 ```
 
 ??? note "Behavior"
 
-    - Every encrypted record carries the marker attributes `<marker_prefix>.algorithm`, `<marker_prefix>.key_id` and, for KMS drivers, `<marker_prefix>.wrapped_key` (base64) — by default `tram.encryption.*`; set `marker_prefix` to rename them. They are cleartext, so consumers know how to decrypt: with `local`, the same key; with `stackit-kms`, KMS `Decrypt` on the wrapped data key, then local AES-256-GCM. The ciphertext is nonce + AES-256-GCM tag appended, base64-encoded in string fields
-    - Routing is unaffected as long as routing attributes are not listed in `attributes`: the broker and OTLP sinks evaluate their destination expressions on the encrypted event, and cleartext attributes resolve to the same subjects and URLs as without the stage. A listed attribute with a non-string value, or a body that is neither string nor bytes, rejects the event (the OTLP source answers with 422)
+    - The target holds one JWE ([RFC 7516](https://www.rfc-editor.org/rfc/rfc7516)) in compact serialization: header, encrypted key, IV, ciphertext and tag, base64url-encoded and joined by dots. The header names `alg` (`A256KW` for `local`, `stackit-kms` for the KMS; the encrypted key is the data key, wrapped with the driver's key), `enc: A256GCM`, `kid`, and the target and signal the bundle was sealed for (`tram.target`, `tram.signal`). JWE authenticates the header with the ciphertext; the decryption stage also checks that target and signal match where it finds the JWE, so a JWE moved to another attribute or signal does not decrypt. The payload is the OTLP JSON of the fields, see [Decrypting Outside TRAM](#decrypting-outside-tram)
+    - Entries are encrypted with data keys the stage replaces every hour; restarts need no state, see [Keys](#keys)
+    - Every entry of a signal with fields gets the target, also one that has none of the fields, so the target's presence does not tell whether an entry had any. A field an entry does not have is skipped. Signals without fields pass through unchanged
+    - The target is a plain string attribute, so a backend stores it like any other: an encrypted log record can be stored, e.g. in Loki, and decrypted later by a line with a decryption stage or by any JWE library. Backends limit attributes, e.g. Loki's structured metadata to 64 KB per entry by default (`max_structured_metadata_size`); with `body` in `fields`, the target grows with the body
+    - Attributes identify a metric's time series. Every encryption produces a different ciphertext, so encrypting data point attributes makes every data point a series of its own in a time-series database: encrypt metrics only on their way to a decryption stage, not into a time-series database
+    - An entry that has the target already, e.g. one encrypted before, rejects the event (the OTLP source answers with 422), as does a failing encryption
+    - Routing is unaffected as long as routing attributes are not listed: the broker and OTLP sinks evaluate their destination expressions on the encrypted event
     - The stage never modifies the incoming event; it forwards a copy, so sibling branches see the plaintext
     - The stage holds no events back and does not count toward the [Hold Times](#hold-times)
-    - Metrics and traces pass through unchanged; only logs are encrypted
+
+#### Keys
+
+Two keys are involved: the data key encrypts the entries, the driver's key only wraps the data key, and every JWE carries its data key in wrapped form:
+
+```text
+fields ──AES-256-GCM, data key──▶ ciphertext ┐
+data key ──wrapped by the driver's key──────▶ ├─▶ JWE in the target
+            local: AES Key Wrap (A256KW)      │
+            stackit-kms: KMS encrypt          ┘
+```
+
+- **The data key is random and replaced by the stage**, every hour or after 2^30 encryptions, whichever comes first — far below the 2^32 encryptions AES-GCM allows under one key. The next data key is created in the background; the current one goes on encrypting meanwhile, so entries never wait for the KMS
+- **A failed replacement does not stop the stage**, e.g. while the KMS is down: the current data key is used further, the stage logs a warning and retries every minute. Only a data key used 2^32 times rejects events
+- **There is no state to keep.** Data keys live in memory only; a restart, a crash or another instance starts with a data key of its own, and the JWEs of the old one still carry it
+- **The KMS is called once per data key:** with `stackit-kms`, once an hour per encrypting instance to wrap, and once per data key on the decrypting side to unwrap. `local` wraps without any call
+- **The driver's key is not replaced by the stage.** Replacing `key` or `key_version` is a change of the line, on the encrypting and the decrypting side; the decryption stage reads entries of its own key only, so switch both together, and keep the old key for entries stored with it
+
+#### Decrypting Outside TRAM
+
+The target is a standard JWE, so any JOSE library decrypts it with the key, without TRAM — e.g. records read back from Loki. The plaintext is the OTLP JSON of the fields:
+
+```json
+{"body": {"stringValue": "login failed for j.doe@…"},
+ "attributes": [{"key": "user.email", "value": {"stringValue": "j.doe@…"}},
+                {"key": "count", "value": {"intValue": "3"}}]}
+```
+
+With the `local` driver (`alg: A256KW`), the key is the 32 bytes of `key`, which unwrap the data key of every JWE, e.g. in Python with [jwcrypto](https://github.com/latchset/jwcrypto):
+
+```python
+import base64, json
+from jwcrypto import jwe, jwk
+
+raw = base64.b64decode("<the base64 key of the local driver>")
+key = jwk.JWK(kty="oct", k=base64.urlsafe_b64encode(raw).rstrip(b"=").decode())
+token = jwe.JWE()
+token.deserialize(value, key=key)         # value: the target attribute
+fields = json.loads(token.payload)
+```
+
+In Go, [go-jose](https://github.com/go-jose/go-jose) does the same: `jose.ParseEncrypted(value, []jose.KeyAlgorithm{jose.A256KW}, []jose.ContentEncryption{jose.A256GCM})`, then `Decrypt(raw)`.
+
+With `stackit-kms`, `alg` is not one a JOSE library knows, so the key comes first: the second part of the JWE is the data key wrapped by the KMS key named in `kid`; unwrap it with the KMS `decrypt` operation. The rest is AES-256-GCM as RFC 7516 prescribes, with the encoded header as additional authenticated data:
+
+```python
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+b64 = lambda s: base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+header, wrapped, iv, ciphertext, tag = value.split(".")
+data_key = kms_decrypt(b64(wrapped))      # STACKIT KMS decrypt with the key in kid
+fields = json.loads(AESGCM(data_key).decrypt(b64(iv), b64(ciphertext) + b64(tag), header.encode("ascii")))
+```
 
 #### Performance
 
-Every encrypted attribute adds work on top of the body; encrypt only the attributes that need it.
+Encrypting several fields of an entry costs one encryption; every field adds the cost of copying it into the bundle.
 
 <!-- BEGIN benchreport:component:encryption -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| encryption, body only | 369.7 ns | 740.6 ns | 15.0 | 2.71 M | ±4% |
-| encryption, body and attributes | 1.50 µs | 2.63 µs | 55.0 | 666 k | ±7% |
+| encryption, body only | 666.7 ns | 1.36 µs | 13.0 | 1.50 M | ±2% |
+| encryption, body and attributes | 1.56 µs | 3.18 µs | 18.0 | 643 k | ±3% |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `79dd4fb`, 2026-11-23; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:encryption -->
 
 ### Decryption Stage
 
-Decrypts the body of every encrypted log record and the record attributes listed in `attributes`, and removes the encryption marker attributes the [Encryption Stage](#encryption-stage) sets. Records without a marker attribute pass through unchanged, so the stage is idempotent and can sit in a branch that also receives plaintext. Metrics and traces pass through unchanged. The `driver` and key have to match the records' `tram.encryption.key_id` marker, no matter which line or producer encrypted them: `local` (the raw AES-256 key, in a Kubernetes `Line` resource via `secretKeyRef`) or `stackit-kms` (the STACKIT KMS key that wrapped the per-record data key, which the stage unwraps).
+Reverses the [Encryption Stage](#encryption-stage): decrypts the `target` attribute of every log record, span and data point, removes it and puts the fields it held back where they were, with their types. Which fields those are is part of what is encrypted, so the stage lists none. Entries without the target pass through unchanged, so the stage is idempotent and can sit in a branch that also receives plaintext. The `driver` and key have to match the key that encrypted the entries, no matter which line or producer encrypted them: `local` (the raw AES-256 key, in a Kubernetes `Line` resource via `secretKeyRef`) or `stackit-kms` (the STACKIT KMS key that wrapped the data key, which the stage unwraps).
 
 **Type:** `decryption`
 
@@ -896,9 +996,7 @@ Decrypts the body of every encrypted log record and the record attributes listed
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `driver` | string | Yes | - | Key source: `local` or `stackit-kms`; its options go under a key of the same name |
-| `algorithm` | string | No | `aes-256-gcm` | Payload encryption algorithm of the records; must match the records' `tram.encryption.algorithm` |
-| `attributes` | []string | No | - | Record attributes to decrypt besides the body; list the same ones the encryption stage encrypted |
-| `marker_prefix` | string | No | `tram.encryption` | Prefix of the marker attributes on encrypted records; has to match the prefix the records were encrypted with |
+| `target` | string | No | `tram.encrypted` | Attribute that holds the encrypted fields as a JWE; has to match the `target` of the encryption stage. Which fields it holds is part of what is encrypted, so they need not be listed here |
 | `local` | object | With `driver: local` | - | Options of the `local` driver, see below |
 | `stackit-kms` | object | With `driver: stackit-kms` | - | Options of the `stackit-kms` driver, see below |
 
@@ -918,7 +1016,7 @@ Decrypts the body of every encrypted log record and the record attributes listed
 | `region` | string | Yes | - | Region of the key ring, e.g. `eu01` |
 | `keyring_id` | string | Yes | - | Key ring UUID |
 | `key_id` | string | Yes | - | Key UUID |
-| `key_version` | int | Yes | - | Version of the key that wraps the data key |
+| `key_version` | int | Yes | - | Version of the key that wraps the data keys |
 | `endpoint` | string | No | `https://kms.api.<region>.stackit.cloud` | KMS API base URL |
 | `token` | string | No | `SDK default auth` | Bearer token of a STACKIT service account |
 <!-- /reference -->
@@ -929,11 +1027,11 @@ Decrypts the body of every encrypted log record and the record attributes listed
 {
   "name": "decrypt",
   "type": "decryption",
-  "from": "encrypt",
+  "from": "otlp",
   "spec": {
     "driver": "local",
     "local": { "key": "<base64-encoded 32-byte key>" },
-    "attributes": ["user.email"]
+    "target": "stackit.encrypted.data"
   }
 }
 ```
@@ -945,22 +1043,22 @@ spec:
   stages:
     - name: decrypt
       type: decryption
-      from: encrypt
+      from: otlp
       spec:
         driver: local
         local:
           key:
             secretKeyRef: { name: tram-encryption-key, key: key }
-        attributes: ["user.email"]
+        target: stackit.encrypted.data
 ```
 
-With the `stackit-kms` driver, the stage unwraps the wrapped data key of each record via the KMS (cached in memory) and decrypts locally. Point it at the KMS key named in the records' `tram.encryption.key_id` marker — the encrypted records may well come from a different line:
+With the `stackit-kms` driver, the stage unwraps the data key of each entry via the KMS (once per data key) and decrypts locally. Point it at the KMS key that encrypted the entries — they may well come from a different line:
 
 ```json
 {
   "name": "decrypt",
   "type": "decryption",
-  "from": "encrypt",
+  "from": "otlp",
   "spec": {
     "driver": "stackit-kms",
     "stackit-kms": {
@@ -970,8 +1068,7 @@ With the `stackit-kms` driver, the stage unwraps the wrapped data key of each re
       "key_id": "<key UUID>",
       "key_version": 1,
       "token": "<STACKIT service account token>"
-    },
-    "attributes": ["user.email"]
+    }
   }
 }
 ```
@@ -983,7 +1080,7 @@ spec:
   stages:
     - name: decrypt
       type: decryption
-      from: encrypt
+      from: otlp
       spec:
         driver: stackit-kms
         stackit-kms:
@@ -994,29 +1091,28 @@ spec:
           key_version: 1
           token:
             secretKeyRef: { name: stackit-kms-token, key: token }
-        attributes: ["user.email"]
 ```
 
 ??? note "Behavior"
 
-    - A record is recognized as encrypted by its `<marker_prefix>.algorithm` attribute (default `tram.encryption.algorithm`). After decryption the stage removes the marker attributes `<marker_prefix>.algorithm`, `<marker_prefix>.key_id` and `<marker_prefix>.wrapped_key`, so downstream stages and sinks see plaintext again and routing on decrypted attributes works
-    - Records without the marker attribute pass through unchanged, as do metrics and traces; only logs are decrypted
-    - A record whose `tram.encryption.algorithm` differs from the stage's `algorithm`, or whose `tram.encryption.key_id` differs from the driver's key (e.g. after a key rotation), rejects the event (the OTLP source answers with 422). A listed attribute with a non-string value, or a body that is neither string nor bytes, rejects the event as well
-    - With `stackit-kms`, the wrapped data key of each record is unwrapped via KMS `Decrypt` and cached in memory, so repeated records do not call the KMS again
+    - After decryption the entry has its fields back and no target, so downstream stages and sinks see the entry as it was before the encryption stage and routing on decrypted attributes works. Restored attributes follow the entry's other attributes, so their order may differ
+    - An entry whose `kid` or `alg` differs from the driver's key (e.g. after `key` or `key_version` changed; the stage's own data keys rotate without that), whose JWE was altered or moved to another attribute or signal, or whose target is no JWE at all, rejects the event (the OTLP source answers with 422)
+    - A restored field never overwrites: an entry that has one of the bundled fields again, e.g. added on the way, rejects the event
+    - Every data key is unwrapped once and kept in memory (up to 1024), so entries of the same data key do not unwrap it again; with `stackit-kms`, that is one KMS `decrypt` call per data key, e.g. one per hour and encrypting instance, and again after a restart
     - The stage never modifies the incoming event; it forwards a copy, so sibling branches see the ciphertext
     - The stage holds no events back and does not count toward the [Hold Times](#hold-times)
 
 #### Performance
 
-Every decrypted attribute adds work on top of the body; decrypt only what the destination needs.
+Decrypting an entry costs one decryption plus reading its fields back; every field in the bundle adds work, so encrypt only what needs it.
 
 <!-- BEGIN benchreport:component:decryption -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| decryption, body only | 278.6 ns | 469.4 ns | 7.0 | 3.59 M | ±2% |
-| decryption, body and attributes | 1.12 µs | 1.78 µs | 37.0 | 892 k | ±5% |
+| decryption, body only | 639.1 ns | 974.0 ns | 12.0 | 1.56 M | ±3% |
+| decryption, body and attributes | 2.33 µs | 3.25 µs | 57.0 | 430 k | ±2% |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `79dd4fb`, 2026-11-23; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:decryption -->
 
 ### No-op Stage
@@ -1046,13 +1142,13 @@ The baseline cost of a stage: what passing an event through one more stage costs
 <!-- BEGIN benchreport:component:noop -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| noop stage | 1.0 ns | 1.3 ns | 0.0 | 1.01 G | ±1% |
+| noop stage | 1.1 ns | 1.4 ns | 0.0 | 909.09 M | ±3% |
 
 | Component | Per event | CPU per event | Allocs per event | Spread |
 |---|---|---|---|---|
-| Each additional noop stage | 484.4 ns | 633.0 ns | 7 | ±4% |
+| Each additional noop stage | 494.6 ns | 667.6 ns | 7 | ±3% |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `79dd4fb`, 2026-11-23; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:noop -->
 
 ### Value Map Stage
@@ -1171,10 +1267,10 @@ Mapping a resource attribute runs once per resource instead of once per record, 
 <!-- BEGIN benchreport:component:value-map -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| value_map, mapping a record attribute | 122.8 ns | 296.8 ns | 5.0 | 8.15 M | ±1% |
-| value_map, mapping a resource attribute | 127.8 ns | 310.8 ns | 5.0 | 7.82 M | ±5% |
+| value_map, mapping a record attribute | 150.8 ns | 359.2 ns | 5.0 | 6.63 M | ±2% |
+| value_map, mapping a resource attribute | 151.9 ns | 360.1 ns | 5.0 | 6.58 M | ±3% |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `79dd4fb`, 2026-11-23; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:value-map -->
 
 ### Transform Stage
@@ -1301,11 +1397,11 @@ Entry statements are evaluated once per log record, data point or span, and ever
 <!-- BEGIN benchreport:component:transform -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| transform (CEL), one entry statement | 622.7 ns | 1.03 µs | 13.1 | 1.61 M | ±9% |
-| transform (CEL), four entry statements of a normalization | 850.6 ns | 1.40 µs | 18.1 | 1.18 M | ±22% ⚠️ |
-| transform (CEL), one resource statement | 88.9 ns | 230.0 ns | 3.2 | 11.25 M | ±7% |
+| transform (CEL), one entry statement | 757.1 ns | 1.20 µs | 13.1 | 1.32 M | ±10% |
+| transform (CEL), four entry statements of a normalization | 1.03 µs | 1.60 µs | 18.1 | 970 k | ±6% |
+| transform (CEL), one resource statement | 102.7 ns | 259.7 ns | 3.2 | 9.73 M | ±1% |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `79dd4fb`, 2026-11-23; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:transform -->
 
 ---
@@ -1504,13 +1600,13 @@ Every request waits for the destination's answer, which dominates small events; 
 <!-- BEGIN benchreport:component:otlp-sink -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| OTLP sink: encode and send over loopback | 963.2 ns | 1.12 µs | 0.1 | 1.04 M | ±11% ⚠️ |
+| OTLP sink: encode and send over loopback | 1.02 µs | 1.19 µs | 0.1 | 982 k | ±11% ⚠️ |
 
 | Component | Per event | CPU per event | Allocs per event | Spread |
 |---|---|---|---|---|
-| OTLP sink: one record (waits for the answer) | 25.32 µs | 39.91 µs | 89 | ±10% |
+| OTLP sink: one record (waits for the answer) | 31.93 µs | 48.39 µs | 92 | ±16% ⚠️ |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `79dd4fb`, 2026-11-23; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:otlp-sink -->
 
 ### Object Storage Sink
@@ -1764,20 +1860,20 @@ Every message waits for the broker's acknowledgement, which dominates small even
 <!-- BEGIN benchreport:component:broker-sink -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| Broker sink (NATS): group and publish, 10 subjects | 3.25 µs | 4.40 µs | 31.2 | 307 k | ±3% |
-| Broker sink (NATS): group and publish, 1 subject | 3.09 µs | 3.81 µs | 30.1 | 324 k | ±10% |
-| Broker sink (NATS): group and publish, 100 subjects | 3.99 µs | 5.72 µs | 37.2 | 251 k | ±3% |
-| Broker sink (NATS): group and publish, 1,000 subjects (a message per record) | 6.23 µs | 9.18 µs | 61.1 | 161 k | ±3% |
-| Broker sink (Kafka): group and publish, 10 topics | 13.72 µs | 5.12 µs | 31.2 | 73 k | ±10% ⚠️ |
-| Broker sink (AMQP): group and publish, 10 queues | 3.53 µs | 4.92 µs | 31.2 | 283 k | ±4% |
+| Broker sink (NATS): group and publish, 10 subjects | 2.89 µs | 3.95 µs | 24.2 | 347 k | ±7% |
+| Broker sink (NATS): group and publish, 1 subject | 3.30 µs | 3.99 µs | 23.1 | 303 k | ±6% |
+| Broker sink (NATS): group and publish, 100 subjects | 3.78 µs | 5.41 µs | 30.3 | 265 k | ±3% |
+| Broker sink (NATS): group and publish, 1,000 subjects (a message per record) | 5.62 µs | 8.40 µs | 55.1 | 178 k | ±3% |
+| Broker sink (Kafka): group and publish, 10 topics | 13.27 µs | 4.76 µs | 24.2 | 75 k | ±10% ⚠️ |
+| Broker sink (AMQP): group and publish, 10 queues | 3.12 µs | 4.35 µs | 24.2 | 321 k | ±3% |
 
 | Component | Per event | CPU per event | Allocs per event | Spread |
 |---|---|---|---|---|
-| Broker sink (NATS): one record (waits for the acknowledgement) | 37.55 µs | 27.10 µs | 63 | ±1% |
-| Broker sink (Kafka): one record (waits for the acknowledgement) | 10.7 ms | 200.84 µs | 82 | ±18% ⚠️ |
-| Broker sink (AMQP): one record (waits for the acknowledgement) | 78.00 µs | 52.91 µs | 67 | ±110% ⚠️ |
+| Broker sink (NATS): one record (waits for the acknowledgement) | 44.56 µs | 32.32 µs | 60 | ±11% ⚠️ |
+| Broker sink (Kafka): one record (waits for the acknowledgement) | 10.5 ms | 283.61 µs | 79 | ±18% ⚠️ |
+| Broker sink (AMQP): one record (waits for the acknowledgement) | 72.48 µs | 48.84 µs | 64 | ±79% ⚠️ |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `79dd4fb`, 2026-11-23; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:broker-sink -->
 
 ### Buffer Sink
@@ -1857,15 +1953,15 @@ Every commit is synced to disk, so one caller pays a sync per event; concurrent 
 <!-- BEGIN benchreport:component:buffer-sink -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| Buffer sink (SQLite), one caller | 1.08 µs | 1.20 µs | 0.0 | 922 k | ±17% ⚠️ |
-| Buffer sink (SQLite), concurrent callers | 145.8 ns | 1.50 µs | 0.0 | 6.86 M | ±2% |
+| Buffer sink (SQLite), one caller | 1.08 µs | 1.19 µs | 0.0 | 929 k | ±12% ⚠️ |
+| Buffer sink (SQLite), concurrent callers | 148.7 ns | 1.48 µs | 0.0 | 6.72 M | ±4% |
 
 | Component | Per event | CPU per event | Allocs per event | Spread |
 |---|---|---|---|---|
-| Buffer sink (SQLite): one record, one caller (waits for the sync) | 31.00 µs | 35.19 µs | 44 | ±31% ⚠️ |
-| Buffer sink (SQLite): one record, concurrent callers | 6.52 µs | 13.43 µs | 27 | ±13% ⚠️ |
+| Buffer sink (SQLite): one record, one caller (waits for the sync) | 24.80 µs | 28.17 µs | 42 | ±19% ⚠️ |
+| Buffer sink (SQLite): one record, concurrent callers | 8.82 µs | 16.41 µs | 23 | ±5% |
 
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `79dd4fb`, 2026-11-23; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `e3adf40`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:buffer-sink -->
 
 ## 🗜️ Compression

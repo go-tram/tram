@@ -8,6 +8,7 @@ package stackitkms_test
 import (
 	"encoding/base64"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -48,6 +49,8 @@ func kmsMock(t *testing.T, wrapped []byte) *httptest.Server {
 	return server
 }
 
+func discard() *slog.Logger { return slog.New(slog.DiscardHandler) }
+
 func spec(endpoint string) map[string]any {
 	return map[string]any{
 		"project_id":  "p",
@@ -65,20 +68,20 @@ func TestWrapDataKeyAndEncrypt(t *testing.T) {
 	wrapped := []byte("kms-wrapped-data-key")
 	server := kmsMock(t, wrapped)
 
-	c, err := stackitkms.New().NewCrypter(spec(server.URL), validator.New())
+	c, err := stackitkms.New().NewCrypter(spec(server.URL), validator.New(), discard())
 	require.NoError(t, err)
-	assert.Equal(t, wrapped, c.WrappedKey())
 	assert.Equal(t, "stackit-kms:p/eu01/kr/k:3", c.KeyID())
 
-	ciphertext, err := c.Encrypt([]byte("hello"))
+	ciphertext, gotWrapped, err := c.Encrypt([]byte("hello"), nil)
 	require.NoError(t, err)
+	assert.Equal(t, wrapped, gotWrapped)
 	assert.NotEqual(t, []byte("hello"), ciphertext)
 	assert.GreaterOrEqual(t, len(ciphertext), 12+5+16, "nonce, plaintext and GCM tag")
 }
 
 func TestMissingOptions(t *testing.T) {
 	t.Parallel()
-	_, err := stackitkms.New().NewCrypter(map[string]any{"project_id": "p"}, validator.New())
+	_, err := stackitkms.New().NewCrypter(map[string]any{"project_id": "p"}, validator.New(), discard())
 	require.Error(t, err)
 	assert.NotContains(t, err.Error(), stackitkms.ErrKMS.Error())
 }
@@ -89,7 +92,7 @@ func TestKMSFailure(t *testing.T) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	t.Cleanup(server.Close)
-	_, err := stackitkms.New().NewCrypter(spec(server.URL), validator.New())
+	_, err := stackitkms.New().NewCrypter(spec(server.URL), validator.New(), discard())
 	require.ErrorIs(t, err, stackitkms.ErrKMS)
 	assert.Contains(t, err.Error(), "wrap")
 }

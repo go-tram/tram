@@ -149,9 +149,6 @@
         }
       },
       "spec": {
-        "attributes": [
-          "user.email"
-        ],
         "driver": "local",
         "local": {
           "key": {
@@ -162,7 +159,8 @@
               }
             }
           }
-        }
+        },
+        "target": "tram.encrypted"
       }
     },
     "delay": {
@@ -199,10 +197,13 @@
         }
       },
       "spec": {
-        "attributes": [
-          "user.email"
-        ],
         "driver": "local",
+        "fields": {
+          "logs": [
+            "body",
+            "attributes[\"user.email\"]"
+          ]
+        },
         "local": {
           "key": {
             "valueFrom": {
@@ -212,7 +213,8 @@
               }
             }
           }
-        }
+        },
+        "target": "tram.encrypted"
       }
     },
     "filter": {

@@ -8,12 +8,8 @@ package encryption
 import "errors"
 
 var (
-	// ErrUnsupportedBody is returned when a log record's body is neither a
-	// string nor bytes and cannot be encrypted.
-	ErrUnsupportedBody = errors.New("body is neither string nor bytes")
-	// ErrNonStringAttribute is returned when a listed attribute of a record
-	// has a value that is not a string.
-	ErrNonStringAttribute = errors.New("listed attribute is not a string")
-	// ErrEncryptionFailed is returned when encrypting a record fails.
+	// ErrNoFields is a spec that lists no field for any signal.
+	ErrNoFields = errors.New("fields lists nothing to encrypt for any signal")
+	// ErrEncryptionFailed is returned when encrypting an entry fails.
 	ErrEncryptionFailed = errors.New("encryption failed")
 )

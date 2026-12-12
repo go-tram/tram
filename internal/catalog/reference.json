@@ -1978,20 +1978,20 @@
         "type": "string",
         "required": "No",
         "default": "aes-256-gcm",
-        "description": "Payload encryption algorithm"
+        "description": "Content encryption; `aes-256-gcm` is the only one, the JWE `enc` `A256GCM`"
       },
       {
-        "name": "attributes",
-        "type": "[]string",
-        "required": "No",
-        "description": "Record attributes to encrypt besides the body (string values only)"
-      },
-      {
-        "name": "marker_prefix",
+        "name": "target",
         "type": "string",
         "required": "No",
-        "default": "tram.encryption",
-        "description": "Prefix of the marker attributes set on every encrypted record (`\u003cprefix\u003e.algorithm`, `\u003cprefix\u003e.key_id`, `\u003cprefix\u003e.wrapped_key`); set a neutral prefix if the attribute names should not reveal the product"
+        "default": "tram.encrypted",
+        "description": "Attribute that holds the encrypted fields of an entry, as one JWE (RFC 7516) in compact serialization. The listed fields are removed; the decryption stage, or any JWE library with the key, reads it"
+      },
+      {
+        "name": "fields",
+        "type": "object",
+        "required": "No",
+        "description": "Fields to encrypt, per signal; at least one signal needs fields. A signal without fields passes unchanged"
       },
       {
         "name": "local",
@@ -2056,7 +2056,7 @@
           "name": "key_version",
           "type": "int",
           "required": "Yes",
-          "description": "Version of the key that wraps the data key"
+          "description": "Version of the key that wraps the data keys"
         },
         {
           "name": "endpoint",
@@ -2088,20 +2088,20 @@
             "type": "string",
             "required": "No",
             "default": "aes-256-gcm",
-            "description": "Payload encryption algorithm"
+            "description": "Content encryption; `aes-256-gcm` is the only one, the JWE `enc` `A256GCM`"
           },
           {
-            "name": "attributes",
-            "type": "[]string",
-            "required": "No",
-            "description": "Record attributes to encrypt besides the body (string values only)"
-          },
-          {
-            "name": "marker_prefix",
+            "name": "target",
             "type": "string",
             "required": "No",
-            "default": "tram.encryption",
-            "description": "Prefix of the marker attributes set on every encrypted record (`\u003cprefix\u003e.algorithm`, `\u003cprefix\u003e.key_id`, `\u003cprefix\u003e.wrapped_key`); set a neutral prefix if the attribute names should not reveal the product"
+            "default": "tram.encrypted",
+            "description": "Attribute that holds the encrypted fields of an entry, as one JWE (RFC 7516) in compact serialization. The listed fields are removed; the decryption stage, or any JWE library with the key, reads it"
+          },
+          {
+            "name": "fields",
+            "type": "object",
+            "required": "No",
+            "description": "Fields to encrypt, per signal; at least one signal needs fields. A signal without fields passes unchanged"
           },
           {
             "name": "local",
@@ -2114,6 +2114,29 @@
             "type": "object",
             "required": "With `driver: stackit-kms`",
             "description": "Options of the `stackit-kms` driver, see below"
+          }
+        ]
+      },
+      {
+        "title": "Fields of `fields`",
+        "fields": [
+          {
+            "name": "logs",
+            "type": "[]string",
+            "required": "No",
+            "description": "Fields of every log record, e.g. `body`, `attributes[\"user.email\"]`"
+          },
+          {
+            "name": "metrics",
+            "type": "[]string",
+            "required": "No",
+            "description": "Fields of every metric data point, e.g. `attributes[\"customer.name\"]`. Attributes identify a time series: every encrypted data point becomes a series of its own in a time-series database"
+          },
+          {
+            "name": "traces",
+            "type": "[]string",
+            "required": "No",
+            "description": "Fields of every span, e.g. `attributes[\"db.statement\"]`"
           }
         ]
       },
@@ -2171,7 +2194,7 @@
             "name": "key_version",
             "type": "int",
             "required": "Yes",
-            "description": "Version of the key that wraps the data key"
+            "description": "Version of the key that wraps the data keys"
           },
           {
             "name": "endpoint",
@@ -2242,20 +2265,41 @@
           "enum": [
             "aes-256-gcm"
           ],
-          "description": "Payload encryption algorithm.",
+          "description": "Content encryption; `aes-256-gcm` is the only one, the JWE `enc` `A256GCM`.",
           "default": "aes-256-gcm"
         },
-        "attributes": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array",
-          "description": "Record attributes to encrypt besides the body (string values only)."
-        },
-        "marker_prefix": {
+        "target": {
           "type": "string",
-          "description": "Prefix of the marker attributes set on every encrypted record\n(`\u003cprefix\u003e.algorithm`, `\u003cprefix\u003e.key_id`, `\u003cprefix\u003e.wrapped_key`); set a\nneutral prefix if the attribute names should not reveal the product.",
-          "default": "tram.encryption"
+          "description": "Attribute that holds the encrypted fields of an entry, as one JWE\n(RFC 7516) in compact serialization. The listed fields are removed; the\ndecryption stage, or any JWE library with the key, reads it.",
+          "default": "tram.encrypted"
+        },
+        "fields": {
+          "properties": {
+            "logs": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "description": "Fields of every log record, e.g. `body`, `attributes[\"user.email\"]`."
+            },
+            "metrics": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "description": "Fields of every metric data point, e.g. `attributes[\"customer.name\"]`.\nAttributes identify a time series: every encrypted data point becomes a\nseries of its own in a time-series database."
+            },
+            "traces": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "description": "Fields of every span, e.g. `attributes[\"db.statement\"]`."
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "description": "Fields to encrypt, per signal; at least one signal needs fields. A signal\nwithout fields passes unchanged."
         },
         "local": {
           "$id": "https://github.com/go-tram/tram/internal/adapters/crypto/local/spec",
@@ -2299,7 +2343,7 @@
             "key_version": {
               "type": "integer",
               "minimum": 1,
-              "description": "Version of the key that wraps the data key."
+              "description": "Version of the key that wraps the data keys."
             },
             "endpoint": {
               "type": "string",
@@ -2343,24 +2387,11 @@
         "description": "Key source: `local` or `stackit-kms`; its options go under a key of the same name"
       },
       {
-        "name": "algorithm",
+        "name": "target",
         "type": "string",
         "required": "No",
-        "default": "aes-256-gcm",
-        "description": "Payload encryption algorithm of the records; must match the records' `tram.encryption.algorithm`"
-      },
-      {
-        "name": "attributes",
-        "type": "[]string",
-        "required": "No",
-        "description": "Record attributes to decrypt besides the body; list the same ones the encryption stage encrypted"
-      },
-      {
-        "name": "marker_prefix",
-        "type": "string",
-        "required": "No",
-        "default": "tram.encryption",
-        "description": "Prefix of the marker attributes on encrypted records; has to match the prefix the records were encrypted with"
+        "default": "tram.encrypted",
+        "description": "Attribute that holds the encrypted fields as a JWE; has to match the `target` of the encryption stage. Which fields it holds is part of what is encrypted, so they need not be listed here"
       },
       {
         "name": "local",
@@ -2425,7 +2456,7 @@
           "name": "key_version",
           "type": "int",
           "required": "Yes",
-          "description": "Version of the key that wraps the data key"
+          "description": "Version of the key that wraps the data keys"
         },
         {
           "name": "endpoint",
@@ -2453,24 +2484,11 @@
             "description": "Key source: `local` or `stackit-kms`; its options go under a key of the same name"
           },
           {
-            "name": "algorithm",
+            "name": "target",
             "type": "string",
             "required": "No",
-            "default": "aes-256-gcm",
-            "description": "Payload encryption algorithm of the records; must match the records' `tram.encryption.algorithm`"
-          },
-          {
-            "name": "attributes",
-            "type": "[]string",
-            "required": "No",
-            "description": "Record attributes to decrypt besides the body; list the same ones the encryption stage encrypted"
-          },
-          {
-            "name": "marker_prefix",
-            "type": "string",
-            "required": "No",
-            "default": "tram.encryption",
-            "description": "Prefix of the marker attributes on encrypted records; has to match the prefix the records were encrypted with"
+            "default": "tram.encrypted",
+            "description": "Attribute that holds the encrypted fields as a JWE; has to match the `target` of the encryption stage. Which fields it holds is part of what is encrypted, so they need not be listed here"
           },
           {
             "name": "local",
@@ -2540,7 +2558,7 @@
             "name": "key_version",
             "type": "int",
             "required": "Yes",
-            "description": "Version of the key that wraps the data key"
+            "description": "Version of the key that wraps the data keys"
           },
           {
             "name": "endpoint",
@@ -2606,25 +2624,10 @@
           ],
           "description": "Key source: `local` or `stackit-kms`; its options go under a key of the same\nname."
         },
-        "algorithm": {
+        "target": {
           "type": "string",
-          "enum": [
-            "aes-256-gcm"
-          ],
-          "description": "Payload encryption algorithm of the records; must match the records'\n`tram.encryption.algorithm`.",
-          "default": "aes-256-gcm"
-        },
-        "attributes": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array",
-          "description": "Record attributes to decrypt besides the body; list the same ones the\nencryption stage encrypted."
-        },
-        "marker_prefix": {
-          "type": "string",
-          "description": "Prefix of the marker attributes on encrypted records; has to match the\nprefix the records were encrypted with.",
-          "default": "tram.encryption"
+          "description": "Attribute that holds the encrypted fields as a JWE; has to match the\n`target` of the encryption stage. Which fields it holds is part of what\nis encrypted, so they need not be listed here.",
+          "default": "tram.encrypted"
         },
         "local": {
           "$id": "https://github.com/go-tram/tram/internal/adapters/crypto/local/spec",
@@ -2668,7 +2671,7 @@
             "key_version": {
               "type": "integer",
               "minimum": 1,
-              "description": "Version of the key that wraps the data key."
+              "description": "Version of the key that wraps the data keys."
             },
             "endpoint": {
               "type": "string",
