@@ -259,6 +259,7 @@ Receives OTLP data from a message broker chosen by `driver` (driver options unde
 | `signal` | string | Yes | - | What every message holds: `logs`, `metrics` or `traces`. Messages name no signal themselves, so a source reads one signal; read several with one source each |
 | `workers` | int | No | `1` | Number of messages processed concurrently (1-10000) |
 | `partition` | object | No | - | Reads the partition of a key from data a Broker Sink spread over partitions, see its fields below |
+| `claim_check` | object | No | - | Fetches the objects that claims of a Broker Sink's claim check point to. Messages without a claim are read as before |
 | `amqp` | object | With `driver: amqp` | - | Options of the `amqp` driver, see below |
 | `kafka` | object | With `driver: kafka` | - | Options of the `kafka` driver, see below |
 | `nats` | object | With `driver: nats` | - | Options of the `nats` driver, see below |
@@ -269,6 +270,13 @@ Receives OTLP data from a message broker chosen by `driver` (driver options unde
 |-------|------|----------|---------|-------------|
 | `count` | int | Yes | - | Number of partitions, from 1 to 1024, as in the Broker Sink that wrote the data |
 | `key` | string | Yes | - | The key whose partition the source reads, e.g. a tenant. `{partition}` in the options of the driver is replaced by its partition |
+
+**Fields of `claim_check`:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `driver` | string | Yes | - | The object storage: `s3` (AWS and S3-compatible stores). Its options go under its name, as in the Object Storage Sink, and name the bucket the sink stores into |
+| `timeout` | string | No | `5s` | Timeout for each fetch as a Go duration. Use 0s for no timeout |
 
 **Options of the `amqp` driver:**
 
@@ -351,6 +359,7 @@ Receives OTLP data from a message broker chosen by `driver` (driver options unde
     - Up to `workers` messages are processed at the same time. The driver buffers only as many messages as there are workers, so no message waits long for a worker while its acknowledgement deadline runs
     - A `batch` stage after the source holds up to `workers` messages, since every message waits for its batch to be delivered before it is acknowledged. To let batches fill up to `max_records` before their `timeout`, set `workers` to at least `max_records` divided by the records per message
     - Stopping or updating the source interrupts waiting for new messages right away; messages being processed are still delivered and acknowledged
+    - With `claim_check`, a message holding a claim of the [Broker Sink](#broker-claim-check) is replaced by the object it names, from the bucket in the source's own options, before it is decompressed and decoded; messages without a claim are read as before. An object that is missing, e.g. removed by the bucket's lifecycle rule, or whose size or SHA-256 differs from the claim is rejected, so the broker's dead-letter handling applies; an object above 256 MiB is rejected unread. A store that fails or does not answer within `timeout` has the message redelivered after 5 seconds. Without `claim_check`, a claim is not valid OTLP data and is rejected
     - With `partition`, the source computes the partition of `key` like the [Broker Sink](#broker-partitioning) and replaces `{partition}` in every option of the driver. Without `partition`, the options must not contain it; with it, at least one must
     - **NATS:** the consumer starts at the beginning of the stream. A durable consumer continues where it stopped. Its `MaxAckPending` is twice `workers`, at least 1,000, the JetStream default; the limit applies across all TRAM replicas that share a durable consumer
     - **NATS:** with large messages and many workers, NATS can have a lot of data to send to the source at once. If that exceeds what the server buffers for one connection (`max_pending`, 64 MB by default), the server disconnects the source as a slow consumer, and the messages it had sent come again after their acknowledgement deadline. Lower `workers`, or raise `max_pending` above `workers` × message size
@@ -1689,7 +1698,7 @@ If `s3.credentials` is omitted, the driver reads `AWS_ACCESS_KEY_ID`, `AWS_SECRE
 
 ### Broker Sink
 
-Sends OTLP data to a message broker chosen by `driver` (driver options under `nats:`, `kafka:`, `amqp:`). A CEL expression per signal computes each record's destination; the records of one signal and destination become one message, optionally compressed (see [Compression](#broker-compression)). The broker is set up outside TRAM: the sink creates no lines, topics or queues.
+Sends OTLP data to a message broker chosen by `driver` (driver options under `nats:`, `kafka:`, `amqp:`). A CEL expression per signal computes each record's destination; the records of one signal and destination become one message, optionally compressed (see [Compression](#broker-compression)). With `claim_check`, the message bodies are stored in object storage and the broker carries only small claims (see [Claim Check](#broker-claim-check)). The broker is set up outside TRAM: the sink creates no lines, topics or queues.
 
 **Type:** `broker`
 
@@ -1705,6 +1714,7 @@ Sends OTLP data to a message broker chosen by `driver` (driver options under `na
 | `oversize` | string | No | `reject` | What the sink does with a message larger than the limit: `reject` the event, or `split` its records over messages that fit, see Oversize |
 | `max_payload_bytes` | int | No | `the broker's limit` | Largest message body the sink sends, in bytes. The broker's own limit, e.g. NATS `max_payload`, applies too, so this can only lower it |
 | `compression` | string | No | `none` | Compresses every message body: `none`, `gzip` or `zstd`, see Compression. Sources read compressed and plain bodies alike, so it needs no setting there |
+| `claim_check` | object | No | - | Stores message bodies as objects and sends a claim in their place, see Claim check |
 | `amqp` | object | With `driver: amqp` | - | Options of the `amqp` driver, see below |
 | `kafka` | object | With `driver: kafka` | - | Options of the `kafka` driver, see below |
 | `nats` | object | With `driver: nats` | - | Options of the `nats` driver, see below |
@@ -1725,6 +1735,23 @@ Sends OTLP data to a message broker chosen by `driver` (driver options under `na
 | `logs` | string | No | - | CEL expression returning the key of a log record, with `destination.logs`. It has the same variables as the destination expression, without `partition` |
 | `metrics` | string | No | - | CEL expression returning the key of a metric data point, with `destination.metrics` |
 | `traces` | string | No | - | CEL expression returning the key of a span, with `destination.traces` |
+
+**Fields of `claim_check`:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `driver` | string | Yes | - | The object storage: `s3` (AWS and S3-compatible stores). Its options go under its name, as in the Object Storage Sink |
+| `key` | object | Yes | - | CEL expressions per signal that return the key prefix of each record's object, e.g. a tenant. Only signals with an expression go through the claim check; the others stay in the message |
+| `threshold_bytes` | int | No | `0` | Bodies up to this size in bytes stay in the message; 0 stores every body. A body larger than the broker's limit is always stored |
+| `timeout` | string | No | `5s` | Timeout for each upload as a Go duration. Use 0s for no timeout |
+
+**Fields of `key`:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `logs` | string | One of `logs`, `metrics`, `traces` | - | CEL expression returning the key prefix of a log record's object |
+| `metrics` | string | One of `metrics`, `logs`, `traces` | - | CEL expression returning the key prefix of a metric data point's object |
+| `traces` | string | One of `traces`, `logs`, `metrics` | - | CEL expression returning the key prefix of a span's object |
 
 **Options of the `amqp` driver:**
 
@@ -1852,6 +1879,45 @@ With `compression: zstd` or `gzip`, the sink compresses every message body, see 
 
 - `max_payload_bytes`, the broker's limit and `oversize: split` measure the compressed body
 - **Kafka** can compress batches itself (producer option); compressing in the sink as well gains little there
+
+#### Broker Claim Check
+
+With `claim_check`, the sink stores each message body as an object and publishes a small claim in its place; a [Broker Source](#broker-source) with `claim_check` fetches the object and passes on its data as if it had come in the message. The broker then carries only claims of about 200 bytes, so its message size limit and disk no longer bound the data, and the same works with every driver. The object storage is the one of the [Object Storage Sink](#object-storage-sink), with the same driver options:
+
+```yaml
+# sink
+type: broker
+spec:
+  driver: nats
+  nats: { url: nats://nats:4222 }
+  destination:
+    logs: "'audit.' + resource.attributes.get_attr('tenant') + '.logs'"
+  compression: zstd
+  claim_check:
+    driver: s3
+    s3: { endpoint: https://s3.example.com, bucket: tram-claims }
+    key:
+      logs: "resource.attributes.get_attr('tenant') + '/' + timefmt('%Y/%m/%d/')"
+    threshold_bytes: 65536
+---
+# source
+type: broker
+spec:
+  driver: nats
+  signal: logs
+  nats: { url: nats://nats:4222, subject: audit.tenant-a.logs, durable: audit }
+  claim_check:
+    driver: s3
+    s3: { endpoint: https://s3.example.com, bucket: tram-claims }
+```
+
+- **Per signal and key.** `key` holds a CEL expression per signal, with the variables of the destination expressions (and `timefmt`, as in the Object Storage Sink). It returns the key prefix of a record's object, e.g. its tenant, so each tenant's data lands under its own prefix. The records of one signal, destination and prefix become one object; one destination with several prefixes publishes one claim per prefix. Signals without an expression stay in the message
+- **Order:** the sink groups the records, encodes each group as OTLP protobuf, compresses it with `compression`, stores it as `<prefix><UUIDv7>.otlp.pb` (`.gz`, `.zst` when compressed, with the content encoding set) and publishes the claim. All objects of an event are stored, up to 8 at once, before any of its messages is published
+- **Threshold:** bodies up to `threshold_bytes` stay in the message, larger ones are stored; with 0, every body of the signal is stored. A body above the broker's limit is stored whatever the threshold, so `oversize` and `max_payload_bytes` apply only to bodies that stay in the message
+- **Failures:** a store that fails or does not answer within `timeout` fails the event, and the source retries it; nothing of the event is published. A key the store refuses, e.g. with an empty path segment, rejects the event. Objects stored before a failure stay without a claim
+- **Cleanup:** TRAM deletes no objects: a claim may be delivered again, and several sources may read it. Give the bucket a lifecycle rule that expires objects after the longest time a message can stay in the broker, retries included. This also removes objects left by failed events
+- **Access:** the sink needs to put objects, the source to get them. The source reads only from the bucket in its own options; a claim names just the key
+- The claim is JSON, `{"tram.claim":{"key":"…","size":…,"sha256":"…"}}`, with the size and SHA-256 of the object. Consumers other than TRAM fetch the object under `key` and read it like a message body
 
 #### Performance
 

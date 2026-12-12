@@ -133,6 +133,7 @@ nav = [
           { "0024: value_map Gets Drivers and Maps a Key to a List of Values" = "development/decisions/0024-value-map-drivers-and-fan-out.md" },
           { "0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher" = "development/decisions/0025-lines-depots-and-the-dispatcher.md" },
           { "0026: Encryption Seals the Listed Fields into One Attribute" = "development/decisions/0026-encrypt-fields-as-one-sealed-attribute.md" },
+          { "0027: Claim Check in the Broker Source and Sink" = "development/decisions/0027-claim-check-in-the-broker-source-and-sink.md" },
       ] },
   ] },
 ]

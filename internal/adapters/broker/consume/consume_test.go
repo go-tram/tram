@@ -8,6 +8,7 @@ package consume_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sync"
 	"testing"
@@ -296,4 +297,76 @@ func TestConsumerDecompresses(t *testing.T) {
 			return rejected && retried == 0
 		}, 5*time.Second, time.Millisecond)
 	})
+}
+
+// Resolve turns the message body into the data it stands for before it is
+// decoded; its rejections reject the message, and other errors retry it.
+func TestConsumerResolvesBodies(t *testing.T) {
+	t.Parallel()
+
+	body := logsBody(t)
+	tests := []struct {
+		name     string
+		resolve  func(context.Context, []byte) ([]byte, error)
+		acked    bool
+		rejected bool
+		retried  bool
+	}{
+		{
+			name: "resolved",
+			resolve: func(_ context.Context, claim []byte) ([]byte, error) {
+				if string(claim) != "claim" {
+					return nil, errors.New("unexpected body")
+				}
+				return body, nil
+			},
+			acked: true,
+		},
+		{
+			name: "rejected",
+			resolve: func(context.Context, []byte) ([]byte, error) {
+				return nil, fmt.Errorf("%w: object missing", domain.ErrEventRejected)
+			},
+			rejected: true,
+		},
+		{
+			name:    "temporary",
+			resolve: func(context.Context, []byte) ([]byte, error) { return nil, errors.New("store down") },
+			retried: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			sub := &fakeSubscriber{ch: make(chan broker.Delivery, 1)}
+			notified := make(chan *domain.Event, 1)
+			c := consume.New(consume.Config{
+				Subscriber: sub,
+				Workers:    1,
+				Signal:     domain.SignalLogs,
+				Resolve:    tt.resolve,
+				Notify: func(_ context.Context, e *domain.Event) error {
+					notified <- e
+					return nil
+				},
+				RetryDelay: func(broker.Delivery) time.Duration { return time.Millisecond },
+				Logger:     testLogger(),
+			})
+			ctx, cancel := context.WithCancel(t.Context())
+			t.Cleanup(cancel)
+			go func() { _ = c.Run(ctx) }()
+			t.Cleanup(func() { _ = c.Stop() })
+
+			d := &fakeDelivery{body: "claim"}
+			sub.ch <- d
+
+			require.Eventually(t, func() bool {
+				acked, rejected, retried := d.state()
+				return acked == tt.acked && rejected == tt.rejected && (retried > 0) == tt.retried
+			}, 5*time.Second, time.Millisecond)
+			if tt.acked {
+				assert.NotNil(t, (<-notified).Logs)
+			}
+		})
+	}
 }

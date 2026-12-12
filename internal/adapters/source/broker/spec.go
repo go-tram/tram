@@ -23,6 +23,19 @@ type Spec struct {
 	// Reads the partition of a key from data a Broker Sink spread over partitions,
 	// see its fields below.
 	Partition *PartitionSpec `json:"partition,omitempty"`
+
+	// Fetches the objects that claims of a Broker Sink's claim check point to.
+	// Messages without a claim are read as before.
+	ClaimCheck *ClaimCheckSpec `json:"claim_check,omitempty"`
+}
+
+type ClaimCheckSpec struct {
+	// The object storage: `s3` (AWS and S3-compatible stores). Its options go
+	// under its name, as in the Object Storage Sink, and name the bucket the sink
+	// stores into.
+	Driver string `json:"driver" validate:"required"`
+	// Timeout for each fetch as a Go duration. Use 0s for no timeout.
+	Timeout string `json:"timeout,omitempty" default:"5s"`
 }
 
 // PartitionSpec reads the partition of Key from data a broker sink spread

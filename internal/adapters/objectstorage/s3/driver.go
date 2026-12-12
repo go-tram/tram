@@ -56,18 +56,19 @@ func (d *Driver) NewStore(opts map[string]any) (objectstorage.Store, error) {
 	return &Store{client: client, closeClient: closeClient, bucket: spec.Bucket}, nil
 }
 
-type objectUploader interface {
+type objectClient interface {
 	PutObject(context.Context, string, string, io.Reader, int64, minio.PutObjectOptions) (minio.UploadInfo, error)
+	GetObject(context.Context, string, string, minio.GetObjectOptions) (*minio.Object, error)
 }
 
-// Store puts objects into one bucket.
+// Store puts objects into one bucket and reads them back.
 type Store struct {
-	client      objectUploader
+	client      objectClient
 	closeClient func()
 	bucket      string
 }
 
-var _ objectstorage.Store = (*Store)(nil)
+var _ objectstorage.Reader = (*Store)(nil)
 
 // CheckKey also rejects keys that AWS accepts but other S3-compatible stores
 // such as MinIO refuse: a leading slash, empty segments and "." or ".."
@@ -100,6 +101,26 @@ func (s *Store) Put(ctx context.Context, object objectstorage.Object) error {
 		return fmt.Errorf("%w: %w", objectstorage.ErrRejected, err)
 	}
 	return err
+}
+
+// Get opens the object; minio reads it lazily, so Get asks for its metadata
+// first to tell a missing object from a broken connection.
+func (s *Store) Get(ctx context.Context, key string) (io.ReadCloser, error) {
+	object, err := s.client.GetObject(ctx, s.bucket, key, minio.GetObjectOptions{})
+	if err == nil {
+		_, err = object.Stat()
+		if err != nil {
+			_ = object.Close()
+		}
+	}
+	if err == nil {
+		return object, nil
+	}
+	err = fmt.Errorf("get s3://%s/%s: %w", s.bucket, key, err)
+	if response, ok := errors.AsType[minio.ErrorResponse](err); ok && response.Code == "NoSuchKey" {
+		return nil, fmt.Errorf("%w: %w", objectstorage.ErrNotFound, err)
+	}
+	return nil, err
 }
 
 func (s *Store) Close() error {

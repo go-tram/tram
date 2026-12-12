@@ -180,6 +180,12 @@
         "description": "Reads the partition of a key from data a Broker Sink spread over partitions, see its fields below"
       },
       {
+        "name": "claim_check",
+        "type": "object",
+        "required": "No",
+        "description": "Fetches the objects that claims of a Broker Sink's claim check point to. Messages without a claim are read as before"
+      },
+      {
         "name": "amqp",
         "type": "object",
         "required": "With `driver: amqp`",
@@ -320,6 +326,12 @@
             "description": "Reads the partition of a key from data a Broker Sink spread over partitions, see its fields below"
           },
           {
+            "name": "claim_check",
+            "type": "object",
+            "required": "No",
+            "description": "Fetches the objects that claims of a Broker Sink's claim check point to. Messages without a claim are read as before"
+          },
+          {
             "name": "amqp",
             "type": "object",
             "required": "With `driver: amqp`",
@@ -353,6 +365,24 @@
             "type": "string",
             "required": "Yes",
             "description": "The key whose partition the source reads, e.g. a tenant. `{partition}` in the options of the driver is replaced by its partition"
+          }
+        ]
+      },
+      {
+        "title": "Fields of `claim_check`",
+        "fields": [
+          {
+            "name": "driver",
+            "type": "string",
+            "required": "Yes",
+            "description": "The object storage: `s3` (AWS and S3-compatible stores). Its options go under its name, as in the Object Storage Sink, and name the bucket the sink stores into"
+          },
+          {
+            "name": "timeout",
+            "type": "string",
+            "required": "No",
+            "default": "5s",
+            "description": "Timeout for each fetch as a Go duration. Use 0s for no timeout"
           }
         ]
       },
@@ -591,6 +621,25 @@
             "key"
           ],
           "description": "Reads the partition of a key from data a Broker Sink spread over partitions,\nsee its fields below."
+        },
+        "claim_check": {
+          "properties": {
+            "driver": {
+              "type": "string",
+              "description": "The object storage: `s3` (AWS and S3-compatible stores). Its options go\nunder its name, as in the Object Storage Sink, and name the bucket the sink\nstores into."
+            },
+            "timeout": {
+              "type": "string",
+              "description": "Timeout for each fetch as a Go duration. Use 0s for no timeout.",
+              "default": "5s"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "driver"
+          ],
+          "description": "Fetches the objects that claims of a Broker Sink's claim check point to.\nMessages without a claim are read as before."
         },
         "amqp": {
           "$id": "https://github.com/go-tram/tram/internal/adapters/broker/amqp/subscriber-spec",
@@ -3511,6 +3560,12 @@
         "description": "Compresses every message body: `none`, `gzip` or `zstd`, see Compression. Sources read compressed and plain bodies alike, so it needs no setting there"
       },
       {
+        "name": "claim_check",
+        "type": "object",
+        "required": "No",
+        "description": "Stores message bodies as objects and sends a claim in their place, see Claim check"
+      },
+      {
         "name": "amqp",
         "type": "object",
         "required": "With `driver: amqp`",
@@ -3657,6 +3712,12 @@
             "description": "Compresses every message body: `none`, `gzip` or `zstd`, see Compression. Sources read compressed and plain bodies alike, so it needs no setting there"
           },
           {
+            "name": "claim_check",
+            "type": "object",
+            "required": "No",
+            "description": "Stores message bodies as objects and sends a claim in their place, see Claim check"
+          },
+          {
             "name": "amqp",
             "type": "object",
             "required": "With `driver: amqp`",
@@ -3725,6 +3786,60 @@
             "type": "string",
             "required": "No",
             "description": "CEL expression returning the key of a span, with `destination.traces`"
+          }
+        ]
+      },
+      {
+        "title": "Fields of `claim_check`",
+        "fields": [
+          {
+            "name": "driver",
+            "type": "string",
+            "required": "Yes",
+            "description": "The object storage: `s3` (AWS and S3-compatible stores). Its options go under its name, as in the Object Storage Sink"
+          },
+          {
+            "name": "key",
+            "type": "object",
+            "required": "Yes",
+            "description": "CEL expressions per signal that return the key prefix of each record's object, e.g. a tenant. Only signals with an expression go through the claim check; the others stay in the message"
+          },
+          {
+            "name": "threshold_bytes",
+            "type": "int",
+            "required": "No",
+            "default": "0",
+            "description": "Bodies up to this size in bytes stay in the message; 0 stores every body. A body larger than the broker's limit is always stored"
+          },
+          {
+            "name": "timeout",
+            "type": "string",
+            "required": "No",
+            "default": "5s",
+            "description": "Timeout for each upload as a Go duration. Use 0s for no timeout"
+          }
+        ]
+      },
+      {
+        "title": "Fields of `key`",
+        "fields": [
+          {
+            "name": "logs",
+            "type": "string",
+            "required": "One of `logs`, `metrics`, `traces`",
+            "description": "CEL expression returning the key prefix of a log record's object"
+          },
+          {
+            "name": "metrics",
+            "type": "string",
+            "required": "One of `metrics`, `logs`, `traces`",
+            "description": "CEL expression returning the key prefix of a metric data point's object"
+          },
+          {
+            "name": "traces",
+            "type": "string",
+            "required": "One of `traces`, `logs`, `metrics`",
+            "description": "CEL expression returning the key prefix of a span's object"
           }
         ]
       },
@@ -4010,6 +4125,72 @@
           ],
           "description": "Compresses every message body: `none`, `gzip` or `zstd`, see Compression.\nSources read compressed and plain bodies alike, so it needs no setting there.",
           "default": "none"
+        },
+        "claim_check": {
+          "properties": {
+            "driver": {
+              "type": "string",
+              "description": "The object storage: `s3` (AWS and S3-compatible stores). Its options go\nunder its name, as in the Object Storage Sink."
+            },
+            "key": {
+              "allOf": [
+                {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "logs"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "metrics"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "traces"
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "properties": {
+                "logs": {
+                  "type": "string",
+                  "description": "CEL expression returning the key prefix of a log record's object."
+                },
+                "metrics": {
+                  "type": "string",
+                  "description": "CEL expression returning the key prefix of a metric data point's object."
+                },
+                "traces": {
+                  "type": "string",
+                  "description": "CEL expression returning the key prefix of a span's object."
+                }
+              },
+              "additionalProperties": false,
+              "type": "object",
+              "description": "CEL expressions per signal that return the key prefix of each record's\nobject, e.g. a tenant. Only signals with an expression go through the claim\ncheck; the others stay in the message."
+            },
+            "threshold_bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Bodies up to this size in bytes stay in the message; 0 stores every body.\nA body larger than the broker's limit is always stored.",
+              "default": 0
+            },
+            "timeout": {
+              "type": "string",
+              "description": "Timeout for each upload as a Go duration. Use 0s for no timeout.",
+              "default": "5s"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "driver",
+            "key"
+          ],
+          "description": "Stores message bodies as objects and sends a claim in their place, see Claim\ncheck."
         },
         "amqp": {
           "$id": "https://github.com/go-tram/tram/internal/adapters/broker/amqp/publisher-spec",

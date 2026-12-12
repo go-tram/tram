@@ -30,6 +30,7 @@ This directory records the decisions that shape TRAM, as Architecture Decision R
 | [0024](0024-value-map-drivers-and-fan-out.md) | value_map gets drivers and maps a key to a list of values | Accepted |
 | [0025](0025-lines-depots-and-the-dispatcher.md) | Streams become Lines, Engines Depots, and the Manager the Dispatcher | Accepted |
 | [0026](0026-encrypt-fields-as-one-sealed-attribute.md) | Encryption seals the listed fields into one attribute | Accepted |
+| [0027](0027-claim-check-in-the-broker-source-and-sink.md) | Claim check in the broker source and sink | Accepted |
 
 ## Writing a Record
 

@@ -8,6 +8,7 @@ package broker
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"cel.dev/cel-go/cel"
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
@@ -47,11 +48,24 @@ type partitions struct {
 type message struct {
 	destination string
 	event       *domain.Event
+	// claimed is set for messages whose body goes through the claim check,
+	// under the key prefix.
+	claimed bool
+	prefix  string
 }
 
-func compile(spec *Spec) (programs, *partitions, error) {
+// compiled holds the programs of a sink's spec.
+type compiled struct {
+	destinations programs
+	// Nil without partitioning.
+	partitions *partitions
+	// Nil without claim check; its writer is set by newSink.
+	claims *claims
+}
+
+func compile(spec *Spec) (compiled, error) {
 	if err := checkPartitioning(spec); err != nil {
-		return programs{}, nil, err
+		return compiled{}, err
 	}
 	var extra []cel.EnvOption
 	if spec.Partition != nil {
@@ -64,15 +78,25 @@ func compile(spec *Spec) (programs, *partitions, error) {
 			Traces:  spec.Destination.Traces,
 		},
 		extra...)
-	if err != nil || spec.Partition == nil {
-		return destinations, nil, err
+	if err != nil {
+		return compiled{}, err
+	}
+	// Claim check keys see the same variables as the destinations, partition
+	// included.
+	c := compiled{destinations: destinations}
+	if c.claims, err = compileClaims(spec, extra...); err != nil {
+		return compiled{}, err
+	}
+	if spec.Partition == nil {
+		return c, nil
 	}
 	p := spec.Partition
 	keys, err := compilePrograms(celentry.Expressions{Logs: p.Logs, Metrics: p.Metrics, Traces: p.Traces})
 	if err != nil {
-		return programs{}, nil, fmt.Errorf("%w: key: %w", ErrInvalidPartition, err)
+		return compiled{}, fmt.Errorf("%w: key: %w", ErrInvalidPartition, err)
 	}
-	return destinations, &partitions{count: p.Count, keys: keys}, nil
+	c.partitions = &partitions{count: p.Count, keys: keys}
+	return c, nil
 }
 
 func compilePrograms(e celentry.Expressions, extra ...cel.EnvOption) (programs, error) {
@@ -112,63 +136,80 @@ func checkPartitioning(spec *Spec) error {
 // destination.
 func (s *Sink) group(event *domain.Event, check func(string) error) ([]message, error) {
 	var messages []message
-	var keys programs
+	var keys, claimKeys programs
 	if s.partitions != nil {
 		keys = s.partitions.keys
 	}
+	var claimed signals
+	if s.claims != nil {
+		claimKeys, claimed = s.claims.keys, s.claims.claimed
+	}
 	spec := s.Spec().Destination
+	// Gives every key of the event the same time, see timefmt.
+	capturedAt := celentry.WithCapturedAt(time.Now())
 
 	if event.Logs != nil && spec.Logs != "" {
-		parts, err := domain.PartitionLogs(event.Logs, celentry.LogKey(s.destinations.logs, s.resolver(keys.logs)))
+		resolve := s.claimResolver(s.resolver(keys.logs), claimed.logs, claimKeys.logs)
+		parts, err := domain.PartitionLogs(event.Logs, celentry.LogKey(s.destinations.logs, resolve, capturedAt))
 		if err != nil {
 			return nil, fmt.Errorf("logs: %w", err)
 		}
-		messages = appendMessages(messages, parts, func(d *logspb.LogsData) *domain.Event {
+		messages = appendMessages(messages, parts, claimed.logs, func(d *logspb.LogsData) *domain.Event {
 			return &domain.Event{Logs: d}
 		})
 	}
 	if event.Metrics != nil && spec.Metrics != "" {
+		resolve := s.claimResolver(s.resolver(keys.metrics), claimed.metrics, claimKeys.metrics)
 		parts, err := domain.PartitionMetrics(event.Metrics,
-			celentry.MetricKey(s.destinations.metrics, s.resolver(keys.metrics)))
+			celentry.MetricKey(s.destinations.metrics, resolve, capturedAt))
 		if err != nil {
 			return nil, fmt.Errorf("metrics: %w", err)
 		}
-		messages = appendMessages(messages, parts, func(d *metricspb.MetricsData) *domain.Event {
+		messages = appendMessages(messages, parts, claimed.metrics, func(d *metricspb.MetricsData) *domain.Event {
 			return &domain.Event{Metrics: d}
 		})
 	}
 	if event.Traces != nil && spec.Traces != "" {
-		parts, err := domain.PartitionSpans(
-			event.Traces,
-			celentry.SpanKey(s.destinations.traces, s.resolver(keys.traces)),
-		)
+		resolve := s.claimResolver(s.resolver(keys.traces), claimed.traces, claimKeys.traces)
+		parts, err := domain.PartitionSpans(event.Traces, celentry.SpanKey(s.destinations.traces, resolve, capturedAt))
 		if err != nil {
 			return nil, fmt.Errorf("traces: %w", err)
 		}
-		messages = appendMessages(messages, parts, func(d *tracespb.TracesData) *domain.Event {
+		messages = appendMessages(messages, parts, claimed.traces, func(d *tracespb.TracesData) *domain.Event {
 			return &domain.Event{Traces: d}
 		})
 	}
 
-	// Checked once per destination rather than for every record.
-	if err := checkDestinations(messages, check); err != nil {
+	// Checked once per message rather than for every record.
+	if err := s.checkMessages(messages, check); err != nil {
 		return nil, err
 	}
 	return messages, nil
 }
 
-func checkDestinations(messages []message, check func(string) error) error {
+func (s *Sink) checkMessages(messages []message, check func(string) error) error {
 	for _, m := range messages {
 		if err := check(m.destination); err != nil {
 			return err
+		}
+		if !m.claimed {
+			continue
+		}
+		if err := s.claims.writer.CheckPrefix(m.prefix); err != nil {
+			return fmt.Errorf("%w: key: %w", ErrInvalidClaimCheck, err)
 		}
 	}
 	return nil
 }
 
-func appendMessages[D any](messages []message, parts []domain.Part[D], event func(D) *domain.Event) []message {
+func appendMessages[D any](
+	messages []message, parts []domain.Part[D], claimed bool, event func(D) *domain.Event,
+) []message {
 	for _, part := range parts {
-		messages = append(messages, message{destination: part.Key, event: event(part.Data)})
+		destination, prefix := splitGroup(part.Key, claimed)
+		messages = append(messages, message{
+			destination: destination, event: event(part.Data), claimed: claimed, prefix: prefix,
+		})
 	}
 	return messages
 }
