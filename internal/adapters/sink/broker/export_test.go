@@ -12,6 +12,7 @@ import (
 
 	contract "github.com/go-tram/tram/internal/adapters/broker"
 	"github.com/go-tram/tram/internal/adapters/driver"
+	"github.com/go-tram/tram/internal/adapters/objectstorage"
 	"github.com/go-tram/tram/internal/core/domain"
 )
 
@@ -22,5 +23,16 @@ func NewWithDrivers(
 	logger *slog.Logger,
 	driverFactory driver.Factory[contract.PublisherDriver],
 ) (*Sink, error) {
-	return newSink(sink, validator, logger, driverFactory)
+	return newSink(sink, validator, logger, driverFactory, nil)
+}
+
+// NewWithStores is NewWithDrivers with the drivers of the claim check's store.
+func NewWithStores(
+	sink domain.SinkSpec,
+	validator *validator.Validate,
+	logger *slog.Logger,
+	driverFactory driver.Factory[contract.PublisherDriver],
+	storeFactory driver.Factory[objectstorage.Driver],
+) (*Sink, error) {
+	return newSink(sink, validator, logger, driverFactory, storeFactory)
 }

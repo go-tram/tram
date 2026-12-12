@@ -71,14 +71,18 @@ func TestCheckKey(t *testing.T) {
 	}
 }
 
-type failingUploader struct {
+type failingClient struct {
 	err error
 }
 
-func (u failingUploader) PutObject(
+func (u failingClient) PutObject(
 	context.Context, string, string, io.Reader, int64, minio.PutObjectOptions,
 ) (minio.UploadInfo, error) {
 	return minio.UploadInfo{}, u.err
+}
+
+func (u failingClient) GetObject(context.Context, string, string, minio.GetObjectOptions) (*minio.Object, error) {
+	return nil, u.err
 }
 
 func TestPutClassifiesErrors(t *testing.T) {
@@ -101,11 +105,35 @@ func TestPutClassifiesErrors(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.code, func(t *testing.T) {
 			t.Parallel()
-			store := &Store{client: failingUploader{err: minio.ErrorResponse{Code: tt.code}}, bucket: "otlp"}
+			store := &Store{client: failingClient{err: minio.ErrorResponse{Code: tt.code}}, bucket: "otlp"}
 
 			err := store.Put(t.Context(), objectstorage.Object{Key: "logs/a.pb", Body: []byte("x")})
 			require.Error(t, err)
 			require.Equal(t, tt.rejected, errors.Is(err, objectstorage.ErrRejected))
+			require.ErrorContains(t, err, "s3://otlp/logs/a.pb")
+		})
+	}
+}
+
+func TestGetClassifiesErrors(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		code     string
+		notFound bool
+	}{
+		{code: "NoSuchKey", notFound: true},
+		{code: "AccessDenied"},
+		{code: "InternalError"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.code, func(t *testing.T) {
+			t.Parallel()
+			store := &Store{client: failingClient{err: minio.ErrorResponse{Code: tt.code}}, bucket: "otlp"}
+
+			_, err := store.Get(t.Context(), "logs/a.pb")
+			require.Error(t, err)
+			require.Equal(t, tt.notFound, errors.Is(err, objectstorage.ErrNotFound))
 			require.ErrorContains(t, err, "s3://otlp/logs/a.pb")
 		})
 	}

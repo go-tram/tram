@@ -6,18 +6,24 @@
 // Package objectstorage is the contract between the object storage sink and
 // the drivers for storage APIs. The sink implements TRAM's semantics once:
 // object keys, encoding, compression and how a delivery ends. A driver only
-// stores finished objects in one storage API.
+// stores finished objects in one storage API. The broker source and sink use
+// the same drivers for their claim check, which reads objects back, see
+// Reader.
 package objectstorage
 
 import (
 	"context"
 	"errors"
+	"io"
 )
 
 // ErrRejected marks an object the store refuses for good, e.g. for its key or
 // size. Storing the same object again fails again, so the sink rejects the
 // event instead of retrying it.
 var ErrRejected = errors.New("object rejected")
+
+// ErrNotFound marks an object that is not in the store.
+var ErrNotFound = errors.New("object not found")
 
 // Driver creates stores from the driver's options.
 type Driver interface {
@@ -43,4 +49,12 @@ type Store interface {
 	Put(ctx context.Context, object Object) error
 	// Close releases the store's connections.
 	Close() error
+}
+
+// Reader is a store that also reads objects back.
+type Reader interface {
+	Store
+	// Get opens the object stored under key. An error wrapping ErrNotFound
+	// means there is no such object; any other error is temporary.
+	Get(ctx context.Context, key string) (io.ReadCloser, error)
 }

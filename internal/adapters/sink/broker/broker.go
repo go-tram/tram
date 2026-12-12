@@ -7,6 +7,8 @@
 // through the driver its spec names. Each record goes to the destination its
 // CEL expression returns; the records of one signal and destination become
 // one message with an OTLP protobuf body, compressed with `compression`.
+// With `claim_check`, the body is stored as an object and the message holds
+// a claim to it, see package claimcheck.
 package broker
 
 import (
@@ -16,11 +18,15 @@ import (
 	"log/slog"
 
 	"github.com/go-playground/validator/v10"
+	"golang.org/x/sync/errgroup"
 
 	contract "github.com/go-tram/tram/internal/adapters/broker"
+	"github.com/go-tram/tram/internal/adapters/broker/claimcheck"
 	"github.com/go-tram/tram/internal/adapters/broker/drivers"
 	"github.com/go-tram/tram/internal/adapters/compression"
 	"github.com/go-tram/tram/internal/adapters/driver"
+	"github.com/go-tram/tram/internal/adapters/objectstorage"
+	storagedrivers "github.com/go-tram/tram/internal/adapters/objectstorage/drivers"
 	"github.com/go-tram/tram/internal/adapters/sink/base"
 	"github.com/go-tram/tram/internal/core/domain"
 )
@@ -32,6 +38,9 @@ const (
 	// the broker buffer without bounds. A sink at the bound waits instead,
 	// which slows its source down.
 	defaultMaxPending = 256
+
+	// Bounds the uploads of one event that run at once.
+	maxUploads = 8
 )
 
 type Sink struct {
@@ -40,6 +49,8 @@ type Sink struct {
 	destinations programs
 	// Nil without partitioning.
 	partitions *partitions
+	// Nil without claim check.
+	claims *claims
 
 	// Returns the body as it is without compression.
 	compress func([]byte) ([]byte, error)
@@ -49,61 +60,115 @@ type Sink struct {
 }
 
 func New(sink domain.SinkSpec, validator *validator.Validate, logger *slog.Logger) (*Sink, error) {
-	return newSink(sink, validator, logger, drivers.NewPublisherFactory(validator))
+	return newSink(sink, validator, logger,
+		drivers.NewPublisherFactory(validator), storagedrivers.NewFactory(validator))
 }
 
-// newSink is [New] with the drivers to resolve the spec's `driver` from, so
-// tests can inject the in-memory driver; see export_test.go.
+// newSink is [New] with the drivers to resolve the spec's `driver` and the
+// claim check's store from, so tests can inject in-memory ones; see
+// export_test.go.
 func newSink(
 	sink domain.SinkSpec,
 	validator *validator.Validate,
 	logger *slog.Logger,
 	driverFactory driver.Factory[contract.PublisherDriver],
+	storeFactory driver.Factory[objectstorage.Driver],
 ) (*Sink, error) {
-	generic, opts, drv, err := driver.Split(sink.Spec, driverFactory)
+	p, err := parse(sink, validator, driverFactory, storeFactory)
 	if err != nil {
 		return nil, err
 	}
-	b, err := base.New[Spec](sink.Name, sink.From, generic, validator)
+	compress, err := compression.Compressor(p.base.Spec().Compression)
 	if err != nil {
 		return nil, err
 	}
-	destinations, parts, err := compile(b.Spec())
-	if err != nil {
-		return nil, err
-	}
-	compress, err := compression.Compressor(b.Spec().Compression)
-	if err != nil {
-		return nil, err
+	if p.claims != nil {
+		if p.claims.writer, err = newWriter(p.base.Spec(), p.store); err != nil {
+			return nil, err
+		}
 	}
 	logger = logger.With(slog.String("sink", sink.Name))
-	publisher, err := drv.NewPublisher(opts, contract.PublisherConfig{
+	publisher, err := p.driver.NewPublisher(p.opts, contract.PublisherConfig{
 		Name:       "sink " + sink.Name,
-		MaxPending: maxPending(b.Spec()),
+		MaxPending: maxPending(p.base.Spec()),
 	}, logger)
 	if err != nil {
+		if p.claims != nil {
+			_ = p.claims.writer.Close()
+		}
 		return nil, err
 	}
 	return &Sink{
-		Sink: b, destinations: destinations, partitions: parts, compress: compress,
-		publisher: publisher, logger: logger,
+		Sink: p.base, destinations: p.destinations, partitions: p.partitions, claims: p.claims,
+		compress: compress, publisher: publisher, logger: logger,
 	}, nil
 }
 
-// Check validates sink like New, without connecting to the broker.
+// Check validates sink like New, without connecting to the broker or the
+// claim check's store.
 func Check(sink domain.SinkSpec, validator *validator.Validate) error {
-	generic, opts, drv, err := driver.Split(sink.Spec, drivers.NewPublisherFactory(validator))
+	p, err := parse(sink, validator, drivers.NewPublisherFactory(validator), storagedrivers.NewFactory(validator))
 	if err != nil {
 		return err
+	}
+	if p.claims != nil {
+		// A store is created from its options without contacting it.
+		writer, writerErr := newWriter(p.base.Spec(), p.store)
+		if writerErr != nil {
+			return writerErr
+		}
+		_ = writer.Close()
+	}
+	return p.driver.CheckPublisher(p.opts)
+}
+
+// parsed is a sink's spec split into the generic part, compiled, and the
+// options of the broker and the claim check's store.
+type parsed struct {
+	compiled
+
+	base   *base.Sink[Spec]
+	driver contract.PublisherDriver
+	opts   map[string]any
+	// Nil without claim check.
+	store *claimcheck.Store
+}
+
+func parse(
+	sink domain.SinkSpec,
+	validator *validator.Validate,
+	driverFactory driver.Factory[contract.PublisherDriver],
+	storeFactory driver.Factory[objectstorage.Driver],
+) (parsed, error) {
+	spec, store, err := claimcheck.Split(sink.Spec, storeFactory)
+	if err != nil {
+		return parsed{}, err
+	}
+	generic, opts, drv, err := driver.Split(spec, driverFactory)
+	if err != nil {
+		return parsed{}, err
 	}
 	b, err := base.New[Spec](sink.Name, sink.From, generic, validator)
 	if err != nil {
-		return err
+		return parsed{}, err
 	}
-	if _, _, err = compile(b.Spec()); err != nil {
-		return err
+	c, err := compile(b.Spec())
+	if err != nil {
+		return parsed{}, err
 	}
-	return drv.CheckPublisher(opts)
+	return parsed{compiled: c, base: b, driver: drv, opts: opts, store: store}, nil
+}
+
+func newWriter(spec *Spec, store *claimcheck.Store) (*claimcheck.Writer, error) {
+	timeout, err := claimcheck.ParseTimeout(spec.ClaimCheck.Timeout)
+	if err != nil {
+		return nil, err
+	}
+	objects, err := store.Driver.NewStore(store.Opts)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", claimcheck.Field, err)
+	}
+	return claimcheck.NewWriter(objects, spec.Compression, timeout), nil
 }
 
 func maxPending(spec *Spec) int {
@@ -123,6 +188,11 @@ func (s *Sink) Notify(ctx context.Context, event *domain.Event) error {
 		return fmt.Errorf("%w: could not resolve destination: %w", domain.ErrEventRejected, err)
 	}
 	if err = s.send(ctx, messages); err != nil {
+		if errors.Is(err, objectstorage.ErrRejected) {
+			// The store refuses the same object on every try.
+			s.logger.WarnContext(ctx, "Claim check store rejected an object, rejecting event", slog.Any("error", err))
+			return fmt.Errorf("%w: %w", domain.ErrEventRejected, err)
+		}
 		if errors.Is(err, contract.ErrMessageTooLarge) {
 			// The same message is too large on every try, so retrying would
 			// never end.
@@ -138,12 +208,22 @@ func (s *Sink) Notify(ctx context.Context, event *domain.Event) error {
 // in between, so the broker stores the first ones while the rest are still
 // being encoded, and then waits for every acknowledgement. A message that
 // cannot be published stops the rest of the event; those already published
-// stay.
+// stay. Bodies that go through the claim check are stored first, all of
+// them, so an event whose upload fails publishes nothing.
 func (s *Sink) send(ctx context.Context, messages []message) error {
+	claims, err := s.upload(ctx, messages)
+	if err != nil {
+		return err
+	}
 	acks := make([]contract.Ack, 0, len(messages))
-	var err error
-	for _, m := range messages {
-		bodies, encodeErr := s.encode(ctx, m)
+	for i, m := range messages {
+		var bodies [][]byte
+		var encodeErr error
+		if m.claimed {
+			bodies = [][]byte{claims[i]}
+		} else {
+			bodies, encodeErr = s.encode(ctx, m)
+		}
 		if encodeErr != nil {
 			err = encodeErr
 			break
@@ -175,6 +255,31 @@ func (s *Sink) send(ctx context.Context, messages []message) error {
 // of the messages its records are split over, each within the limit. The
 // limit applies to the body as sent, compressed if the sink compresses. A
 // body over the limit fails with ErrMessageTooLarge, which rejects the event.
+// upload returns the bodies to publish for the messages that go through the
+// claim check, by index; their uploads run in parallel.
+func (s *Sink) upload(ctx context.Context, messages []message) ([][]byte, error) {
+	if s.claims == nil {
+		return nil, nil
+	}
+	bodies := make([][]byte, len(messages))
+	group, groupCtx := errgroup.WithContext(ctx)
+	group.SetLimit(maxUploads)
+	for i, m := range messages {
+		if !m.claimed {
+			continue
+		}
+		group.Go(func() error {
+			body, err := s.offload(groupCtx, m)
+			bodies[i] = body
+			return err
+		})
+	}
+	if err := group.Wait(); err != nil {
+		return nil, err
+	}
+	return bodies, nil
+}
+
 func (s *Sink) encode(ctx context.Context, m message) ([][]byte, error) {
 	limit := s.limit()
 	if s.Spec().Oversize != domain.OversizeSplit || limit == 0 {
@@ -224,5 +329,9 @@ func (s *Sink) limit() int {
 }
 
 func (s *Sink) Stop() error {
-	return s.publisher.Close()
+	err := s.publisher.Close()
+	if s.claims != nil {
+		err = errors.Join(err, s.claims.writer.Close())
+	}
+	return err
 }

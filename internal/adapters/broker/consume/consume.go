@@ -36,6 +36,10 @@ type Config struct {
 	// Signal is what every message holds. Empty, the delivery names it, see
 	// contract.Signaled.
 	Signal domain.Signal
+	// Resolve, if set, returns the body a message stands for, e.g. the object
+	// a claim check points to. An error wrapping domain.ErrEventRejected
+	// rejects the message; any other error has it delivered again.
+	Resolve func(ctx context.Context, body []byte) ([]byte, error)
 	// Notify passes an event on, e.g. to the source's subscribers.
 	Notify func(ctx context.Context, event *domain.Event) error
 	// RetryDelay is how long to wait before a message whose delivery failed
@@ -119,11 +123,18 @@ func (c *Consumer) acquire(slots chan struct{}) bool {
 
 func (c *Consumer) handle(ctx context.Context, d contract.Delivery) {
 	logger := c.cfg.Logger.With(slog.String("destination", d.Destination()))
+	body := d.Body()
+	if c.cfg.Resolve != nil {
+		var err error
+		if body, err = c.cfg.Resolve(ctx, body); err != nil {
+			c.fail(ctx, logger, d, err)
+			return
+		}
+	}
 	signal, err := c.signalOf(d)
 	var event *domain.Event
 	if err == nil {
-		var body []byte
-		if body, err = compression.Decompress(d.Body()); err == nil {
+		if body, err = compression.Decompress(body); err == nil {
 			event, err = domain.UnmarshalOTLPData(signal, body)
 		}
 	}
@@ -134,24 +145,29 @@ func (c *Consumer) handle(ctx context.Context, d contract.Delivery) {
 		return
 	}
 
-	err = c.cfg.Notify(ctx, event)
-	if errors.Is(err, domain.ErrEventRejected) {
-		logger.WarnContext(ctx, "Rejected message", slog.Any("error", err))
-		c.reject(ctx, logger, d)
-		return
-	}
-	if err != nil {
-		delay := c.cfg.RetryDelay(d)
-		logger.WarnContext(ctx, "Could not deliver message, requesting redelivery",
-			slog.Duration("delay", delay), slog.Any("error", err))
-		if err = d.Retry(delay); err != nil {
-			logger.ErrorContext(ctx, "Could not request redelivery of message", slog.Any("error", err))
-		}
+	if err = c.cfg.Notify(ctx, event); err != nil {
+		c.fail(ctx, logger, d, err)
 		return
 	}
 
 	if err = d.Ack(); err != nil {
 		logger.ErrorContext(ctx, "Could not acknowledge message", slog.Any("error", err))
+	}
+}
+
+// fail rejects a message whose error wraps domain.ErrEventRejected and has
+// any other delivered again.
+func (c *Consumer) fail(ctx context.Context, logger *slog.Logger, d contract.Delivery, err error) {
+	if errors.Is(err, domain.ErrEventRejected) {
+		logger.WarnContext(ctx, "Rejected message", slog.Any("error", err))
+		c.reject(ctx, logger, d)
+		return
+	}
+	delay := c.cfg.RetryDelay(d)
+	logger.WarnContext(ctx, "Could not deliver message, requesting redelivery",
+		slog.Duration("delay", delay), slog.Any("error", err))
+	if err = d.Retry(delay); err != nil {
+		logger.ErrorContext(ctx, "Could not request redelivery of message", slog.Any("error", err))
 	}
 }
 

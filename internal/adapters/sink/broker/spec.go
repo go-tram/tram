@@ -31,6 +31,34 @@ type Spec struct {
 	// Compresses every message body: `none`, `gzip` or `zstd`, see Compression.
 	// Sources read compressed and plain bodies alike, so it needs no setting there.
 	Compression string `json:"compression,omitempty" validate:"omitempty,oneof=none gzip zstd" default:"none"`
+
+	// Stores message bodies as objects and sends a claim in their place, see Claim
+	// check.
+	ClaimCheck *ClaimCheckSpec `json:"claim_check,omitempty"`
+}
+
+type ClaimCheckSpec struct {
+	// The object storage: `s3` (AWS and S3-compatible stores). Its options go
+	// under its name, as in the Object Storage Sink.
+	Driver string `json:"driver" validate:"required"`
+	// CEL expressions per signal that return the key prefix of each record's
+	// object, e.g. a tenant. Only signals with an expression go through the claim
+	// check; the others stay in the message.
+	Key ClaimKeySpec `json:"key" validate:"required"`
+	// Bodies up to this size in bytes stay in the message; 0 stores every body.
+	// A body larger than the broker's limit is always stored.
+	ThresholdBytes int `json:"threshold_bytes,omitempty" validate:"min=0" default:"0"`
+	// Timeout for each upload as a Go duration. Use 0s for no timeout.
+	Timeout string `json:"timeout,omitempty" default:"5s"`
+}
+
+type ClaimKeySpec struct {
+	// CEL expression returning the key prefix of a log record's object.
+	Logs string `json:"logs,omitempty" validate:"required_without_all=Metrics Traces"`
+	// CEL expression returning the key prefix of a metric data point's object.
+	Metrics string `json:"metrics,omitempty" validate:"required_without_all=Logs Traces"`
+	// CEL expression returning the key prefix of a span's object.
+	Traces string `json:"traces,omitempty" validate:"required_without_all=Logs Metrics"`
 }
 
 // DestinationSpec holds a CEL expression per signal; signals without one are
