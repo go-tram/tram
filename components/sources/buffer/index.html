@@ -2653,6 +2653,8 @@
       
         
       
+        
+      
     
     
     
@@ -3379,6 +3381,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0026-encrypt-fields-as-one-sealed-attribute/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0026: Encryption Seals the Listed Fields into One Attribute
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3577,19 +3606,19 @@
 <tbody>
 <tr>
 <td>Buffer source (SQLite), 1 worker</td>
-<td>1.64 µs</td>
-<td>3.29 µs</td>
+<td>1.68 µs</td>
+<td>3.27 µs</td>
 <td>34.3</td>
-<td>609 k</td>
-<td>±1%</td>
+<td>597 k</td>
+<td>±5%</td>
 </tr>
 <tr>
 <td>Buffer source (SQLite), 8 workers</td>
-<td>357.0 ns</td>
-<td>2.81 µs</td>
+<td>363.1 ns</td>
+<td>2.84 µs</td>
 <td>34.3</td>
-<td>2.80 M</td>
-<td>±1%</td>
+<td>2.75 M</td>
+<td>±0%</td>
 </tr>
 </tbody>
 </table>
@@ -3606,14 +3635,14 @@
 <tbody>
 <tr>
 <td>Buffer source (SQLite): one record, 1 worker</td>
-<td>67.68 µs</td>
-<td>79.69 µs</td>
-<td>111</td>
-<td>±18% ⚠️</td>
+<td>60.12 µs</td>
+<td>71.90 µs</td>
+<td>106</td>
+<td>±45% ⚠️</td>
 </tr>
 </tbody>
 </table>
-<p>Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit <code>79dd4fb</code>, 2026-11-23; compare with other components under <a href="../../../operations/benchmarks/#where-the-time-goes">Where the Time Goes</a>.</p>
+<p>Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit <code>e3adf40</code>, 2026-12-12; compare with other components under <a href="../../../operations/benchmarks/#where-the-time-goes">Where the Time Goes</a>.</p>
 <!-- END benchreport:component:buffer-source -->
 
 

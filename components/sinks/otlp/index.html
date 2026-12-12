@@ -2675,6 +2675,8 @@
       
         
       
+        
+      
     
     
     
@@ -3401,6 +3403,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0026-encrypt-fields-as-one-sealed-attribute/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0026: Encryption Seals the Listed Fields into One Attribute
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3727,10 +3756,10 @@
 <tbody>
 <tr>
 <td>OTLP sink: encode and send over loopback</td>
-<td>963.2 ns</td>
-<td>1.12 µs</td>
+<td>1.02 µs</td>
+<td>1.19 µs</td>
 <td>0.1</td>
-<td>1.04 M</td>
+<td>982 k</td>
 <td>±11% ⚠️</td>
 </tr>
 </tbody>
@@ -3748,14 +3777,14 @@
 <tbody>
 <tr>
 <td>OTLP sink: one record (waits for the answer)</td>
-<td>25.32 µs</td>
-<td>39.91 µs</td>
-<td>89</td>
-<td>±10%</td>
+<td>31.93 µs</td>
+<td>48.39 µs</td>
+<td>92</td>
+<td>±16% ⚠️</td>
 </tr>
 </tbody>
 </table>
-<p>Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit <code>79dd4fb</code>, 2026-11-23; compare with other components under <a href="../../../operations/benchmarks/#where-the-time-goes">Where the Time Goes</a>.</p>
+<p>Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit <code>e3adf40</code>, 2026-12-12; compare with other components under <a href="../../../operations/benchmarks/#where-the-time-goes">Where the Time Goes</a>.</p>
 <!-- END benchreport:component:otlp-sink -->
 
 

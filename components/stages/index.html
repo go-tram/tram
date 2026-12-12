@@ -2595,6 +2595,8 @@
       
         
       
+        
+      
     
     
     
@@ -3321,6 +3323,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/decisions/0026-encrypt-fields-as-one-sealed-attribute/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0026: Encryption Seals the Listed Fields into One Attribute
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3426,7 +3455,7 @@
 </tr>
 <tr>
 <td><a href="decryption/"><code>decryption</code></a></td>
-<td>Decrypts log record bodies and selected attributes encrypted by the encryption stage</td>
+<td>Decrypts what the encryption stage encrypted and puts the fields back</td>
 </tr>
 <tr>
 <td><a href="delay/"><code>delay</code></a></td>
@@ -3434,7 +3463,7 @@
 </tr>
 <tr>
 <td><a href="encryption/"><code>encryption</code></a></td>
-<td>Encrypts log record bodies and selected attributes before the sinks</td>
+<td>Encrypts the listed fields of log records, spans and data points into one attribute</td>
 </tr>
 <tr>
 <td><a href="filter/"><code>filter</code></a></td>

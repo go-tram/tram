@@ -2664,6 +2664,8 @@
       
         
       
+        
+      
     
     
     
@@ -3390,6 +3392,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0026-encrypt-fields-as-one-sealed-attribute/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0026: Encryption Seals the Listed Fields into One Attribute
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3628,18 +3657,18 @@
 <tr>
 <td>Buffer sink (SQLite), one caller</td>
 <td>1.08 µs</td>
-<td>1.20 µs</td>
+<td>1.19 µs</td>
 <td>0.0</td>
-<td>922 k</td>
-<td>±17% ⚠️</td>
+<td>929 k</td>
+<td>±12% ⚠️</td>
 </tr>
 <tr>
 <td>Buffer sink (SQLite), concurrent callers</td>
-<td>145.8 ns</td>
-<td>1.50 µs</td>
+<td>148.7 ns</td>
+<td>1.48 µs</td>
 <td>0.0</td>
-<td>6.86 M</td>
-<td>±2%</td>
+<td>6.72 M</td>
+<td>±4%</td>
 </tr>
 </tbody>
 </table>
@@ -3656,21 +3685,21 @@
 <tbody>
 <tr>
 <td>Buffer sink (SQLite): one record, one caller (waits for the sync)</td>
-<td>31.00 µs</td>
-<td>35.19 µs</td>
-<td>44</td>
-<td>±31% ⚠️</td>
+<td>24.80 µs</td>
+<td>28.17 µs</td>
+<td>42</td>
+<td>±19% ⚠️</td>
 </tr>
 <tr>
 <td>Buffer sink (SQLite): one record, concurrent callers</td>
-<td>6.52 µs</td>
-<td>13.43 µs</td>
-<td>27</td>
-<td>±13% ⚠️</td>
+<td>8.82 µs</td>
+<td>16.41 µs</td>
+<td>23</td>
+<td>±5%</td>
 </tr>
 </tbody>
 </table>
-<p>Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit <code>79dd4fb</code>, 2026-11-23; compare with other components under <a href="../../../operations/benchmarks/#where-the-time-goes">Where the Time Goes</a>.</p>
+<p>Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit <code>e3adf40</code>, 2026-12-12; compare with other components under <a href="../../../operations/benchmarks/#where-the-time-goes">Where the Time Goes</a>.</p>
 <!-- END benchreport:component:buffer-sink -->
 
 

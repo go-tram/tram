@@ -1238,6 +1238,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Keys
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#decrypting-outside-tram" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Decrypting Outside TRAM
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#performance" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2653,6 +2675,8 @@
       
         
       
+        
+      
     
     
     
@@ -3379,6 +3403,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0026-encrypt-fields-as-one-sealed-attribute/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0026: Encryption Seals the Listed Fields into One Attribute
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3437,6 +3488,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Keys
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#decrypting-outside-tram" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Decrypting Outside TRAM
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#performance" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3468,7 +3541,7 @@
 
 
 <h1 id="encryption-stage">Encryption Stage<a class="headerlink" href="#encryption-stage" title="Permanent link">&para;</a></h1>
-<p>Encrypts the body of every log record and the record attributes listed in <code>attributes</code>, so sinks send them encrypted. Attributes it does not list — e.g. the ones a sink's destination expression routes by — stay in cleartext, as do metrics and traces. The key comes from a <code>driver</code>: <code>local</code> (a raw AES-256 key, in a Kubernetes <code>Line</code> resource via <code>secretKeyRef</code>) or <code>stackit-kms</code> (envelope encryption against the STACKIT KMS, which wraps a per-stage data key once).</p>
+<p>Takes the fields listed in <code>fields</code> out of every log record, span or metric data point, encrypts them together and stores the result in a single attribute, the <code>target</code>, as a standard JWE that any JOSE library can decrypt with the key. The fields are removed: from outside, an encrypted entry shows only the target, not which fields it held, whether the entry had them at all, or how long each value was. Fields it does not list — e.g. the ones a sink's destination expression routes by — stay in cleartext. The <a href="../decryption/">Decryption Stage</a> reverses it, so the entry looks as it did before. The key comes from a <code>driver</code>: <code>local</code> (an AES-256 key in the spec, in a Kubernetes <code>Line</code> resource via <code>secretKeyRef</code>) or <code>stackit-kms</code> (a key in the STACKIT KMS). Either key only wraps the data keys that encrypt the entries and that the stage replaces by itself, see <a href="#keys">Keys</a>.</p>
 <p><strong>Type:</strong> <code>encryption</code></p>
 <!-- reference: stage/encryption -->
 <p><strong>Configuration:</strong></p>
@@ -3495,21 +3568,21 @@
 <td>string</td>
 <td>No</td>
 <td><code>aes-256-gcm</code></td>
-<td>Payload encryption algorithm</td>
+<td>Content encryption; <code>aes-256-gcm</code> is the only one, the JWE <code>enc</code> <code>A256GCM</code></td>
 </tr>
 <tr>
-<td><code>attributes</code></td>
-<td>[]string</td>
-<td>No</td>
-<td>-</td>
-<td>Record attributes to encrypt besides the body (string values only)</td>
-</tr>
-<tr>
-<td><code>marker_prefix</code></td>
+<td><code>target</code></td>
 <td>string</td>
 <td>No</td>
-<td><code>tram.encryption</code></td>
-<td>Prefix of the marker attributes set on every encrypted record (<code>&lt;prefix&gt;.algorithm</code>, <code>&lt;prefix&gt;.key_id</code>, <code>&lt;prefix&gt;.wrapped_key</code>); set a neutral prefix if the attribute names should not reveal the product</td>
+<td><code>tram.encrypted</code></td>
+<td>Attribute that holds the encrypted fields of an entry, as one JWE (RFC 7516) in compact serialization. The listed fields are removed; the decryption stage, or any JWE library with the key, reads it</td>
+</tr>
+<tr>
+<td><code>fields</code></td>
+<td>object</td>
+<td>No</td>
+<td>-</td>
+<td>Fields to encrypt, per signal; at least one signal needs fields. A signal without fields passes unchanged</td>
 </tr>
 <tr>
 <td><code>local</code></td>
@@ -3524,6 +3597,41 @@
 <td>With <code>driver: stackit-kms</code></td>
 <td>-</td>
 <td>Options of the <code>stackit-kms</code> driver, see below</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Fields of <code>fields</code>:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>logs</code></td>
+<td>[]string</td>
+<td>No</td>
+<td>-</td>
+<td>Fields of every log record, e.g. <code>body</code>, <code>attributes["user.email"]</code></td>
+</tr>
+<tr>
+<td><code>metrics</code></td>
+<td>[]string</td>
+<td>No</td>
+<td>-</td>
+<td>Fields of every metric data point, e.g. <code>attributes["customer.name"]</code>. Attributes identify a time series: every encrypted data point becomes a series of its own in a time-series database</td>
+</tr>
+<tr>
+<td><code>traces</code></td>
+<td>[]string</td>
+<td>No</td>
+<td>-</td>
+<td>Fields of every span, e.g. <code>attributes["db.statement"]</code></td>
 </tr>
 </tbody>
 </table>
@@ -3607,7 +3715,7 @@
 <td>int</td>
 <td>Yes</td>
 <td>-</td>
-<td>Version of the key that wraps the data key</td>
+<td>Version of the key that wraps the data keys</td>
 </tr>
 <tr>
 <td><code>endpoint</code></td>
@@ -3627,7 +3735,8 @@
 </table>
 <!-- /reference -->
 
-<p><strong>Example:</strong></p>
+<p><strong>Fields</strong> are named per signal like in CEL expressions: <code>body</code> (log records only) and <code>attributes["key"]</code> (or <code>attributes['key']</code>) of the log record, span or data point. Values of every type can be encrypted — strings, numbers, booleans, bytes, arrays and maps — and come back with their type.</p>
+<p><strong>Example:</strong> the smallest stage encrypts one attribute of every log record into <code>tram.encrypted</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"encrypt"</span><span class="p">,</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"encryption"</span><span class="p">,</span>
@@ -3635,72 +3744,142 @@
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="nt">"spec"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">    </span><span class="nt">"driver"</span><span class="p">:</span><span class="w"> </span><span class="s2">"local"</span><span class="p">,</span>
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="nt">"local"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;base64-encoded 32-byte key&gt;"</span><span class="w"> </span><span class="p">},</span>
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="nt">"attributes"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"user.email"</span><span class="p">]</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="nt">"fields"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"logs"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"attributes[\"user.email\"]"</span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
 <a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">  </span><span class="p">}</span>
 <a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="p">}</span>
 </code></pre></div>
+<p>Several fields and signals, with a target of its own:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p">{</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"encrypt"</span><span class="p">,</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"encryption"</span><span class="p">,</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">"from"</span><span class="p">:</span><span class="w"> </span><span class="s2">"otlp"</span><span class="p">,</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">  </span><span class="nt">"spec"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="nt">"driver"</span><span class="p">:</span><span class="w"> </span><span class="s2">"local"</span><span class="p">,</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="nt">"local"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;base64-encoded 32-byte key&gt;"</span><span class="w"> </span><span class="p">},</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="nt">"target"</span><span class="p">:</span><span class="w"> </span><span class="s2">"stackit.encrypted.data"</span><span class="p">,</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="nt">"fields"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">      </span><span class="nt">"logs"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"body"</span><span class="p">,</span><span class="w"> </span><span class="s2">"attributes[\"user.email\"]"</span><span class="p">,</span><span class="w"> </span><span class="s2">"attributes[\"client.ip\"]"</span><span class="p">],</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">      </span><span class="nt">"traces"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"attributes[\"db.statement\"]"</span><span class="p">]</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="p">}</span>
+</code></pre></div>
+<p>A log record before and after the stage:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># before                                    # after</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nt">body</span><span class="p">:</span><span class="w"> </span><span class="s">"login</span><span class="nv"> </span><span class="s">failed</span><span class="nv"> </span><span class="s">for</span><span class="nv"> </span><span class="s">j.doe@…"</span><span class="w">            </span><span class="c1"># no body</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="nt">attributes:                                 attributes</span><span class="p">:</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span><span class="nt">stackit.resource.id: 5e92460a-…             stackit.resource.id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5e92460a-…</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">  </span><span class="nt">user.email: j.doe@…                         stackit.encrypted.data</span><span class="p">:</span><span class="w"> </span><span class="s">"eyJhbGciOiJBMjU2S1ci….….….…"</span><span class="w">   </span><span class="c1"># JWE</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">  </span><span class="nt">client.ip</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">203.0.113.…</span>
+</code></pre></div>
 <p>In a Kubernetes <code>Line</code> resource, the key can come from a secret instead of the spec:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">spec</span><span class="p">:</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">stages</span><span class="p">:</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">encrypt</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">encryption</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">      </span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">otlp</span>
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">      </span><span class="nt">spec</span><span class="p">:</span>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">        </span><span class="nt">driver</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">local</span>
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">        </span><span class="nt">local</span><span class="p">:</span>
-<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">          </span><span class="nt">key</span><span class="p">:</span>
-<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">            </span><span class="nt">secretKeyRef</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">tram-encryption-key</span><span class="p p-Indicator">,</span><span class="nt"> key</span><span class="p">:</span><span class="w"> </span><span class="nv">key</span><span class="w"> </span><span class="p p-Indicator">}</span>
-<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">        </span><span class="nt">attributes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"user.email"</span><span class="p p-Indicator">]</span>
-</code></pre></div>
-<p>With the <code>stackit-kms</code> driver, the stage generates a random data key once, wraps it via the KMS, and encrypts every record locally with AES-256-GCM:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="p">{</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"encrypt"</span><span class="p">,</span>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"encryption"</span><span class="p">,</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span><span class="nt">"from"</span><span class="p">:</span><span class="w"> </span><span class="s2">"otlp"</span><span class="p">,</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">  </span><span class="nt">"spec"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="nt">"driver"</span><span class="p">:</span><span class="w"> </span><span class="s2">"stackit-kms"</span><span class="p">,</span>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="nt">"stackit-kms"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">      </span><span class="nt">"project_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;project UUID&gt;"</span><span class="p">,</span>
-<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">      </span><span class="nt">"region"</span><span class="p">:</span><span class="w"> </span><span class="s2">"eu01"</span><span class="p">,</span>
-<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">      </span><span class="nt">"keyring_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;key ring UUID&gt;"</span><span class="p">,</span>
-<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">      </span><span class="nt">"key_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;key UUID&gt;"</span><span class="p">,</span>
-<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">      </span><span class="nt">"key_version"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
-<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">      </span><span class="nt">"token"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;STACKIT service account token&gt;"</span>
-<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">    </span><span class="p">},</span>
-<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">    </span><span class="nt">"attributes"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"user.email"</span><span class="p">]</span>
-<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">  </span><span class="p">}</span>
-<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="p">}</span>
-</code></pre></div>
-<p>In a Kubernetes <code>Line</code> resource, the token can come from a secret instead of the spec:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">spec</span><span class="p">:</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">stages</span><span class="p">:</span>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">encrypt</span>
 <a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">encryption</span>
 <a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">      </span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">otlp</span>
 <a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">      </span><span class="nt">spec</span><span class="p">:</span>
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">        </span><span class="nt">driver</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">stackit-kms</span>
-<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">        </span><span class="nt">stackit-kms</span><span class="p">:</span>
-<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">          </span><span class="nt">project_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;project UUID&gt;</span>
-<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">          </span><span class="nt">region</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">eu01</span>
-<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">          </span><span class="nt">keyring_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;key ring UUID&gt;</span>
-<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w">          </span><span class="nt">key_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;key UUID&gt;</span>
-<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">          </span><span class="nt">key_version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
-<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="w">          </span><span class="nt">token</span><span class="p">:</span>
-<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="w">            </span><span class="nt">secretKeyRef</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">stackit-kms-token</span><span class="p p-Indicator">,</span><span class="nt"> key</span><span class="p">:</span><span class="w"> </span><span class="nv">token</span><span class="w"> </span><span class="p p-Indicator">}</span>
-<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="w">        </span><span class="nt">attributes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"user.email"</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">        </span><span class="nt">driver</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">local</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">        </span><span class="nt">local</span><span class="p">:</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">          </span><span class="nt">key</span><span class="p">:</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">            </span><span class="nt">secretKeyRef</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">tram-encryption-key</span><span class="p p-Indicator">,</span><span class="nt"> key</span><span class="p">:</span><span class="w"> </span><span class="nv">key</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">        </span><span class="nt">target</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">stackit.encrypted.data</span>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w">        </span><span class="nt">fields</span><span class="p">:</span>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">          </span><span class="nt">logs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">'body'</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">'attributes["user.email"]'</span><span class="p p-Indicator">]</span>
+</code></pre></div>
+<p>With the <code>stackit-kms</code> driver, the stage generates random data keys, wraps each via the KMS, and encrypts every entry locally with AES-256-GCM:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="p">{</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"encrypt"</span><span class="p">,</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"encryption"</span><span class="p">,</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">  </span><span class="nt">"from"</span><span class="p">:</span><span class="w"> </span><span class="s2">"otlp"</span><span class="p">,</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">  </span><span class="nt">"spec"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="nt">"driver"</span><span class="p">:</span><span class="w"> </span><span class="s2">"stackit-kms"</span><span class="p">,</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="nt">"stackit-kms"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">      </span><span class="nt">"project_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;project UUID&gt;"</span><span class="p">,</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">      </span><span class="nt">"region"</span><span class="p">:</span><span class="w"> </span><span class="s2">"eu01"</span><span class="p">,</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">      </span><span class="nt">"keyring_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;key ring UUID&gt;"</span><span class="p">,</span>
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">      </span><span class="nt">"key_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;key UUID&gt;"</span><span class="p">,</span>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">      </span><span class="nt">"key_version"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">      </span><span class="nt">"token"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;STACKIT service account token&gt;"</span>
+<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w">    </span><span class="p">},</span>
+<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="w">    </span><span class="nt">"fields"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"logs"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"body"</span><span class="p">,</span><span class="w"> </span><span class="s2">"attributes[\"user.email\"]"</span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="p">}</span>
+</code></pre></div>
+<p>In a Kubernetes <code>Line</code> resource, the token can come from a secret instead of the spec:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nt">spec</span><span class="p">:</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="nt">stages</span><span class="p">:</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">encrypt</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">      </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">encryption</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">      </span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">otlp</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">      </span><span class="nt">spec</span><span class="p">:</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">        </span><span class="nt">driver</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">stackit-kms</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">        </span><span class="nt">stackit-kms</span><span class="p">:</span>
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">          </span><span class="nt">project_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;project UUID&gt;</span>
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">          </span><span class="nt">region</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">eu01</span>
+<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">          </span><span class="nt">keyring_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;key ring UUID&gt;</span>
+<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">          </span><span class="nt">key_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">&lt;key UUID&gt;</span>
+<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="w">          </span><span class="nt">key_version</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="w">          </span><span class="nt">token</span><span class="p">:</span>
+<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="w">            </span><span class="nt">secretKeyRef</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">stackit-kms-token</span><span class="p p-Indicator">,</span><span class="nt"> key</span><span class="p">:</span><span class="w"> </span><span class="nv">token</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="w">        </span><span class="nt">fields</span><span class="p">:</span>
+<a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="w">          </span><span class="nt">logs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">'body'</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">'attributes["user.email"]'</span><span class="p p-Indicator">]</span>
 </code></pre></div>
 <details class="note">
 <summary>Behavior</summary>
 <ul>
-<li>Every encrypted record carries the marker attributes <code>&lt;marker_prefix&gt;.algorithm</code>, <code>&lt;marker_prefix&gt;.key_id</code> and, for KMS drivers, <code>&lt;marker_prefix&gt;.wrapped_key</code> (base64) — by default <code>tram.encryption.*</code>; set <code>marker_prefix</code> to rename them. They are cleartext, so consumers know how to decrypt: with <code>local</code>, the same key; with <code>stackit-kms</code>, KMS <code>Decrypt</code> on the wrapped data key, then local AES-256-GCM. The ciphertext is nonce + AES-256-GCM tag appended, base64-encoded in string fields</li>
-<li>Routing is unaffected as long as routing attributes are not listed in <code>attributes</code>: the broker and OTLP sinks evaluate their destination expressions on the encrypted event, and cleartext attributes resolve to the same subjects and URLs as without the stage. A listed attribute with a non-string value, or a body that is neither string nor bytes, rejects the event (the OTLP source answers with 422)</li>
+<li>The target holds one JWE (<a href="https://www.rfc-editor.org/rfc/rfc7516">RFC 7516</a>) in compact serialization: header, encrypted key, IV, ciphertext and tag, base64url-encoded and joined by dots. The header names <code>alg</code> (<code>A256KW</code> for <code>local</code>, <code>stackit-kms</code> for the KMS; the encrypted key is the data key, wrapped with the driver's key), <code>enc: A256GCM</code>, <code>kid</code>, and the target and signal the bundle was sealed for (<code>tram.target</code>, <code>tram.signal</code>). JWE authenticates the header with the ciphertext; the decryption stage also checks that target and signal match where it finds the JWE, so a JWE moved to another attribute or signal does not decrypt. The payload is the OTLP JSON of the fields, see <a href="#decrypting-outside-tram">Decrypting Outside TRAM</a></li>
+<li>Entries are encrypted with data keys the stage replaces every hour; restarts need no state, see <a href="#keys">Keys</a></li>
+<li>Every entry of a signal with fields gets the target, also one that has none of the fields, so the target's presence does not tell whether an entry had any. A field an entry does not have is skipped. Signals without fields pass through unchanged</li>
+<li>The target is a plain string attribute, so a backend stores it like any other: an encrypted log record can be stored, e.g. in Loki, and decrypted later by a line with a decryption stage or by any JWE library. Backends limit attributes, e.g. Loki's structured metadata to 64 KB per entry by default (<code>max_structured_metadata_size</code>); with <code>body</code> in <code>fields</code>, the target grows with the body</li>
+<li>Attributes identify a metric's time series. Every encryption produces a different ciphertext, so encrypting data point attributes makes every data point a series of its own in a time-series database: encrypt metrics only on their way to a decryption stage, not into a time-series database</li>
+<li>An entry that has the target already, e.g. one encrypted before, rejects the event (the OTLP source answers with 422), as does a failing encryption</li>
+<li>Routing is unaffected as long as routing attributes are not listed: the broker and OTLP sinks evaluate their destination expressions on the encrypted event</li>
 <li>The stage never modifies the incoming event; it forwards a copy, so sibling branches see the plaintext</li>
 <li>The stage holds no events back and does not count toward the <a href="../../../guide/lines/#hold-times">Hold Times</a></li>
-<li>Metrics and traces pass through unchanged; only logs are encrypted</li>
 </ul>
 </details>
+<h2 id="keys">Keys<a class="headerlink" href="#keys" title="Permanent link">&para;</a></h2>
+<p>Two keys are involved: the data key encrypts the entries, the driver's key only wraps the data key, and every JWE carries its data key in wrapped form:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>fields ──AES-256-GCM, data key──▶ ciphertext ┐
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>data key ──wrapped by the driver's key──────▶ ├─▶ JWE in the target
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>            local: AES Key Wrap (A256KW)      │
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>            stackit-kms: KMS encrypt          ┘
+</code></pre></div>
+<ul>
+<li><strong>The data key is random and replaced by the stage</strong>, every hour or after 2^30 encryptions, whichever comes first — far below the 2^32 encryptions AES-GCM allows under one key. The next data key is created in the background; the current one goes on encrypting meanwhile, so entries never wait for the KMS</li>
+<li><strong>A failed replacement does not stop the stage</strong>, e.g. while the KMS is down: the current data key is used further, the stage logs a warning and retries every minute. Only a data key used 2^32 times rejects events</li>
+<li><strong>There is no state to keep.</strong> Data keys live in memory only; a restart, a crash or another instance starts with a data key of its own, and the JWEs of the old one still carry it</li>
+<li><strong>The KMS is called once per data key:</strong> with <code>stackit-kms</code>, once an hour per encrypting instance to wrap, and once per data key on the decrypting side to unwrap. <code>local</code> wraps without any call</li>
+<li><strong>The driver's key is not replaced by the stage.</strong> Replacing <code>key</code> or <code>key_version</code> is a change of the line, on the encrypting and the decrypting side; the decryption stage reads entries of its own key only, so switch both together, and keep the old key for entries stored with it</li>
+</ul>
+<h2 id="decrypting-outside-tram">Decrypting Outside TRAM<a class="headerlink" href="#decrypting-outside-tram" title="Permanent link">&para;</a></h2>
+<p>The target is a standard JWE, so any JOSE library decrypts it with the key, without TRAM — e.g. records read back from Loki. The plaintext is the OTLP JSON of the fields:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="p">{</span><span class="nt">"body"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"stringValue"</span><span class="p">:</span><span class="w"> </span><span class="s2">"login failed for j.doe@…"</span><span class="p">},</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w"> </span><span class="nt">"attributes"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"user.email"</span><span class="p">,</span><span class="w"> </span><span class="nt">"value"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"stringValue"</span><span class="p">:</span><span class="w"> </span><span class="s2">"j.doe@…"</span><span class="p">}},</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">                </span><span class="p">{</span><span class="nt">"key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"count"</span><span class="p">,</span><span class="w"> </span><span class="nt">"value"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"intValue"</span><span class="p">:</span><span class="w"> </span><span class="s2">"3"</span><span class="p">}}]}</span>
+</code></pre></div>
+<p>With the <code>local</code> driver (<code>alg: A256KW</code>), the key is the 32 bytes of <code>key</code>, which unwrap the data key of every JWE, e.g. in Python with <a href="https://github.com/latchset/jwcrypto">jwcrypto</a>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">base64</span><span class="o">,</span><span class="w"> </span><span class="nn">json</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">jwcrypto</span><span class="w"> </span><span class="kn">import</span> <span class="n">jwe</span><span class="p">,</span> <span class="n">jwk</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="n">raw</span> <span class="o">=</span> <span class="n">base64</span><span class="o">.</span><span class="n">b64decode</span><span class="p">(</span><span class="s2">"&lt;the base64 key of the local driver&gt;"</span><span class="p">)</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="n">key</span> <span class="o">=</span> <span class="n">jwk</span><span class="o">.</span><span class="n">JWK</span><span class="p">(</span><span class="n">kty</span><span class="o">=</span><span class="s2">"oct"</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="n">base64</span><span class="o">.</span><span class="n">urlsafe_b64encode</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="sa">b</span><span class="s2">"="</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">())</span>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="n">token</span> <span class="o">=</span> <span class="n">jwe</span><span class="o">.</span><span class="n">JWE</span><span class="p">()</span>
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="n">token</span><span class="o">.</span><span class="n">deserialize</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">key</span><span class="p">)</span>         <span class="c1"># value: the target attribute</span>
+<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="n">fields</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">token</span><span class="o">.</span><span class="n">payload</span><span class="p">)</span>
+</code></pre></div>
+<p>In Go, <a href="https://github.com/go-jose/go-jose">go-jose</a> does the same: <code>jose.ParseEncrypted(value, []jose.KeyAlgorithm{jose.A256KW}, []jose.ContentEncryption{jose.A256GCM})</code>, then <code>Decrypt(raw)</code>.</p>
+<p>With <code>stackit-kms</code>, <code>alg</code> is not one a JOSE library knows, so the key comes first: the second part of the JWE is the data key wrapped by the KMS key named in <code>kid</code>; unwrap it with the KMS <code>decrypt</code> operation. The rest is AES-256-GCM as RFC 7516 prescribes, with the encoded header as additional authenticated data:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">cryptography.hazmat.primitives.ciphers.aead</span><span class="w"> </span><span class="kn">import</span> <span class="n">AESGCM</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="n">b64</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="n">base64</span><span class="o">.</span><span class="n">urlsafe_b64decode</span><span class="p">(</span><span class="n">s</span> <span class="o">+</span> <span class="s2">"="</span> <span class="o">*</span> <span class="p">(</span><span class="o">-</span><span class="nb">len</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="o">%</span> <span class="mi">4</span><span class="p">))</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="n">header</span><span class="p">,</span> <span class="n">wrapped</span><span class="p">,</span> <span class="n">iv</span><span class="p">,</span> <span class="n">ciphertext</span><span class="p">,</span> <span class="n">tag</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="n">data_key</span> <span class="o">=</span> <span class="n">kms_decrypt</span><span class="p">(</span><span class="n">b64</span><span class="p">(</span><span class="n">wrapped</span><span class="p">))</span>      <span class="c1"># STACKIT KMS decrypt with the key in kid</span>
+<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="n">fields</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">AESGCM</span><span class="p">(</span><span class="n">data_key</span><span class="p">)</span><span class="o">.</span><span class="n">decrypt</span><span class="p">(</span><span class="n">b64</span><span class="p">(</span><span class="n">iv</span><span class="p">),</span> <span class="n">b64</span><span class="p">(</span><span class="n">ciphertext</span><span class="p">)</span> <span class="o">+</span> <span class="n">b64</span><span class="p">(</span><span class="n">tag</span><span class="p">),</span> <span class="n">header</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"ascii"</span><span class="p">)))</span>
+</code></pre></div>
 <h2 id="performance">Performance<a class="headerlink" href="#performance" title="Permanent link">&para;</a></h2>
-<p>Every encrypted attribute adds work on top of the body; encrypt only the attributes that need it.</p>
+<p>Encrypting several fields of an entry costs one encryption; every field adds the cost of copying it into the bundle.</p>
 <!-- BEGIN benchreport:component:encryption -->
 <table>
 <thead>
@@ -3716,23 +3895,23 @@
 <tbody>
 <tr>
 <td>encryption, body only</td>
-<td>369.7 ns</td>
-<td>740.6 ns</td>
-<td>15.0</td>
-<td>2.71 M</td>
-<td>±4%</td>
+<td>666.7 ns</td>
+<td>1.36 µs</td>
+<td>13.0</td>
+<td>1.50 M</td>
+<td>±2%</td>
 </tr>
 <tr>
 <td>encryption, body and attributes</td>
-<td>1.50 µs</td>
-<td>2.63 µs</td>
-<td>55.0</td>
-<td>666 k</td>
-<td>±7%</td>
+<td>1.56 µs</td>
+<td>3.18 µs</td>
+<td>18.0</td>
+<td>643 k</td>
+<td>±3%</td>
 </tr>
 </tbody>
 </table>
-<p>Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit <code>79dd4fb</code>, 2026-11-23; compare with other components under <a href="../../../operations/benchmarks/#where-the-time-goes">Where the Time Goes</a>.</p>
+<p>Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit <code>e3adf40</code>, 2026-12-12; compare with other components under <a href="../../../operations/benchmarks/#where-the-time-goes">Where the Time Goes</a>.</p>
 <!-- END benchreport:component:encryption -->
 
 

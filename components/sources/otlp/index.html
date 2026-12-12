@@ -2653,6 +2653,8 @@
       
         
       
+        
+      
     
     
     
@@ -3379,6 +3381,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0026-encrypt-fields-as-one-sealed-attribute/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0026: Encryption Seals the Listed Fields into One Attribute
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3631,19 +3660,19 @@
 <tbody>
 <tr>
 <td>OTLP source: decoding a request</td>
-<td>1.46 µs</td>
-<td>1.86 µs</td>
+<td>1.53 µs</td>
+<td>1.95 µs</td>
 <td>34.3</td>
-<td>683 k</td>
-<td>±9%</td>
+<td>655 k</td>
+<td>±8%</td>
 </tr>
 <tr>
 <td>OTLP source over gRPC: request with the client's encoding</td>
-<td>2.51 µs</td>
-<td>2.90 µs</td>
+<td>2.74 µs</td>
+<td>3.15 µs</td>
 <td>34.4</td>
-<td>398 k</td>
-<td>±2%</td>
+<td>365 k</td>
+<td>±20% ⚠️</td>
 </tr>
 </tbody>
 </table>
@@ -3660,21 +3689,21 @@
 <tbody>
 <tr>
 <td>OTLP source: request with one record</td>
-<td>5.47 µs</td>
-<td>8.50 µs</td>
-<td>85</td>
-<td>±13% ⚠️</td>
+<td>6.76 µs</td>
+<td>10.29 µs</td>
+<td>87</td>
+<td>±6%</td>
 </tr>
 <tr>
 <td>OTLP source over gRPC: request with one record</td>
-<td>25.46 µs</td>
-<td>33.95 µs</td>
+<td>31.84 µs</td>
+<td>42.36 µs</td>
 <td>235</td>
-<td>±40% ⚠️</td>
+<td>±5%</td>
 </tr>
 </tbody>
 </table>
-<p>Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit <code>79dd4fb</code>, 2026-11-23; compare with other components under <a href="../../../operations/benchmarks/#where-the-time-goes">Where the Time Goes</a>.</p>
+<p>Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit <code>e3adf40</code>, 2026-12-12; compare with other components under <a href="../../../operations/benchmarks/#where-the-time-goes">Where the Time Goes</a>.</p>
 <!-- END benchreport:component:otlp-source -->
 
 

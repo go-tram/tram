@@ -2686,6 +2686,8 @@
       
         
       
+        
+      
     
     
     
@@ -3412,6 +3414,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0026-encrypt-fields-as-one-sealed-attribute/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0026: Encryption Seals the Listed Fields into One Attribute
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3986,51 +4015,51 @@
 <tbody>
 <tr>
 <td>Broker sink (NATS): group and publish, 10 subjects</td>
-<td>3.25 µs</td>
-<td>4.40 µs</td>
-<td>31.2</td>
-<td>307 k</td>
-<td>±3%</td>
+<td>2.89 µs</td>
+<td>3.95 µs</td>
+<td>24.2</td>
+<td>347 k</td>
+<td>±7%</td>
 </tr>
 <tr>
 <td>Broker sink (NATS): group and publish, 1 subject</td>
-<td>3.09 µs</td>
-<td>3.81 µs</td>
-<td>30.1</td>
-<td>324 k</td>
-<td>±10%</td>
+<td>3.30 µs</td>
+<td>3.99 µs</td>
+<td>23.1</td>
+<td>303 k</td>
+<td>±6%</td>
 </tr>
 <tr>
 <td>Broker sink (NATS): group and publish, 100 subjects</td>
-<td>3.99 µs</td>
-<td>5.72 µs</td>
-<td>37.2</td>
-<td>251 k</td>
+<td>3.78 µs</td>
+<td>5.41 µs</td>
+<td>30.3</td>
+<td>265 k</td>
 <td>±3%</td>
 </tr>
 <tr>
 <td>Broker sink (NATS): group and publish, 1,000 subjects (a message per record)</td>
-<td>6.23 µs</td>
-<td>9.18 µs</td>
-<td>61.1</td>
-<td>161 k</td>
+<td>5.62 µs</td>
+<td>8.40 µs</td>
+<td>55.1</td>
+<td>178 k</td>
 <td>±3%</td>
 </tr>
 <tr>
 <td>Broker sink (Kafka): group and publish, 10 topics</td>
-<td>13.72 µs</td>
-<td>5.12 µs</td>
-<td>31.2</td>
-<td>73 k</td>
+<td>13.27 µs</td>
+<td>4.76 µs</td>
+<td>24.2</td>
+<td>75 k</td>
 <td>±10% ⚠️</td>
 </tr>
 <tr>
 <td>Broker sink (AMQP): group and publish, 10 queues</td>
-<td>3.53 µs</td>
-<td>4.92 µs</td>
-<td>31.2</td>
-<td>283 k</td>
-<td>±4%</td>
+<td>3.12 µs</td>
+<td>4.35 µs</td>
+<td>24.2</td>
+<td>321 k</td>
+<td>±3%</td>
 </tr>
 </tbody>
 </table>
@@ -4047,28 +4076,28 @@
 <tbody>
 <tr>
 <td>Broker sink (NATS): one record (waits for the acknowledgement)</td>
-<td>37.55 µs</td>
-<td>27.10 µs</td>
-<td>63</td>
-<td>±1%</td>
+<td>44.56 µs</td>
+<td>32.32 µs</td>
+<td>60</td>
+<td>±11% ⚠️</td>
 </tr>
 <tr>
 <td>Broker sink (Kafka): one record (waits for the acknowledgement)</td>
-<td>10.7 ms</td>
-<td>200.84 µs</td>
-<td>82</td>
+<td>10.5 ms</td>
+<td>283.61 µs</td>
+<td>79</td>
 <td>±18% ⚠️</td>
 </tr>
 <tr>
 <td>Broker sink (AMQP): one record (waits for the acknowledgement)</td>
-<td>78.00 µs</td>
-<td>52.91 µs</td>
-<td>67</td>
-<td>±110% ⚠️</td>
+<td>72.48 µs</td>
+<td>48.84 µs</td>
+<td>64</td>
+<td>±79% ⚠️</td>
 </tr>
 </tbody>
 </table>
-<p>Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit <code>79dd4fb</code>, 2026-11-23; compare with other components under <a href="../../../operations/benchmarks/#where-the-time-goes">Where the Time Goes</a>.</p>
+<p>Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit <code>e3adf40</code>, 2026-12-12; compare with other components under <a href="../../../operations/benchmarks/#where-the-time-goes">Where the Time Goes</a>.</p>
 <!-- END benchreport:component:broker-sink -->
 
 

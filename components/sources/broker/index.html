@@ -2653,6 +2653,8 @@
       
         
       
+        
+      
     
     
     
@@ -3379,6 +3381,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0026-encrypt-fields-as-one-sealed-attribute/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0026: Encryption Seals the Listed Fields into One Attribute
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3823,39 +3852,39 @@
 <tbody>
 <tr>
 <td>Broker source (NATS), 1 worker</td>
-<td>1.61 µs</td>
-<td>2.35 µs</td>
+<td>1.73 µs</td>
+<td>2.51 µs</td>
 <td>34.2</td>
-<td>620 k</td>
-<td>±4%</td>
+<td>580 k</td>
+<td>±2%</td>
 </tr>
 <tr>
 <td>Broker source (NATS), 8 workers</td>
 <td>271.1 ns</td>
-<td>2.45 µs</td>
+<td>2.47 µs</td>
 <td>34.2</td>
 <td>3.69 M</td>
-<td>±2%</td>
+<td>±1%</td>
 </tr>
 <tr>
 <td>Broker source (Kafka), 8 workers</td>
-<td>260.7 ns</td>
-<td>2.08 µs</td>
+<td>259.0 ns</td>
+<td>2.14 µs</td>
 <td>34.2</td>
-<td>3.84 M</td>
-<td>±4%</td>
+<td>3.86 M</td>
+<td>±2%</td>
 </tr>
 <tr>
 <td>Broker source (AMQP), 8 workers</td>
-<td>277.0 ns</td>
-<td>2.57 µs</td>
+<td>282.1 ns</td>
+<td>2.63 µs</td>
 <td>34.3</td>
-<td>3.61 M</td>
+<td>3.54 M</td>
 <td>±1%</td>
 </tr>
 </tbody>
 </table>
-<p>Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit <code>79dd4fb</code>, 2026-11-23; compare with other components under <a href="../../../operations/benchmarks/#where-the-time-goes">Where the Time Goes</a>.</p>
+<p>Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit <code>e3adf40</code>, 2026-12-12; compare with other components under <a href="../../../operations/benchmarks/#where-the-time-goes">Where the Time Goes</a>.</p>
 <!-- END benchreport:component:broker-source -->
 
 

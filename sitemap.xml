@@ -184,6 +184,9 @@
         <loc>https://gotram.dev/development/decisions/0025-lines-depots-and-the-dispatcher/</loc>
       </url>
       <url>
+        <loc>https://gotram.dev/development/decisions/0026-encrypt-fields-as-one-sealed-attribute/</loc>
+      </url>
+      <url>
         <loc>https://gotram.dev/development/releases/</loc>
       </url>
       <url>

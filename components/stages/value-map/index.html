@@ -2653,6 +2653,8 @@
       
         
       
+        
+      
     
     
     
@@ -3379,6 +3381,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0026-encrypt-fields-as-one-sealed-attribute/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0026: Encryption Seals the Listed Fields into One Attribute
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3749,23 +3778,23 @@
 <tbody>
 <tr>
 <td>value_map, mapping a record attribute</td>
-<td>122.8 ns</td>
-<td>296.8 ns</td>
+<td>150.8 ns</td>
+<td>359.2 ns</td>
 <td>5.0</td>
-<td>8.15 M</td>
-<td>±1%</td>
+<td>6.63 M</td>
+<td>±2%</td>
 </tr>
 <tr>
 <td>value_map, mapping a resource attribute</td>
-<td>127.8 ns</td>
-<td>310.8 ns</td>
+<td>151.9 ns</td>
+<td>360.1 ns</td>
 <td>5.0</td>
-<td>7.82 M</td>
-<td>±5%</td>
+<td>6.58 M</td>
+<td>±3%</td>
 </tr>
 </tbody>
 </table>
-<p>Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit <code>79dd4fb</code>, 2026-11-23; compare with other components under <a href="../../../operations/benchmarks/#where-the-time-goes">Where the Time Goes</a>.</p>
+<p>Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit <code>e3adf40</code>, 2026-12-12; compare with other components under <a href="../../../operations/benchmarks/#where-the-time-goes">Where the Time Goes</a>.</p>
 <!-- END benchreport:component:value-map -->
 
 
