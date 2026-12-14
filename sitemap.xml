@@ -190,6 +190,9 @@
         <loc>https://gotram.dev/development/decisions/0027-claim-check-in-the-broker-source-and-sink/</loc>
       </url>
       <url>
+        <loc>https://gotram.dev/development/decisions/0028-claims-are-cloudevents/</loc>
+      </url>
+      <url>
         <loc>https://gotram.dev/development/releases/</loc>
       </url>
       <url>

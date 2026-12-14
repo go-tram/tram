@@ -2701,6 +2701,8 @@
       
         
       
+        
+      
     
     
     
@@ -3481,6 +3483,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0028-claims-are-cloudevents/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0028: Claims Are CloudEvents
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -4134,7 +4163,7 @@
 <li><strong>Kafka</strong> can compress batches itself (producer option); compressing in the sink as well gains little there</li>
 </ul>
 <h2 id="broker-claim-check">Broker Claim Check<a class="headerlink" href="#broker-claim-check" title="Permanent link">&para;</a></h2>
-<p>With <code>claim_check</code>, the sink stores each message body as an object and publishes a small claim in its place; a <a href="../../sources/broker/">Broker Source</a> with <code>claim_check</code> fetches the object and passes on its data as if it had come in the message. The broker then carries only claims of about 200 bytes, so its message size limit and disk no longer bound the data, and the same works with every driver. The object storage is the one of the <a href="../object-storage/">Object Storage Sink</a>, with the same driver options:</p>
+<p>With <code>claim_check</code>, the sink stores each message body as an object and publishes a small claim in its place; a <a href="../../sources/broker/">Broker Source</a> with <code>claim_check</code> fetches the object and passes on its data as if it had come in the message. The broker then carries only claims of a few hundred bytes, so its message size limit and disk no longer bound the data, and the same works with every driver. The object storage is the one of the <a href="../object-storage/">Object Storage Sink</a>, with the same driver options:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># sink</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">broker</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="nt">spec</span><span class="p">:</span>
@@ -4165,8 +4194,16 @@
 <li><strong>Threshold:</strong> bodies up to <code>threshold_bytes</code> stay in the message, larger ones are stored; with 0, every body of the signal is stored. A body above the broker's limit is stored whatever the threshold, so <code>oversize</code> and <code>max_payload_bytes</code> apply only to bodies that stay in the message</li>
 <li><strong>Failures:</strong> a store that fails or does not answer within <code>timeout</code> fails the event, and the source retries it; nothing of the event is published. A key the store refuses, e.g. with an empty path segment, rejects the event. Objects stored before a failure stay without a claim</li>
 <li><strong>Cleanup:</strong> TRAM deletes no objects: a claim may be delivered again, and several sources may read it. Give the bucket a lifecycle rule that expires objects after the longest time a message can stay in the broker, retries included. This also removes objects left by failed events</li>
-<li><strong>Access:</strong> the sink needs to put objects, the source to get them. The source reads only from the bucket in its own options; a claim names just the key</li>
-<li>The claim is JSON, <code>{"tram.claim":{"key":"…","size":…,"sha256":"…"}}</code>, with the size and SHA-256 of the object. Consumers other than TRAM fetch the object under <code>key</code> and read it like a message body</li>
+<li><strong>Access:</strong> the sink needs to put objects, the source to get them. The source reads only from the bucket in its own options and rejects a claim that points to another bucket. Moving to another bucket therefore rejects the claims still in the broker; drain it first</li>
+<li>
+<p><strong>The claim is a CloudEvent</strong> (version 1.0, JSON event format, see <a href="../../../development/decisions/0028-claims-are-cloudevents/">0028</a>), so any CloudEvents library reads it. <code>dataref</code> is the object's URI, <code>s3://&lt;bucket&gt;/&lt;key&gt;</code>, with the key percent-encoded where a URI needs it and without the endpoint; <code>datasize</code> and <code>datasha256</code> are the object's size and SHA-256, which the source checks. Consumers other than TRAM fetch the object from their endpoint and read it like a message body:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="p">{</span><span class="nt">"specversion"</span><span class="p">:</span><span class="s2">"1.0"</span><span class="p">,</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"019b1c2e-…"</span><span class="p">,</span><span class="nt">"source"</span><span class="p">:</span><span class="s2">"/tram/sinks/claims"</span><span class="p">,</span><span class="nt">"type"</span><span class="p">:</span><span class="s2">"io.github.go-tram.otlp.logs"</span><span class="p">,</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w"> </span><span class="nt">"time"</span><span class="p">:</span><span class="s2">"2026-12-14T10:00:00.123456789Z"</span><span class="p">,</span><span class="nt">"datacontenttype"</span><span class="p">:</span><span class="s2">"application/x-protobuf"</span><span class="p">,</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w"> </span><span class="nt">"dataref"</span><span class="p">:</span><span class="s2">"s3://tram-claims/resource=postgres_0322ac8e…/20261214T100000.123456Z_019b1c2e-….otlp.pb.zst"</span><span class="p">,</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w"> </span><span class="nt">"datasize"</span><span class="p">:</span><span class="mi">81234</span><span class="p">,</span><span class="nt">"datasha256"</span><span class="p">:</span><span class="s2">"…"</span><span class="p">}</span>
+</code></pre></div>
+<p><code>id</code> is the UUIDv7 in the object's name, <code>source</code> names the sink, and <code>type</code> ends with the signal. A Broker Source also accepts claims of other producers: it needs <code>dataref</code>, <code>datasize</code>, <code>datasha256</code>, any <code>id</code>, <code>source</code> and <code>type</code>, and, if set, <code>datacontenttype</code> <code>application/x-protobuf</code>. <code>dataref</code> must point to the source's own bucket. Claims of TRAM 0.13.0 (<code>{"tram.claim":…}</code>) are rejected; drain the broker before upgrading</p>
+</li>
 </ul>
 <h2 id="performance">Performance<a class="headerlink" href="#performance" title="Permanent link">&para;</a></h2>
 <p>Every message waits for the broker's acknowledgement, which dominates small events; put a batch stage before the sink, so fewer, larger messages are published. The drivers differ most there; in the benchmarks, a single Kafka publish waits much longer than one to NATS or AMQP, so with Kafka a batch stage or many concurrent callers matter even more. Up to about ten destinations per event change the cost per record little; with hundreds, e.g. when a line routes a batch to many tenants, messages get small and the cost per record grows several times, up to a message per record. Batch per destination where possible, or route to fewer, coarser destinations first.</p>
