@@ -15,6 +15,7 @@ import (
 
 	"github.com/go-tram/tram/internal/adapters/compression"
 	"github.com/go-tram/tram/internal/adapters/objectstorage"
+	"github.com/go-tram/tram/internal/core/domain"
 )
 
 const (
@@ -29,14 +30,16 @@ const (
 type Writer struct {
 	store    objectstorage.Store
 	timeout  time.Duration
+	source   string
 	suffix   string
 	encoding string
 }
 
 // NewWriter returns a writer for bodies compressed with method, see package
-// compression. A timeout of 0 lets an upload take as long as its context.
-func NewWriter(store objectstorage.Store, method string, timeout time.Duration) *Writer {
-	w := &Writer{store: store, timeout: timeout, suffix: ".otlp.pb"}
+// compression, whose claims name source as their CloudEvents source. A
+// timeout of 0 lets an upload take as long as its context.
+func NewWriter(store objectstorage.Store, method string, timeout time.Duration, source string) *Writer {
+	w := &Writer{store: store, timeout: timeout, source: source, suffix: ".otlp.pb"}
 	switch method {
 	case compression.Gzip:
 		w.suffix += ".gz"
@@ -53,15 +56,17 @@ func (w *Writer) CheckPrefix(prefix string) error {
 	return w.store.CheckKey(w.name(prefix, sampleName))
 }
 
-// Put stores body in a new object under prefix and returns the claim to
-// publish instead. Errors are those of objectstorage.Store's Put.
-func (w *Writer) Put(ctx context.Context, prefix string, body []byte) ([]byte, error) {
+// Put stores body, OTLP data of signal, in a new object under prefix and
+// returns the claim to publish instead. Errors are those of
+// objectstorage.Store's Put.
+func (w *Writer) Put(ctx context.Context, signal domain.Signal, prefix string, body []byte) ([]byte, error) {
 	if w.timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, w.timeout)
 		defer cancel()
 	}
-	key := w.name(prefix, uuid.NewV7().String())
+	id := uuid.NewV7().String()
+	key := w.name(prefix, id)
 	err := w.store.Put(ctx, objectstorage.Object{
 		Key: key, Body: body, ContentType: contentType, ContentEncoding: w.encoding,
 	})
@@ -69,7 +74,10 @@ func (w *Writer) Put(ctx context.Context, prefix string, body []byte) ([]byte, e
 		return nil, fmt.Errorf("claim check: %w", err)
 	}
 	sum := sha256.Sum256(body)
-	return Marshal(Claim{Key: key, Size: int64(len(body)), SHA256: hex.EncodeToString(sum[:])}), nil
+	return Marshal(Claim{
+		ID: id, Source: w.source, Type: Type(signal), Time: time.Now(),
+		Key: key, Size: int64(len(body)), SHA256: hex.EncodeToString(sum[:]),
+	}), nil
 }
 
 // Close releases the store's connections.

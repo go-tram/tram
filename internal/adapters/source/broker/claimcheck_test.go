@@ -40,7 +40,8 @@ func claimSourceSpec() map[string]any {
 // put stores body as the broker sink would and returns its claim.
 func put(t *testing.T, store *claimchecktest.Memory, body []byte) []byte {
 	t.Helper()
-	claim, err := claimcheck.NewWriter(store, compression.None, 0).Put(t.Context(), "tenant-a/", body)
+	claim, err := claimcheck.NewWriter(store, compression.None, 0, "/tram/sinks/test").
+		Put(t.Context(), domain.SignalLogs, "tenant-a/", body)
 	require.NoError(t, err)
 	return claim
 }

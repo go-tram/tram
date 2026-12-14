@@ -162,6 +162,36 @@ func TestClaimCheckSplitsADestinationByKey(t *testing.T) {
 	assert.ElementsMatch(t, []string{"team-0/" + year + "/", "team-1/" + year + "/"}, prefixes)
 }
 
+// Each claim is a CloudEvent whose type names the signal of its object and
+// whose source names the sink.
+func TestClaimCheckNamesSignalAndSink(t *testing.T) {
+	t.Parallel()
+
+	m := brokertest.NewMemory(0)
+	store := claimchecktest.NewMemory()
+	s, err := newClaimSink(t, m, store, memorySpec(map[string]any{
+		"destination": map[string]any{"logs": "'out.logs'", "metrics": "'out.metrics'"},
+		claimcheck.Field: map[string]any{
+			"driver": claimchecktest.Name, claimchecktest.Name: map[string]any{},
+			"key": map[string]any{"logs": "'l/'", "metrics": "'m/'"},
+		},
+	}))
+	require.NoError(t, err)
+
+	shape := otlpgen.Shape{Records: 1, Resources: 1, Teams: 1, Attributes: 1}
+	require.NoError(t, s.Notify(t.Context(), &domain.Event{Logs: otlpgen.Logs(shape)}))
+	require.NoError(t, s.Notify(t.Context(), &domain.Event{Metrics: otlpgen.Metrics(shape)}))
+
+	claims := claimed(t, m.Published())
+	require.Len(t, claims, 2)
+	assert.Equal(t, "io.github.go-tram.otlp.logs", claims["out.logs"].Type)
+	assert.Equal(t, "io.github.go-tram.otlp.metrics", claims["out.metrics"].Type)
+	for _, claim := range claims {
+		assert.Equal(t, "/tram/sinks/out", claim.Source)
+		assert.Contains(t, claim.Key, claim.ID)
+	}
+}
+
 // The object is compressed like a message body would be, and labelled so.
 func TestClaimCheckCompressesObjects(t *testing.T) {
 	t.Parallel()

@@ -243,9 +243,9 @@ func (e *env) claim(payload []byte) []byte {
 	if err != nil {
 		e.b.Fatal(err)
 	}
-	writer := claimcheck.NewWriter(objects, compression.None, 0)
+	writer := claimcheck.NewWriter(objects, compression.None, 0, "/tram/sinks/test")
 	defer func() { _ = writer.Close() }()
-	claim, err := writer.Put(context.Background(), e.prefix+"/", payload)
+	claim, err := writer.Put(context.Background(), domain.SignalLogs, e.prefix+"/", payload)
 	if err != nil {
 		e.b.Fatal(err)
 	}

@@ -83,7 +83,7 @@ func newSink(
 		return nil, err
 	}
 	if p.claims != nil {
-		if p.claims.writer, err = newWriter(p.base.Spec(), p.store); err != nil {
+		if p.claims.writer, err = newWriter(p.base.Name(), p.base.Spec(), p.store); err != nil {
 			return nil, err
 		}
 	}
@@ -113,7 +113,7 @@ func Check(sink domain.SinkSpec, validator *validator.Validate) error {
 	}
 	if p.claims != nil {
 		// A store is created from its options without contacting it.
-		writer, writerErr := newWriter(p.base.Spec(), p.store)
+		writer, writerErr := newWriter(p.base.Name(), p.base.Spec(), p.store)
 		if writerErr != nil {
 			return writerErr
 		}
@@ -159,7 +159,7 @@ func parse(
 	return parsed{compiled: c, base: b, driver: drv, opts: opts, store: store}, nil
 }
 
-func newWriter(spec *Spec, store *claimcheck.Store) (*claimcheck.Writer, error) {
+func newWriter(name string, spec *Spec, store *claimcheck.Store) (*claimcheck.Writer, error) {
 	timeout, err := claimcheck.ParseTimeout(spec.ClaimCheck.Timeout)
 	if err != nil {
 		return nil, err
@@ -168,7 +168,7 @@ func newWriter(spec *Spec, store *claimcheck.Store) (*claimcheck.Writer, error) 
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", claimcheck.Field, err)
 	}
-	return claimcheck.NewWriter(objects, spec.Compression, timeout), nil
+	return claimcheck.NewWriter(objects, spec.Compression, timeout, claimSource(name)), nil
 }
 
 func maxPending(spec *Spec) int {

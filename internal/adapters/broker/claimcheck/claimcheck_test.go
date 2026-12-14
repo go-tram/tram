@@ -9,8 +9,10 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -35,21 +37,75 @@ func otlpBody(t *testing.T) []byte {
 	return data
 }
 
+func newClaim(key string, size int64, sum string) claimcheck.Claim {
+	return claimcheck.Claim{
+		ID: "0199a000-0000-7000-8000-000000000000", Source: "/tram/sinks/test",
+		Type: claimcheck.Type(domain.SignalLogs), Key: key, Size: size, SHA256: sum,
+	}
+}
+
 func validClaim() claimcheck.Claim {
-	return claimcheck.Claim{Key: "tenant-a/x.otlp.pb", Size: 3, SHA256: strings.Repeat("ab", sha256.Size)}
+	return newClaim("tenant-a/x.otlp.pb", 3, strings.Repeat("ab", sha256.Size))
 }
 
 func TestMarshalRoundTrip(t *testing.T) {
 	t.Parallel()
 
 	claim := validClaim()
-	body := claimcheck.Marshal(claim)
-	assert.True(t, strings.HasPrefix(string(body), `{"tram.claim":{`), string(body))
+	claim.Time = time.Date(2026, 12, 14, 10, 0, 0, 123456789, time.UTC)
+	for _, key := range []string{
+		"tenant-a/x.otlp.pb",
+		"resource=postgres_0322ac8e/20261214T100000.123456Z_x.otlp.pb.zst",
+		"/leading/slash",
+		"colon:in/first segment?with#query%and space/ü",
+	} {
+		claim.Key = key
+		got, ok, err := claimcheck.Unmarshal(claimcheck.Marshal(claim))
+		require.NoError(t, err, key)
+		require.True(t, ok, key)
+		assert.Equal(t, claim, got, key)
+	}
+}
 
-	got, ok, err := claimcheck.Unmarshal(body)
+// A claim is a CloudEvent in the JSON format whose dataref is the key as a
+// relative URI reference.
+func TestMarshalIsCloudEvent(t *testing.T) {
+	t.Parallel()
+
+	claim := validClaim()
+	claim.Key = "resource=postgres_1/a b:c.otlp.pb"
+	claim.Time = time.Date(2026, 12, 14, 10, 0, 0, 0, time.FixedZone("CET", 3600))
+	var got map[string]any
+	require.NoError(t, json.Unmarshal(claimcheck.Marshal(claim), &got))
+	assert.Equal(t, map[string]any{
+		"specversion":     "1.0",
+		"id":              claim.ID,
+		"source":          "/tram/sinks/test",
+		"type":            "io.github.go-tram.otlp.logs",
+		"time":            "2026-12-14T09:00:00Z",
+		"datacontenttype": "application/x-protobuf",
+		"dataref":         "resource=postgres_1/a%20b%3Ac.otlp.pb",
+		"datasize":        float64(3),
+		"datasha256":      claim.SHA256,
+	}, got)
+}
+
+// Other producers can send claims: the optional attributes may be missing,
+// unknown ones and null values are ignored.
+func TestUnmarshalAcceptsMinimalCloudEvent(t *testing.T) {
+	t.Parallel()
+
+	sum := strings.Repeat("ab", sha256.Size)
+	body := `{"specversion":"1.0","id":"1","source":"https://example.com/producer","type":"com.example.otlp",` +
+		`"dataref":"tenant-a/x.otlp.pb","datasize":3,"datasha256":"` + sum + `",` +
+		`"time":null,"datacontenttype":"application/x-protobuf; proto=x","subject":"s","comexample":5}`
+	got, ok, err := claimcheck.Unmarshal([]byte(body))
 	require.NoError(t, err)
 	require.True(t, ok)
-	assert.Equal(t, claim, got)
+	assert.Equal(t, claimcheck.Claim{
+		ID: "1", Source: "https://example.com/producer", Type: "com.example.otlp",
+		Key: "tenant-a/x.otlp.pb", Size: 3, SHA256: sum,
+	}, got)
 }
 
 // Bodies a broker sink publishes without claim check are no claims, whatever
@@ -75,13 +131,38 @@ func TestUnmarshalPassesInlineBodies(t *testing.T) {
 func TestUnmarshalRejectsInvalidClaims(t *testing.T) {
 	t.Parallel()
 
-	sum := strings.Repeat("ab", sha256.Size)
+	valid := map[string]any{
+		"specversion": "1.0", "id": "1", "source": "/s", "type": "t",
+		"dataref": "k", "datasize": 3, "datasha256": strings.Repeat("ab", sha256.Size),
+	}
+	with := func(key string, value any) string {
+		e := maps.Clone(valid)
+		if value == nil {
+			delete(e, key)
+		} else {
+			e[key] = value
+		}
+		body, err := json.Marshal(e)
+		require.NoError(t, err)
+		return string(body)
+	}
 	for name, body := range map[string]string{
-		"broken JSON": `{"tram.claim":{`,
-		"null":        `{"tram.claim":null}`,
-		"no key":      `{"tram.claim":{"size":3,"sha256":"` + sum + `"}}`,
-		"zero size":   `{"tram.claim":{"key":"k","size":0,"sha256":"` + sum + `"}}`,
-		"short sum":   `{"tram.claim":{"key":"k","size":3,"sha256":"ab"}}`,
+		"broken JSON":           `{"specversion":`,
+		"old format":            `{"tram.claim":{"key":"k","size":3,"sha256":"` + strings.Repeat("ab", sha256.Size) + `"}}`,
+		"other specversion":     with("specversion", "0.3"),
+		"no id":                 with("id", nil),
+		"no source":             with("source", nil),
+		"no type":               with("type", nil),
+		"no dataref":            with("dataref", nil),
+		"absolute dataref":      with("dataref", "s3://bucket/k"),
+		"network path dataref":  with("dataref", "//host/k"),
+		"dataref with query":    with("dataref", "k?x=1"),
+		"dataref with fragment": with("dataref", "k#x"),
+		"zero size":             with("datasize", 0),
+		"size as string":        with("datasize", "3"),
+		"short sum":             with("datasha256", "ab"),
+		"other content type":    with("datacontenttype", "application/json"),
+		"broken time":           with("time", "yesterday"),
 	} {
 		_, ok, err := claimcheck.Unmarshal([]byte(body))
 		assert.True(t, ok, name)
@@ -151,17 +232,19 @@ func TestWriterPut(t *testing.T) {
 		t.Run(method, func(t *testing.T) {
 			t.Parallel()
 			memory := claimchecktest.NewMemory()
-			writer := claimcheck.NewWriter(memory, method, time.Second)
+			writer := claimcheck.NewWriter(memory, method, time.Second, "/tram/sinks/test")
 
 			body := []byte("compressed otlp")
-			claimBody, err := writer.Put(t.Context(), "tenant-a/", body)
+			claimBody, err := writer.Put(t.Context(), domain.SignalLogs, "tenant-a/", body)
 			require.NoError(t, err)
 			claim, ok, err := claimcheck.Unmarshal(claimBody)
 			require.NoError(t, err)
 			require.True(t, ok)
 
-			assert.True(t, strings.HasPrefix(claim.Key, "tenant-a/"), claim.Key)
-			assert.True(t, strings.HasSuffix(claim.Key, want.suffix), claim.Key)
+			assert.Equal(t, "tenant-a/"+claim.ID+want.suffix, claim.Key)
+			assert.Equal(t, "/tram/sinks/test", claim.Source)
+			assert.Equal(t, "io.github.go-tram.otlp.logs", claim.Type)
+			assert.WithinDuration(t, time.Now(), claim.Time, time.Minute)
 			assert.Equal(t, int64(len(body)), claim.Size)
 			sum := sha256.Sum256(body)
 			assert.Equal(t, hex.EncodeToString(sum[:]), claim.SHA256)
@@ -179,9 +262,9 @@ func TestWriterKeysAreUnique(t *testing.T) {
 	t.Parallel()
 
 	memory := claimchecktest.NewMemory()
-	writer := claimcheck.NewWriter(memory, compression.None, 0)
+	writer := claimcheck.NewWriter(memory, compression.None, 0, "/tram/sinks/test")
 	for range 3 {
-		_, err := writer.Put(t.Context(), "p/", []byte("x"))
+		_, err := writer.Put(t.Context(), domain.SignalLogs, "p/", []byte("x"))
 		require.NoError(t, err)
 	}
 	assert.Len(t, memory.Keys(), 3)
@@ -190,7 +273,7 @@ func TestWriterKeysAreUnique(t *testing.T) {
 func TestWriterChecksPrefix(t *testing.T) {
 	t.Parallel()
 
-	writer := claimcheck.NewWriter(claimchecktest.NewMemory(), compression.None, 0)
+	writer := claimcheck.NewWriter(claimchecktest.NewMemory(), compression.None, 0, "/tram/sinks/test")
 	require.NoError(t, writer.CheckPrefix("tenant-a/"))
 	require.Error(t, writer.CheckPrefix("bad/"))
 }
@@ -200,7 +283,8 @@ func TestWriterPutFails(t *testing.T) {
 
 	memory := claimchecktest.NewMemory()
 	memory.Fail(true)
-	_, err := claimcheck.NewWriter(memory, compression.None, 0).Put(t.Context(), "p/", []byte("x"))
+	_, err := claimcheck.NewWriter(memory, compression.None, 0, "/tram/sinks/test").
+		Put(t.Context(), domain.SignalLogs, "p/", []byte("x"))
 	require.ErrorIs(t, err, claimchecktest.ErrFailing)
 }
 
@@ -216,7 +300,8 @@ func TestReaderResolves(t *testing.T) {
 
 	memory := claimchecktest.NewMemory()
 	body := otlpBody(t)
-	claim, err := claimcheck.NewWriter(memory, compression.None, 0).Put(t.Context(), "p/", body)
+	claim, err := claimcheck.NewWriter(memory, compression.None, 0, "/tram/sinks/test").
+		Put(t.Context(), domain.SignalLogs, "p/", body)
 	require.NoError(t, err)
 
 	reader := newReader(t, memory)
@@ -245,18 +330,22 @@ func TestReaderFailures(t *testing.T) {
 		want     error
 		rejected bool
 	}{
-		{name: "missing", claim: claimcheck.Claim{Key: "gone", Size: 15, SHA256: hex.EncodeToString(sum[:])},
+		{name: "missing", claim: newClaim("gone", 15, hex.EncodeToString(sum[:])),
 			want: claimcheck.ErrMissing, rejected: true},
-		{name: "shorter", claim: claimcheck.Claim{Key: "k", Size: 16, SHA256: hex.EncodeToString(sum[:])},
+		{name: "shorter", claim: newClaim("k", 16, hex.EncodeToString(sum[:])),
 			stored: body, want: claimcheck.ErrCorrupt, rejected: true},
-		{name: "longer", claim: claimcheck.Claim{Key: "k", Size: 14, SHA256: hex.EncodeToString(sum[:])},
+		{name: "longer", claim: newClaim("k", 14, hex.EncodeToString(sum[:])),
 			stored: body, want: claimcheck.ErrCorrupt, rejected: true},
-		{name: "checksum", claim: claimcheck.Claim{Key: "k", Size: 15, SHA256: strings.Repeat("00", sha256.Size)},
+		{name: "checksum", claim: newClaim("k", 15, strings.Repeat("00", sha256.Size)),
 			stored: body, want: claimcheck.ErrCorrupt, rejected: true},
-		{name: "too large", claim: claimcheck.Claim{
-			Key: "k", Size: claimcheck.MaxObjectBytes + 1, SHA256: hex.EncodeToString(sum[:]),
-		}, stored: body, want: claimcheck.ErrInvalid, rejected: true},
-		{name: "store down", claim: claimcheck.Claim{Key: "k", Size: 15, SHA256: hex.EncodeToString(sum[:])},
+		{
+			name:     "too large",
+			claim:    newClaim("k", claimcheck.MaxObjectBytes+1, hex.EncodeToString(sum[:])),
+			stored:   body,
+			want:     claimcheck.ErrInvalid,
+			rejected: true,
+		},
+		{name: "store down", claim: newClaim("k", 15, hex.EncodeToString(sum[:])),
 			stored: body, failing: true, want: claimchecktest.ErrFailing},
 	}
 	for _, tt := range tests {
@@ -274,7 +363,7 @@ func TestReaderFailures(t *testing.T) {
 		})
 	}
 
-	_, err := newReader(t, claimchecktest.NewMemory()).Resolve(t.Context(), []byte(`{"tram.claim":{`))
+	_, err := newReader(t, claimchecktest.NewMemory()).Resolve(t.Context(), []byte(`{"specversion":`))
 	require.ErrorIs(t, err, claimcheck.ErrInvalid)
 	require.ErrorIs(t, err, domain.ErrEventRejected)
 }

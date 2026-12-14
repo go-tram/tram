@@ -10,30 +10,46 @@
 // The broker carries only claims, so its message size and disk no longer bound
 // the data, and every broker works the same way.
 //
-// A claim is JSON, so it can be told apart from an inline body: OTLP protobuf
-// and compressed bodies never start with '{'.
+// A claim is a CloudEvent in the JSON event format (structured mode, as the
+// broker contract has no headers). Its dataref extension names the object as
+// a relative URI reference to the key; datasize and datasha256 let the source
+// verify it. A claim can be told apart from an inline body by its first byte:
+// OTLP protobuf and compressed bodies never start with '{'.
 //
-//	{"tram.claim":{"key":"tenant-a/0199….otlp.pb.zst","size":81234,"sha256":"…"}}
+//	{"specversion":"1.0","id":"0199…","source":"/tram/sinks/out",
+//	 "type":"io.github.go-tram.otlp.logs","time":"2026-12-14T10:00:00.123Z",
+//	 "datacontenttype":"application/x-protobuf",
+//	 "dataref":"tenant-a/0199….otlp.pb.zst","datasize":81234,"datasha256":"…"}
 //
 // The object holds the body as the sink would have published it: OTLP
 // protobuf, compressed with the sink's compression.
 package claimcheck
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
+	"mime"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/go-tram/tram/internal/adapters/driver"
 	"github.com/go-tram/tram/internal/adapters/objectstorage"
+	"github.com/go-tram/tram/internal/core/domain"
 )
 
 // Field is the option of the broker source and sink that holds the claim
 // check's settings.
 const Field = "claim_check"
+
+const (
+	// SpecVersion is the CloudEvents version of the claims.
+	SpecVersion = "1.0"
+	// TypePrefix starts the CloudEvents type of a claim; the signal follows.
+	TypePrefix = "io.github.go-tram.otlp."
+)
 
 var (
 	// ErrInvalid marks a claim that cannot be read.
@@ -45,50 +61,151 @@ var (
 	ErrCorrupt = errors.New("claimed object corrupt")
 )
 
-// marker starts every claim. encoding/json writes the struct's only field
-// first and without spaces.
-var marker = []byte(`{"tram.claim":`) //nolint:gochecknoglobals // A constant byte prefix.
-
 // Claim points to the object that holds a message body.
 type Claim struct {
+	// ID is the CloudEvents id, the UUIDv7 in the object's name.
+	ID string
+	// Source is the CloudEvents source, the sink that wrote the claim.
+	Source string
+	// Type is the CloudEvents type, TypePrefix and the signal.
+	Type string
+	// Time the object was stored; zero if the claim has none.
+	Time time.Time
 	// Key of the object in the store.
-	Key string `json:"key"`
+	Key string
 	// Size of the object in bytes.
-	Size int64 `json:"size"`
+	Size int64
 	// SHA256 is the object's checksum, hex-encoded.
-	SHA256 string `json:"sha256"`
+	SHA256 string
 }
 
-type envelope struct {
-	Claim *Claim `json:"tram.claim"`
+// Type returns the CloudEvents type of a claim for signal.
+func Type(signal domain.Signal) string {
+	return TypePrefix + string(signal)
+}
+
+// event is a claim in the CloudEvents JSON format.
+type event struct {
+	SpecVersion     string `json:"specversion"`
+	ID              string `json:"id"`
+	Source          string `json:"source"`
+	Type            string `json:"type"`
+	Time            string `json:"time,omitempty"`
+	DataContentType string `json:"datacontenttype,omitempty"`
+	DataRef         string `json:"dataref"`
+	DataSize        int64  `json:"datasize"`
+	DataSHA256      string `json:"datasha256"`
 }
 
 // Marshal returns the message body that stands for the object.
 func Marshal(c Claim) []byte {
+	e := event{
+		SpecVersion:     SpecVersion,
+		ID:              c.ID,
+		Source:          c.Source,
+		Type:            c.Type,
+		DataContentType: contentType,
+		DataRef:         keyToRef(c.Key),
+		DataSize:        c.Size,
+		DataSHA256:      c.SHA256,
+	}
+	if !c.Time.IsZero() {
+		e.Time = c.Time.UTC().Format(time.RFC3339Nano)
+	}
 	// A struct of strings and an integer always marshals.
-	body, _ := json.Marshal(envelope{Claim: &c})
+	body, _ := json.Marshal(e)
 	return body
 }
 
-// Unmarshal returns the claim in body, and false for a body that is no claim.
-// An error wraps ErrInvalid.
+// Unmarshal returns the claim in body, and false for a body that is no claim:
+// one that does not start with '{'. An error wraps ErrInvalid.
 func Unmarshal(body []byte) (Claim, bool, error) {
-	if !bytes.HasPrefix(body, marker) {
+	if len(body) == 0 || body[0] != '{' {
 		return Claim{}, false, nil
 	}
-	var e envelope
+	var e event
 	if err := json.Unmarshal(body, &e); err != nil {
 		return Claim{}, true, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
-	switch {
-	case e.Claim == nil || e.Claim.Key == "":
-		return Claim{}, true, fmt.Errorf("%w: no key", ErrInvalid)
-	case e.Claim.Size <= 0:
-		return Claim{}, true, fmt.Errorf("%w: size %d", ErrInvalid, e.Claim.Size)
-	case len(e.Claim.SHA256) != hexSHA256Len:
-		return Claim{}, true, fmt.Errorf("%w: sha256 %q", ErrInvalid, e.Claim.SHA256)
+	claim, err := e.claim()
+	if err != nil {
+		return Claim{}, true, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
-	return *e.Claim, true, nil
+	return claim, true, nil
+}
+
+func (e *event) claim() (Claim, error) {
+	switch {
+	case e.SpecVersion != SpecVersion:
+		return Claim{}, fmt.Errorf("specversion %q, want %q", e.SpecVersion, SpecVersion)
+	case e.ID == "" || e.Source == "" || e.Type == "":
+		return Claim{}, errors.New("id, source and type must be set")
+	case e.DataSize <= 0:
+		return Claim{}, fmt.Errorf("datasize %d", e.DataSize)
+	case len(e.DataSHA256) != hexSHA256Len:
+		return Claim{}, fmt.Errorf("datasha256 %q", e.DataSHA256)
+	}
+	if e.DataContentType != "" {
+		mediaType, _, err := mime.ParseMediaType(e.DataContentType)
+		if err != nil || mediaType != contentType {
+			return Claim{}, fmt.Errorf("datacontenttype %q, want %q", e.DataContentType, contentType)
+		}
+	}
+	key, err := refToKey(e.DataRef)
+	if err != nil {
+		return Claim{}, err
+	}
+	c := Claim{ID: e.ID, Source: e.Source, Type: e.Type, Key: key, Size: e.DataSize, SHA256: e.DataSHA256}
+	if e.Time != "" {
+		if c.Time, err = time.Parse(time.RFC3339Nano, e.Time); err != nil {
+			return Claim{}, fmt.Errorf("time: %w", err)
+		}
+	}
+	return c, nil
+}
+
+// keyToRef returns the relative URI reference of an object key: characters
+// that a URI path may not hold, and ':' so that no scheme can be read, are
+// percent-encoded, and so is a leading '/' so that no authority can be read.
+func keyToRef(key string) string {
+	var b strings.Builder
+	b.Grow(len(key))
+	for i := range len(key) {
+		c := key[i]
+		if keepInRef(c) && (c != '/' || i > 0) {
+			b.WriteByte(c)
+			continue
+		}
+		fmt.Fprintf(&b, "%%%02X", c)
+	}
+	return b.String()
+}
+
+// keepInRef reports whether c stands for itself in a dataref: an unreserved
+// character, '/' or a sub-delimiter of RFC 3986, or '@'.
+func keepInRef(c byte) bool {
+	switch {
+	case 'a' <= c && c <= 'z', 'A' <= c && c <= 'Z', '0' <= c && c <= '9':
+		return true
+	}
+	return strings.IndexByte("-._~/!$&'()*+,;=@", c) >= 0
+}
+
+// refToKey returns the object key of a dataref, which must be a relative
+// path reference: the source reads only from the bucket in its own options.
+func refToKey(ref string) (string, error) {
+	if ref == "" {
+		return "", errors.New("dataref must be set")
+	}
+	u, err := url.Parse(ref)
+	if err != nil {
+		return "", fmt.Errorf("dataref: %w", err)
+	}
+	if u.Scheme != "" || u.Opaque != "" || u.User != nil || u.Host != "" || strings.HasPrefix(ref, "//") ||
+		u.ForceQuery || u.RawQuery != "" || u.Fragment != "" || strings.Contains(ref, "#") {
+		return "", fmt.Errorf("dataref %q must be a relative path to the object key", ref)
+	}
+	return u.Path, nil
 }
 
 // Store is the claim check's object store driver with its options.

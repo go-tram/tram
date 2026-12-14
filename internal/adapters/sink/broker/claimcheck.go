@@ -9,12 +9,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 
 	"cel.dev/cel-go/cel"
 
 	"github.com/go-tram/tram/internal/adapters/broker/claimcheck"
 	"github.com/go-tram/tram/internal/adapters/sink/celentry"
+	"github.com/go-tram/tram/internal/core/domain"
 )
 
 // groupSeparator joins a destination and a claim check key prefix into the key
@@ -104,5 +106,22 @@ func (s *Sink) offload(ctx context.Context, m message) ([]byte, error) {
 	if len(body) <= s.claims.threshold && (limit == 0 || len(body) <= limit) {
 		return body, nil
 	}
-	return s.claims.writer.Put(ctx, m.prefix, body)
+	return s.claims.writer.Put(ctx, signalOf(m.event), m.prefix, body)
+}
+
+// claimSource returns the CloudEvents source of the claims a sink writes.
+func claimSource(sink string) string {
+	return "/tram/sinks/" + url.PathEscape(sink)
+}
+
+// signalOf returns the signal of a message's event, which holds only one.
+func signalOf(event *domain.Event) domain.Signal {
+	switch {
+	case event.Metrics != nil:
+		return domain.SignalMetrics
+	case event.Traces != nil:
+		return domain.SignalTraces
+	default:
+		return domain.SignalLogs
+	}
 }

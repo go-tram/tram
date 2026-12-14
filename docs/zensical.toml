@@ -134,6 +134,7 @@ nav = [
           { "0025: Streams Become Lines, Engines Depots, and the Manager the Dispatcher" = "development/decisions/0025-lines-depots-and-the-dispatcher.md" },
           { "0026: Encryption Seals the Listed Fields into One Attribute" = "development/decisions/0026-encrypt-fields-as-one-sealed-attribute.md" },
           { "0027: Claim Check in the Broker Source and Sink" = "development/decisions/0027-claim-check-in-the-broker-source-and-sink.md" },
+          { "0028: Claims Are CloudEvents" = "development/decisions/0028-claims-are-cloudevents.md" },
       ] },
   ] },
 ]
