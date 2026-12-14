@@ -116,7 +116,7 @@ func (s *Server) tap(w http.ResponseWriter, r *http.Request) {
 	req := &v1.TapLineRequest{Name: ns + "." + name, Component: query.Get("component"), Rate: limit}
 
 	h := w.Header()
-	h.Set("Content-Type", "text/event-line")
+	h.Set("Content-Type", "text/event-stream")
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)

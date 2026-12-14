@@ -6,6 +6,7 @@
 package ui_test
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -16,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -281,4 +283,29 @@ func TestUIValidatesAndTestsLines(t *testing.T) {
 	require.Len(t, tests.Results, 2)
 	assert.True(t, tests.Results[0].Passed, "%+v", tests.Results[0])
 	assert.False(t, tests.Results[1].Passed)
+}
+
+// The tap is a stream of server-sent events, which browsers read only with
+// their media type.
+func TestUITapSendsServerSentEvents(t *testing.T) {
+	t.Parallel()
+	c := startUI(t)
+	ns := c.namespace(t)
+	c.allow(t, ns, "eve")
+	require.Equal(t, http.StatusCreated,
+		c.call(t, "eve", http.MethodPost, "/api/namespaces/"+ns+"/lines", lineObject(ns, "s", "debug"), nil))
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.url+"/api/namespaces/"+ns+"/lines/s/tap", nil)
+	require.NoError(t, err)
+	resp, err := http.DefaultClient.Do(asUser(req, "eve"))
+	require.NoError(t, err)
+	defer resp.Body.Close()
+
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Equal(t, "text/event-stream", resp.Header.Get("Content-Type"))
+	line, err := bufio.NewReader(resp.Body).ReadString('\n')
+	require.NoError(t, err)
+	assert.True(t, strings.HasPrefix(line, "event: "), line)
 }
