@@ -11,15 +11,17 @@
 // the data, and every broker works the same way.
 //
 // A claim is a CloudEvent in the JSON event format (structured mode, as the
-// broker contract has no headers). Its dataref extension names the object as
-// a relative URI reference to the key; datasize and datasha256 let the source
-// verify it. A claim can be told apart from an inline body by its first byte:
+// broker contract has no headers). Its dataref extension is the object's URI,
+// the store's location and the key, e.g. s3://bucket/key; datasize and
+// datasha256 let the source verify it. The source reads only from its own
+// store and rejects a claim whose location differs. A claim can be told apart from an inline body by its first byte:
 // OTLP protobuf and compressed bodies never start with '{'.
 //
 //	{"specversion":"1.0","id":"0199…","source":"/tram/sinks/out",
 //	 "type":"io.github.go-tram.otlp.logs","time":"2026-12-14T10:00:00.123Z",
 //	 "datacontenttype":"application/x-protobuf",
-//	 "dataref":"tenant-a/0199….otlp.pb.zst","datasize":81234,"datasha256":"…"}
+//	 "dataref":"s3://tram-claims/tenant-a/0199….otlp.pb.zst",
+//	 "datasize":81234,"datasha256":"…"}
 //
 // The object holds the body as the sink would have published it: OTLP
 // protobuf, compressed with the sink's compression.
@@ -71,6 +73,9 @@ type Claim struct {
 	Type string
 	// Time the object was stored; zero if the claim has none.
 	Time time.Time
+	// Location of the store, see objectstorage.Store; with Key the object's
+	// URI.
+	Location string
 	// Key of the object in the store.
 	Key string
 	// Size of the object in bytes.
@@ -105,7 +110,7 @@ func Marshal(c Claim) []byte {
 		Source:          c.Source,
 		Type:            c.Type,
 		DataContentType: contentType,
-		DataRef:         keyToRef(c.Key),
+		DataRef:         c.Location + keyToRef(c.Key),
 		DataSize:        c.Size,
 		DataSHA256:      c.SHA256,
 	}
@@ -151,11 +156,14 @@ func (e *event) claim() (Claim, error) {
 			return Claim{}, fmt.Errorf("datacontenttype %q, want %q", e.DataContentType, contentType)
 		}
 	}
-	key, err := refToKey(e.DataRef)
+	location, key, err := splitRef(e.DataRef)
 	if err != nil {
 		return Claim{}, err
 	}
-	c := Claim{ID: e.ID, Source: e.Source, Type: e.Type, Key: key, Size: e.DataSize, SHA256: e.DataSHA256}
+	c := Claim{
+		ID: e.ID, Source: e.Source, Type: e.Type,
+		Location: location, Key: key, Size: e.DataSize, SHA256: e.DataSHA256,
+	}
 	if e.Time != "" {
 		if c.Time, err = time.Parse(time.RFC3339Nano, e.Time); err != nil {
 			return Claim{}, fmt.Errorf("time: %w", err)
@@ -164,9 +172,8 @@ func (e *event) claim() (Claim, error) {
 	return c, nil
 }
 
-// keyToRef returns the relative URI reference of an object key: characters
-// that a URI path may not hold, and ':' so that no scheme can be read, are
-// percent-encoded, and so is a leading '/' so that no authority can be read.
+// keyToRef returns an object key as the path of a URI: characters that a URI
+// path may not hold, ':' and a leading '/' are percent-encoded.
 func keyToRef(key string) string {
 	var b strings.Builder
 	b.Grow(len(key))
@@ -191,21 +198,22 @@ func keepInRef(c byte) bool {
 	return strings.IndexByte("-._~/!$&'()*+,;=@", c) >= 0
 }
 
-// refToKey returns the object key of a dataref, which must be a relative
-// path reference: the source reads only from the bucket in its own options.
-func refToKey(ref string) (string, error) {
+// splitRef returns the location and the key of a dataref, which must be an
+// absolute URI of a bucket and an object, e.g. s3://bucket/key.
+func splitRef(ref string) (string, string, error) {
 	if ref == "" {
-		return "", errors.New("dataref must be set")
+		return "", "", errors.New("dataref must be set")
 	}
 	u, err := url.Parse(ref)
 	if err != nil {
-		return "", fmt.Errorf("dataref: %w", err)
+		return "", "", fmt.Errorf("dataref: %w", err)
 	}
-	if u.Scheme != "" || u.Opaque != "" || u.User != nil || u.Host != "" || strings.HasPrefix(ref, "//") ||
-		u.ForceQuery || u.RawQuery != "" || u.Fragment != "" || strings.Contains(ref, "#") {
-		return "", fmt.Errorf("dataref %q must be a relative path to the object key", ref)
+	if u.Scheme == "" || u.Host == "" || u.User != nil || u.Port() != "" || u.Opaque != "" ||
+		u.ForceQuery || u.RawQuery != "" || u.Fragment != "" || strings.Contains(ref, "#") ||
+		len(u.Path) < 2 {
+		return "", "", fmt.Errorf("dataref %q must be the URI of an object, e.g. s3://bucket/key", ref)
 	}
-	return u.Path, nil
+	return u.Scheme + "://" + u.Host + "/", u.Path[1:], nil
 }
 
 // Store is the claim check's object store driver with its options.

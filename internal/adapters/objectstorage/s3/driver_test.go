@@ -61,6 +61,16 @@ func TestNewStoreRejectsInvalidOptions(t *testing.T) {
 	require.NoError(t, store.Close())
 }
 
+// The location names the bucket but not the endpoint.
+func TestLocation(t *testing.T) {
+	t.Parallel()
+
+	store, err := New(validator.New(validator.WithRequiredStructEnabled())).NewStore(validOptions())
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = store.Close() })
+	require.Equal(t, "s3://telemetry/", store.Location())
+}
+
 func TestCheckKey(t *testing.T) {
 	t.Parallel()
 	store := &Store{}

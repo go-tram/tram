@@ -56,6 +56,10 @@ func (r *Reader) Resolve(ctx context.Context, body []byte) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", domain.ErrEventRejected, err)
 	}
+	if location := r.store.Location(); claim.Location != location {
+		return nil, fmt.Errorf("%w: %w: the object is in %s, the claim check reads from %s",
+			domain.ErrEventRejected, ErrInvalid, claim.Location, location)
+	}
 	if claim.Size > MaxObjectBytes {
 		return nil, fmt.Errorf("%w: %w: %d bytes, limit %d",
 			domain.ErrEventRejected, ErrInvalid, claim.Size, MaxObjectBytes)

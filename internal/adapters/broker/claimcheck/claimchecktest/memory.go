@@ -46,6 +46,12 @@ func NewMemory() *Memory {
 // NewStore returns the memory itself; it takes no options.
 func (m *Memory) NewStore(map[string]any) (objectstorage.Store, error) { return m, nil }
 
+// Location is the URI of the in-memory bucket.
+const Location = "memory://claims/"
+
+// Location returns the URI of the in-memory bucket.
+func (m *Memory) Location() string { return Location }
+
 // CheckKey refuses empty keys and keys with "bad" in them.
 func (m *Memory) CheckKey(key string) error {
 	if key == "" || strings.Contains(key, "bad") {

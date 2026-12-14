@@ -1,6 +1,6 @@
 # 0027: Claim Check in the Broker Source and Sink
 
-- **Status:** Accepted; the claim format is superseded by [0028](0028-claims-are-cloudevents.md)
+- **Status:** Accepted; the claim format and the bucket left out of the claim are superseded by [0028](0028-claims-are-cloudevents.md)
 - **Date:** 2026-12-12
 
 ## Context

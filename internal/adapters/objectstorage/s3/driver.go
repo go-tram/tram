@@ -70,6 +70,12 @@ type Store struct {
 
 var _ objectstorage.Reader = (*Store)(nil)
 
+// Location is "s3://<bucket>/", the form of object URIs that the AWS CLI and
+// most S3 tools use; it names no endpoint.
+func (s *Store) Location() string {
+	return "s3://" + s.bucket + "/"
+}
+
 // CheckKey also rejects keys that AWS accepts but other S3-compatible stores
 // such as MinIO refuse: a leading slash, empty segments and "." or ".."
 // segments.

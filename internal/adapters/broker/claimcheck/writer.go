@@ -76,7 +76,7 @@ func (w *Writer) Put(ctx context.Context, signal domain.Signal, prefix string, b
 	sum := sha256.Sum256(body)
 	return Marshal(Claim{
 		ID: id, Source: w.source, Type: Type(signal), Time: time.Now(),
-		Key: key, Size: int64(len(body)), SHA256: hex.EncodeToString(sum[:]),
+		Location: w.store.Location(), Key: key, Size: int64(len(body)), SHA256: hex.EncodeToString(sum[:]),
 	}), nil
 }
 

@@ -40,7 +40,8 @@ func otlpBody(t *testing.T) []byte {
 func newClaim(key string, size int64, sum string) claimcheck.Claim {
 	return claimcheck.Claim{
 		ID: "0199a000-0000-7000-8000-000000000000", Source: "/tram/sinks/test",
-		Type: claimcheck.Type(domain.SignalLogs), Key: key, Size: size, SHA256: sum,
+		Type: claimcheck.Type(domain.SignalLogs), Location: claimchecktest.Location,
+		Key: key, Size: size, SHA256: sum,
 	}
 }
 
@@ -58,6 +59,7 @@ func TestMarshalRoundTrip(t *testing.T) {
 		"resource=postgres_0322ac8e/20261214T100000.123456Z_x.otlp.pb.zst",
 		"/leading/slash",
 		"colon:in/first segment?with#query%and space/ü",
+		"double//slash",
 	} {
 		claim.Key = key
 		got, ok, err := claimcheck.Unmarshal(claimcheck.Marshal(claim))
@@ -67,12 +69,13 @@ func TestMarshalRoundTrip(t *testing.T) {
 	}
 }
 
-// A claim is a CloudEvent in the JSON format whose dataref is the key as a
-// relative URI reference.
+// A claim is a CloudEvent in the JSON format whose dataref is the object's
+// URI.
 func TestMarshalIsCloudEvent(t *testing.T) {
 	t.Parallel()
 
 	claim := validClaim()
+	claim.Location = "s3://tram-claims/"
 	claim.Key = "resource=postgres_1/a b:c.otlp.pb"
 	claim.Time = time.Date(2026, 12, 14, 10, 0, 0, 0, time.FixedZone("CET", 3600))
 	var got map[string]any
@@ -84,7 +87,7 @@ func TestMarshalIsCloudEvent(t *testing.T) {
 		"type":            "io.github.go-tram.otlp.logs",
 		"time":            "2026-12-14T09:00:00Z",
 		"datacontenttype": "application/x-protobuf",
-		"dataref":         "resource=postgres_1/a%20b%3Ac.otlp.pb",
+		"dataref":         "s3://tram-claims/resource=postgres_1/a%20b%3Ac.otlp.pb",
 		"datasize":        float64(3),
 		"datasha256":      claim.SHA256,
 	}, got)
@@ -97,14 +100,14 @@ func TestUnmarshalAcceptsMinimalCloudEvent(t *testing.T) {
 
 	sum := strings.Repeat("ab", sha256.Size)
 	body := `{"specversion":"1.0","id":"1","source":"https://example.com/producer","type":"com.example.otlp",` +
-		`"dataref":"tenant-a/x.otlp.pb","datasize":3,"datasha256":"` + sum + `",` +
+		`"dataref":"s3://bucket/tenant-a/x.otlp.pb","datasize":3,"datasha256":"` + sum + `",` +
 		`"time":null,"datacontenttype":"application/x-protobuf; proto=x","subject":"s","comexample":5}`
 	got, ok, err := claimcheck.Unmarshal([]byte(body))
 	require.NoError(t, err)
 	require.True(t, ok)
 	assert.Equal(t, claimcheck.Claim{
 		ID: "1", Source: "https://example.com/producer", Type: "com.example.otlp",
-		Key: "tenant-a/x.otlp.pb", Size: 3, SHA256: sum,
+		Location: "s3://bucket/", Key: "tenant-a/x.otlp.pb", Size: 3, SHA256: sum,
 	}, got)
 }
 
@@ -133,7 +136,7 @@ func TestUnmarshalRejectsInvalidClaims(t *testing.T) {
 
 	valid := map[string]any{
 		"specversion": "1.0", "id": "1", "source": "/s", "type": "t",
-		"dataref": "k", "datasize": 3, "datasha256": strings.Repeat("ab", sha256.Size),
+		"dataref": "s3://b/k", "datasize": 3, "datasha256": strings.Repeat("ab", sha256.Size),
 	}
 	with := func(key string, value any) string {
 		e := maps.Clone(valid)
@@ -154,10 +157,13 @@ func TestUnmarshalRejectsInvalidClaims(t *testing.T) {
 		"no source":             with("source", nil),
 		"no type":               with("type", nil),
 		"no dataref":            with("dataref", nil),
-		"absolute dataref":      with("dataref", "s3://bucket/k"),
+		"relative dataref":      with("dataref", "k"),
 		"network path dataref":  with("dataref", "//host/k"),
-		"dataref with query":    with("dataref", "k?x=1"),
-		"dataref with fragment": with("dataref", "k#x"),
+		"dataref without key":   with("dataref", "s3://b/"),
+		"dataref with user":     with("dataref", "s3://u@b/k"),
+		"dataref with port":     with("dataref", "s3://b:9000/k"),
+		"dataref with query":    with("dataref", "s3://b/k?x=1"),
+		"dataref with fragment": with("dataref", "s3://b/k#x"),
 		"zero size":             with("datasize", 0),
 		"size as string":        with("datasize", "3"),
 		"short sum":             with("datasha256", "ab"),
@@ -243,6 +249,7 @@ func TestWriterPut(t *testing.T) {
 
 			assert.Equal(t, "tenant-a/"+claim.ID+want.suffix, claim.Key)
 			assert.Equal(t, "/tram/sinks/test", claim.Source)
+			assert.Equal(t, claimchecktest.Location, claim.Location)
 			assert.Equal(t, "io.github.go-tram.otlp.logs", claim.Type)
 			assert.WithinDuration(t, time.Now(), claim.Time, time.Minute)
 			assert.Equal(t, int64(len(body)), claim.Size)
@@ -366,6 +373,24 @@ func TestReaderFailures(t *testing.T) {
 	_, err := newReader(t, claimchecktest.NewMemory()).Resolve(t.Context(), []byte(`{"specversion":`))
 	require.ErrorIs(t, err, claimcheck.ErrInvalid)
 	require.ErrorIs(t, err, domain.ErrEventRejected)
+}
+
+// A claim of an object in another bucket is rejected unread: the source
+// reads only from its own store.
+func TestReaderRejectsOtherLocation(t *testing.T) {
+	t.Parallel()
+
+	memory := claimchecktest.NewMemory()
+	body := []byte("compressed otlp")
+	sum := sha256.Sum256(body)
+	memory.Set("k", body)
+	claim := newClaim("k", int64(len(body)), hex.EncodeToString(sum[:]))
+	claim.Location = "s3://other-bucket/"
+
+	_, err := newReader(t, memory).Resolve(t.Context(), claimcheck.Marshal(claim))
+	require.ErrorIs(t, err, claimcheck.ErrInvalid)
+	require.ErrorIs(t, err, domain.ErrEventRejected)
+	assert.Contains(t, err.Error(), "s3://other-bucket/")
 }
 
 type writeOnly struct{ objectstorage.Store }

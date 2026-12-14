@@ -1925,17 +1925,17 @@ spec:
 - **Threshold:** bodies up to `threshold_bytes` stay in the message, larger ones are stored; with 0, every body of the signal is stored. A body above the broker's limit is stored whatever the threshold, so `oversize` and `max_payload_bytes` apply only to bodies that stay in the message
 - **Failures:** a store that fails or does not answer within `timeout` fails the event, and the source retries it; nothing of the event is published. A key the store refuses, e.g. with an empty path segment, rejects the event. Objects stored before a failure stay without a claim
 - **Cleanup:** TRAM deletes no objects: a claim may be delivered again, and several sources may read it. Give the bucket a lifecycle rule that expires objects after the longest time a message can stay in the broker, retries included. This also removes objects left by failed events
-- **Access:** the sink needs to put objects, the source to get them. The source reads only from the bucket in its own options; a claim names just the key
-- **The claim is a CloudEvent** (version 1.0, JSON event format, see [0028](docs/adr/0028-claims-are-cloudevents.md)), so any CloudEvents library reads it. `dataref` is the object key as a relative URI reference, percent-encoded where a URI needs it; `datasize` and `datasha256` are the object's size and SHA-256, which the source checks. Consumers other than TRAM fetch the object under `dataref` from the bucket and read it like a message body:
+- **Access:** the sink needs to put objects, the source to get them. The source reads only from the bucket in its own options and rejects a claim that points to another bucket. Moving to another bucket therefore rejects the claims still in the broker; drain it first
+- **The claim is a CloudEvent** (version 1.0, JSON event format, see [0028](docs/adr/0028-claims-are-cloudevents.md)), so any CloudEvents library reads it. `dataref` is the object's URI, `s3://<bucket>/<key>`, with the key percent-encoded where a URI needs it and without the endpoint; `datasize` and `datasha256` are the object's size and SHA-256, which the source checks. Consumers other than TRAM fetch the object from their endpoint and read it like a message body:
 
     ```json
     {"specversion":"1.0","id":"019b1c2e-…","source":"/tram/sinks/claims","type":"io.github.go-tram.otlp.logs",
      "time":"2026-12-14T10:00:00.123456789Z","datacontenttype":"application/x-protobuf",
-     "dataref":"resource=postgres_0322ac8e…/20261214T100000.123456Z_019b1c2e-….otlp.pb.zst",
+     "dataref":"s3://tram-claims/resource=postgres_0322ac8e…/20261214T100000.123456Z_019b1c2e-….otlp.pb.zst",
      "datasize":81234,"datasha256":"…"}
     ```
 
-    `id` is the UUIDv7 in the object's name, `source` names the sink, and `type` ends with the signal. A Broker Source also accepts claims of other producers: it needs `dataref`, `datasize`, `datasha256`, any `id`, `source` and `type`, and, if set, `datacontenttype` `application/x-protobuf`. A `dataref` with a scheme or host is rejected, since the source reads only from its own bucket. Claims of TRAM 0.13.0 (`{"tram.claim":…}`) are rejected; drain the broker before upgrading
+    `id` is the UUIDv7 in the object's name, `source` names the sink, and `type` ends with the signal. A Broker Source also accepts claims of other producers: it needs `dataref`, `datasize`, `datasha256`, any `id`, `source` and `type`, and, if set, `datacontenttype` `application/x-protobuf`. `dataref` must point to the source's own bucket. Claims of TRAM 0.13.0 (`{"tram.claim":…}`) are rejected; drain the broker before upgrading
 
 #### Performance
 

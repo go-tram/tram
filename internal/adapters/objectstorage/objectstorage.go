@@ -41,6 +41,9 @@ type Object struct {
 
 // Store puts objects into one storage location, e.g. an S3 bucket.
 type Store interface {
+	// Location returns the URI that an object's key is appended to for the
+	// object's URI, e.g. "s3://bucket/".
+	Location() string
 	// CheckKey returns an error if no object could ever be stored under key.
 	// The sink rejects such events before it stores any of their objects.
 	CheckKey(key string) error

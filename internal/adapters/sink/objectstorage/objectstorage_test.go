@@ -54,6 +54,8 @@ type objectStore struct {
 
 func (s *objectStore) NewStore(map[string]any) (contract.Store, error) { return s, nil }
 
+func (s *objectStore) Location() string { return "memory://test/" }
+
 // CheckKey refuses keys with "invalid" in them.
 func (s *objectStore) CheckKey(key string) error {
 	if strings.Contains(key, "invalid") {
