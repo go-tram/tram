@@ -21,6 +21,10 @@
 //   - is_identifier(value): whether value contains only ASCII letters,
 //     digits, underscores or hyphens, with at least one character.
 //   - is_uuid(value): whether value is a lowercase, hyphenated UUID.
+//
+// Every program is created with ProgramOptions, so constant parts of an
+// expression, e.g. the pattern of matches, are prepared once and not on every
+// evaluation.
 package celenv
 
 import (
@@ -100,6 +104,13 @@ func New(opts ...cel.EnvOption) (*cel.Env, error) {
 		),
 	}
 	return cel.NewEnv(append(base, opts...)...)
+}
+
+// ProgramOptions returns the options every program of the environment is
+// created with. OptOptimize folds constants and compiles a constant pattern of
+// matches once; without it, cel-go compiles the pattern on every evaluation.
+func ProgramOptions() []cel.ProgramOption {
+	return []cel.ProgramOption{cel.EvalOptions(cel.OptOptimize)}
 }
 
 // lookup returns the value of key in list, nil if it is missing.
