@@ -305,6 +305,21 @@ func TestNumbersOfAFailedEventAreBurned(t *testing.T) {
 	assert.Equal(t, int64(3), counter(t, reader, "tram.stage.sequence.numbers"))
 }
 
+func TestEverySeriesStartsAtZero(t *testing.T) {
+	t.Parallel()
+	reader := sdkmetric.NewManualReader()
+	newStage(t, map[string]any{"key": map[string]any{
+		"logs": tenantKey, "metrics": "datapoint.attributes.get_attr('tenant')",
+	}}, withReader(reader))
+
+	assert.Equal(t, map[string]int64{
+		"tram.stage.sequence.numbers/logs": 0, "tram.stage.sequence.numbers/metrics": 0,
+		"tram.stage.sequence.burned/logs": 0, "tram.stage.sequence.burned/metrics": 0,
+		"tram.stage.sequence.unkeyed/logs": 0, "tram.stage.sequence.unkeyed/metrics": 0,
+		"tram.stage.sequence.evictions/idle": 0, "tram.stage.sequence.evictions/max_keys": 0,
+	}, series(t, reader), "a series that first appears with its first count loses it to increase()")
+}
+
 func TestInvalidSpecs(t *testing.T) {
 	t.Parallel()
 	for name, spec := range map[string]map[string]any{
@@ -343,4 +358,29 @@ func counter(t *testing.T, reader sdkmetric.Reader, name string) int64 {
 		}
 	}
 	return total
+}
+
+// series returns every counter series as name/label, the label being the
+// signal or the eviction reason.
+func series(t *testing.T, reader sdkmetric.Reader) map[string]int64 {
+	t.Helper()
+	var rm metricdata.ResourceMetrics
+	require.NoError(t, reader.Collect(t.Context(), &rm))
+	out := map[string]int64{}
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			sum, ok := m.Data.(metricdata.Sum[int64])
+			if !ok {
+				continue
+			}
+			for _, dp := range sum.DataPoints {
+				label, found := dp.Attributes.Value("signal")
+				if !found {
+					label, _ = dp.Attributes.Value("op")
+				}
+				out[m.Name+"/"+label.AsString()] += dp.Value
+			}
+		}
+	}
+	return out
 }

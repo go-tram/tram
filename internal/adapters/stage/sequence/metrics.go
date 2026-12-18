@@ -20,7 +20,9 @@ import (
 const meterName = "github.com/go-tram/tram/internal/adapters/stage/sequence"
 
 // stageMetrics are the metrics of one sequence stage. A counter that could
-// not be created stays nil and records nothing.
+// not be created stays nil and records nothing. Every series a stage can
+// record starts at zero: a series that first appears with its first count
+// would lose that count to rate() and increase().
 type stageMetrics struct {
 	numbers   metric.Int64Counter
 	burned    metric.Int64Counter
@@ -30,7 +32,7 @@ type stageMetrics struct {
 	reg       metric.Registration
 }
 
-func newStageMetrics(meter metric.Meter, line, node string, keys func() int) *stageMetrics {
+func newStageMetrics(meter metric.Meter, line, node string, signals []domain.Signal, keys func() int) *stageMetrics {
 	m := &stageMetrics{labels: []attribute.KeyValue{
 		attribute.String(metrics.LabelLine, line),
 		attribute.String(metrics.LabelNode, node),
@@ -47,6 +49,7 @@ func newStageMetrics(meter metric.Meter, line, node string, keys func() int) *st
 	m.evictions, _ = meter.Int64Counter(metrics.Name("stage", Type, "evictions"),
 		metric.WithUnit("{key}"),
 		metric.WithDescription("Counters forgotten, by idle_ttl or max_keys; their keys start a new epoch"))
+	m.zero(signals)
 	gauge, err := meter.Int64ObservableGauge(metrics.Name("stage", Type, "keys"),
 		metric.WithUnit("{key}"),
 		metric.WithDescription("Keys the stage counts"))
@@ -58,6 +61,24 @@ func newStageMetrics(meter metric.Meter, line, node string, keys func() int) *st
 		}, gauge)
 	}
 	return m
+}
+
+// zero starts the series of the keyed signals and of both eviction reasons.
+func (m *stageMetrics) zero(signals []domain.Signal) {
+	ctx := context.Background()
+	for _, signal := range signals {
+		opt := m.withSignal(signal)
+		for _, counter := range []metric.Int64Counter{m.numbers, m.burned, m.unkeyed} {
+			if counter != nil {
+				counter.Add(ctx, 0, opt)
+			}
+		}
+	}
+	if m.evictions != nil {
+		for _, reason := range []string{evictIdle, evictMaxKeys} {
+			m.evictions.Add(ctx, 0, m.with(metrics.LabelOp, reason))
+		}
+	}
 }
 
 func (m *stageMetrics) withSignal(signal domain.Signal) metric.AddOption {
