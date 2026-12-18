@@ -3822,6 +3822,7 @@
 </tr>
 </tbody>
 </table>
+<p>Every outcome and signal starts at 0 when the stage starts, so <code>increase()</code> and <code>rate()</code> count the first lost number of a line too.</p>
 <p>A query for lost events of the last hour, per line:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">line</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">increase</span><span class="o">(</span><span class="nv">tram_stage_sequence_check_numbers_total</span><span class="p">{</span><span class="nl">outcome</span><span class="o">=~</span><span class="p">"</span><span class="s">lost|incomplete</span><span class="p">"}[</span><span class="s">1h</span><span class="p">]</span><span class="o">))</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
