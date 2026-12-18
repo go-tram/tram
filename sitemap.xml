@@ -64,6 +64,12 @@
         <loc>https://gotram.dev/components/stages/no-op/</loc>
       </url>
       <url>
+        <loc>https://gotram.dev/components/stages/sequence-check/</loc>
+      </url>
+      <url>
+        <loc>https://gotram.dev/components/stages/sequence/</loc>
+      </url>
+      <url>
         <loc>https://gotram.dev/components/stages/transform/</loc>
       </url>
       <url>
@@ -191,6 +197,9 @@
       </url>
       <url>
         <loc>https://gotram.dev/development/decisions/0028-claims-are-cloudevents/</loc>
+      </url>
+      <url>
+        <loc>https://gotram.dev/development/decisions/0029-sequence-numbers-per-key-and-epoch/</loc>
       </url>
       <url>
         <loc>https://gotram.dev/development/releases/</loc>
