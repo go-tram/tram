@@ -99,6 +99,48 @@ func TestProgramOptionsCompileAConstantPatternOnce(t *testing.T) {
 	assert.Error(t, err, "the pattern is compiled with the program, not on every evaluation")
 }
 
+func TestCompileBool(t *testing.T) {
+	t.Parallel()
+	env, err := celenv.New()
+	require.NoError(t, err)
+	recordVar := cel.Variable("record", cel.ObjectType(celenv.LogRecordType))
+	vars := map[string]any{"record": record()}
+
+	program, err := celenv.CompileBool(env, "record.severity_text == 'WARN'", recordVar)
+	require.NoError(t, err)
+	ok, err := celenv.Bool(program, vars)
+	require.NoError(t, err)
+	assert.True(t, ok)
+
+	_, err = celenv.CompileBool(env, "record.severity_text", recordVar)
+	require.ErrorIs(t, err, celenv.ErrNotBool, "a string expression is no condition")
+
+	_, err = celenv.CompileBool(env, "nope == 1", recordVar)
+	require.Error(t, err)
+	require.NotErrorIs(t, err, celenv.ErrNotBool, "an unknown variable fails to compile")
+
+	program, err = celenv.CompileBool(env, "attr(record.attributes, 'service')", recordVar)
+	require.NoError(t, err, "a dyn expression may return a bool")
+	_, err = celenv.Bool(program, vars)
+	assert.ErrorIs(t, err, celenv.ErrNotBool, "Bool checks what a dyn expression returned")
+}
+
+func TestCompileExtendsOnlyItsOwnEnvironment(t *testing.T) {
+	t.Parallel()
+	env, err := celenv.New()
+	require.NoError(t, err)
+
+	program, err := celenv.Compile(env, "record.severity_text",
+		cel.Variable("record", cel.ObjectType(celenv.LogRecordType)))
+	require.NoError(t, err)
+	out, _, err := program.Eval(map[string]any{"record": record()})
+	require.NoError(t, err)
+	assert.Equal(t, "WARN", out.Value())
+
+	_, err = celenv.Compile(env, "record.severity_text")
+	assert.Error(t, err, "the variables of one expression do not leak into env")
+}
+
 func TestNewKeepsTheOptionsOfTheCaller(t *testing.T) {
 	t.Parallel()
 	env, err := celenv.New(cel.Variable("partition", cel.IntType))

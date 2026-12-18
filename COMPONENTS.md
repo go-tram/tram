@@ -599,9 +599,9 @@ Checks each incoming event as a whole — one OTLP request, one broker message, 
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `logs` | string | No | - | CEL expression evaluated once for all logs of an event. Must return a boolean. Without it, all logs match |
-| `metrics` | string | No | - | CEL expression evaluated once for all metrics of an event. Must return a boolean. Without it, all metrics match |
-| `traces` | string | No | - | CEL expression evaluated once for all traces of an event. Must return a boolean. Without it, all traces match |
+| `logs` | string | No | - | CEL expression evaluated once for all logs of an event. Must return a boolean; an expression of another type fails when the Line is loaded. Without it, all logs match |
+| `metrics` | string | No | - | CEL expression evaluated once for all metrics of an event. Must return a boolean; an expression of another type fails when the Line is loaded. Without it, all metrics match |
+| `traces` | string | No | - | CEL expression evaluated once for all traces of an event. Must return a boolean; an expression of another type fails when the Line is loaded. Without it, all traces match |
 <!-- /reference -->
 
 **CEL Expression Context:**

@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/go-tram/tram/internal/adapters/celenv"
 	"github.com/go-tram/tram/internal/adapters/stage/validation"
 	"github.com/go-tram/tram/internal/adapters/stage/validation/cel"
 	"github.com/go-tram/tram/internal/core/domain"
@@ -490,7 +491,7 @@ func TestCELValidatorEvaluationErrorRejects(t *testing.T) {
 		expression string
 	}{
 		{name: "missing list index", expression: "logs.resource_logs[0].resource.attributes.size() > 0"},
-		{name: "result is not a bool", expression: "logs.resource_logs.size()"},
+		{name: "dyn result is not a bool", expression: "dyn(logs.resource_logs.size())"},
 	}
 
 	for _, c := range cases {
@@ -506,6 +507,25 @@ func TestCELValidatorEvaluationErrorRejects(t *testing.T) {
 			err = stage.Notify(t.Context(), &domain.Event{Logs: &logspb.LogsData{}})
 			require.ErrorIs(t, err, domain.ErrEventRejected)
 			assert.ErrorIs(t, err, cel.ErrEvaluation)
+		})
+	}
+}
+
+func TestCELValidatorRejectsANonBoolExpression(t *testing.T) {
+	t.Parallel()
+	for signal, c := range map[string]struct {
+		expression string
+		want       error
+	}{
+		"logs":    {"logs.resource_logs.size()", cel.ErrInvalidLogsExpression},
+		"metrics": {"metrics.resource_metrics.size()", cel.ErrInvalidMetricsExpression},
+		"traces":  {"traces.resource_spans.size()", cel.ErrInvalidTracesExpression},
+	} {
+		t.Run(signal, func(t *testing.T) {
+			t.Parallel()
+			_, err := newStage("", map[string]any{signal: c.expression, "on_mismatch": "reject"})
+			require.ErrorIs(t, err, c.want, "a non-bool expression fails when the stage is created, not on every event")
+			assert.ErrorIs(t, err, celenv.ErrNotBool)
 		})
 	}
 }
