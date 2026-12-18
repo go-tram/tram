@@ -15,7 +15,7 @@ import (
 	"cel.dev/cel-go/cel"
 
 	"github.com/go-tram/tram/internal/adapters/broker/claimcheck"
-	"github.com/go-tram/tram/internal/adapters/sink/celentry"
+	"github.com/go-tram/tram/internal/adapters/celentry"
 	"github.com/go-tram/tram/internal/core/domain"
 )
 

@@ -5,7 +5,8 @@
 
 // Package celentry evaluates a CEL expression per log record, metric data
 // point and span, so sinks can route each entry by its own key, e.g. the NATS
-// sink by subject and the OTLP sink by URL.
+// sink by subject and the OTLP sink by URL, and stages can key their state by
+// it, e.g. the sequence stage its counters.
 package celentry
 
 import (

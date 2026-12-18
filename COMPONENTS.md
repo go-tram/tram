@@ -26,6 +26,8 @@ flowchart LR
 | [`filter`](#filter-stage) | stage | `cel` | per signal | – | – | ✓ |
 | [`transform`](#transform-stage) | stage | `cel` | per signal | – | – | ✓ |
 | [`value_map`](#value-map-stage) | stage | `static`, `nats_kv` | all | – | – | ✓ |
+| [`sequence`](#sequence-stage) | stage | – | per signal (`key`) | – | – | – |
+| [`sequence_check`](#sequence-check-stage) | stage | – | all | – | – | – |
 | [`encryption`](#encryption-stage) | stage | `local`, `stackit-kms` | per signal (`fields`) | – | – | ✓ `local` |
 | [`decryption`](#decryption-stage) | stage | `local`, `stackit-kms` | all | – | – | ✓ `local` |
 | [`batch`](#batch-stage) | stage | – | all | up to `timeout` | – | ✓ |
@@ -471,6 +473,8 @@ Stages process, transform, or filter data between sources and sinks.
 | [`encryption`](#encryption-stage) | Encrypts the listed fields of log records, spans and data points into one attribute |
 | [`filter`](#filter-stage) | Keeps only the records that match the rules of its driver, e.g. CEL |
 | [`noop`](#no-op-stage) | Pass-through stage that does no processing (useful for testing) |
+| [`sequence`](#sequence-stage) | Numbers the events per key and epoch, so losses, duplicates and reordering can be detected |
+| [`sequence_check`](#sequence-check-stage) | Checks the numbers of the sequence stage for lost, duplicated and reordered events |
 | [`transform`](#transform-stage) | Sets, deletes, renames and truncates attributes with the statements of its driver, e.g. CEL |
 | [`validation`](#validation-stage) | Accepts, drops or rejects whole events by the rules of its driver, e.g. CEL |
 | [`value_map`](#value-map-stage) | Copies an attribute value to another attribute by looking it up in a table |
@@ -1421,6 +1425,150 @@ Entry statements are evaluated once per log record, data point or span, and ever
 
 Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:transform -->
+
+### Sequence Stage
+
+Numbers the events per key, so that the [Sequence Check Stage](#sequence-check-stage) further down, or any consumer, can tell whether events of a key were lost, arrived twice or out of order. A CEL expression per signal returns the key of each record, e.g. its tenant. Every event receives **one number per signal and key** it holds; all records of that key in the event carry it, together with the epoch and the number of records of the key in the event:
+
+| Attribute | Type | Content |
+|-----------|------|---------|
+| `tram.seq.epoch` | string | The epoch of the key: a UUIDv7, created with the key's counter |
+| `tram.seq.number` | int | The number of the event for the key, from 1 within an epoch |
+| `tram.seq.count` | int | How many records of the key the event holds |
+
+The counter of a key starts at 1 in an epoch of its own: when the key is seen first, after a restart of the line, or after `idle_ttl` or `max_keys` made the stage forget the counter. A number therefore never repeats within an epoch, and the epoch alone identifies a sequence. Several instances of a line count independently, each in epochs of their own; a consumer checks every epoch on its own.
+
+**Type:** `sequence`
+
+<!-- reference: stage/sequence -->
+**Configuration:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `key` | object | Yes | - | CEL expressions per signal that return the key a record is numbered by, e.g. a tenant. Every signal counts on its own. Records of a signal without an expression, and records whose key is empty, pass unnumbered |
+| `epoch_attr` | string | No | `tram.seq.epoch` | Attribute that receives the epoch: a UUIDv7 created with the counter of a key, which starts at 1 in every epoch |
+| `number_attr` | string | No | `tram.seq.number` | Attribute that receives the number of the event for the record's key |
+| `count_attr` | string | No | `tram.seq.count` | Attribute that receives how many records of the key the event holds |
+| `idle_ttl` | string | No | `0s` | How long the counter of a key is kept without events, as a Go duration; the next event of the key starts a new epoch. `0s` keeps every counter as long as the stage runs |
+| `max_keys` | int | No | `0` | Most keys counted at once; beyond it the key idle the longest is forgotten and starts a new epoch with its next event. 0 means no limit |
+
+**Fields of `key`:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `logs` | string | One of `logs`, `metrics`, `traces` | - | CEL expression returning the key of a log record |
+| `metrics` | string | One of `metrics`, `logs`, `traces` | - | CEL expression returning the key of a metric data point |
+| `traces` | string | One of `traces`, `logs`, `metrics` | - | CEL expression returning the key of a span |
+<!-- /reference -->
+
+**Example:** number the events per tenant and signal, at the start of a line:
+
+```yaml
+type: sequence
+from: otlp
+spec:
+  key:
+    logs: "record.attributes.get_attr('stackit.resource.id') + '/' + record.attributes.get_attr('stackit.log.type')"
+    metrics: "datapoint.attributes.get_attr('stackit.resource.id')"
+```
+
+Put into the key everything that later splits the records of a key over different destinations, like the log type above: a check that sees only the audit logs of a tenant would otherwise report the numbers of its service logs as lost.
+
+**Metrics:** besides the node metrics of its line, with the `line` and the `node` of the stage as labels:
+
+| Metric | Type | Labels | Description |
+|--------|------|--------|-------------|
+| `tram_stage_sequence_numbers_total` | Counter | `line`, `node`, `signal` | Numbers assigned, one per event and key |
+| `tram_stage_sequence_burned_total` | Counter | `line`, `node`, `signal` | Numbers of events that failed after the stage; a check reports them as lost although the event was rejected or failed, not lost on the way |
+| `tram_stage_sequence_unkeyed_total` | Counter | `line`, `node`, `signal` | Records passed on unnumbered because their key is empty |
+| `tram_stage_sequence_evictions_total` | Counter | `line`, `node`, `op` | Counters forgotten, `op` is `idle` or `max_keys`; their keys continue in a new epoch |
+| `tram_stage_sequence_keys` | Gauge | `line`, `node` | Keys the stage counts |
+
+??? note "Behavior"
+
+    - Put the stage as early as possible, right after the source: everything after it that loses, duplicates or reorders events becomes visible, including NATS or Solace redeliveries between lines, since a redelivered event keeps its numbers
+    - An event that fails after the stage keeps its numbers burned: the source's client or broker sends it again, and it receives new numbers. The stage logs such numbers with a sample of key, epoch and number and counts them in `tram_stage_sequence_burned_total`, so the gaps a check reports can be told apart from losses
+    - A client that sends an event again before the stage, e.g. after a timeout, produces new numbers: the copy is a new event to the stage and no duplicate
+    - Numbers count per instance and key. With several instances of a line, a key has several epochs at once, one per instance; the order of events across instances is not defined
+    - Numbers are not kept across restarts: a restarted instance starts every key in a new epoch. Events lost right before a restart, at the end of an epoch, cannot be detected, since nothing follows them in their epoch
+    - With `idle_ttl: 0s` (the default) a counter is kept as long as the stage runs, also for keys with an event a day; memory grows with the number of distinct keys, a few dozen bytes each. Set `max_keys` when the keys come from untrusted data
+    - Every keyed record gets attributes of its own, so the stage passes on a copy of the event, with shallow copies of the keyed records; an existing attribute of the same name is replaced. Unkeyed records and signals without a key expression are passed on as they are
+    - A key expression that fails rejects the event
+    - The stage holds no events back and does not count toward the [Hold Times](#hold-times)
+
+### Sequence Check Stage
+
+Checks the numbers the [Sequence Stage](#sequence-stage) wrote, per epoch, and counts every number as arrived in order, reordered, twice, late or lost. It passes every event on unchanged and records what it saw only once the event was passed on, so an event its sinks failed and a broker delivers again is no duplicate. A number missing for longer than `gap_timeout` counts as lost and is logged with its epoch and, with a `key` expression, the key it belongs to, e.g. the tenant.
+
+**Type:** `sequence_check`
+
+<!-- reference: stage/sequence_check -->
+**Configuration:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `epoch_attr` | string | No | `tram.seq.epoch` | Attribute holding the epoch, as the sequence stage writes it |
+| `number_attr` | string | No | `tram.seq.number` | Attribute holding the number of the event for the record's key |
+| `count_attr` | string | No | `tram.seq.count` | Attribute holding how many records of the key the numbered event held |
+| `gap_timeout` | string | No | `5m` | How long a missing number, or a number with records missing, may still arrive before it counts as lost or incomplete, as a Go duration |
+| `idle_ttl` | string | No | `0s` | How long an epoch is tracked without events, as a Go duration. `0s` tracks every epoch as long as the stage runs; a forgotten epoch starts anew with its next number, so a gap across the pause goes unseen |
+| `key` | object | No | - | Optional CEL expressions per signal returning the key of a record, e.g. its tenant, to name it in the log when its numbers are lost. The epoch alone identifies the sequence; the key is only for people |
+
+**Fields of `key`:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `logs` | string | No | - | CEL expression returning the key of a log record |
+| `metrics` | string | No | - | CEL expression returning the key of a metric data point |
+| `traces` | string | No | - | CEL expression returning the key of a span |
+<!-- /reference -->
+
+**Example:** check the numbers at the end of a line, before the sink, and name the tenant of lost numbers:
+
+```yaml
+type: sequence_check
+from: nats
+spec:
+  gap_timeout: 5m
+  key:
+    logs: "record.attributes.get_attr('stackit.resource.id')"
+```
+
+**Outcomes:** every number is counted in `tram_stage_sequence_check_numbers_total` with one of these as `outcome`:
+
+| Outcome | Meaning |
+|---------|---------|
+| `ok` | Arrived complete and in order |
+| `reordered` | Arrived complete after a later number of its epoch |
+| `duplicate` | The number, or records of it, arrived again |
+| `lost` | Did not arrive within `gap_timeout` |
+| `late` | Arrived after it was counted lost |
+| `incomplete` | Records of the number were still missing after `gap_timeout`, e.g. a part of a split event |
+| `before_start` | Lower than the first number the check saw of its epoch; not checked |
+
+**Metrics:** besides the node metrics of its line, with the `line` and the `node` of the stage as labels:
+
+| Metric | Type | Labels | Description |
+|--------|------|--------|-------------|
+| `tram_stage_sequence_check_numbers_total` | Counter | `line`, `node`, `outcome` | Numbers checked, by outcome |
+| `tram_stage_sequence_check_unsequenced_total` | Counter | `line`, `node`, `signal` | Records without an epoch or number, which the stage cannot check |
+| `tram_stage_sequence_check_epochs` | Gauge | `line`, `node` | Epochs the stage tracks |
+| `tram_stage_sequence_check_waiting` | Gauge | `line`, `node` | Numbers missing, or with records missing, within `gap_timeout` |
+
+A query for lost events of the last hour, per line:
+
+```promql
+sum by (line) (increase(tram_stage_sequence_check_numbers_total{outcome=~"lost|incomplete"}[1h])) > 0
+```
+
+??? note "Behavior"
+
+    - The stage has to see every event of an epoch. Every instance of a Depot runs all its Lines, and instances that share a broker consumer each receive a part of the messages: with three instances, each check sees about every third number and reports the rest as lost. Run the check where one instance sees everything, e.g. in the Line that receives the destination's data, behind lines that scale freely; or partition the events by `tram.seq.epoch` (a broker sink's `partition` expression) and give every partition a check line of its own, which then checks the path up to that sink rather than the delivery
+    - An epoch is checked from the first number the stage sees of it: after the check starts or restarts amid a sequence, the numbers before are `before_start`, not lost
+    - Records of a number may arrive in several events, e.g. after a sink split an event; the stage adds them up against `tram.seq.count`, and more records than counted are a duplicate
+    - Numbers of events that failed after the sequence stage are reported as lost; compare with `tram_stage_sequence_burned_total` of the sequence stage
+    - With `idle_ttl: 0s` (the default) every epoch is tracked as long as the stage runs; every restart of the sequence stage adds an epoch per key. A forgotten epoch counts what it still waited for as lost and starts anew with its next number
+    - The stage holds no events back and does not count toward the [Hold Times](#hold-times)
 
 ---
 

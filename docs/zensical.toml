@@ -62,6 +62,8 @@ nav = [
           { "Validation" = "components/stages/validation.md" },
           { "Value Map" = "components/stages/value-map.md" },
           { "Transform" = "components/stages/transform.md" },
+          { "Sequence" = "components/stages/sequence.md" },
+          { "Sequence Check" = "components/stages/sequence-check.md" },
       ] },
       { "Sinks" = [
           "components/sinks/index.md",
@@ -135,6 +137,7 @@ nav = [
           { "0026: Encryption Seals the Listed Fields into One Attribute" = "development/decisions/0026-encrypt-fields-as-one-sealed-attribute.md" },
           { "0027: Claim Check in the Broker Source and Sink" = "development/decisions/0027-claim-check-in-the-broker-source-and-sink.md" },
           { "0028: Claims Are CloudEvents" = "development/decisions/0028-claims-are-cloudevents.md" },
+          { "0029: Sequence Numbers per Key and Epoch" = "development/decisions/0029-sequence-numbers-per-key-and-epoch.md" },
       ] },
   ] },
 ]

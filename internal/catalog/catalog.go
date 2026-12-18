@@ -34,6 +34,8 @@ import (
 	"github.com/go-tram/tram/internal/adapters/stage/filter"
 	filterdrivers "github.com/go-tram/tram/internal/adapters/stage/filter/drivers"
 	stagenoop "github.com/go-tram/tram/internal/adapters/stage/noop"
+	"github.com/go-tram/tram/internal/adapters/stage/sequence"
+	"github.com/go-tram/tram/internal/adapters/stage/sequencecheck"
 	"github.com/go-tram/tram/internal/adapters/stage/transform"
 	transformdrivers "github.com/go-tram/tram/internal/adapters/stage/transform/drivers"
 	"github.com/go-tram/tram/internal/adapters/stage/validation"
@@ -108,6 +110,16 @@ func Components() []Component {
 		{
 			domain.KindStage, decryption.Type, "Decrypts what the encryption stage encrypted",
 			decryption.Spec{}, cryptodrivers.Specs(),
+		},
+		{
+			domain.KindStage, sequence.Type,
+			"Numbers the events per key and epoch, so losses, duplicates and reordering can be detected",
+			sequence.Spec{}, nil,
+		},
+		{
+			domain.KindStage, sequencecheck.Type,
+			"Checks the numbers of the sequence stage for lost, duplicated and reordered events",
+			sequencecheck.Spec{}, nil,
 		},
 		{domain.KindStage, batch.Type, "Merges events that arrive concurrently into one event", batch.Spec{}, nil},
 		{domain.KindStage, delay.Type, "Holds every event back for a fixed duration", delay.Spec{}, nil},

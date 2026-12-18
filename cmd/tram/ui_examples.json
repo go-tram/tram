@@ -231,6 +231,21 @@
       }
     },
     "noop": {},
+    "sequence": {
+      "spec": {
+        "key": {
+          "logs": "record.attributes.get_attr('tenant')"
+        }
+      }
+    },
+    "sequence_check": {
+      "spec": {
+        "gap_timeout": "5m",
+        "key": {
+          "logs": "record.attributes.get_attr('tenant')"
+        }
+      }
+    },
     "transform": {
       "drivers": {
         "cel": {

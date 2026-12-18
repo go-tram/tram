@@ -2755,6 +2755,371 @@
   },
   {
     "kind": "stage",
+    "type": "sequence",
+    "fields": [
+      {
+        "name": "key",
+        "type": "object",
+        "required": "Yes",
+        "description": "CEL expressions per signal that return the key a record is numbered by, e.g. a tenant. Every signal counts on its own. Records of a signal without an expression, and records whose key is empty, pass unnumbered"
+      },
+      {
+        "name": "epoch_attr",
+        "type": "string",
+        "required": "No",
+        "default": "tram.seq.epoch",
+        "description": "Attribute that receives the epoch: a UUIDv7 created with the counter of a key, which starts at 1 in every epoch"
+      },
+      {
+        "name": "number_attr",
+        "type": "string",
+        "required": "No",
+        "default": "tram.seq.number",
+        "description": "Attribute that receives the number of the event for the record's key"
+      },
+      {
+        "name": "count_attr",
+        "type": "string",
+        "required": "No",
+        "default": "tram.seq.count",
+        "description": "Attribute that receives how many records of the key the event holds"
+      },
+      {
+        "name": "idle_ttl",
+        "type": "string",
+        "required": "No",
+        "default": "0s",
+        "description": "How long the counter of a key is kept without events, as a Go duration; the next event of the key starts a new epoch. `0s` keeps every counter as long as the stage runs"
+      },
+      {
+        "name": "max_keys",
+        "type": "int",
+        "required": "No",
+        "default": "0",
+        "description": "Most keys counted at once; beyond it the key idle the longest is forgotten and starts a new epoch with its next event. 0 means no limit"
+      }
+    ],
+    "tables": [
+      {
+        "fields": [
+          {
+            "name": "key",
+            "type": "object",
+            "required": "Yes",
+            "description": "CEL expressions per signal that return the key a record is numbered by, e.g. a tenant. Every signal counts on its own. Records of a signal without an expression, and records whose key is empty, pass unnumbered"
+          },
+          {
+            "name": "epoch_attr",
+            "type": "string",
+            "required": "No",
+            "default": "tram.seq.epoch",
+            "description": "Attribute that receives the epoch: a UUIDv7 created with the counter of a key, which starts at 1 in every epoch"
+          },
+          {
+            "name": "number_attr",
+            "type": "string",
+            "required": "No",
+            "default": "tram.seq.number",
+            "description": "Attribute that receives the number of the event for the record's key"
+          },
+          {
+            "name": "count_attr",
+            "type": "string",
+            "required": "No",
+            "default": "tram.seq.count",
+            "description": "Attribute that receives how many records of the key the event holds"
+          },
+          {
+            "name": "idle_ttl",
+            "type": "string",
+            "required": "No",
+            "default": "0s",
+            "description": "How long the counter of a key is kept without events, as a Go duration; the next event of the key starts a new epoch. `0s` keeps every counter as long as the stage runs"
+          },
+          {
+            "name": "max_keys",
+            "type": "int",
+            "required": "No",
+            "default": "0",
+            "description": "Most keys counted at once; beyond it the key idle the longest is forgotten and starts a new epoch with its next event. 0 means no limit"
+          }
+        ]
+      },
+      {
+        "title": "Fields of `key`",
+        "fields": [
+          {
+            "name": "logs",
+            "type": "string",
+            "required": "One of `logs`, `metrics`, `traces`",
+            "description": "CEL expression returning the key of a log record"
+          },
+          {
+            "name": "metrics",
+            "type": "string",
+            "required": "One of `metrics`, `logs`, `traces`",
+            "description": "CEL expression returning the key of a metric data point"
+          },
+          {
+            "name": "traces",
+            "type": "string",
+            "required": "One of `traces`, `logs`, `metrics`",
+            "description": "CEL expression returning the key of a span"
+          }
+        ]
+      }
+    ],
+    "schema": {
+      "$id": "https://github.com/go-tram/tram/internal/adapters/stage/sequence/spec",
+      "properties": {
+        "key": {
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "required": [
+                    "logs"
+                  ]
+                },
+                {
+                  "required": [
+                    "metrics"
+                  ]
+                },
+                {
+                  "required": [
+                    "traces"
+                  ]
+                }
+              ]
+            }
+          ],
+          "properties": {
+            "logs": {
+              "type": "string",
+              "description": "CEL expression returning the key of a log record."
+            },
+            "metrics": {
+              "type": "string",
+              "description": "CEL expression returning the key of a metric data point."
+            },
+            "traces": {
+              "type": "string",
+              "description": "CEL expression returning the key of a span."
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "description": "CEL expressions per signal that return the key a record is numbered by,\ne.g. a tenant. Every signal counts on its own. Records of a signal\nwithout an expression, and records whose key is empty, pass unnumbered."
+        },
+        "epoch_attr": {
+          "type": "string",
+          "description": "Attribute that receives the epoch: a UUIDv7 created with the counter of\na key, which starts at 1 in every epoch.",
+          "default": "tram.seq.epoch"
+        },
+        "number_attr": {
+          "type": "string",
+          "description": "Attribute that receives the number of the event for the record's key.",
+          "default": "tram.seq.number"
+        },
+        "count_attr": {
+          "type": "string",
+          "description": "Attribute that receives how many records of the key the event holds.",
+          "default": "tram.seq.count"
+        },
+        "idle_ttl": {
+          "type": "string",
+          "description": "How long the counter of a key is kept without events, as a Go duration;\nthe next event of the key starts a new epoch. `0s` keeps every counter\nas long as the stage runs.",
+          "default": "0s"
+        },
+        "max_keys": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Most keys counted at once; beyond it the key idle the longest is\nforgotten and starts a new epoch with its next event. 0 means no limit.",
+          "default": 0
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "key"
+      ],
+      "title": "sequence stage",
+      "description": "Spec is the spec of a sequence stage."
+    }
+  },
+  {
+    "kind": "stage",
+    "type": "sequence_check",
+    "fields": [
+      {
+        "name": "epoch_attr",
+        "type": "string",
+        "required": "No",
+        "default": "tram.seq.epoch",
+        "description": "Attribute holding the epoch, as the sequence stage writes it"
+      },
+      {
+        "name": "number_attr",
+        "type": "string",
+        "required": "No",
+        "default": "tram.seq.number",
+        "description": "Attribute holding the number of the event for the record's key"
+      },
+      {
+        "name": "count_attr",
+        "type": "string",
+        "required": "No",
+        "default": "tram.seq.count",
+        "description": "Attribute holding how many records of the key the numbered event held"
+      },
+      {
+        "name": "gap_timeout",
+        "type": "string",
+        "required": "No",
+        "default": "5m",
+        "description": "How long a missing number, or a number with records missing, may still arrive before it counts as lost or incomplete, as a Go duration"
+      },
+      {
+        "name": "idle_ttl",
+        "type": "string",
+        "required": "No",
+        "default": "0s",
+        "description": "How long an epoch is tracked without events, as a Go duration. `0s` tracks every epoch as long as the stage runs; a forgotten epoch starts anew with its next number, so a gap across the pause goes unseen"
+      },
+      {
+        "name": "key",
+        "type": "object",
+        "required": "No",
+        "description": "Optional CEL expressions per signal returning the key of a record, e.g. its tenant, to name it in the log when its numbers are lost. The epoch alone identifies the sequence; the key is only for people"
+      }
+    ],
+    "tables": [
+      {
+        "fields": [
+          {
+            "name": "epoch_attr",
+            "type": "string",
+            "required": "No",
+            "default": "tram.seq.epoch",
+            "description": "Attribute holding the epoch, as the sequence stage writes it"
+          },
+          {
+            "name": "number_attr",
+            "type": "string",
+            "required": "No",
+            "default": "tram.seq.number",
+            "description": "Attribute holding the number of the event for the record's key"
+          },
+          {
+            "name": "count_attr",
+            "type": "string",
+            "required": "No",
+            "default": "tram.seq.count",
+            "description": "Attribute holding how many records of the key the numbered event held"
+          },
+          {
+            "name": "gap_timeout",
+            "type": "string",
+            "required": "No",
+            "default": "5m",
+            "description": "How long a missing number, or a number with records missing, may still arrive before it counts as lost or incomplete, as a Go duration"
+          },
+          {
+            "name": "idle_ttl",
+            "type": "string",
+            "required": "No",
+            "default": "0s",
+            "description": "How long an epoch is tracked without events, as a Go duration. `0s` tracks every epoch as long as the stage runs; a forgotten epoch starts anew with its next number, so a gap across the pause goes unseen"
+          },
+          {
+            "name": "key",
+            "type": "object",
+            "required": "No",
+            "description": "Optional CEL expressions per signal returning the key of a record, e.g. its tenant, to name it in the log when its numbers are lost. The epoch alone identifies the sequence; the key is only for people"
+          }
+        ]
+      },
+      {
+        "title": "Fields of `key`",
+        "fields": [
+          {
+            "name": "logs",
+            "type": "string",
+            "required": "No",
+            "description": "CEL expression returning the key of a log record"
+          },
+          {
+            "name": "metrics",
+            "type": "string",
+            "required": "No",
+            "description": "CEL expression returning the key of a metric data point"
+          },
+          {
+            "name": "traces",
+            "type": "string",
+            "required": "No",
+            "description": "CEL expression returning the key of a span"
+          }
+        ]
+      }
+    ],
+    "schema": {
+      "$id": "https://github.com/go-tram/tram/internal/adapters/stage/sequencecheck/spec",
+      "properties": {
+        "epoch_attr": {
+          "type": "string",
+          "description": "Attribute holding the epoch, as the sequence stage writes it.",
+          "default": "tram.seq.epoch"
+        },
+        "number_attr": {
+          "type": "string",
+          "description": "Attribute holding the number of the event for the record's key.",
+          "default": "tram.seq.number"
+        },
+        "count_attr": {
+          "type": "string",
+          "description": "Attribute holding how many records of the key the numbered event held.",
+          "default": "tram.seq.count"
+        },
+        "gap_timeout": {
+          "type": "string",
+          "description": "How long a missing number, or a number with records missing, may still\narrive before it counts as lost or incomplete, as a Go duration.",
+          "default": "5m"
+        },
+        "idle_ttl": {
+          "type": "string",
+          "description": "How long an epoch is tracked without events, as a Go duration. `0s`\ntracks every epoch as long as the stage runs; a forgotten epoch starts\nanew with its next number, so a gap across the pause goes unseen.",
+          "default": "0s"
+        },
+        "key": {
+          "properties": {
+            "logs": {
+              "type": "string",
+              "description": "CEL expression returning the key of a log record."
+            },
+            "metrics": {
+              "type": "string",
+              "description": "CEL expression returning the key of a metric data point."
+            },
+            "traces": {
+              "type": "string",
+              "description": "CEL expression returning the key of a span."
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "description": "Optional CEL expressions per signal returning the key of a record, e.g.\nits tenant, to name it in the log when its numbers are lost. The epoch\nalone identifies the sequence; the key is only for people."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "title": "sequence_check stage",
+      "description": "Spec is the spec of a sequence check stage."
+    }
+  },
+  {
+    "kind": "stage",
     "type": "batch",
     "fields": [
       {

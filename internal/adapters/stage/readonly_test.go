@@ -23,6 +23,8 @@ import (
 	"github.com/go-tram/tram/internal/adapters/stage/delay"
 	"github.com/go-tram/tram/internal/adapters/stage/filter"
 	"github.com/go-tram/tram/internal/adapters/stage/noop"
+	"github.com/go-tram/tram/internal/adapters/stage/sequence"
+	"github.com/go-tram/tram/internal/adapters/stage/sequencecheck"
 	"github.com/go-tram/tram/internal/adapters/stage/validation"
 	"github.com/go-tram/tram/internal/adapters/stage/valuemap"
 	"github.com/go-tram/tram/internal/core/domain"
@@ -158,6 +160,29 @@ func TestStagesLeaveTheSharedEventUnchanged(t *testing.T) {
 					require.True(t, hasAttr(r, "owner", ""), "forwarded records are annotated")
 				}
 			},
+		},
+		{
+			name: sequence.Type,
+			spec: domain.StageSpec{Type: sequence.Type, Spec: map[string]any{
+				"key": map[string]any{
+					"logs":    "record.attributes.get_attr('team')",
+					"metrics": "datapoint.attributes.get_attr('team')",
+					"traces":  "span.attributes.get_attr('team')",
+				},
+			}},
+			check: func(t *testing.T, out *collector) {
+				assert.Equal(t, sent, out.records())
+				records := out.logRecords()
+				require.NotEmpty(t, records)
+				for _, r := range records {
+					require.True(t, hasAttr(r, sequence.DefaultNumberAttr, ""), "forwarded records are numbered")
+				}
+			},
+		},
+		{
+			name:  sequencecheck.Type,
+			spec:  domain.StageSpec{Type: sequencecheck.Type},
+			check: func(t *testing.T, out *collector) { assert.Equal(t, sent, out.records()) },
 		},
 	}
 

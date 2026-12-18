@@ -1,0 +1,86 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// SPDX-License-Identifier: MPL-2.0
+
+package sequence
+
+import (
+	"context"
+	"slices"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
+
+	"github.com/go-tram/tram/internal/core/domain"
+	"github.com/go-tram/tram/internal/metrics"
+)
+
+// meterName names the meter the metrics of the stage are created with.
+const meterName = "github.com/go-tram/tram/internal/adapters/stage/sequence"
+
+// stageMetrics are the metrics of one sequence stage. A counter that could
+// not be created stays nil and records nothing.
+type stageMetrics struct {
+	numbers   metric.Int64Counter
+	burned    metric.Int64Counter
+	unkeyed   metric.Int64Counter
+	evictions metric.Int64Counter
+	labels    []attribute.KeyValue
+	reg       metric.Registration
+}
+
+func newStageMetrics(meter metric.Meter, line, node string, keys func() int) *stageMetrics {
+	m := &stageMetrics{labels: []attribute.KeyValue{
+		attribute.String(metrics.LabelLine, line),
+		attribute.String(metrics.LabelNode, node),
+	}}
+	m.numbers, _ = meter.Int64Counter(metrics.Name("stage", Type, "numbers"),
+		metric.WithUnit("{number}"),
+		metric.WithDescription("Numbers the stage assigned: one per event and key"))
+	m.burned, _ = meter.Int64Counter(metrics.Name("stage", Type, "burned"),
+		metric.WithUnit("{number}"),
+		metric.WithDescription("Numbers assigned to events that failed after the stage, which a check sees as gaps"))
+	m.unkeyed, _ = meter.Int64Counter(metrics.Name("stage", Type, "unkeyed"),
+		metric.WithUnit("{record}"),
+		metric.WithDescription("Records passed on unnumbered because their key is empty"))
+	m.evictions, _ = meter.Int64Counter(metrics.Name("stage", Type, "evictions"),
+		metric.WithUnit("{key}"),
+		metric.WithDescription("Counters forgotten, by idle_ttl or max_keys; their keys start a new epoch"))
+	gauge, err := meter.Int64ObservableGauge(metrics.Name("stage", Type, "keys"),
+		metric.WithUnit("{key}"),
+		metric.WithDescription("Keys the stage counts"))
+	if err == nil {
+		attrs := metric.WithAttributes(m.labels...)
+		m.reg, _ = meter.RegisterCallback(func(_ context.Context, o metric.Observer) error {
+			o.ObserveInt64(gauge, int64(keys()), attrs)
+			return nil
+		}, gauge)
+	}
+	return m
+}
+
+func (m *stageMetrics) withSignal(signal domain.Signal) metric.AddOption {
+	return m.with(metrics.LabelSignal, string(signal))
+}
+
+func (m *stageMetrics) with(key, value string) metric.AddOption {
+	return metric.WithAttributeSet(attribute.NewSet(slices.Concat(m.labels,
+		[]attribute.KeyValue{attribute.String(key, value)})...))
+}
+
+func (m *stageMetrics) add(ctx context.Context, counter metric.Int64Counter, n int, opt metric.AddOption) {
+	if counter != nil && n > 0 {
+		counter.Add(ctx, int64(n), opt)
+	}
+}
+
+func (m *stageMetrics) evicted(reason string, n int) {
+	m.add(context.Background(), m.evictions, n, m.with(metrics.LabelOp, reason))
+}
+
+func (m *stageMetrics) stop() {
+	if m.reg != nil {
+		_ = m.reg.Unregister()
+	}
+}

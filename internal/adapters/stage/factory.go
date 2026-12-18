@@ -19,6 +19,8 @@ import (
 	"github.com/go-tram/tram/internal/adapters/stage/encryption"
 	"github.com/go-tram/tram/internal/adapters/stage/filter"
 	"github.com/go-tram/tram/internal/adapters/stage/noop"
+	"github.com/go-tram/tram/internal/adapters/stage/sequence"
+	"github.com/go-tram/tram/internal/adapters/stage/sequencecheck"
 	"github.com/go-tram/tram/internal/adapters/stage/transform"
 	"github.com/go-tram/tram/internal/adapters/stage/validation"
 	"github.com/go-tram/tram/internal/adapters/stage/valuemap"
@@ -75,6 +77,10 @@ func (f *Factory) New(spec domain.StageSpec, line domain.LineContext) (domain.St
 		return valuemap.New(spec, f.validator, f.logger, f.provider, line)
 	case transform.Type:
 		return transform.New(spec, f.validator, f.logger, f.provider, line.Name)
+	case sequence.Type:
+		return sequence.New(spec, f.validator, f.logger, f.provider, line.Name)
+	case sequencecheck.Type:
+		return sequencecheck.New(spec, f.validator, f.logger, f.provider, line.Name)
 	default:
 		return nil, fmt.Errorf("%w: %q", domain.ErrInvalidStageType, spec.Type)
 	}

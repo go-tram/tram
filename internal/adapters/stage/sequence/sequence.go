@@ -1,0 +1,211 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// SPDX-License-Identifier: MPL-2.0
+
+// Package sequence is the sequence stage: it numbers the events per key, so a
+// sequence check stage further down, or any consumer, can detect lost,
+// duplicated and reordered events. A CEL expression per signal returns the
+// key of each record, e.g. its tenant. Every event receives one number per
+// signal and key it holds, written to all its records of that key together
+// with the epoch and the number of records of the key in the event.
+//
+// The counter of a key starts at 1 in an epoch of its own, a UUIDv7 created
+// with the counter: when the key is seen first, after a restart, or after the
+// counter was forgotten. Several instances of a line count independently, each
+// in epochs of its own, so a consumer tracks every epoch on its own.
+package sequence
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"time"
+	"uuid"
+
+	"github.com/go-playground/validator/v10"
+	"go.opentelemetry.io/otel/metric"
+
+	"github.com/go-tram/tram/internal/adapters/celentry"
+	"github.com/go-tram/tram/internal/adapters/stage/base"
+	"github.com/go-tram/tram/internal/core/domain"
+
+	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
+)
+
+const Type = "sequence"
+
+const (
+	// burnSample is the number of numbers a warning about burned numbers
+	// lists.
+	burnSample = 5
+	// attrCount is the number of attributes the stage writes.
+	attrCount = 3
+)
+
+type Sequence struct {
+	*base.Stage[Spec]
+
+	programs                         celentry.Programs
+	keyLogs, keyMetrics, keyTraces   bool
+	epochAttr, numberAttr, countAttr string
+	counters                         *counters
+	metrics                          *stageMetrics
+	logger                           *slog.Logger
+}
+
+// New creates the sequence stage of the line named line, with its metrics
+// from provider.
+func New(
+	stage domain.StageSpec,
+	validator *validator.Validate,
+	logger *slog.Logger,
+	provider metric.MeterProvider,
+	line string,
+) (*Sequence, error) {
+	return newSequence(stage, validator, logger, provider, line, time.Now)
+}
+
+func newSequence(
+	stage domain.StageSpec,
+	validator *validator.Validate,
+	logger *slog.Logger,
+	provider metric.MeterProvider,
+	line string,
+	now func() time.Time,
+) (*Sequence, error) {
+	b, err := base.New[Spec](stage.Name, stage.From, stage.Spec, validator)
+	if err != nil {
+		return nil, err
+	}
+	spec := b.Spec()
+	s := &Sequence{
+		Stage:      b,
+		keyLogs:    spec.Key.Logs != "",
+		keyMetrics: spec.Key.Metrics != "",
+		keyTraces:  spec.Key.Traces != "",
+		epochAttr:  valueOr(spec.EpochAttr, DefaultEpochAttr),
+		numberAttr: valueOr(spec.NumberAttr, DefaultNumberAttr),
+		countAttr:  valueOr(spec.CountAttr, DefaultCountAttr),
+		logger:     logger.With(slog.String("stage", stage.Name)),
+	}
+	if s.epochAttr == s.numberAttr || s.epochAttr == s.countAttr || s.numberAttr == s.countAttr {
+		return nil, fmt.Errorf("%w: epoch_attr, number_attr and count_attr must differ", ErrInvalidSpec)
+	}
+	idleTTL, err := time.ParseDuration(valueOr(spec.IdleTTL, "0s"))
+	if err != nil || idleTTL < 0 {
+		return nil, fmt.Errorf("%w: idle_ttl %q", ErrInvalidSpec, spec.IdleTTL)
+	}
+	s.programs, err = celentry.Compile(celentry.Expressions{
+		Logs: spec.Key.Logs, Metrics: spec.Key.Metrics, Traces: spec.Key.Traces,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("%w: key: %w", ErrInvalidSpec, err)
+	}
+
+	// The counters report evictions only from assign, once the metrics exist.
+	s.counters = newCounters(idleTTL, spec.MaxKeys, now, func() string { return uuid.NewV7().String() },
+		func(reason string, n int) { s.metrics.evicted(reason, n) })
+	s.metrics = newStageMetrics(provider.Meter(meterName), line, stage.Name, s.counters.len)
+	return s, nil
+}
+
+// Notify passes on a copy of the event whose keyed records carry their
+// numbers. It does not modify the event; it is shared with sibling branches.
+func (s *Sequence) Notify(ctx context.Context, event *domain.Event) error {
+	var logs, metrics, traces *keyed
+	var err error
+	if s.keyLogs && event.Logs != nil {
+		if logs, err = s.keysOfLogs(event.Logs); err != nil {
+			return reject(err)
+		}
+	}
+	if s.keyMetrics && event.Metrics != nil {
+		if metrics, err = s.keysOfMetrics(event.Metrics); err != nil {
+			return reject(err)
+		}
+	}
+	if s.keyTraces && event.Traces != nil {
+		if traces, err = s.keysOfTraces(event.Traces); err != nil {
+			return reject(err)
+		}
+	}
+
+	out := *event
+	if logs.assign(ctx, s) {
+		out.Logs = s.numberLogs(event.Logs, logs)
+	}
+	if metrics.assign(ctx, s) {
+		out.Metrics = s.numberMetrics(event.Metrics, metrics)
+	}
+	if traces.assign(ctx, s) {
+		out.Traces = s.numberTraces(event.Traces, traces)
+	}
+
+	if err = s.NotifySubscribers(ctx, &out); err != nil {
+		s.burn(ctx, err, []*keyed{logs, metrics, traces})
+		return err
+	}
+	return nil
+}
+
+func (s *Sequence) Stop() error {
+	s.metrics.stop()
+	return s.Stage.Stop()
+}
+
+// attributes returns own without the stage's attributes, followed by the
+// stage's attributes for a.
+func (s *Sequence) attributes(own []*commonpb.KeyValue, a assignment, count int) []*commonpb.KeyValue {
+	out := make([]*commonpb.KeyValue, 0, len(own)+attrCount)
+	for _, kv := range own {
+		switch kv.GetKey() {
+		case s.epochAttr, s.numberAttr, s.countAttr:
+		default:
+			out = append(out, kv)
+		}
+	}
+	return append(out,
+		&commonpb.KeyValue{Key: s.epochAttr, Value: &commonpb.AnyValue{
+			Value: &commonpb.AnyValue_StringValue{StringValue: a.epoch}}},
+		&commonpb.KeyValue{Key: s.numberAttr, Value: &commonpb.AnyValue{
+			Value: &commonpb.AnyValue_IntValue{IntValue: a.number}}},
+		&commonpb.KeyValue{Key: s.countAttr, Value: &commonpb.AnyValue{
+			Value: &commonpb.AnyValue_IntValue{IntValue: int64(count)}}},
+	)
+}
+
+// burn reports the numbers of an event that failed after the stage: a check
+// sees them as gaps, though the event was not lost but rejected or failed.
+func (s *Sequence) burn(ctx context.Context, err error, all []*keyed) {
+	total := 0
+	var sample []string
+	for _, k := range all {
+		if k == nil {
+			continue
+		}
+		total += len(k.numbers)
+		s.metrics.add(ctx, s.metrics.burned, len(k.numbers), s.metrics.withSignal(k.signal))
+		for i, a := range k.numbers {
+			if len(sample) == burnSample {
+				break
+			}
+			sample = append(sample, fmt.Sprintf("%s %s #%d", k.distinct[i], a.epoch, a.number))
+		}
+	}
+	if total > 0 {
+		s.logger.WarnContext(ctx, "Event failed after it was numbered, its numbers appear as gaps",
+			slog.Int("numbers", total), slog.Any("sample", sample), slog.Any("error", err))
+	}
+}
+
+func reject(err error) error {
+	return fmt.Errorf("%w: key: %w", domain.ErrEventRejected, err)
+}
+
+func valueOr(value, fallback string) string {
+	if value == "" {
+		return fallback
+	}
+	return value
+}

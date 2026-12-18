@@ -15,7 +15,7 @@ import (
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 
-	"github.com/go-tram/tram/internal/adapters/sink/celentry"
+	"github.com/go-tram/tram/internal/adapters/celentry"
 )
 
 // The routing expressions of the sinks have the functions every CEL

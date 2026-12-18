@@ -16,7 +16,7 @@ import (
 	tracespb "go.opentelemetry.io/proto/otlp/trace/v1"
 
 	"github.com/go-tram/tram/internal/adapters/broker/partition"
-	"github.com/go-tram/tram/internal/adapters/sink/celentry"
+	"github.com/go-tram/tram/internal/adapters/celentry"
 	"github.com/go-tram/tram/internal/core/domain"
 )
 

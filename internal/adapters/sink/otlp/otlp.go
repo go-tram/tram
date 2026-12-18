@@ -26,9 +26,9 @@ import (
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"golang.org/x/sync/errgroup"
 
+	"github.com/go-tram/tram/internal/adapters/celentry"
 	"github.com/go-tram/tram/internal/adapters/compression"
 	"github.com/go-tram/tram/internal/adapters/sink/base"
-	"github.com/go-tram/tram/internal/adapters/sink/celentry"
 	"github.com/go-tram/tram/internal/core/domain"
 )
 
