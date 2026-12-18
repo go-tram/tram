@@ -12,6 +12,7 @@ import (
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
+	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -99,6 +100,12 @@ func TestCopiesKeepEveryField(t *testing.T) {
 		in   proto.Message
 		copy func(proto.Message) proto.Message
 	}{
+		{"Resource", filled(&resourcepb.Resource{}), func(m proto.Message) proto.Message {
+			return otlpcopy.Resource(m.(*resourcepb.Resource), attrsOf(m))
+		}},
+		{"InstrumentationScope", filled(&commonpb.InstrumentationScope{}), func(m proto.Message) proto.Message {
+			return otlpcopy.Scope(m.(*commonpb.InstrumentationScope), attrsOf(m))
+		}},
 		{"LogRecord", filled(&logspb.LogRecord{}), func(m proto.Message) proto.Message {
 			return otlpcopy.LogRecord(m.(*logspb.LogRecord), attrsOf(m))
 		}},
@@ -131,4 +138,7 @@ func TestCopiesKeepEveryField(t *testing.T) {
 	c := otlpcopy.MetricWithoutData(m)
 	c.Data = m.GetData()
 	assert.True(t, proto.Equal(m, c), "Metric: a field is not copied")
+
+	assert.Nil(t, otlpcopy.Resource(nil, nil))
+	assert.Nil(t, otlpcopy.Scope(nil, nil))
 }

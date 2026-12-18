@@ -28,6 +28,7 @@ import (
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 
 	"github.com/go-tram/tram/internal/adapters/driver"
+	"github.com/go-tram/tram/internal/adapters/otlpcopy"
 	"github.com/go-tram/tram/internal/adapters/stage/base"
 	"github.com/go-tram/tram/internal/adapters/stage/valuemap/drivers"
 	"github.com/go-tram/tram/internal/adapters/stage/valuemap/table"
@@ -249,6 +250,7 @@ func fanOut[T any](
 	return out
 }
 
+//nolint:dupl // Same shape as mapTraces, for another signal.
 func (s *ValueMap) mapLogs(counts *signalCounts, data *logspb.LogsData) *logspb.LogsData {
 	resources := make([]*logspb.ResourceLogs, len(data.GetResourceLogs()))
 	for i, rl := range data.GetResourceLogs() {
@@ -263,7 +265,7 @@ func (s *ValueMap) mapLogs(counts *signalCounts, data *logspb.LogsData) *logspb.
 					sl.GetLogRecords(),
 					rl.GetResource(),
 					(*logspb.LogRecord).GetAttributes,
-					cloneLogRecord,
+					otlpcopy.LogRecord,
 				),
 			}
 		}
@@ -274,22 +276,6 @@ func (s *ValueMap) mapLogs(counts *signalCounts, data *logspb.LogsData) *logspb.
 		}
 	}
 	return &logspb.LogsData{ResourceLogs: resources}
-}
-
-func cloneLogRecord(record *logspb.LogRecord, attrs []*commonpb.KeyValue) *logspb.LogRecord {
-	return &logspb.LogRecord{
-		TimeUnixNano:           record.GetTimeUnixNano(),
-		ObservedTimeUnixNano:   record.GetObservedTimeUnixNano(),
-		SeverityNumber:         record.GetSeverityNumber(),
-		SeverityText:           record.GetSeverityText(),
-		Body:                   record.GetBody(),
-		Attributes:             attrs,
-		DroppedAttributesCount: record.GetDroppedAttributesCount(),
-		Flags:                  record.GetFlags(),
-		TraceId:                record.GetTraceId(),
-		SpanId:                 record.GetSpanId(),
-		EventName:              record.GetEventName(),
-	}
 }
 
 func (s *ValueMap) mapMetrics(counts *signalCounts, data *metricspb.MetricsData) *metricspb.MetricsData {
@@ -325,123 +311,49 @@ func (s *ValueMap) mapMetric(
 ) *metricspb.Metric {
 	switch data := m.GetData().(type) {
 	case *metricspb.Metric_Gauge:
-		out := withoutData(m)
+		out := otlpcopy.MetricWithoutData(m)
 		out.Data = &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{
 			DataPoints: fanOut(s, counts, data.Gauge.GetDataPoints(), resource,
-				(*metricspb.NumberDataPoint).GetAttributes, cloneNumberDataPoint),
+				(*metricspb.NumberDataPoint).GetAttributes, otlpcopy.NumberDataPoint),
 		}}
 		return out
 	case *metricspb.Metric_Sum:
-		out := withoutData(m)
+		out := otlpcopy.MetricWithoutData(m)
 		out.Data = &metricspb.Metric_Sum{Sum: &metricspb.Sum{
 			DataPoints: fanOut(s, counts, data.Sum.GetDataPoints(), resource,
-				(*metricspb.NumberDataPoint).GetAttributes, cloneNumberDataPoint),
+				(*metricspb.NumberDataPoint).GetAttributes, otlpcopy.NumberDataPoint),
 			AggregationTemporality: data.Sum.GetAggregationTemporality(),
 			IsMonotonic:            data.Sum.GetIsMonotonic(),
 		}}
 		return out
 	case *metricspb.Metric_Histogram:
-		out := withoutData(m)
+		out := otlpcopy.MetricWithoutData(m)
 		out.Data = &metricspb.Metric_Histogram{Histogram: &metricspb.Histogram{
 			DataPoints: fanOut(s, counts, data.Histogram.GetDataPoints(), resource,
-				(*metricspb.HistogramDataPoint).GetAttributes, cloneHistogramDataPoint),
+				(*metricspb.HistogramDataPoint).GetAttributes, otlpcopy.HistogramDataPoint),
 			AggregationTemporality: data.Histogram.GetAggregationTemporality(),
 		}}
 		return out
 	case *metricspb.Metric_ExponentialHistogram:
-		out := withoutData(m)
+		out := otlpcopy.MetricWithoutData(m)
 		out.Data = &metricspb.Metric_ExponentialHistogram{ExponentialHistogram: &metricspb.ExponentialHistogram{
 			DataPoints: fanOut(s, counts, data.ExponentialHistogram.GetDataPoints(), resource,
-				(*metricspb.ExponentialHistogramDataPoint).GetAttributes, cloneExponentialHistogramDataPoint),
+				(*metricspb.ExponentialHistogramDataPoint).GetAttributes, otlpcopy.ExponentialHistogramDataPoint),
 			AggregationTemporality: data.ExponentialHistogram.GetAggregationTemporality(),
 		}}
 		return out
 	case *metricspb.Metric_Summary:
-		out := withoutData(m)
+		out := otlpcopy.MetricWithoutData(m)
 		out.Data = &metricspb.Metric_Summary{Summary: &metricspb.Summary{
 			DataPoints: fanOut(s, counts, data.Summary.GetDataPoints(), resource,
-				(*metricspb.SummaryDataPoint).GetAttributes, cloneSummaryDataPoint),
+				(*metricspb.SummaryDataPoint).GetAttributes, otlpcopy.SummaryDataPoint),
 		}}
 		return out
 	}
 	return m
 }
 
-// withoutData returns a copy of m without its data points, keeping its name,
-// description, unit and metadata.
-func withoutData(m *metricspb.Metric) *metricspb.Metric {
-	return &metricspb.Metric{
-		Name:        m.GetName(),
-		Description: m.GetDescription(),
-		Unit:        m.GetUnit(),
-		Metadata:    m.GetMetadata(),
-	}
-}
-
-func cloneNumberDataPoint(dp *metricspb.NumberDataPoint, attrs []*commonpb.KeyValue) *metricspb.NumberDataPoint {
-	return &metricspb.NumberDataPoint{
-		Attributes:        attrs,
-		StartTimeUnixNano: dp.GetStartTimeUnixNano(),
-		TimeUnixNano:      dp.GetTimeUnixNano(),
-		Value:             dp.GetValue(),
-		Exemplars:         dp.GetExemplars(),
-		Flags:             dp.GetFlags(),
-	}
-}
-
-func cloneHistogramDataPoint(
-	dp *metricspb.HistogramDataPoint,
-	attrs []*commonpb.KeyValue,
-) *metricspb.HistogramDataPoint {
-	return &metricspb.HistogramDataPoint{
-		Attributes:        attrs,
-		StartTimeUnixNano: dp.GetStartTimeUnixNano(),
-		TimeUnixNano:      dp.GetTimeUnixNano(),
-		Count:             dp.GetCount(),
-		Sum:               dp.Sum,
-		BucketCounts:      dp.GetBucketCounts(),
-		ExplicitBounds:    dp.GetExplicitBounds(),
-		Exemplars:         dp.GetExemplars(),
-		Flags:             dp.GetFlags(),
-		Min:               dp.Min,
-		Max:               dp.Max,
-	}
-}
-
-func cloneExponentialHistogramDataPoint(
-	dp *metricspb.ExponentialHistogramDataPoint,
-	attrs []*commonpb.KeyValue,
-) *metricspb.ExponentialHistogramDataPoint {
-	return &metricspb.ExponentialHistogramDataPoint{
-		Attributes:        attrs,
-		StartTimeUnixNano: dp.GetStartTimeUnixNano(),
-		TimeUnixNano:      dp.GetTimeUnixNano(),
-		Count:             dp.GetCount(),
-		Sum:               dp.Sum,
-		Scale:             dp.GetScale(),
-		ZeroCount:         dp.GetZeroCount(),
-		Positive:          dp.GetPositive(),
-		Negative:          dp.GetNegative(),
-		Flags:             dp.GetFlags(),
-		Exemplars:         dp.GetExemplars(),
-		Min:               dp.Min,
-		Max:               dp.Max,
-		ZeroThreshold:     dp.GetZeroThreshold(),
-	}
-}
-
-func cloneSummaryDataPoint(dp *metricspb.SummaryDataPoint, attrs []*commonpb.KeyValue) *metricspb.SummaryDataPoint {
-	return &metricspb.SummaryDataPoint{
-		Attributes:        attrs,
-		StartTimeUnixNano: dp.GetStartTimeUnixNano(),
-		TimeUnixNano:      dp.GetTimeUnixNano(),
-		Count:             dp.GetCount(),
-		Sum:               dp.GetSum(),
-		QuantileValues:    dp.GetQuantileValues(),
-		Flags:             dp.GetFlags(),
-	}
-}
-
+//nolint:dupl // Same shape as mapLogs, for another signal.
 func (s *ValueMap) mapTraces(counts *signalCounts, data *tracepb.TracesData) *tracepb.TracesData {
 	resources := make([]*tracepb.ResourceSpans, len(data.GetResourceSpans()))
 	for i, rs := range data.GetResourceSpans() {
@@ -450,7 +362,14 @@ func (s *ValueMap) mapTraces(counts *signalCounts, data *tracepb.TracesData) *tr
 			scopes[j] = &tracepb.ScopeSpans{
 				Scope:     ss.GetScope(),
 				SchemaUrl: ss.GetSchemaUrl(),
-				Spans:     fanOut(s, counts, ss.GetSpans(), rs.GetResource(), (*tracepb.Span).GetAttributes, cloneSpan),
+				Spans: fanOut(
+					s,
+					counts,
+					ss.GetSpans(),
+					rs.GetResource(),
+					(*tracepb.Span).GetAttributes,
+					otlpcopy.Span,
+				),
 			}
 		}
 		resources[i] = &tracepb.ResourceSpans{
@@ -460,27 +379,6 @@ func (s *ValueMap) mapTraces(counts *signalCounts, data *tracepb.TracesData) *tr
 		}
 	}
 	return &tracepb.TracesData{ResourceSpans: resources}
-}
-
-func cloneSpan(span *tracepb.Span, attrs []*commonpb.KeyValue) *tracepb.Span {
-	return &tracepb.Span{
-		TraceId:                span.GetTraceId(),
-		SpanId:                 span.GetSpanId(),
-		TraceState:             span.GetTraceState(),
-		ParentSpanId:           span.GetParentSpanId(),
-		Flags:                  span.GetFlags(),
-		Name:                   span.GetName(),
-		Kind:                   span.GetKind(),
-		StartTimeUnixNano:      span.GetStartTimeUnixNano(),
-		EndTimeUnixNano:        span.GetEndTimeUnixNano(),
-		Attributes:             attrs,
-		DroppedAttributesCount: span.GetDroppedAttributesCount(),
-		Events:                 span.GetEvents(),
-		DroppedEventsCount:     span.GetDroppedEventsCount(),
-		Links:                  span.GetLinks(),
-		DroppedLinksCount:      span.GetDroppedLinksCount(),
-		Status:                 span.GetStatus(),
-	}
 }
 
 // lookup looks up the source attribute, counts the outcome and returns the

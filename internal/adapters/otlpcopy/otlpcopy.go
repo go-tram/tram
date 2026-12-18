@@ -3,9 +3,10 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // SPDX-License-Identifier: MPL-2.0
 
-// Package otlpcopy makes shallow copies of OTLP log records, spans and data
-// points with attributes of their own, for stages that annotate records: an
-// event is shared by the branches of a line, so a stage must not change it.
+// Package otlpcopy makes shallow copies of OTLP resources, scopes, log
+// records, spans and data points with attributes of their own, for stages
+// that change attributes: an event is shared by the branches of a line, so a
+// stage must not change it.
 // A copy shares every other field with the original; a deep copy would cost
 // about ten times as much. The test of the package fails when OTLP gains a
 // field the copies miss.
@@ -15,8 +16,34 @@ import (
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
+	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 )
+
+// Resource returns a copy of r with attrs as its attributes, nil for nil.
+func Resource(r *resourcepb.Resource, attrs []*commonpb.KeyValue) *resourcepb.Resource {
+	if r == nil {
+		return nil
+	}
+	return &resourcepb.Resource{
+		Attributes:             attrs,
+		DroppedAttributesCount: r.GetDroppedAttributesCount(),
+		EntityRefs:             r.GetEntityRefs(),
+	}
+}
+
+// Scope returns a copy of s with attrs as its attributes, nil for nil.
+func Scope(s *commonpb.InstrumentationScope, attrs []*commonpb.KeyValue) *commonpb.InstrumentationScope {
+	if s == nil {
+		return nil
+	}
+	return &commonpb.InstrumentationScope{
+		Name:                   s.GetName(),
+		Version:                s.GetVersion(),
+		Attributes:             attrs,
+		DroppedAttributesCount: s.GetDroppedAttributesCount(),
+	}
+}
 
 // LogRecord returns a copy of r with attrs as its attributes.
 func LogRecord(r *logspb.LogRecord, attrs []*commonpb.KeyValue) *logspb.LogRecord {
