@@ -1501,6 +1501,12 @@ Put into the key everything that later splits the records of a key over differen
 The stage evaluates its key expression once per record, like an entry statement of the [Transform Stage](#transform-stage), and copies the keyed records; the three attributes are built once per key and event and shared by its records. Recording the stage's metrics costs nothing measurable: they count once per event and signal.
 
 <!-- BEGIN benchreport:component:sequence -->
+| Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
+|---|---|---|---|---|---|
+| sequence, key from a record attribute | 818.8 ns | 1.23 µs | 11.1 | 1.22 M | ±6% |
+| sequence, the same with its metrics recorded | 827.9 ns | 1.27 µs | 11.1 | 1.21 M | ±5% |
+
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `0cc7e2b`, 2026-12-18; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:sequence -->
 
 ### Sequence Check Stage
@@ -1582,6 +1588,12 @@ sum by (line) (increase(tram_stage_sequence_check_numbers_total{outcome=~"lost|i
 Measured behind the sequence stage, so every number is new; the cost of the check is the difference to the [Sequence Stage](#sequence-stage)'s rows. It reads the attributes of every record and tracks one entry per number; a `key` expression is evaluated once per number, not per record.
 
 <!-- BEGIN benchreport:component:sequence-check -->
+| Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
+|---|---|---|---|---|---|
+| sequence and sequence_check in a row | 1.01 µs | 1.44 µs | 11.2 | 995 k | ±11% ⚠️ |
+| sequence and sequence_check in a row, the check naming the key | 998.2 ns | 1.44 µs | 11.2 | 1.00 M | ±9% |
+
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `0cc7e2b`, 2026-12-18; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:sequence-check -->
 
 ---
