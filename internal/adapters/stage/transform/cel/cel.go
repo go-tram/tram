@@ -235,7 +235,7 @@ func compileExpression(env *cel.Env, expression string, boolean bool) (cel.Progr
 	if boolean && ast.OutputType() != cel.BoolType && ast.OutputType() != cel.DynType {
 		return nil, fmt.Errorf("must return a bool, not %s", ast.OutputType())
 	}
-	return env.Program(ast)
+	return env.Program(ast, celenv.ProgramOptions()...)
 }
 
 type program struct {

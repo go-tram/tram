@@ -28,6 +28,10 @@ func BenchmarkCELValidator(b *testing.B) {
 			logs: "logs.resource_logs.all(r, r.scope_logs.all(s, s.log_records.all(l, l.attributes.exists(a, a.key == 'team'))))",
 		},
 		{
+			name: "record-attribute-matches",
+			logs: "logs.resource_logs.all(r, r.scope_logs.all(s, s.log_records.all(l, l.attributes.exists(a, a.key == 'team' && a.value.string_value.matches('^team-[0-9]+$')))))",
+		},
+		{
 			name: "record-attribute-drop",
 			logs: "logs.resource_logs.all(r, r.scope_logs.all(s, s.log_records.all(l, l.attributes.exists(a, a.key == 'missing'))))",
 		},

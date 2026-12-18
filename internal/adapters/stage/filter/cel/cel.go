@@ -105,7 +105,7 @@ func compile(env *cel.Env, expression string, vars ...cel.EnvOption) (cel.Progra
 	if t := ast.OutputType(); t != cel.BoolType && t != cel.DynType {
 		return nil, fmt.Errorf("CEL expression must return a bool, not %s", t)
 	}
-	return env.Program(ast)
+	return env.Program(ast, celenv.ProgramOptions()...)
 }
 
 // rules holds a program per signal; a nil program keeps every record.
