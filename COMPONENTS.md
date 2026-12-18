@@ -1484,6 +1484,8 @@ Put into the key everything that later splits the records of a key over differen
 | `tram_stage_sequence_evictions_total` | Counter | `line`, `node`, `op` | Counters forgotten, `op` is `idle` or `max_keys`; their keys continue in a new epoch |
 | `tram_stage_sequence_keys` | Gauge | `line`, `node` | Keys the stage counts |
 
+The counters of every keyed signal and both eviction reasons start at 0 when the stage starts, so `increase()` and `rate()` count the first burned number too.
+
 ??? note "Behavior"
 
     - Put the stage as early as possible, right after the source: everything after it that loses, duplicates or reorders events becomes visible, including NATS or Solace redeliveries between lines, since a redelivered event keeps its numbers
@@ -1567,6 +1569,8 @@ spec:
 | `tram_stage_sequence_check_unsequenced_total` | Counter | `line`, `node`, `signal` | Records without an epoch or number, which the stage cannot check |
 | `tram_stage_sequence_check_epochs` | Gauge | `line`, `node` | Epochs the stage tracks |
 | `tram_stage_sequence_check_waiting` | Gauge | `line`, `node` | Numbers missing, or with records missing, within `gap_timeout` |
+
+Every outcome and signal starts at 0 when the stage starts, so `increase()` and `rate()` count the first lost number of a line too.
 
 A query for lost events of the last hour, per line:
 
