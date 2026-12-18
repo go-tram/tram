@@ -50,10 +50,10 @@ func NewFactory(logger *slog.Logger, opts ...Option) *Factory {
 
 // New creates the sink of spec. It ignores the line it belongs to:
 // sinks record no metrics of their own.
-func (f *Factory) New(spec domain.SinkSpec, _ domain.LineContext) (domain.Sink, error) {
+func (f *Factory) New(spec domain.SinkSpec, line domain.LineContext) (domain.Sink, error) {
 	switch spec.Type {
 	case broker.Type:
-		return broker.New(spec, f.validator, f.logger)
+		return broker.New(spec, f.validator, f.logger, line)
 	case buffer.Type:
 		return buffer.New(spec, f.validator, f.logger, f.dataDir)
 	case noop.Type:
@@ -63,7 +63,7 @@ func (f *Factory) New(spec domain.SinkSpec, _ domain.LineContext) (domain.Sink, 
 	case otlp.Type:
 		return otlp.New(spec, f.validator, f.logger)
 	case objectstorage.Type:
-		return objectstorage.New(spec, f.validator, f.logger)
+		return objectstorage.New(spec, f.validator, f.logger, line)
 	default:
 		return nil, fmt.Errorf("%w: %q", domain.ErrInvalidSinkType, spec.Type)
 	}

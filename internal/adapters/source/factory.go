@@ -48,10 +48,10 @@ func NewFactory(logger *slog.Logger, opts ...Option) *Factory {
 
 // New creates the source of spec. It ignores the line it belongs to:
 // sources record no metrics of their own.
-func (f *Factory) New(spec domain.SourceSpec, _ domain.LineContext) (domain.Source, error) {
+func (f *Factory) New(spec domain.SourceSpec, line domain.LineContext) (domain.Source, error) {
 	switch spec.Type {
 	case broker.Type:
-		return broker.New(spec, f.validator, f.logger)
+		return broker.New(spec, f.validator, f.logger, line)
 	case buffer.Type:
 		return buffer.New(spec, f.validator, f.logger, f.dataDir)
 	case generator.Type:

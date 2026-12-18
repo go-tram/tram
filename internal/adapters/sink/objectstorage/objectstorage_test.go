@@ -127,7 +127,7 @@ func build(store *objectStore, spec map[string]any) (*Sink, error) {
 	return newSink(
 		domain.SinkSpec{Name: "archive", From: "source", Type: Type, Spec: spec},
 		validator.New(validator.WithRequiredStructEnabled()), slog.New(slog.DiscardHandler),
-		driver.Set[contract.Driver]{memoryDriver: store},
+		driver.Set[contract.Driver]{memoryDriver: store}, domain.LineContext{},
 	)
 }
 

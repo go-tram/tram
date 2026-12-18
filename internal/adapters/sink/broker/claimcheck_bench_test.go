@@ -130,7 +130,7 @@ func benchmarkClaimCheck(b *testing.B, driverSpec map[string]any, destination st
 		}
 	}
 	sink, err := broker.New(domain.SinkSpec{Name: "broker", From: "in", Spec: spec},
-		validator.New(validator.WithRequiredStructEnabled()), slog.New(slog.DiscardHandler))
+		validator.New(validator.WithRequiredStructEnabled()), slog.New(slog.DiscardHandler), domain.LineContext{})
 	if err != nil {
 		b.Fatal(err)
 	}

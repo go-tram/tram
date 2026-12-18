@@ -18,6 +18,7 @@ import (
 	"uuid"
 
 	"github.com/go-playground/validator/v10"
+	"go.opentelemetry.io/otel"
 	"golang.org/x/sync/errgroup"
 	"google.golang.org/protobuf/proto"
 
@@ -58,8 +59,13 @@ type Sink struct {
 	timeout      time.Duration
 }
 
-func New(spec domain.SinkSpec, validator *validator.Validate, logger *slog.Logger) (*Sink, error) {
-	return newSink(spec, validator, logger, drivers.NewFactory(validator))
+func New(
+	spec domain.SinkSpec,
+	validator *validator.Validate,
+	logger *slog.Logger,
+	line domain.LineContext,
+) (*Sink, error) {
+	return newSink(spec, validator, logger, drivers.NewFactory(validator), line)
 }
 
 // newSink is [New] with the drivers to resolve the spec's `driver` from, so
@@ -69,6 +75,7 @@ func newSink(
 	validator *validator.Validate,
 	logger *slog.Logger,
 	driverFactory driver.Factory[contract.Driver],
+	line domain.LineContext,
 ) (*Sink, error) {
 	generic, opts, drv, err := driver.Split(spec.Spec, driverFactory)
 	if err != nil {
@@ -105,6 +112,7 @@ func newSink(
 	if err != nil {
 		return nil, err
 	}
+	store = contract.WithMetrics(store, otel.GetMeterProvider(), line.Name, spec.Name, contract.SinkNames())
 	return &Sink{
 		Sink: baseSink, store: store, destinations: destinations,
 		logger: logger.With(slog.String("sink", spec.Name)), timeout: timeout,

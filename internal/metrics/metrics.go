@@ -39,6 +39,7 @@ const (
 	LabelEncoding = "encoding"
 	LabelBody     = "body"
 	LabelOp       = "op"
+	LabelUse      = "use"
 )
 
 // Values of the kind attribute: the kind of node the metric is about, bound

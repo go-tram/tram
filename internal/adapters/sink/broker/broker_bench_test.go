@@ -98,6 +98,7 @@ func benchmarkNotify(b *testing.B, driverSpec map[string]any, prefix string, ext
 			domain.SinkSpec{Name: "broker", From: "in", Spec: spec},
 			v,
 			slog.New(slog.DiscardHandler),
+			domain.LineContext{},
 		)
 		if newErr != nil {
 			b.Fatal(newErr)
