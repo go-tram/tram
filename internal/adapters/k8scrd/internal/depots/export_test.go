@@ -6,11 +6,14 @@
 package depots
 
 import (
+	"context"
 	"time"
 
 	appsv1 "k8s.io/api/apps/v1"
 	batchv1 "k8s.io/api/batch/v1"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
 	appsv1ac "k8s.io/client-go/applyconfigurations/apps/v1"
 	autoscalingv2ac "k8s.io/client-go/applyconfigurations/autoscaling/v2"
 	corev1ac "k8s.io/client-go/applyconfigurations/core/v1"
@@ -56,8 +59,20 @@ func ClaimOrdinal(depot, claim string) (int, bool) { return claimOrdinal(depot, 
 
 func MaxBufferAge(lines []tramv1.Line) time.Duration { return maxBufferAge(lines) }
 
-func DrainJobOf(depot *tramv1alpha1.Depot, image string, ordinal int, scheme *runtime.Scheme) (*batchv1.Job, error) {
-	return drainJobOf(depot, image, ordinal, scheme)
+func DrainJobOf(
+	depot *tramv1alpha1.Depot, image string, ordinal int, claim types.UID, scheme *runtime.Scheme,
+) (*batchv1.Job, error) {
+	return drainJobOf(depot, image, ordinal, claim, scheme)
+}
+
+func CreateDrainJob(
+	ctx context.Context,
+	r *DepotReconciler,
+	depot *tramv1alpha1.Depot,
+	ordinal int,
+	claim *corev1.PersistentVolumeClaim,
+) error {
+	return r.createDrainJob(ctx, depot, ordinal, claim)
 }
 
 type (
