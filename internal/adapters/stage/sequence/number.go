@@ -29,12 +29,12 @@ func numberEntries[T any](
 ) []T {
 	out := make([]T, len(items))
 	for i, item := range items {
-		a, count, ok := k.next()
+		kvs, ok := k.next()
 		if !ok {
 			out[i] = item
 			continue
 		}
-		out[i] = copyWith(item, s.attributes(attrs(item), a, count))
+		out[i] = copyWith(item, s.attributes(attrs(item), kvs))
 	}
 	return out
 }

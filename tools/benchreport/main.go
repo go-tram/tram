@@ -587,6 +587,8 @@ const (
 	pkgTransform    = "internal/adapters/stage/transform"
 	pkgEncryption   = "internal/adapters/stage/encryption"
 	pkgDecryption   = "internal/adapters/stage/decryption"
+	pkgSequence     = "internal/adapters/stage/sequence"
+	pkgSeqCheck     = "internal/adapters/stage/sequencecheck"
 	pkgBufferSink   = "internal/adapters/sink/buffer"
 	pkgBufferSource = "internal/adapters/source/buffer"
 	pkgOTLPSink     = "internal/adapters/sink/otlp"
@@ -605,6 +607,8 @@ const (
 	sectionNoop         = "noop"
 	sectionValueMap     = "value-map"
 	sectionTransform    = "transform"
+	sectionSequence     = "sequence"
+	sectionSeqCheck     = "sequence-check"
 	sectionBrokerSink   = "broker-sink"
 	sectionBufferSource = "buffer-source"
 	sectionBufferSink   = "buffer-sink"
@@ -615,7 +619,7 @@ func componentSections() []string {
 	return []string{
 		sectionOTLPSource, sectionBrokerSource, sectionBufferSource,
 		sectionFilter, sectionValidation, sectionBatch, sectionEncryption, sectionDecryption,
-		sectionNoop, sectionValueMap, sectionTransform,
+		sectionNoop, sectionValueMap, sectionTransform, sectionSequence, sectionSeqCheck,
 		sectionOTLPSink, sectionBrokerSink, sectionBufferSink,
 	}
 }
@@ -788,6 +792,30 @@ func perRecordStages() []component {
 			pkgDecryption,
 			"NotifyLogs/body-plus-attributes/records=1000/resources=10/teams=2",
 			sectionDecryption,
+		},
+		{
+			"sequence, key from a record attribute",
+			pkgSequence,
+			"NotifyLogs/record-key/records=1000/resources=10/teams=2",
+			sectionSequence,
+		},
+		{
+			"sequence, the same with its metrics recorded",
+			pkgSequence,
+			"NotifyLogs/record-key-with-metrics/records=1000/resources=10/teams=2",
+			sectionSequence,
+		},
+		{
+			"sequence and sequence_check in a row",
+			pkgSeqCheck,
+			"NotifyLogs/check/records=1000/resources=10/teams=2",
+			sectionSeqCheck,
+		},
+		{
+			"sequence and sequence_check in a row, the check naming the key",
+			pkgSeqCheck,
+			"NotifyLogs/check-with-key/records=1000/resources=10/teams=2",
+			sectionSeqCheck,
 		},
 		{"noop stage", pkgCore, "Pipeline/noop/records=1000/resources=10/teams=1", sectionNoop},
 	}

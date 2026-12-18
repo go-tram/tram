@@ -35,13 +35,8 @@ import (
 
 const Type = "sequence"
 
-const (
-	// burnSample is the number of numbers a warning about burned numbers
-	// lists.
-	burnSample = 5
-	// attrCount is the number of attributes the stage writes.
-	attrCount = 3
-)
+// burnSample is the number of numbers a warning about burned numbers lists.
+const burnSample = 5
 
 type Sequence struct {
 	*base.Stage[Spec]
@@ -154,10 +149,19 @@ func (s *Sequence) Stop() error {
 	return s.Stage.Stop()
 }
 
-// attributes returns own without the stage's attributes, followed by the
-// stage's attributes for a.
-func (s *Sequence) attributes(own []*commonpb.KeyValue, a assignment, count int) []*commonpb.KeyValue {
-	out := make([]*commonpb.KeyValue, 0, len(own)+attrCount)
+// keyValues returns the stage's attributes for a. All records of a key in an
+// event share them: attributes are replaced, never changed, by the stages.
+func (s *Sequence) keyValues(a assignment, count int) []*commonpb.KeyValue {
+	return []*commonpb.KeyValue{
+		{Key: s.epochAttr, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: a.epoch}}},
+		{Key: s.numberAttr, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_IntValue{IntValue: a.number}}},
+		{Key: s.countAttr, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_IntValue{IntValue: int64(count)}}},
+	}
+}
+
+// attributes returns own without the stage's attributes, followed by kvs.
+func (s *Sequence) attributes(own, kvs []*commonpb.KeyValue) []*commonpb.KeyValue {
+	out := make([]*commonpb.KeyValue, 0, len(own)+len(kvs))
 	for _, kv := range own {
 		switch kv.GetKey() {
 		case s.epochAttr, s.numberAttr, s.countAttr:
@@ -165,14 +169,7 @@ func (s *Sequence) attributes(own []*commonpb.KeyValue, a assignment, count int)
 			out = append(out, kv)
 		}
 	}
-	return append(out,
-		&commonpb.KeyValue{Key: s.epochAttr, Value: &commonpb.AnyValue{
-			Value: &commonpb.AnyValue_StringValue{StringValue: a.epoch}}},
-		&commonpb.KeyValue{Key: s.numberAttr, Value: &commonpb.AnyValue{
-			Value: &commonpb.AnyValue_IntValue{IntValue: a.number}}},
-		&commonpb.KeyValue{Key: s.countAttr, Value: &commonpb.AnyValue{
-			Value: &commonpb.AnyValue_IntValue{IntValue: int64(count)}}},
-	)
+	return append(out, kvs...)
 }
 
 // burn reports the numbers of an event that failed after the stage: a check

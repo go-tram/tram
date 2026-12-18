@@ -26,8 +26,8 @@ flowchart LR
 | [`filter`](#filter-stage) | stage | `cel` | per signal | – | – | ✓ |
 | [`transform`](#transform-stage) | stage | `cel` | per signal | – | – | ✓ |
 | [`value_map`](#value-map-stage) | stage | `static`, `nats_kv` | all | – | – | ✓ |
-| [`sequence`](#sequence-stage) | stage | – | per signal (`key`) | – | – | – |
-| [`sequence_check`](#sequence-check-stage) | stage | – | all | – | – | – |
+| [`sequence`](#sequence-stage) | stage | – | per signal (`key`) | – | – | ✓ |
+| [`sequence_check`](#sequence-check-stage) | stage | – | all | – | – | ✓ |
 | [`encryption`](#encryption-stage) | stage | `local`, `stackit-kms` | per signal (`fields`) | – | – | ✓ `local` |
 | [`decryption`](#decryption-stage) | stage | `local`, `stackit-kms` | all | – | – | ✓ `local` |
 | [`batch`](#batch-stage) | stage | – | all | up to `timeout` | – | ✓ |
@@ -1496,6 +1496,13 @@ Put into the key everything that later splits the records of a key over differen
     - A key expression that fails rejects the event
     - The stage holds no events back and does not count toward the [Hold Times](#hold-times)
 
+#### Performance
+
+The stage evaluates its key expression once per record, like an entry statement of the [Transform Stage](#transform-stage), and copies the keyed records; the three attributes are built once per key and event and shared by its records. Recording the stage's metrics costs nothing measurable: they count once per event and signal.
+
+<!-- BEGIN benchreport:component:sequence -->
+<!-- END benchreport:component:sequence -->
+
 ### Sequence Check Stage
 
 Checks the numbers the [Sequence Stage](#sequence-stage) wrote, per epoch, and counts every number as arrived in order, reordered, twice, late or lost. It passes every event on unchanged and records what it saw only once the event was passed on, so an event its sinks failed and a broker delivers again is no duplicate. A number missing for longer than `gap_timeout` counts as lost and is logged with its epoch and, with a `key` expression, the key it belongs to, e.g. the tenant.
@@ -1569,6 +1576,13 @@ sum by (line) (increase(tram_stage_sequence_check_numbers_total{outcome=~"lost|i
     - Numbers of events that failed after the sequence stage are reported as lost; compare with `tram_stage_sequence_burned_total` of the sequence stage
     - With `idle_ttl: 0s` (the default) every epoch is tracked as long as the stage runs; every restart of the sequence stage adds an epoch per key. A forgotten epoch counts what it still waited for as lost and starts anew with its next number
     - The stage holds no events back and does not count toward the [Hold Times](#hold-times)
+
+#### Performance
+
+Measured behind the sequence stage, so every number is new; the cost of the check is the difference to the [Sequence Stage](#sequence-stage)'s rows. It reads the attributes of every record and tracks one entry per number; a `key` expression is evaluated once per number, not per record.
+
+<!-- BEGIN benchreport:component:sequence-check -->
+<!-- END benchreport:component:sequence-check -->
 
 ---
 

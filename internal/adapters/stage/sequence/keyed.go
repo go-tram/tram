@@ -13,6 +13,7 @@ import (
 	"github.com/go-tram/tram/internal/adapters/celentry"
 	"github.com/go-tram/tram/internal/core/domain"
 
+	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
@@ -33,6 +34,8 @@ type keyed struct {
 	counts   []int
 	unkeyed  int
 	numbers  []assignment
+	// kvs holds the stage's attributes per distinct key.
+	kvs [][]*commonpb.KeyValue
 
 	// pos is the entry the next call of next returns.
 	pos int
@@ -73,20 +76,23 @@ func (k *keyed) assign(ctx context.Context, s *Sequence) bool {
 		counterKeys[i] = string(k.signal) + keySeparator + key
 	}
 	k.numbers = s.counters.assign(counterKeys)
+	k.kvs = make([][]*commonpb.KeyValue, len(k.numbers))
+	for i, a := range k.numbers {
+		k.kvs[i] = s.keyValues(a, k.counts[i])
+	}
 	s.metrics.add(ctx, s.metrics.numbers, len(k.numbers), opt)
 	return true
 }
 
-// next returns the number and count of the next entry, or false for an
+// next returns the stage's attributes for the next entry, or false for an
 // unkeyed one.
-func (k *keyed) next() (assignment, int, bool) {
+func (k *keyed) next() ([]*commonpb.KeyValue, bool) {
 	key := k.keys[k.pos]
 	k.pos++
 	if key == "" {
-		return assignment{}, 0, false
+		return nil, false
 	}
-	i := k.index[key]
-	return k.numbers[i], k.counts[i], true
+	return k.kvs[k.index[key]], true
 }
 
 func (s *Sequence) keysOfLogs(data *logspb.LogsData) (*keyed, error) {
