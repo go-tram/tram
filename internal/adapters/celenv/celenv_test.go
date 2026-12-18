@@ -35,7 +35,7 @@ func eval(t *testing.T, expression string) any {
 	require.NoError(t, err)
 	ast, issues := env.Compile(expression)
 	require.NoError(t, issues.Err())
-	program, err := env.Program(ast)
+	program, err := env.Program(ast, celenv.ProgramOptions()...)
 	require.NoError(t, err)
 	out, _, err := program.Eval(map[string]any{"record": record()})
 	require.NoError(t, err)
@@ -78,6 +78,25 @@ func TestFunctions(t *testing.T) {
 			assert.Equal(t, tc.want, eval(t, tc.expression))
 		})
 	}
+}
+
+func TestProgramOptionsCompileAConstantPatternOnce(t *testing.T) {
+	t.Parallel()
+	env, err := celenv.New(cel.Variable("record", cel.ObjectType(celenv.LogRecordType)))
+	require.NoError(t, err)
+
+	valid, issues := env.Compile("record.attributes.get_attr('service').matches('^[A-Z][a-z]+-[A-Z]{2}$')")
+	require.NoError(t, issues.Err())
+	program, err := env.Program(valid, celenv.ProgramOptions()...)
+	require.NoError(t, err)
+	out, _, err := program.Eval(map[string]any{"record": record()})
+	require.NoError(t, err)
+	assert.Equal(t, true, out.Value())
+
+	invalid, issues := env.Compile("record.attributes.get_attr('service').matches('[')")
+	require.NoError(t, issues.Err(), "the pattern is a plain string to the type checker")
+	_, err = env.Program(invalid, celenv.ProgramOptions()...)
+	assert.Error(t, err, "the pattern is compiled with the program, not on every evaluation")
 }
 
 func TestNewKeepsTheOptionsOfTheCaller(t *testing.T) {

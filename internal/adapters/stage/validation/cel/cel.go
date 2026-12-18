@@ -97,7 +97,7 @@ func compile(env *cel.Env, expression string, vars ...cel.EnvOption) (cel.Progra
 	if issues != nil && issues.Err() != nil {
 		return nil, fmt.Errorf("failed to compile CEL expression: %w", issues.Err())
 	}
-	program, err := env.Program(ast)
+	program, err := env.Program(ast, celenv.ProgramOptions()...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to build CEL program: %w", err)
 	}

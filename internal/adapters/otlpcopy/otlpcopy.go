@@ -81,6 +81,7 @@ func Span(s *tracepb.Span, attrs []*commonpb.KeyValue) *tracepb.Span {
 		Links:                  s.GetLinks(),
 		DroppedLinksCount:      s.GetDroppedLinksCount(),
 		Status:                 s.GetStatus(),
+		Type:                   s.GetType(),
 	}
 }
 

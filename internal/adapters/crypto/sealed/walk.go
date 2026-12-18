@@ -10,6 +10,8 @@ import (
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
+
+	"github.com/go-tram/tram/internal/adapters/otlpcopy"
 )
 
 // EntryFunc maps the attributes and body of one entry: a log record, a span
@@ -34,19 +36,8 @@ func Logs(data *logspb.LogsData, fn EntryFunc) (*logspb.LogsData, error) {
 				if err != nil {
 					return nil, err
 				}
-				records[k] = &logspb.LogRecord{
-					TimeUnixNano:           r.GetTimeUnixNano(),
-					ObservedTimeUnixNano:   r.GetObservedTimeUnixNano(),
-					SeverityNumber:         r.GetSeverityNumber(),
-					SeverityText:           r.GetSeverityText(),
-					Body:                   body,
-					Attributes:             attrs,
-					DroppedAttributesCount: r.GetDroppedAttributesCount(),
-					Flags:                  r.GetFlags(),
-					TraceId:                r.GetTraceId(),
-					SpanId:                 r.GetSpanId(),
-					EventName:              r.GetEventName(),
-				}
+				records[k] = otlpcopy.LogRecord(r, attrs)
+				records[k].Body = body
 			}
 			scopes[j] = &logspb.ScopeLogs{Scope: sl.GetScope(), SchemaUrl: sl.GetSchemaUrl(), LogRecords: records}
 		}
@@ -67,24 +58,7 @@ func Traces(data *tracepb.TracesData, fn EntryFunc) (*tracepb.TracesData, error)
 				if err != nil {
 					return nil, err
 				}
-				spans[k] = &tracepb.Span{
-					TraceId:                s.GetTraceId(),
-					SpanId:                 s.GetSpanId(),
-					TraceState:             s.GetTraceState(),
-					ParentSpanId:           s.GetParentSpanId(),
-					Flags:                  s.GetFlags(),
-					Name:                   s.GetName(),
-					Kind:                   s.GetKind(),
-					StartTimeUnixNano:      s.GetStartTimeUnixNano(),
-					EndTimeUnixNano:        s.GetEndTimeUnixNano(),
-					Attributes:             attrs,
-					DroppedAttributesCount: s.GetDroppedAttributesCount(),
-					Events:                 s.GetEvents(),
-					DroppedEventsCount:     s.GetDroppedEventsCount(),
-					Links:                  s.GetLinks(),
-					DroppedLinksCount:      s.GetDroppedLinksCount(),
-					Status:                 s.GetStatus(),
-				}
+				spans[k] = otlpcopy.Span(s, attrs)
 			}
 			scopes[j] = &tracepb.ScopeSpans{Scope: ss.GetScope(), SchemaUrl: ss.GetSchemaUrl(), Spans: spans}
 		}
@@ -121,9 +95,7 @@ func Metrics(data *metricspb.MetricsData, fn EntryFunc) (*metricspb.MetricsData,
 }
 
 func metric(m *metricspb.Metric, fn EntryFunc) (*metricspb.Metric, error) {
-	out := &metricspb.Metric{
-		Name: m.GetName(), Description: m.GetDescription(), Unit: m.GetUnit(), Metadata: m.GetMetadata(),
-	}
+	out := otlpcopy.MetricWithoutData(m)
 	switch data := m.GetData().(type) {
 	case *metricspb.Metric_Gauge:
 		points, err := numberPoints(data.Gauge.GetDataPoints(), fn)
@@ -142,7 +114,7 @@ func metric(m *metricspb.Metric, fn EntryFunc) (*metricspb.Metric, error) {
 			IsMonotonic:            data.Sum.GetIsMonotonic(),
 		}}
 	case *metricspb.Metric_Histogram:
-		points, err := mapPoints(data.Histogram.GetDataPoints(), fn, histogramPoint)
+		points, err := mapPoints(data.Histogram.GetDataPoints(), fn, otlpcopy.HistogramDataPoint)
 		if err != nil {
 			return nil, err
 		}
@@ -150,7 +122,7 @@ func metric(m *metricspb.Metric, fn EntryFunc) (*metricspb.Metric, error) {
 			DataPoints: points, AggregationTemporality: data.Histogram.GetAggregationTemporality(),
 		}}
 	case *metricspb.Metric_ExponentialHistogram:
-		points, err := mapPoints(data.ExponentialHistogram.GetDataPoints(), fn, exponentialHistogramPoint)
+		points, err := mapPoints(data.ExponentialHistogram.GetDataPoints(), fn, otlpcopy.ExponentialHistogramDataPoint)
 		if err != nil {
 			return nil, err
 		}
@@ -158,7 +130,7 @@ func metric(m *metricspb.Metric, fn EntryFunc) (*metricspb.Metric, error) {
 			DataPoints: points, AggregationTemporality: data.ExponentialHistogram.GetAggregationTemporality(),
 		}}
 	case *metricspb.Metric_Summary:
-		points, err := mapPoints(data.Summary.GetDataPoints(), fn, summaryPoint)
+		points, err := mapPoints(data.Summary.GetDataPoints(), fn, otlpcopy.SummaryDataPoint)
 		if err != nil {
 			return nil, err
 		}
@@ -170,7 +142,7 @@ func metric(m *metricspb.Metric, fn EntryFunc) (*metricspb.Metric, error) {
 }
 
 func numberPoints(in []*metricspb.NumberDataPoint, fn EntryFunc) ([]*metricspb.NumberDataPoint, error) {
-	return mapPoints(in, fn, numberPoint)
+	return mapPoints(in, fn, otlpcopy.NumberDataPoint)
 }
 
 // mapPoints maps the attributes of data points of one type; withAttrs
@@ -195,65 +167,4 @@ func mapPoints[T interface{ GetAttributes() []*commonpb.KeyValue }](
 func attributesOnly(fn EntryFunc, attrs []*commonpb.KeyValue) ([]*commonpb.KeyValue, error) {
 	out, _, err := fn(attrs, nil)
 	return out, err
-}
-
-func numberPoint(dp *metricspb.NumberDataPoint, attrs []*commonpb.KeyValue) *metricspb.NumberDataPoint {
-	return &metricspb.NumberDataPoint{
-		Attributes:        attrs,
-		StartTimeUnixNano: dp.GetStartTimeUnixNano(),
-		TimeUnixNano:      dp.GetTimeUnixNano(),
-		Value:             dp.GetValue(),
-		Exemplars:         dp.GetExemplars(),
-		Flags:             dp.GetFlags(),
-	}
-}
-
-func histogramPoint(dp *metricspb.HistogramDataPoint, attrs []*commonpb.KeyValue) *metricspb.HistogramDataPoint {
-	return &metricspb.HistogramDataPoint{
-		Attributes:        attrs,
-		StartTimeUnixNano: dp.GetStartTimeUnixNano(),
-		TimeUnixNano:      dp.GetTimeUnixNano(),
-		Count:             dp.GetCount(),
-		Sum:               dp.Sum,
-		BucketCounts:      dp.GetBucketCounts(),
-		ExplicitBounds:    dp.GetExplicitBounds(),
-		Exemplars:         dp.GetExemplars(),
-		Flags:             dp.GetFlags(),
-		Min:               dp.Min,
-		Max:               dp.Max,
-	}
-}
-
-func exponentialHistogramPoint(
-	dp *metricspb.ExponentialHistogramDataPoint,
-	attrs []*commonpb.KeyValue,
-) *metricspb.ExponentialHistogramDataPoint {
-	return &metricspb.ExponentialHistogramDataPoint{
-		Attributes:        attrs,
-		StartTimeUnixNano: dp.GetStartTimeUnixNano(),
-		TimeUnixNano:      dp.GetTimeUnixNano(),
-		Count:             dp.GetCount(),
-		Sum:               dp.Sum,
-		Scale:             dp.GetScale(),
-		ZeroCount:         dp.GetZeroCount(),
-		Positive:          dp.GetPositive(),
-		Negative:          dp.GetNegative(),
-		Flags:             dp.GetFlags(),
-		Exemplars:         dp.GetExemplars(),
-		Min:               dp.Min,
-		Max:               dp.Max,
-		ZeroThreshold:     dp.GetZeroThreshold(),
-	}
-}
-
-func summaryPoint(dp *metricspb.SummaryDataPoint, attrs []*commonpb.KeyValue) *metricspb.SummaryDataPoint {
-	return &metricspb.SummaryDataPoint{
-		Attributes:        attrs,
-		StartTimeUnixNano: dp.GetStartTimeUnixNano(),
-		TimeUnixNano:      dp.GetTimeUnixNano(),
-		Count:             dp.GetCount(),
-		Sum:               dp.GetSum(),
-		QuantileValues:    dp.GetQuantileValues(),
-		Flags:             dp.GetFlags(),
-	}
 }
