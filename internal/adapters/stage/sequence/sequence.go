@@ -101,7 +101,7 @@ func newSequence(
 	// The counters report evictions only from assign, once the metrics exist.
 	s.counters = newCounters(idleTTL, spec.MaxKeys, now, func() string { return uuid.NewV7().String() },
 		func(reason string, n int) { s.metrics.evicted(reason, n) })
-	s.metrics = newStageMetrics(provider.Meter(meterName), line, stage.Name, s.counters.len)
+	s.metrics = newStageMetrics(provider.Meter(meterName), line, stage.Name, s.keyedSignals(), s.counters.len)
 	return s, nil
 }
 
@@ -142,6 +142,21 @@ func (s *Sequence) Notify(ctx context.Context, event *domain.Event) error {
 		return err
 	}
 	return nil
+}
+
+// keyedSignals returns the signals the stage numbers.
+func (s *Sequence) keyedSignals() []domain.Signal {
+	var signals []domain.Signal
+	if s.keyLogs {
+		signals = append(signals, domain.SignalLogs)
+	}
+	if s.keyMetrics {
+		signals = append(signals, domain.SignalMetrics)
+	}
+	if s.keyTraces {
+		signals = append(signals, domain.SignalTraces)
+	}
+	return signals
 }
 
 func (s *Sequence) Stop() error {

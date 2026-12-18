@@ -140,6 +140,9 @@ func (h *harness) outcomes(t *testing.T) map[string]int64 {
 				continue
 			}
 			for _, dp := range m.Data.(metricdata.Sum[int64]).DataPoints {
+				if dp.Value == 0 {
+					continue // every outcome starts at zero
+				}
 				outcome, _ := dp.Attributes.Value("outcome")
 				out[outcome.AsString()] += dp.Value
 			}
@@ -154,6 +157,38 @@ func TestInOrderNumbersAreOK(t *testing.T) {
 	h.send(t, one(1), one(2), one(3))
 	assert.Equal(t, map[string]int64{"ok": 3}, h.outcomes(t))
 	assert.Equal(t, 3, h.out.count(), "every event is passed on")
+}
+
+func TestEverySeriesStartsAtZero(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, map[string]any{"gap_timeout": "1m"})
+
+	var rm metricdata.ResourceMetrics
+	require.NoError(t, h.reader.Collect(t.Context(), &rm))
+	got := map[string]int64{}
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			sum, ok := m.Data.(metricdata.Sum[int64])
+			if !ok {
+				continue
+			}
+			for _, dp := range sum.DataPoints {
+				label, found := dp.Attributes.Value("outcome")
+				if !found {
+					label, _ = dp.Attributes.Value("signal")
+				}
+				got[m.Name+"/"+label.AsString()] = dp.Value
+			}
+		}
+	}
+	want := map[string]int64{}
+	for _, outcome := range []string{"ok", "reordered", "duplicate", "lost", "late", "incomplete", "before_start"} {
+		want["tram.stage.sequence_check.numbers/"+outcome] = 0
+	}
+	for _, signal := range []string{"logs", "metrics", "traces"} {
+		want["tram.stage.sequence_check.unsequenced/"+signal] = 0
+	}
+	assert.Equal(t, want, got, "a series that first appears with its first count loses it to increase()")
 }
 
 func TestAMissingNumberIsLostAfterTheGapTimeout(t *testing.T) {

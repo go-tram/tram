@@ -20,7 +20,9 @@ import (
 const meterName = "github.com/go-tram/tram/internal/adapters/stage/sequencecheck"
 
 // stageMetrics are the metrics of one sequence check stage. A counter that
-// could not be created stays nil and records nothing.
+// could not be created stays nil and records nothing. Every series a stage can
+// record starts at zero: a series that first appears with its first count,
+// e.g. the first lost numbers, would lose that count to rate() and increase().
 type stageMetrics struct {
 	numbers     metric.Int64Counter
 	unsequenced metric.Int64Counter
@@ -47,6 +49,7 @@ func newStageMetrics(meter metric.Meter, line, node string, stats func() (int, i
 	m.unsequenced, _ = meter.Int64Counter(metrics.Name("stage", Type, "unsequenced"),
 		metric.WithUnit("{record}"),
 		metric.WithDescription("Records without an epoch or number, which the stage cannot check"))
+	m.zero()
 	epochs, errEpochs := meter.Int64ObservableGauge(metrics.Name("stage", Type, "epochs"),
 		metric.WithUnit("{epoch}"),
 		metric.WithDescription("Epochs the stage tracks"))
@@ -63,6 +66,21 @@ func newStageMetrics(meter metric.Meter, line, node string, stats func() (int, i
 		}, epochs, waiting)
 	}
 	return m
+}
+
+// zero starts the series of every outcome and of every signal.
+func (m *stageMetrics) zero() {
+	ctx := context.Background()
+	if m.numbers != nil {
+		for _, opt := range m.byOutcome {
+			m.numbers.Add(ctx, 0, opt)
+		}
+	}
+	if m.unsequenced != nil {
+		for _, signal := range []domain.Signal{domain.SignalLogs, domain.SignalMetrics, domain.SignalTraces} {
+			m.unsequenced.Add(ctx, 0, m.withSignal(signal))
+		}
+	}
 }
 
 func (m *stageMetrics) with(key, value string) metric.AddOption {
