@@ -11,7 +11,7 @@ OTLP clients retry only some responses (HTTP `429`, `502`, `503`, `504`; gRPC `U
 
 - A request becomes one event, which is never split, and it is accepted or refused as a whole; partial success is not used
 - A response is retriable only if the client did nothing wrong: `503` (`Unavailable` with `RetryInfo`) when delivery failed or took longer than `delivery_timeout`. Data that cannot be read or that a stage or sink rejects gets `422` (`InvalidArgument`), an unsupported content type `415`, a body above the size limit `413` (`ResourceExhausted`)
-- A rejection is `422` wherever it comes from, including a sink whose destination refuses the data permanently because of its own configuration. That is documented as a caveat rather than turned into a retriable status
+- A rejection is `422` wherever it comes from, including a sink whose downstream system refuses the data permanently because of its own configuration. That is documented as a caveat rather than turned into a retriable status
 
 ## Consequences
 

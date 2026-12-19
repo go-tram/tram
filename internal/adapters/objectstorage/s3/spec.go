@@ -10,7 +10,7 @@ package s3
 type Spec struct {
 	// HTTP or HTTPS object storage endpoint, including its scheme.
 	Endpoint string `json:"endpoint" validate:"required,url"`
-	// Existing destination bucket.
+	// Existing bucket.
 	Bucket string `json:"bucket" validate:"required"`
 	// S3 region when the endpoint requires one.
 	Region string `json:"region,omitempty"`

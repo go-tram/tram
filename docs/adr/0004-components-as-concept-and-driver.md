@@ -5,7 +5,7 @@
 
 ## Context
 
-Several components do the same thing with different technologies: a broker sink publishes to NATS, Kafka or AMQP; encryption uses local keys or a KMS; validation uses CEL or rules. One component type per technology would repeat the shared behavior (destinations, batching, metrics, error handling) and its configuration in each.
+Several components do the same thing with different technologies: a broker sink publishes to NATS, Kafka or AMQP; encryption uses local keys or a KMS; validation uses CEL or rules. One component type per technology would repeat the shared behavior (addresses, batching, metrics, error handling) and its configuration in each.
 
 ## Decision
 

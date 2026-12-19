@@ -21,7 +21,7 @@ type Spec struct {
 	// as the `Retry-After` header in whole seconds, rounded up.
 	RetryAfter string `json:"retry_after,omitempty" default:"5s"`
 	// Request headers to copy into resource attributes, as header name → attribute
-	// key, e.g. `{"X-Tram-Router": "tram.router.id"}`. Over gRPC, the metadata of
+	// key, e.g. `{"X-Tram-Tenant": "tram.tenant.id"}`. Over gRPC, the metadata of
 	// the same name. See below.
 	HeaderAttributes map[string]string `json:"header_attributes,omitempty"`
 	// Largest request accepted, in bytes, from 1024 to 1073741824 (1 GiB). Applies

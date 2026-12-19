@@ -9,7 +9,7 @@ Data can be lost or duplicated between a client and a sink: a sink fails after o
 
 ## Decision
 
-Delivery is at-least-once: TRAM answers a request with success only once all sinks accepted the data, and otherwise answers so that the client retries. It does not deduplicate. Duplicates are left to the destination, which can deduplicate where it matters.
+Delivery is at-least-once: TRAM answers a request with success only once all sinks accepted the data, and otherwise answers so that the client retries. It does not deduplicate. Duplicates are left to the downstream system, which can deduplicate where it matters.
 
 ## Consequences
 

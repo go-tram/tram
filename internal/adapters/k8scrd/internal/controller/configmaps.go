@@ -51,7 +51,7 @@ const (
 	// mergeUnion collects the values of every key into a sorted list without
 	// duplicates, even of a key only one config map holds. It suits tables
 	// whose values are lists, like the table of a value map stage that maps
-	// one tenant to several routers, one config map per link.
+	// one tenant to several lines, one config map per link.
 	mergeUnion = "union"
 )
 

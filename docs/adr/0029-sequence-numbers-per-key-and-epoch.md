@@ -5,13 +5,13 @@
 
 ## Context
 
-A long-running test of a tenant routing setup can check that every router receives only the data of its tenants: a validation stage rejects records of other tenants. It cannot check that a router receives *all* of them. Node metrics count records per line, not per tenant, and comparing counts across lines breaks as soon as one line fans out, filters or batches. What is missing is a way to see, per tenant, that an event was lost, delivered twice or out of order somewhere between two points of a setup, across lines, brokers and restarts.
+A long-running test of a tenant routing setup can check that every line receives only the data of its tenants: a validation stage rejects records of other tenants. It cannot check that a line receives *all* of them. Node metrics count records per line, not per tenant, and comparing counts across lines breaks as soon as one line fans out, filters or batches. What is missing is a way to see, per tenant, that an event was lost, delivered twice or out of order somewhere between two points of a setup, across lines, brokers and restarts.
 
 ## Decision
 
 - **Two stages.** `sequence` numbers the events, `sequence_check` checks the numbers. The check is a stage of its own so it can sit at the end of another line, after brokers, and report through metrics like everything else
 - **A number per event and key, not per record.** A CEL expression per signal returns the key of a record, e.g. the tenant. Every event gets one number per signal and key it holds; all its records of the key carry the number, the epoch and `tram.seq.count`, how many records of the key the event holds. Numbers per record would cost a counter step per record and detect the same losses; the count lets the check add up the records of a number that a sink split over several events, and recognise records that arrived twice
-- **Every signal counts on its own**, since the signals of one tenant usually go to different destinations
+- **Every signal counts on its own**, since the signals of one tenant usually go to different sinks
 - **The epoch is a UUIDv7 per key**, created with the key's counter: when the key is seen first, after a restart, or after the stage forgot the counter. A number never repeats within an epoch, so the epoch alone identifies a sequence, the check needs no key, and forgetting a counter is safe. UUIDv7 needs no coordination between instances and sorts by creation time
 - **Counters stay in memory.** A restart starts every key in a new epoch, which the check sees as a new sequence. Persisting counters would only help against losses right before a restart
 - **Several instances count independently.** A key has one epoch per instance at a time. The numbers order the events of one instance, not of a key across instances
@@ -23,7 +23,7 @@ A long-running test of a tenant routing setup can check that every router receiv
 ## Consequences
 
 - A setup can measure losses, duplicates and reordering per tenant end to end, with one stage at the start and one at the end
-- Three attributes are added to every keyed record; they travel to the destination unless a transform stage removes them
+- Three attributes are added to every keyed record; they travel downstream unless a transform stage removes them
 - The check has to see every event of an epoch: a line with several instances needs the events of a key routed to one instance, e.g. by broker partitions
 - Losses at the end of an epoch, right before a restart, stay undetected
 - A client retry before the sequence stage is a new event to it, not a duplicate

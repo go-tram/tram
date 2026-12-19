@@ -724,7 +724,7 @@ func perRecordDrivers() []component {
 			"NotifyKafka/records=1000/resources=10/teams=10", sectionBrokerSink},
 		{"Broker sink (AMQP): group and publish, 10 queues", pkgBrokerSink,
 			"NotifyAMQP/records=1000/resources=10/teams=10", sectionBrokerSink},
-		{"Broker sink (in-memory broker): group and publish, 10 destinations", pkgBrokerSink,
+		{"Broker sink (in-memory broker): group and publish, 10 addresses", pkgBrokerSink,
 			"NotifyClaimCheck/inline/records=1000/resources=10/teams=10", sectionBrokerSink},
 		{"Broker sink (in-memory broker): the same with claim check (in-memory store), 10 objects", pkgBrokerSink,
 			"NotifyClaimCheck/claim-check/records=1000/resources=10/teams=10", sectionBrokerSink},

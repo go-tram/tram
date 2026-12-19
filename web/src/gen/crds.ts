@@ -1562,8 +1562,8 @@ export interface LineResource {
         stages?: boolean;
       };
       /**
-       * Labels are added to every metric of the line, e.g. the router or
-       * customer it belongs to. Names are letters, digits and underscores, do
+       * Labels are added to every metric of the line, e.g. the tenant it
+       * belongs to. Names are letters, digits and underscores, do
        * not start with a digit or __, and are not one of TRAM's own labels.
        */
       labels?: {

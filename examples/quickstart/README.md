@@ -65,7 +65,7 @@ To send to the new Line, forward its port in another terminal and send to `local
 kubectl --context kind-tram-quickstart port-forward deployment/tram-depot-quickstart 4319
 ```
 
-Sinks that send elsewhere need a destination in the cluster, e.g. an OpenTelemetry Collector or NATS; the [Kubernetes examples](../k8s/) have Lines for them. Secrets go into a `Secret` in the namespace `default`, see [Secrets](../../internal/adapters/k8scrd/README.md#secrets).
+Sinks that send elsewhere need something downstream in the cluster, e.g. an OpenTelemetry Collector or NATS; the [Kubernetes examples](../k8s/) have Lines for them. Secrets go into a `Secret` in the namespace `default`, see [Secrets](../../internal/adapters/k8scrd/README.md#secrets).
 
 ## Clean Up
 

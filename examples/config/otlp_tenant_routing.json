@@ -9,29 +9,29 @@
         "grpc_port": 4332,
         "max_request_bytes": 1000000,
         "header_attributes": {
-          "X-Tram-Router": "tram.router.id"
+          "X-Tram-Tenant": "tram.tenant.id"
         }
       }
     },
     "stages": [
       {
-        "name": "require_router",
+        "name": "require_tenant",
         "type": "validation",
         "from": "tenant_in",
         "spec": {
           "driver": "cel",
           "on_mismatch": "reject",
           "cel": {
-            "logs": "logs.resource_logs.all(r, r.resource.attributes.exists(a, a.key == 'tram.router.id' && a.value.string_value.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')))",
-            "metrics": "metrics.resource_metrics.all(r, r.resource.attributes.exists(a, a.key == 'tram.router.id' && a.value.string_value.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')))",
-            "traces": "traces.resource_spans.all(r, r.resource.attributes.exists(a, a.key == 'tram.router.id' && a.value.string_value.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')))"
+            "logs": "logs.resource_logs.all(r, r.resource.attributes.exists(a, a.key == 'tram.tenant.id' && a.value.string_value.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')))",
+            "metrics": "metrics.resource_metrics.all(r, r.resource.attributes.exists(a, a.key == 'tram.tenant.id' && a.value.string_value.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')))",
+            "traces": "traces.resource_spans.all(r, r.resource.attributes.exists(a, a.key == 'tram.tenant.id' && a.value.string_value.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')))"
           }
         }
       },
       {
         "name": "batch",
         "type": "batch",
-        "from": "require_router",
+        "from": "require_tenant",
         "spec": {
           "max_records": 1000,
           "max_bytes": 1000000,
@@ -41,7 +41,7 @@
     ],
     "sinks": [
       {
-        "name": "routers",
+        "name": "tenants",
         "type": "broker",
         "from": "batch",
         "spec": {
@@ -50,9 +50,9 @@
             "url": "nats://localhost:4222"
           },
           "destination": {
-            "logs": "'router.' + resource.attributes.get_attr('tram.router.id') + '.logs'",
-            "metrics": "'router.' + resource.attributes.get_attr('tram.router.id') + '.metrics'",
-            "traces": "'router.' + resource.attributes.get_attr('tram.router.id') + '.traces'"
+            "logs": "'tenant.' + resource.attributes.get_attr('tram.tenant.id') + '.logs'",
+            "metrics": "'tenant.' + resource.attributes.get_attr('tram.tenant.id') + '.metrics'",
+            "traces": "'tenant.' + resource.attributes.get_attr('tram.tenant.id') + '.traces'"
           }
         }
       }

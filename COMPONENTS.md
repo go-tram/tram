@@ -50,14 +50,14 @@ flowchart LR
 |------|-----|
 | receive OTLP from SDKs, agents or a Collector | [`otlp` source](#otlp-source), with `header_attributes` for what a proxy in front knows, e.g. the tenant |
 | read from or write to NATS, Kafka or AMQP | [`broker` source](#broker-source) and [`broker` sink](#broker-sink) |
-| ride out an outage of a destination | a [`buffer` sink](#buffer-sink) in one line and a [`buffer` source](#buffer-source) in another; see [Buffers](#buffers) |
+| ride out an outage downstream | a [`buffer` sink](#buffer-sink) in one line and a [`buffer` source](#buffer-source) in another; see [Buffers](#buffers) |
 | accept or refuse whole requests | [`validation`](#validation-stage), with `on_mismatch: reject` before a batch |
 | keep only some records | [`filter`](#filter-stage) |
 | change attributes: derive them from others, rename, truncate or delete them | [`transform`](#transform-stage) |
-| set an attribute from a table, e.g. tenant → router, or send a record to several destinations, one per value | [`value_map`](#value-map-stage) |
+| set an attribute from a table, e.g. tenant → team, or send a copy of a record per value, e.g. to the subjects of several Lines | [`value_map`](#value-map-stage) |
 | keep values secret on their way | [`encryption`](#encryption-stage) before the sinks, [`decryption`](#decryption-stage) where they may be read |
 | send fewer, larger requests or messages | [`batch`](#batch-stage) before the sink |
-| route each record to its own destination | the `destination` expressions of the [`broker` sink](#broker-sink), or `url_expression` of the [`otlp` sink](#otlp-sink) |
+| route each record on its own, e.g. per tenant | the `destination` expressions of the [`broker` sink](#broker-sink), or `url_expression` of the [`otlp` sink](#otlp-sink) |
 | see what a line does | [`debug` sink](#debug-sink), or `tram test` with test cases; see [Testing a Line](docs.md#testing-a-line) |
 | try out how a line is wired | [`generator` source](#generator-source) and [`noop` stage](#no-op-stage) |
 
@@ -102,7 +102,7 @@ The filter, validation and transform stages and the routing expressions of the O
 - `resource` and `scope` are empty messages when the payload has none, so their fields can be read without checks
 - `datapoint`'s type depends on the metric's type; a metric without data points has none, and an expression that reads it fails
 - Transform statements on `resource.attributes[...]` see only `resource`, those on `scope.attributes[...]` only `resource` and `scope`, see [Transform Stage](#transform-stage)
-- The broker sink's destination has `partition` (int) as well when it partitions
+- The broker sink's `destination` expressions have `partition` (int) as well when it partitions
 
 ---
 
@@ -202,8 +202,8 @@ Receives OTLP data from a message broker chosen by `driver` (driver options unde
     Solace PubSub+ brokers speak AMQP 1.0, so they are used through `driver: amqp`; TRAM has no Solace driver of its own, because Solace's Go API needs cgo and TRAM's image is a static binary.
 
     - Enable the AMQP service of the message VPN. Solace gives each message VPN its own AMQP port, plain text and TLS (`amqps://`); use that port in `url`
-    - `username` and `password` are a client username of the message VPN; it needs permission to publish to the destinations of a sink and to consume from the queue of a source
-    - A source's `address` is the name of a queue, set up outside TRAM with consume permission for the client username. A retried message is returned as a failed delivery, so the queue's maximum redelivery count and its dead message queue apply. A sink's destinations are queue names, or topics in Solace's AMQP address syntax (e.g. `topic://...`). When publishing to many dynamic topics, set `anonymous_relay: true` so the sink uses one anonymous sender link instead of attaching a link per topic.
+    - `username` and `password` are a client username of the message VPN; it needs permission to publish to the addresses of a sink and to consume from the queue of a source
+    - A source's `address` is the name of a queue, set up outside TRAM with consume permission for the client username. A retried message is returned as a failed delivery, so the queue's maximum redelivery count and its dead message queue apply. A sink's addresses are queue names, or topics in Solace's AMQP address syntax (e.g. `topic://...`). When publishing to many dynamic topics, set `anonymous_relay: true` so the sink uses one anonymous sender link instead of attaching a link per topic.
     - This combination is not covered by TRAM's automated tests: the Solace container needs a user ID that rootless Podman with the default subordinate ID range cannot map. The AMQP driver is tested against ActiveMQ Artemis; verify against your Solace version before relying on it
 
 **Example:**
@@ -307,7 +307,7 @@ Reads the queue a [Buffer Sink](#buffer-sink) of the same instance writes and de
 
 ??? note "Behavior"
 
-    - An event that a node below rejects for good, e.g. a `422` of the destination, is removed at once; an event older than the queue's `max_age` is removed after its next failed delivery, or by the cleanup every minute. Both are logged as warnings
+    - An event that a node below rejects for good, e.g. a `422` from downstream, is removed at once; an event older than the queue's `max_age` is removed after its next failed delivery, or by the cleanup every minute. Both are logged as warnings
     - Delivery is at-least-once: an event is delivered again if the instance stops during its delivery. The order of deliveries is not guaranteed
     - Retries keep their schedule across restarts. An event whose delivery was interrupted by a restart is delivered again right away
     - Like the Broker Source, it waits for nothing: its stages and sinks get each event as soon as it is due, and their hold times do not count against any timeout of the source
@@ -371,7 +371,7 @@ Receives OpenTelemetry Protocol data over HTTP (OTLP/HTTP), over gRPC (OTLP/gRPC
 | `grpc_port` | int | One of `grpc_port`, `http_port` | - | Port for OTLP/gRPC, on all network interfaces; usually `4317`. Must differ from `http_port` |
 | `delivery_timeout` | string | No | `8s` | Maximum time to pass a request on to the stages and sinks, as a Go duration. A request that takes longer is cancelled and answered with `503`, which clients retry |
 | `retry_after` | string | No | `5s` | How long clients should wait before retrying a `503`, as a Go duration. Sent as the `Retry-After` header in whole seconds, rounded up |
-| `header_attributes` | map of string | No | - | Request headers to copy into resource attributes, as header name → attribute key, e.g. `{"X-Tram-Router": "tram.router.id"}`. Over gRPC, the metadata of the same name. See below |
+| `header_attributes` | map of string | No | - | Request headers to copy into resource attributes, as header name → attribute key, e.g. `{"X-Tram-Tenant": "tram.tenant.id"}`. Over gRPC, the metadata of the same name. See below |
 | `max_request_bytes` | int | No | `20971520 (20 MiB)` | Largest request accepted, in bytes, from 1024 to 1073741824 (1 GiB). Applies to the body as sent and after decompression; larger requests are refused with `413` (`ResourceExhausted` over gRPC) before they are decoded. See below |
 <!-- /reference -->
 
@@ -388,7 +388,7 @@ Receives OpenTelemetry Protocol data over HTTP (OTLP/HTTP), over gRPC (OTLP/gRPC
 }
 ```
 
-**Header attributes:** a proxy in front of TRAM, e.g. one ingress per tenant, can tell TRAM something about a request that the client must not choose, such as the tenant or the router its data belongs to, by setting a header. `header_attributes` makes that part of the data: the source sets the attribute on every resource of the request, where stages and sinks read it, e.g. a broker sink's destination `'router.' + resource.attributes.get_attr('tram.router.id') + '.logs'`, and where it survives a broker between lines, since broker messages carry no headers.
+**Header attributes:** a proxy in front of TRAM, e.g. one ingress per tenant, can tell TRAM something about a request that the client must not choose, such as the tenant its data belongs to, by setting a header. `header_attributes` makes that part of the data: the source sets the attribute on every resource of the request, where stages and sinks read it, e.g. a broker sink's subject `'tenant.' + resource.attributes.get_attr('tram.tenant.id') + '.logs'`, and where it survives a broker between lines, since broker messages carry no headers.
 
 ```json
 {
@@ -397,7 +397,7 @@ Receives OpenTelemetry Protocol data over HTTP (OTLP/HTTP), over gRPC (OTLP/gRPC
   "spec": {
     "http_port": 4318,
     "grpc_port": 4317,
-    "header_attributes": { "X-Tram-Router": "tram.router.id" }
+    "header_attributes": { "X-Tram-Tenant": "tram.tenant.id" }
   }
 }
 ```
@@ -433,7 +433,7 @@ The header decides the attribute alone: a value the client put into the attribut
     - Bodies may be compressed with `Content-Encoding: gzip` or `zstd`, see [Compression](#compression)
     - Each request becomes one event and is passed on as a whole
     - A request in which a key appears twice in the same key-value list is refused with `422`: the attributes of a resource, scope, log record, span, span event, span link, data point or exemplar, a metric's metadata, and key-value lists nested in values or log bodies. OTLP requires unique keys; with a key twice, a stage could check one value while a sink routes by the other. The same key in different lists, e.g. on the resource and on a record, is allowed
-    - A rejection is answered with `422` wherever it comes from, including a sink whose destination refuses the data permanently, e.g. an [OTLP Sink](#otlp-sink) whose destination answers `401`, `403` or `404` because of its own configuration. The client then drops data it did not cause to be refused
+    - A rejection is answered with `422` wherever it comes from, including a sink whose downstream system refuses the data permanently, e.g. an [OTLP Sink](#otlp-sink) whose downstream system answers `401`, `403` or `404` because of its own configuration. The client then drops data it did not cause to be refused
     - The default `delivery_timeout` is below the 10s that OpenTelemetry SDK exporters wait by default, so they get the `503` before they give up. `batch` and `delay` stages have to leave time for it, see [Hold Times](#hold-times). Raise it for lines that take longer, e.g. with a `delay` stage or slow sinks, and for clients that wait longer, like the OpenTelemetry Collector (30s by default). A batch that is already being sent when the timeout expires is still awaited, since it holds data of other requests too
     - A request may take up to 1 minute to send, which leaves time for large bodies on slow connections
     - The ports are opened when the line is created, so a port that is already in use fails the line creation. An update that keeps the source keeps its ports open
@@ -516,7 +516,7 @@ Merges events that arrive concurrently into one event, so downstream components 
     - Behind an OTLP source, `timeout` has to stay below the source's `delivery_timeout` (8s by default), together with the other `batch` and `delay` stages on the way to a sink; otherwise the line is rejected, see [Hold Times](#hold-times)
     - If a caller's context is cancelled (e.g. the OTLP client disconnects or the OTLP source's `delivery_timeout` expires) before the batch flushes, its event is withdrawn and not delivered. Once the flush has started, the event is delivered and the caller waits for the result
     - A delivery error, including a rejection by a later stage, applies to every event in the batch. Place `validation` stages with `on_mismatch: reject` before the batch, so one invalid event does not reject the others
-    - `max_bytes` keeps batches below a limit downstream, e.g. the NATS server's `max_payload` (1 MB by default) or the request size a destination accepts. It counts the protobuf encoding of the data, which is what the NATS and OTLP sinks send uncompressed. An event that is larger by itself is sent alone, since events are never split, so the limit downstream can still be exceeded by single large requests. Measuring costs a pass over every event, so it is only done with `max_bytes` set
+    - `max_bytes` keeps batches below a limit downstream, e.g. the NATS server's `max_payload` (1 MB by default) or the request size the downstream system accepts. It counts the protobuf encoding of the data, which is what the NATS and OTLP sinks send uncompressed. An event that is larger by itself is sent alone, since events are never split, so the limit downstream can still be exceeded by single large requests. Measuring costs a pass over every event, so it is only done with `max_bytes` set
     - Events are merged by concatenating their resource entries. Resources and scopes that appear in several events are kept as separate entries, which OTLP allows
     - On shutdown, the open batch is delivered before downstream stages and sinks stop
 
@@ -700,7 +700,7 @@ Holds every event back for a fixed duration; the caller waits meanwhile, concurr
 
 ### Encryption Stage
 
-Takes the fields listed in `fields` out of every log record, span or metric data point, encrypts them together and stores the result in a single attribute, the `target`, as a standard JWE that any JOSE library can decrypt with the key. The fields are removed: from outside, an encrypted entry shows only the target, not which fields it held, whether the entry had them at all, or how long each value was. Fields it does not list — e.g. the ones a sink's destination expression routes by — stay in cleartext. The [Decryption Stage](#decryption-stage) reverses it, so the entry looks as it did before. The key comes from a `driver`: `local` (an AES-256 key in the spec, in a Kubernetes `Line` resource via `secretKeyRef`) or `stackit-kms` (a key in the STACKIT KMS). Either key only wraps the data keys that encrypt the entries and that the stage replaces by itself, see [Keys](#keys).
+Takes the fields listed in `fields` out of every log record, span or metric data point, encrypts them together and stores the result in a single attribute, the `target`, as a standard JWE that any JOSE library can decrypt with the key. The fields are removed: from outside, an encrypted entry shows only the target, not which fields it held, whether the entry had them at all, or how long each value was. Fields it does not list — e.g. the ones a sink's routing expression routes by — stay in cleartext. The [Decryption Stage](#decryption-stage) reverses it, so the entry looks as it did before. The key comes from a `driver`: `local` (an AES-256 key in the spec, in a Kubernetes `Line` resource via `secretKeyRef`) or `stackit-kms` (a key in the STACKIT KMS). Either key only wraps the data keys that encrypt the entries and that the stage replaces by itself, see [Keys](#keys).
 
 **Type:** `encryption`
 
@@ -862,7 +862,7 @@ spec:
     - The target is a plain string attribute, so a backend stores it like any other: an encrypted log record can be stored, e.g. in Loki, and decrypted later by a line with a decryption stage or by any JWE library. Backends limit attributes, e.g. Loki's structured metadata to 64 KB per entry by default (`max_structured_metadata_size`); with `body` in `fields`, the target grows with the body
     - Attributes identify a metric's time series. Every encryption produces a different ciphertext, so encrypting data point attributes makes every data point a series of its own in a time-series database: encrypt metrics only on their way to a decryption stage, not into a time-series database
     - An entry that has the target already, e.g. one encrypted before, rejects the event (the OTLP source answers with 422), as does a failing encryption
-    - Routing is unaffected as long as routing attributes are not listed: the broker and OTLP sinks evaluate their destination expressions on the encrypted event
+    - Routing is unaffected as long as routing attributes are not listed: the broker and OTLP sinks evaluate their routing expressions on the encrypted event
     - The stage never modifies the incoming event; it forwards a copy, so sibling branches see the plaintext
     - The stage holds no events back and does not count toward the [Hold Times](#hold-times)
 
@@ -1119,7 +1119,7 @@ spec:
     metrics: "datapoint.attributes.get_attr('tenant.id')"
 ```
 
-Put into the key everything that later splits the records of a key over different destinations, like the log type above: a check that sees only the audit logs of a tenant would otherwise report the numbers of its service logs as lost.
+Put into the key everything that later splits the records of a key over different sinks or Lines, like the log type above: a check that sees only the audit logs of a tenant would otherwise report the numbers of its service logs as lost.
 
 **Metrics:** besides the node metrics of its line, with the `line` and the `node` of the stage and the labels of the line's [`metrics.labels`](docs.md#labelling-the-metrics-of-a-line) as labels:
 
@@ -1144,7 +1144,7 @@ The counters of every keyed signal, both eviction reasons and, with `burn_marker
     - A client that sends an event again before the stage, e.g. after a timeout, produces new numbers: the copy is a new event to the stage and no duplicate
     - Numbers count per instance and key. With several instances of a line, a key has several epochs at once, one per instance; the order of events across instances is not defined
     - Numbers are not kept across restarts: a restarted instance starts every key in a new epoch. Events lost at the end of an epoch, right before a restart or before a key goes quiet, cannot be detected from the numbers alone, since nothing follows them in their epoch
-    - With `close_markers: true` the stage sends a **close marker** when an epoch ends: when the stage stops, as its line stops or its stages are replaced, and when `idle_ttl` or `max_keys` forgets a counter. Per log key, it is one log record with the resource, scope and attributes of the first record of the epoch, so routing and validation further down treat it like the key's data, and with the epoch, the epoch's next number and `closed_attr: true`, but without body and count. The epoch ends, so no event receives that number. Its time is the time it is sent, a nanosecond apart from the other markers sent with it, since backends like Loki keep only one of several records with the same time and body. As the highest number of its epoch, the marker reveals the numbers lost before it, to the [Sequence Check Stage](#sequence-check-stage), which counts it as `closed`, and to any query that looks for gaps in the destination, without changes; consumers should leave records with `closed_attr` or `burned_attr` out of their data
+    - With `close_markers: true` the stage sends a **close marker** when an epoch ends: when the stage stops, as its line stops or its stages are replaced, and when `idle_ttl` or `max_keys` forgets a counter. Per log key, it is one log record with the resource, scope and attributes of the first record of the epoch, so routing and validation further down treat it like the key's data, and with the epoch, the epoch's next number and `closed_attr: true`, but without body and count. The epoch ends, so no event receives that number. Its time is the time it is sent, a nanosecond apart from the other markers sent with it, since backends like Loki keep only one of several records with the same time and body. As the highest number of its epoch, the marker reveals the numbers lost before it, to the [Sequence Check Stage](#sequence-check-stage), which counts it as `closed`, and to any query that looks for gaps downstream, without changes; consumers should leave records with `closed_attr` or `burned_attr` out of their data
     - When the stage stops, it waits up to ten seconds for the events it is still passing on, sends the burn markers still queued, once each, and then the close markers of all epochs in one event, while the nodes after it still run; batch stages and sinks split it as they split data. Close markers of forgotten counters are sent from the background like burn markers. A hard stop, e.g. a killed process, sends no close markers: the ends of its epochs stay unchecked
     - With `idle_ttl: 0s` an epoch ends only when the stage stops, so the end of a quiet key is checked only then; set `idle_ttl` to have quiet keys checked to their end sooner. The stage keeps a copy of the attributes, resource and scope of a record per key for its close marker
     - With `idle_ttl: 0s` (the default) a counter is kept as long as the stage runs, also for keys with an event a day; memory grows with the number of distinct keys, a few dozen bytes each, with `close_markers` plus the attributes of one record. Set `max_keys` when the keys come from untrusted data
@@ -1238,11 +1238,11 @@ sum by (line) (increase(tram_stage_sequence_check_numbers_total{outcome=~"lost|i
 
 ??? note "Behavior"
 
-    - The stage has to see every event of an epoch. Every instance of a Depot runs all its Lines, and instances that share a broker consumer each receive a part of the messages: with three instances, each check sees about every third number and reports the rest as lost. Run the check where one instance sees everything, e.g. in the Line that receives the destination's data, behind lines that scale freely; or partition the events by `tram.seq.epoch` (a broker sink's `partition` expression) and give every partition a check line of its own, which then checks the path up to that sink rather than the delivery
+    - The stage has to see every event of an epoch. Every instance of a Depot runs all its Lines, and instances that share a broker consumer each receive a part of the messages: with three instances, each check sees about every third number and reports the rest as lost. Run the check where one instance sees everything, e.g. in the Line that receives all data of its sink, behind lines that scale freely; or partition the events by `tram.seq.epoch` (a broker sink's `partition` expression) and give every partition a check line of its own, which then checks the path up to that sink rather than the delivery
     - An epoch is a UUIDv7, so its time tells when the sequence stage created it. If that is more than a minute after the check started, and with an `idle_ttl` also within the last `idle_ttl`, so the check cannot have forgotten it, the check saw the epoch begin and checks it from 1: a lost first number is lost. Otherwise, e.g. after the check starts or restarts amid a sequence, the epoch is checked from the first number the stage sees of it, and the numbers before are `before_start`, not lost. The minute covers clocks that differ between instances
     - A close marker of the sequence stage (`close_markers`) is the highest number of its epoch: the numbers before it that did not arrive count as lost after `gap_timeout`, as before any other number. Of an epoch the check saw begin but none of whose numbers arrived, all numbers before the marker count as lost; of one that began before the check started, or that the check may have forgotten, the marker is only the first number it sees. With an `idle_ttl` on both stages, give the check the longer one: the sequence stage sends the close marker of a quiet key its `idle_ttl` after the key's last event, and an epoch the check forgot by then cannot be checked to its end
     - Records of a number may arrive in several events, e.g. after a sink split an event; the stage adds them up against `tram.seq.count`, and more records than counted are a duplicate
-    - Numbers of events that failed after the sequence stage are `burned` when the sequence stage sends `burn_markers`, and arrive as markers in the destination too. Without markers, or when a marker could not be delivered (`tram_stage_sequence_burn_markers_total` with `outcome` `failed` or `dropped`), they are reported as lost; compare with `tram_stage_sequence_burned_total` of the sequence stage
+    - Numbers of events that failed after the sequence stage are `burned` when the sequence stage sends `burn_markers`, and arrive downstream as markers too. Without markers, or when a marker could not be delivered (`tram_stage_sequence_burn_markers_total` with `outcome` `failed` or `dropped`), they are reported as lost; compare with `tram_stage_sequence_burned_total` of the sequence stage
     - With `idle_ttl: 0s` (the default) every epoch is tracked as long as the stage runs; every restart of the sequence stage adds an epoch per key. A forgotten epoch counts what it still waited for as lost and starts anew with its next number
     - The stage holds no events back and does not count toward the [Hold Times](#hold-times)
 
@@ -1496,12 +1496,12 @@ Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; 
 
 ### Value Map Stage
 
-Looks up a source attribute in a table for every record and sets a target attribute to the mapped value, or to `default` on a miss (missing attribute or no table entry). A source value maps to a list of values, and the record is passed on **once per value**, each copy with one of them: a tenant with four interested routers becomes four records, one per router. Nothing is filtered, dropped or held back. It maps values by data, a table; to compute attributes from others by logic, use the [Transform Stage](#transform-stage), e.g. after this stage on its result.
+Looks up a source attribute in a table for every record and sets a target attribute to the mapped value, or to `default` on a miss (missing attribute or no table entry). A source value maps to a list of values, and the record is passed on **once per value**, each copy with one of them: a tenant with four interested Lines becomes four records, one per Line. Nothing is filtered, dropped or held back. It maps values by data, a table; to compute attributes from others by logic, use the [Transform Stage](#transform-stage), e.g. after this stage on its result.
 
 The table comes from the driver `driver` names:
 
 - **`static`**: the table is part of the spec, embedded in `table` or read from the JSON file `table_ref`. In a Kubernetes `Line` resource, `table` can come from config maps selected by label; with `merge: union`, a key in several config maps maps to all their values, so a table can keep one config map per link (see [Config Maps](internal/adapters/k8scrd/README.md#config-maps))
-- **`nats_kv`**: the table is a NATS JetStream key-value bucket with one key per pair of values, `<prefix>.<source value>.<target value>`. Adding or removing a value is putting or deleting one key, e.g. `nats kv put routing links.tenant-a.router-1 ""`; the KV value is ignored
+- **`nats_kv`**: the table is a NATS JetStream key-value bucket with one key per pair of values, `<prefix>.<source value>.<target value>`. Adding or removing a value is putting or deleting one key, e.g. `nats kv put routing links.tenant-a.line-1 ""`; the KV value is ignored
 
 **Type:** `value_map`
 
@@ -1532,7 +1532,7 @@ The table comes from the driver `driver` names:
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `table` | map of []string | One of `table`, `table_ref` | - | Embedded lookup table: a source value maps to a target value or a list of target values, e.g. `{"tenant-a": ["router-1", "router-2"]}`; a single string is a list of one. In a Kubernetes `Line` resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps |
+| `table` | map of []string | One of `table`, `table_ref` | - | Embedded lookup table: a source value maps to a target value or a list of target values, e.g. `{"tenant-a": ["line-1", "line-2"]}`; a single string is a list of one. In a Kubernetes `Line` resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps |
 | `table_ref` | string | One of `table_ref`, `table` | - | Path to a JSON file that holds the lookup table as an object of the same form as `table`. Read once when the stage is created; an unreadable file or invalid JSON is rejected. Exactly one of `table` and `table_ref` has to be set |
 <!-- /reference -->
 
@@ -1560,19 +1560,19 @@ The target attribute is always set on the record itself, whatever `level` the so
 }
 ```
 
-**Example:** route tenants to routers from a NATS KV bucket, one key per link:
+**Example:** route tenants to Lines from a NATS KV bucket, one key per link:
 
 ```yaml
 type: value_map
 spec:
   source_attr: example.tenant.id
-  target_attr: example.router.id
+  target_attr: example.line
   default: unknown
   driver: nats_kv
   nats_kv:
     url: nats://nats:4222
     bucket: routing
-    prefix: links          # keys: links.<tenant>.<router>
+    prefix: links          # keys: links.<tenant>.<line>
 ```
 
 **Metrics:** besides the node metrics of its line, the stage records metrics of its own, with the `line` and the `node` of the stage and the labels of the line's [`metrics.labels`](docs.md#labelling-the-metrics-of-a-line) as labels. The line's [`metrics`](docs.md#choosing-the-metrics-of-a-line) turns them on and off: `lookups` (off by default) for the counters per record, `tables` (on by default) for the state of the table:
@@ -1594,8 +1594,8 @@ The node metrics framework counts records and durations only, not lookup outcome
 ??? note "Behavior"
 
     - A lookup miss is a defined state, not an error: the record is still passed on, with the target attribute set to `default`
-    - A source value that maps to several values is passed on once per value, in the order of the table (`static`) or sorted (`nats_kv`), duplicates removed; an empty list is a miss. Everything after the stage sees the copies as records of their own: a second `value_map` keyed by the result, filters and the destination expressions of the sinks work per copy, so one tenant can go to a shared and a dedicated router at once. A metric's data points are copied, the metric stays one
-    - The copies cost memory and CPU per value, and the sinks send each of them. The copies are one event: if one of them fails at its sink, the event fails for its source, and a source that retries, such as the broker source, delivers it again, so the destinations of the other copies receive theirs again as well (at least once)
+    - A source value that maps to several values is passed on once per value, in the order of the table (`static`) or sorted (`nats_kv`), duplicates removed; an empty list is a miss. Everything after the stage sees the copies as records of their own: a second `value_map` keyed by the result, filters and the routing expressions of the sinks work per copy, so one tenant can go to a shared and a dedicated Line at once. A metric's data points are copied, the metric stays one
+    - The copies cost memory and CPU per value, and the sinks send each of them. The copies are one event: if one of them fails at its sink, the event fails for its source, and a source that retries, such as the broker source, delivers it again, so the other copies are sent downstream again as well (at least once)
     - With fan-out, `tram_node_records_out_total` of the stage counts every copy, so it can exceed `tram_node_records_total`; the share a stage drops does not apply to it
     - Every record is annotated, so the stage always passes on a copy of the event: the containers it annotates (records of each signal) are rebuilt, resources, scopes and metric metadata are shared
     - Lookups read a copy of the table in memory, never over the network. `static` tables are fixed while the line runs; to change one, update the line with a changed spec, through the API, the config sync or a `Line` resource, or change the config maps a `Line` resource selects its table from; an update with just a changed spec replaces the stage without touching the source
@@ -1626,16 +1626,16 @@ Sinks are the terminal points of a line that consume or export data.
 
 | Type | Description |
 |------|-------------|
-| [`broker`](#broker-sink) | Sends OTLP data to a message broker through a driver (NATS JetStream, Kafka, AMQP 1.0), with the destination of each record computed by CEL |
+| [`broker`](#broker-sink) | Sends OTLP data to a message broker through a driver (NATS JetStream, Kafka, AMQP 1.0), with the subject, topic or address of each record computed by CEL |
 | [`buffer`](#buffer-sink) | Stores OTLP data durably in a queue on the instance's disk through a driver (SQLite), for a Buffer Source to deliver; see [Buffers](#buffers) |
 | [`debug`](#debug-sink) | Writes events to the log (stderr) for debugging and development |
-| [`noop`](#no-op-sink) | Drops every event, e.g. to measure a line without a destination |
+| [`noop`](#no-op-sink) | Drops every event, e.g. to measure a line without anything downstream |
 | [`object_storage`](#object-storage-sink) | Stores OTLP signal groups as objects through a driver (S3 and S3-compatible storage) |
 | [`otlp`](#otlp-sink) | Sends OTLP-encoded events via HTTP to an OpenTelemetry endpoint |
 
 ### Broker Sink
 
-Sends OTLP data to a message broker chosen by `driver` (driver options under `nats:`, `kafka:`, `amqp:`). A CEL expression per signal computes each record's destination; the records of one signal and destination become one message, optionally compressed (see [Compression](#broker-compression)). With `claim_check`, the message bodies are stored in object storage and the broker carries only small claims (see [Claim Check](#broker-claim-check)). The broker is set up outside TRAM: the sink creates no lines, topics or queues.
+Sends OTLP data to a message broker chosen by `driver` (driver options under `nats:`, `kafka:`, `amqp:`). A CEL expression per signal, `destination`, computes each record's subject, topic or address; the records of one signal and address become one message, optionally compressed (see [Compression](#broker-compression)). With `claim_check`, the message bodies are stored in object storage and the broker carries only small claims (see [Claim Check](#broker-claim-check)). The broker is set up outside TRAM: the sink creates no lines, topics or queues.
 
 **Type:** `broker`
 
@@ -1645,7 +1645,7 @@ Sends OTLP data to a message broker chosen by `driver` (driver options under `na
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `driver` | string | Yes | - | The broker: `nats` (NATS JetStream), `kafka` (Apache Kafka and compatible brokers) or `amqp` (AMQP 1.0) |
-| `destination` | object | Yes | - | CEL expressions per signal (`logs`, `metrics`, `traces`, at least one) that return the destination of each record, e.g. the NATS subject. Signals without an expression are not sent |
+| `destination` | object | Yes | - | CEL expressions per signal (`logs`, `metrics`, `traces`, at least one) that return the address of each record, e.g. the NATS subject. Signals without an expression are not sent |
 | `max_pending` | int | No | `256` | How many messages the sink sends before it waits for their acknowledgements. The broker has to store them as they arrive |
 | `partition` | object | No | - | Spreads records over partitions, see Partitioning |
 | `oversize` | string | No | `reject` | What the sink does with a message larger than the limit: `reject` the event, or `split` its records over messages that fit, see Oversize |
@@ -1660,16 +1660,16 @@ Sends OTLP data to a message broker chosen by `driver` (driver options under `na
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `logs` | string | One of `logs`, `metrics`, `traces` | - | CEL expression returning the destination of a log record, e.g. the NATS subject |
-| `metrics` | string | One of `metrics`, `logs`, `traces` | - | CEL expression returning the destination of a metric data point |
-| `traces` | string | One of `traces`, `logs`, `metrics` | - | CEL expression returning the destination of a span |
+| `logs` | string | One of `logs`, `metrics`, `traces` | - | CEL expression returning the address of a log record, e.g. the NATS subject |
+| `metrics` | string | One of `metrics`, `logs`, `traces` | - | CEL expression returning the address of a metric data point |
+| `traces` | string | One of `traces`, `logs`, `metrics` | - | CEL expression returning the address of a span |
 
 **Fields of `partition`:**
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `count` | int | Yes | - | Number of partitions, from 1 to 1024 |
-| `logs` | string | No | - | CEL expression returning the key of a log record, with `destination.logs`. It has the same variables as the destination expression, without `partition` |
+| `logs` | string | No | - | CEL expression returning the key of a log record, with `destination.logs`. It has the same variables as the `destination` expression, without `partition` |
 | `metrics` | string | No | - | CEL expression returning the key of a metric data point, with `destination.metrics` |
 | `traces` | string | No | - | CEL expression returning the key of a span, with `destination.traces` |
 
@@ -1743,7 +1743,7 @@ With partitioning, the expressions also have `partition` (int), the partition of
 
 - Each expression is evaluated once per log record, metric data point and span and must return a string. The payload variable holds only the current log record, metric or span with its resource and scope, so `[0]` indexes address it, e.g. `logs.resource_logs[0].scope_logs[0].log_records[0]`. For metrics it holds the whole metric with all its data points
 - `resource` and `scope` are empty messages when the payload has none. Field names follow the OTLP protobuf definitions, e.g. `record.severity_text`, `datapoint.attributes`
-- Metrics are routed per data point: a metric whose data points resolve to different destinations is split into one metric per destination, each with the metric's name, description, unit, metadata and type-specific fields. A metric whose data points all resolve to the same destination is sent as it is
+- Metrics are routed per data point: a metric whose data points resolve to different addresses is split into one metric per address, each with the metric's name, description, unit, metadata and type-specific fields. A metric whose data points all resolve to the same address is sent as it is
 - A metric without data points is evaluated once without `datapoint`; an expression that reads it fails for that metric and rejects the event
 - `get_attr(key)` on an attribute list returns the string value of an attribute, or `""` if it is missing, e.g. `resource.attributes.get_attr('service.name')`; `attr`, the string functions and the rest of the [functions of every CEL expression](#-cel-expressions) work as well, e.g. `'logs.' + attr(resource.attributes, 'tenant').lowerAscii()`
 
@@ -1751,14 +1751,14 @@ With partitioning, the expressions also have `partition` (int), the partition of
 
 ```json
 {
-  "name": "to-routers",
+  "name": "to-lines",
   "type": "broker",
-  "from": "map-router",
+  "from": "map-line",
   "spec": {
     "driver": "nats",
     "nats": { "url": "nats://localhost:4222" },
     "destination": {
-      "logs": "'router.audit.' + record.attributes.get_attr('example.router.id') + '.logs'"
+      "logs": "'audit.' + record.attributes.get_attr('example.line') + '.logs'"
     },
     "max_pending": 256
   }
@@ -1767,20 +1767,20 @@ With partitioning, the expressions also have `partition` (int), the partition of
 
 ??? note "Behavior"
 
-    - **One signal per destination.** Messages name no signal, so a consumer can only decode a destination that holds one signal. Give each signal its own destinations, e.g. by a signal token in the subject
-    - Records keep their resource and scope. If all records of a signal resolve to the same destination, the payload is sent unchanged. Resources that appear in several entries of an event, e.g. after a `batch` stage, stay separate entries in the message, which OTLP allows
-    - An event is rejected if a destination expression fails for one of its records, does not return a string, or returns a destination the driver refuses, e.g. a NATS subject with an empty token, whitespace or a wildcard. `get_attr` returns `""` for a missing attribute, so `'logs.' + ...get_attr('team')` gives the invalid `logs.` for records without it. The OTLP source answers with HTTP 422, the Broker Source rejects the message instead of redelivering it
-    - A message larger than the broker accepts (NATS: the server's `max_payload`) rejects the event instead of failing on every retry. Messages of the event sent before it stay sent. Keep batches small enough that the largest message per destination stays below the limit
+    - **One signal per address.** Messages name no signal, so a consumer can only decode an address that holds one signal. Give each signal its own addresses, e.g. by a signal token in the subject
+    - Records keep their resource and scope. If all records of a signal resolve to the same address, the payload is sent unchanged. Resources that appear in several entries of an event, e.g. after a `batch` stage, stay separate entries in the message, which OTLP allows
+    - An event is rejected if a `destination` expression fails for one of its records, does not return a string, or returns an address the driver refuses, e.g. a NATS subject with an empty token, whitespace or a wildcard. `get_attr` returns `""` for a missing attribute, so `'logs.' + ...get_attr('team')` gives the invalid `logs.` for records without it. The OTLP source answers with HTTP 422, the Broker Source rejects the message instead of redelivering it
+    - A message larger than the broker accepts (NATS: the server's `max_payload`) rejects the event instead of failing on every retry. Messages of the event sent before it stay sent. Keep batches small enough that the largest message per address stays below the limit
     - The sink encodes and sends the messages of an event one after another without waiting in between, and reports success once the broker has acknowledged every message. If one cannot be sent or is not acknowledged within 10 seconds, the event fails and the source retries it, so messages already stored are stored again
     - **NATS:** JetStream stores each message in the stream whose subjects cover its subject; a subject no stream covers fails the publish (`503` at the OTLP source). Set the streams up before the sink sends, e.g. with NACK or the `nats` CLI
     - **NATS:** each sink has its own connection. A lost connection is retried every 2 seconds, with up to 1 second of jitter, for as long as the sink runs. While disconnected, publishing fails at once instead of being buffered, so the OTLP source answers with `503` and clients retry until NATS is back
-    - **Kafka:** destinations are topics, which may contain letters, digits, `.`, `_` and `-`, at most 249 characters. A topic that does not exist fails the send after a few metadata retries (`503` at the OTLP source); TRAM creates no topics. Messages have no key, so Kafka spreads them over the topic's partitions; with partitioning, put the partition into the topic name
+    - **Kafka:** addresses are topics, which may contain letters, digits, `.`, `_` and `-`, at most 249 characters. A topic that does not exist fails the send after a few metadata retries (`503` at the OTLP source); TRAM creates no topics. Messages have no key, so Kafka spreads them over the topic's partitions; with partitioning, put the partition into the topic name
     - **Kafka:** `max_pending` bounds the records buffered and in flight; a record not acknowledged within 10 seconds, retries included, fails the event
-    - **AMQP:** destinations are addresses, in the broker's form; the sink refuses only empty addresses and whitespace and leaves the rest to the broker. By default each address gets its own sender link on one connection. With `anonymous_relay: true`, every message goes over a single anonymous sender link with the destination in its `to` property (for dynamic topics on brokers that support the AMQP 1.0 ANONYMOUS-RELAY extension). Up to `max_pending` messages are sent at once, each waiting for the broker's disposition for up to 10 seconds. A lost connection is opened again on the next message, so the OTLP source answers `503` until the broker is back
+    - **AMQP:** addresses are in the broker's form; the sink refuses only empty addresses and whitespace and leaves the rest to the broker. By default each address gets its own sender link on one connection. With `anonymous_relay: true`, every message goes over a single anonymous sender link with the address in its `to` property (for dynamic topics on brokers that support the AMQP 1.0 ANONYMOUS-RELAY extension). Up to `max_pending` messages are sent at once, each waiting for the broker's disposition for up to 10 seconds. A lost connection is opened again on the next message, so the OTLP source answers `503` until the broker is back
 
 #### Broker Partitioning
 
-With `partition`, the sink computes a partition per record from a key, e.g. the tenant, and gives it to the destination expressions as `partition`. Put it into the destination, e.g. `'audit.' + string(partition) + '.' + ...`, and set up one line per partition, so each line holds a part of the data and the lines can be led by different servers.
+With `partition`, the sink computes a partition per record from a key, e.g. the tenant, and gives it to the `destination` expressions as `partition`. Put it into the address, e.g. `'audit.' + string(partition) + '.' + ...`, and set up one line per partition, so each line holds a part of the data and the lines can be led by different servers.
 
 Its fields are above, under `partition`.
 
@@ -1790,7 +1790,7 @@ Its fields are above, under `partition`.
 
 #### Oversize
 
-The broker refuses a message larger than its limit, e.g. NATS `max_payload` (1 MB by default), and would refuse it again. By default (`oversize: reject`), the sink rejects the event. With `oversize: split`, it splits the records of such a message (log records, spans or data points) over messages to the same destination that fit, each with copies of the resource and scope of its records, in their order:
+The broker refuses a message larger than its limit, e.g. NATS `max_payload` (1 MB by default), and would refuse it again. By default (`oversize: reject`), the sink rejects the event. With `oversize: split`, it splits the records of such a message (log records, spans or data points) over messages to the same address that fit, each with copies of the resource and scope of its records, in their order:
 
 - **The limit** is the broker's, or `max_payload_bytes` if that is lower. Without `split`, `max_payload_bytes` rejects larger events, too, before anything of them is sent
 - **A single record** larger than the limit rejects the event
@@ -1848,7 +1848,7 @@ spec:
     s3: { endpoint: https://s3.example.com, bucket: tram-claims }
 ```
 
-- **Per signal and key.** `key` holds a CEL expression per signal, with the variables of the destination expressions (and `timefmt`, as in the Object Storage Sink). It returns the key prefix of a record's object, e.g. its tenant, so each tenant's data lands under its own prefix. The records of one signal, destination and prefix become one object; one destination with several prefixes publishes one claim per prefix. Signals without an expression stay in the message
+- **Per signal and key.** `key` holds a CEL expression per signal, with the variables of the `destination` expressions (and `timefmt`, as in the Object Storage Sink). It returns the key prefix of a record's object, e.g. its tenant, so each tenant's data lands under its own prefix. The records of one signal, address and prefix become one object; one address with several prefixes publishes one claim per prefix. Signals without an expression stay in the message
 - **Order:** the sink groups the records, encodes each group as OTLP protobuf, compresses it with `compression`, stores it as `<prefix><UUIDv7>.otlp.pb` (`.gz`, `.zst` when compressed, with the content encoding set) and publishes the claim. All objects of an event are stored, up to 8 at once, before any of its messages is published
 - **Threshold:** bodies up to `threshold_bytes` stay in the message, larger ones are stored; with 0, every body of the signal is stored. A body above the broker's limit is stored whatever the threshold, so `oversize` and `max_payload_bytes` apply only to bodies that stay in the message
 - **Failures:** a store that fails or does not answer within `timeout` fails the event, and the source retries it; nothing of the event is published. A key the store refuses, e.g. with an empty path segment, rejects the event. Objects stored before a failure stay without a claim
@@ -1867,7 +1867,7 @@ spec:
 
 #### Performance
 
-Every message waits for the broker's acknowledgement, which dominates small events; put a batch stage before the sink, so fewer, larger messages are published. The drivers differ most there; in the benchmarks, a single Kafka publish waits much longer than one to NATS or AMQP, so with Kafka a batch stage or many concurrent callers matter even more. Up to about ten destinations per event change the cost per record little; with hundreds, e.g. when a line routes a batch to many tenants, messages get small and the cost per record grows several times, up to a message per record. Batch per destination where possible, or route to fewer, coarser destinations first.
+Every message waits for the broker's acknowledgement, which dominates small events; put a batch stage before the sink, so fewer, larger messages are published. The drivers differ most there; in the benchmarks, a single Kafka publish waits much longer than one to NATS or AMQP, so with Kafka a batch stage or many concurrent callers matter even more. Up to about ten addresses per event change the cost per record little; with hundreds, e.g. when a line routes a batch to many tenants, messages get small and the cost per record grows several times, up to a message per record. Batch per address where possible, or route to fewer, coarser addresses first.
 
 <!-- BEGIN benchreport:component:broker-sink -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
@@ -1878,7 +1878,7 @@ Every message waits for the broker's acknowledgement, which dominates small even
 | Broker sink (NATS): group and publish, 1,000 subjects (a message per record) | 5.73 µs | 8.53 µs | 55.1 | 174 k | ±4% |
 | Broker sink (Kafka): group and publish, 10 topics | 13.35 µs | 4.64 µs | 24.2 | 75 k | ±4% |
 | Broker sink (AMQP): group and publish, 10 queues | 3.41 µs | 4.65 µs | 24.2 | 293 k | ±6% |
-| Broker sink (in-memory broker): group and publish, 10 destinations | 1.82 µs | 1.90 µs | 12.0 | 551 k | ±38% ⚠️ |
+| Broker sink (in-memory broker): group and publish, 10 addresses | 1.82 µs | 1.90 µs | 12.0 | 551 k | ±38% ⚠️ |
 | Broker sink (in-memory broker): the same with claim check (in-memory store), 10 objects | 2.69 µs | 3.98 µs | 24.1 | 371 k | ±13% ⚠️ |
 
 | Component | Per event | CPU per event | Allocs per event | Spread |
@@ -1945,7 +1945,7 @@ Stores every event durably in a queue on the instance's disk, from which a [Buff
 
 #### Overflow
 
-A queue that holds `max_bytes` cannot take another event. By default (`overflow: reject`), the sink refuses it with an error sources retry: the OTLP source answers `503`, a Broker Source has the message redelivered, so the backlog moves to the client or the broker. With `overflow: drop_oldest`, the sink drops the oldest entries of the queue to store the event and answers as usual, so a destination that is down costs the oldest data of this queue instead of slowing down the sources:
+A queue that holds `max_bytes` cannot take another event. By default (`overflow: reject`), the sink refuses it with an error sources retry: the OTLP source answers `503`, a Broker Source has the message redelivered, so the backlog moves to the client or the broker. With `overflow: drop_oldest`, the sink drops the oldest entries of the queue to store the event and answers as usual, so an outage downstream costs the oldest data of this queue instead of slowing down the sources:
 
 - **What is dropped:** the entries that arrived first, at least as much as the event needs and at least 1/64 of `max_bytes` at a time, so a queue that stays full drops in steps instead of for every event. Each drop is logged as a warning with the number of entries and bytes
 - **Entries being delivered are kept.** If the others do not make room, e.g. because they are all being delivered, or still being written, the sink refuses the event as with `reject`
@@ -2008,7 +2008,7 @@ It takes no `spec`.
 
 ### No-op Sink
 
-Drops every event and reports success. For trying out how a line is wired, or for measuring the source and stages without a destination.
+Drops every event and reports success. For trying out how a line is wired, or for measuring the source and stages without anything downstream.
 
 **Type:** `noop`
 
@@ -2058,7 +2058,7 @@ Writes OTLP signal groups as objects to the storage chosen by `driver` (driver o
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `endpoint` | string | Yes | - | HTTP or HTTPS object storage endpoint, including its scheme |
-| `bucket` | string | Yes | - | Existing destination bucket |
+| `bucket` | string | Yes | - | Existing bucket |
 | `region` | string | No | - | S3 region when the endpoint requires one |
 | `force_path_style` | bool | No | `false` | Use path-style addressing (/bucket/key) |
 | `credentials` | object | No | - | Static credentials. By default the driver reads AWS environment credentials |
@@ -2186,7 +2186,7 @@ Sends OpenTelemetry Protocol data via HTTP to an OTLP-compatible endpoint. Sends
     - Proxy settings are taken from the `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` environment variables
     - Connection pooling is used for better performance with multiple requests
     - Timeout applies to the entire request lifecycle, including connection establishment and reading the response
-    - The requests of an event are sent at the same time, at most 16 at once. If one fails in a way that may go away, e.g. with 503, the event fails retriably even if another destination rejected its data, so the source retries all of it. Only if every failed request was rejected is the event rejected
+    - The requests of an event are sent at the same time, at most 16 at once. If one fails in a way that may go away, e.g. with 503, the event fails retriably even if another URL rejected its data, so the source retries all of it. Only if every failed request was rejected is the event rejected
 
 #### Routing by URL
 
@@ -2194,10 +2194,10 @@ With `url_expression`, the sink sends each log record, metric data point and spa
 
 Its fields are above, under `url_expression`.
 
-- The expressions have the same variables and [functions](#-cel-expressions) as the destination expressions of the [Broker Sink](#broker-sink), e.g. `record`, `resource` and `datapoint`. Metrics are split per data point the same way
+- The expressions have the same variables and [functions](#-cel-expressions) as the `destination` expressions of the [Broker Sink](#broker-sink), e.g. `record`, `resource` and `datapoint`. Metrics are split per data point the same way
 - A URL is the base URL like `url`; the sink appends `/v1/logs`, `/v1/metrics` or `/v1/traces`. It must be `http` or `https` and have a host. An expression that fails, does not return a string, or returns another URL rejects the event. `get_attr` returns `""` for a missing attribute, which is not a valid URL
 - Signals without an expression are sent to `url`. Without `url`, they are not sent
-- `headers`, `timeout` and `insecure` apply to every destination
+- `headers`, `timeout` and `insecure` apply to every URL
 - The data decides where it is sent. Make sure only trusted values can reach the expression, e.g. by deriving the URL from a tenant ID that a `validation` stage checks, rather than taking a URL from an attribute
 
 **Example with an endpoint per tenant:**
@@ -2238,7 +2238,7 @@ A request larger than the receiver accepts is refused with `413`, and the same r
 
 #### Performance
 
-Every request waits for the destination's answer, which dominates small events; put a batch stage before the sink, so fewer, larger requests are sent. The numbers measure TRAM's side, against a local server that does no work.
+Every request waits for the answer from downstream, which dominates small events; put a batch stage before the sink, so fewer, larger requests are sent. The numbers measure TRAM's side, against a local server that does no work.
 
 <!-- BEGIN benchreport:component:otlp-sink -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
@@ -2288,7 +2288,7 @@ spec:
 - **Component Type vs Name:** The `type` field in configuration refers to the component implementation type (e.g., `generator`, `validation`), while the `name` field is a user-defined identifier for the component instance within a line.
 - **Connections:** The `from` field in stages and sinks specifies which component they receive data from.
 - **Tree Structure:** Lines form a tree with the source as root, stages as intermediate nodes, and sinks as leaves.
-- **Delivery Guarantee:** Delivery is at-least-once, and TRAM does not deduplicate. A sink can receive the same data again, e.g. when a client retries after a `503` although some sinks had already accepted the data, when a broker message is redelivered after one branch of its line failed, or when a publish succeeded but its acknowledgement was lost. Deduplicate at the destination where duplicates matter.
+- **Delivery Guarantee:** Delivery is at-least-once, and TRAM does not deduplicate. A sink can receive the same data again, e.g. when a client retries after a `503` although some sinks had already accepted the data, when a broker message is redelivered after one branch of its line failed, or when a publish succeeded but its acknowledgement was lost. Deduplicate downstream where duplicates matter.
 
 ### Buffers
 
@@ -2308,10 +2308,10 @@ flowchart LR
         bufsink -- "store, sync to disk" --> queue
         queue -- "deliver, retry until max_age" --> bufsource
     end
-    otlpsink --> backend([destination])
+    otlpsink --> backend([downstream])
 ```
 
-This is a write-ahead log for a line: the writing line answers its clients as soon as an event is on disk, and the reading line delivers it later, retrying while the destination is down:
+This is a write-ahead log for a line: the writing line answers its clients as soon as an event is on disk, and the reading line delivers it later, retrying while downstream is down:
 
 ```mermaid
 sequenceDiagram
@@ -2319,7 +2319,7 @@ sequenceDiagram
     participant W as line otlp-to-buffer
     participant Q as queue on disk
     participant R as line buffer-to-otlp
-    participant D as destination
+    participant D as downstream
     C->>W: Export request
     W->>Q: store event
     Q-->>W: synced to disk
@@ -2327,7 +2327,7 @@ sequenceDiagram
     Note over C,W: The client is done, the event is safe on disk.
     Q->>R: deliver event
     R->>D: send
-    D-->>R: 503, destination down
+    D-->>R: 503, downstream down
     Note over Q,R: back off and retry, until max_age
     Q->>R: deliver event again
     R->>D: send
@@ -2344,7 +2344,7 @@ sequenceDiagram
 
 ### Suspended Lines
 
-A line with `"suspended": true` stays defined but does not run: its source is not started, and its stages and sinks are not built, so it opens no port and reads from no broker or buffer. Setting it back to `false` starts the line again. Use it to pause a line, e.g. during maintenance of a destination, or to drain a buffer.
+A line with `"suspended": true` stays defined but does not run: its source is not started, and its stages and sinks are not built, so it opens no port and reads from no broker or buffer. Setting it back to `false` starts the line again. Use it to pause a line, e.g. during maintenance downstream, or to drain a buffer.
 
 ### Hold Times
 

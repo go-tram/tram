@@ -5,7 +5,7 @@
 
 ## Context
 
-Some setups need to answer clients before the destination has the data, e.g. to ride out an outage of the destination, and some have no broker such as NATS to put in between. A stream could get a write-ahead log of its own, e.g. as a stage that persists events before passing them on.
+Some setups need to answer clients before the data is downstream, e.g. to ride out an outage downstream, and some have no broker such as NATS to put in between. A stream could get a write-ahead log of its own, e.g. as a stage that persists events before passing them on.
 
 ## Decision
 

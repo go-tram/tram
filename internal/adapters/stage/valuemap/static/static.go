@@ -38,7 +38,7 @@ var (
 // Spec holds the options of the static driver.
 type Spec struct {
 	// Embedded lookup table: a source value maps to a target value or a list of
-	// target values, e.g. `{"tenant-a": ["router-1", "router-2"]}`; a single
+	// target values, e.g. `{"tenant-a": ["line-1", "line-2"]}`; a single
 	// string is a list of one. In a Kubernetes `Line` resource, the table can
 	// come from config maps selected by label, which keeps large tables out of
 	// the resource; see Config Maps.

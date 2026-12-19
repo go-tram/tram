@@ -102,7 +102,7 @@ spec:
 apiVersion: io.tram.core/v1
 kind: Line
 metadata:
-  name: resource-to-router-audit
+  name: resource-to-line-audit
   namespace: tram-nats-13
 spec:
   depotRefs:
@@ -202,7 +202,7 @@ Removing storage ends the buffers on the Depot, so the dispatcher asks the Lines
 
 1. Suspend the Lines that write to buffers (`spec.suspended: true`), or remove their buffer sinks. Their sources stop, so their clients can no longer send to them. Keep the Lines that read from the buffers
 2. Remove `spec.storage` from the Depot. The dispatcher starts a Deployment; once it is ready, it deletes the StatefulSet
-3. A drain Job per volume runs the reading Lines against it and delivers through their sinks. A volume is deleted once its queues are empty, or their events expired because the destination stayed down
+3. A drain Job per volume runs the reading Lines against it and delivers through their sinks. A volume is deleted once its queues are empty, or their events expired because downstream stayed down
 4. Delete the reading Lines, or keep them for when the Depot gets storage again
 
 On instances without storage, Lines with a buffer sink or source do not run: they are not mounted (`status.mounted` is `false`), and report `StorageAvailable=False` per Depot.
@@ -378,12 +378,12 @@ A value in a component's `spec` can also be the merged `data` of all `ConfigMap`
 
 ```yaml
   stages:
-    - name: router
+    - name: line
       type: value_map
       from: in
       spec:
         source_attr: tenant.id
-        target_attr: router.id
+        target_attr: line.id
         default: unassigned
         driver: static
         static:
@@ -396,17 +396,17 @@ A value in a component's `spec` can also be the merged `data` of all `ConfigMap`
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: tenant-routing-router-1
+  name: tenant-routing-line-1
   labels:
     tram.io/table: tenant-routing
 data:
-  tenant-a: router-1
-  tenant-b: router-1
+  tenant-a: line-1
+  tenant-b: line-1
 ```
 
 - The selector takes `matchLabels` and `matchExpressions`, at least one of them. The value is an object with the keys and values of `data` of every matching config map; `binaryData` is ignored
-- Split a table over as many config maps as needed, e.g. one per router. A key may be in several of them only with the same value. Different values are a conflict: the error names the key and both config maps
-- With `merge: union` next to `configMapSelector`, a key in several config maps is no conflict: its value is the sorted list of all their values, without duplicates. Since a `value_map` passes a record on once per value, one config map per router then sends a tenant listed in several of them to each of those routers:
+- Split a table over as many config maps as needed, e.g. one per line. A key may be in several of them only with the same value. Different values are a conflict: the error names the key and both config maps
+- With `merge: union` next to `configMapSelector`, a key in several config maps is no conflict: its value is the sorted list of all their values, without duplicates. Since a `value_map` passes a record on once per value, one config map per line then sends a tenant listed in several of them to each of those lines:
 
   ```yaml
   table:

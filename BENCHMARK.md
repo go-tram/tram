@@ -238,7 +238,7 @@ Costs of single components, measured in isolation, to compare them with each oth
 | OTLP sink: encode and send over loopback | 1.01 µs | 1.18 µs | 0.1 | 988 k | ±8% |
 | Broker sink (Kafka): group and publish, 10 topics | 13.35 µs | 4.64 µs | 24.2 | 75 k | ±4% |
 | Broker sink (AMQP): group and publish, 10 queues | 3.41 µs | 4.65 µs | 24.2 | 293 k | ±6% |
-| Broker sink (in-memory broker): group and publish, 10 destinations | 1.82 µs | 1.90 µs | 12.0 | 551 k | ±38% ⚠️ |
+| Broker sink (in-memory broker): group and publish, 10 addresses | 1.82 µs | 1.90 µs | 12.0 | 551 k | ±38% ⚠️ |
 | Broker sink (in-memory broker): the same with claim check (in-memory store), 10 objects | 2.69 µs | 3.98 µs | 24.1 | 371 k | ±13% ⚠️ |
 | Buffer sink (SQLite), one caller | 1.06 µs | 1.18 µs | 0.0 | 941 k | ±3% |
 | Buffer sink (SQLite), concurrent callers | 151.9 ns | 1.49 µs | 0.0 | 6.58 M | ±4% |
@@ -308,7 +308,7 @@ Unlike the tables above, this is a manual end-to-end test of one topology, not g
 | Cluster | Managed Kubernetes 1.35, nodes with 16 vCPUs |
 | TRAM | operator mode, 553 lines on every replica, 1 replica, CPU request 1 core without limit, `GOMEMLIMIT=1600MiB` |
 | NATS | 2.15, one server with 4 cores, JetStream on network block storage (60,000 IOPS) |
-| Topology | OTLP → batch → NATS stream `telemetry`; 500 links, one per tenant, each a consumer filtering `telemetry` and publishing to the stream `router`; 50 routers delivering to OpenObserve; 2 consumers delivering audit logs and metrics. All batch stages 200 ms; both lines `retention: interest` |
+| Topology | OTLP → batch → NATS stream `telemetry`; 500 links, one per tenant, each a consumer filtering `telemetry` and publishing to the stream `tenants`; 50 lines delivering over OTLP; 2 consumers delivering audit logs and metrics. All batch stages 200 ms; both lines `retention: interest` |
 | Load | gzip OTLP requests of ~27 KB (~115 KB decoded), 5 records and 3 of 500 tenants each; 55% logs, 30% traces, 15% metrics; sent through the ingress (Traefik, TLS) by a generator in the same cluster |
 
 | Requests/s | TRAM CPU | TRAM RSS | Client p95 | NATS CPU | NATS publish, mean |
@@ -326,7 +326,7 @@ What it shows:
 - **NATS sets the limit of the system, at about 650 to 700 requests/s.** NATS used only 2 of its 4 cores: half of its CPU went to the 500 link consumers searching `telemetry` for their next message, 15% to writing consumer state on acknowledgements. Publishes compete with that, so their latency jumps from 140 ms to 1.7 s. More TRAM replicas do not move this limit, as they share the same consumers
 - **NATS needs fast storage when many consumers filter one stream.** On block storage with 500 IOPS, the same setup collapsed at 100 requests/s: NATS kept re-reading blocks from disk for the filtered consumers, publishes took up to 7 s, and NATS grew to its 8 GB memory limit. With 60,000 IOPS, 100 requests/s took 47 ms per publish
 - **`retention: interest` made NATS' work lighter.** At 100 requests/s, the streams stayed at a few MB instead of 2.6 GB with `limits` and 5 minutes of retention; NATS publishes took 7 to 9 ms instead of 47 ms
-- **The batch timeout limited the routers.** With 20 workers and a timeout of 1 s, each router handled at most 20 messages/s per replica, and a backlog built up at 400 requests/s; with 200 ms it did not
+- **The batch timeout limited the delivering lines.** With 20 workers and a timeout of 1 s, each of them handled at most 20 messages/s per replica, and a backlog built up at 400 requests/s; with 200 ms it did not
 
 ## Known Limits
 

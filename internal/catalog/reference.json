@@ -33,7 +33,7 @@
         "name": "header_attributes",
         "type": "map of string",
         "required": "No",
-        "description": "Request headers to copy into resource attributes, as header name → attribute key, e.g. `{\"X-Tram-Router\": \"tram.router.id\"}`. Over gRPC, the metadata of the same name. See below"
+        "description": "Request headers to copy into resource attributes, as header name → attribute key, e.g. `{\"X-Tram-Tenant\": \"tram.tenant.id\"}`. Over gRPC, the metadata of the same name. See below"
       },
       {
         "name": "max_request_bytes",
@@ -76,7 +76,7 @@
             "name": "header_attributes",
             "type": "map of string",
             "required": "No",
-            "description": "Request headers to copy into resource attributes, as header name → attribute key, e.g. `{\"X-Tram-Router\": \"tram.router.id\"}`. Over gRPC, the metadata of the same name. See below"
+            "description": "Request headers to copy into resource attributes, as header name → attribute key, e.g. `{\"X-Tram-Tenant\": \"tram.tenant.id\"}`. Over gRPC, the metadata of the same name. See below"
           },
           {
             "name": "max_request_bytes",
@@ -134,7 +134,7 @@
             "type": "string"
           },
           "type": "object",
-          "description": "Request headers to copy into resource attributes, as header name → attribute\nkey, e.g. `{\"X-Tram-Router\": \"tram.router.id\"}`. Over gRPC, the metadata of\nthe same name. See below."
+          "description": "Request headers to copy into resource attributes, as header name → attribute\nkey, e.g. `{\"X-Tram-Tenant\": \"tram.tenant.id\"}`. Over gRPC, the metadata of\nthe same name. See below."
         },
         "max_request_bytes": {
           "type": "integer",
@@ -1739,7 +1739,7 @@
           "name": "table",
           "type": "map of []string",
           "required": "One of `table`, `table_ref`",
-          "description": "Embedded lookup table: a source value maps to a target value or a list of target values, e.g. `{\"tenant-a\": [\"router-1\", \"router-2\"]}`; a single string is a list of one. In a Kubernetes `Line` resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps"
+          "description": "Embedded lookup table: a source value maps to a target value or a list of target values, e.g. `{\"tenant-a\": [\"line-1\", \"line-2\"]}`; a single string is a list of one. In a Kubernetes `Line` resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps"
         },
         {
           "name": "table_ref",
@@ -1841,7 +1841,7 @@
             "name": "table",
             "type": "map of []string",
             "required": "One of `table`, `table_ref`",
-            "description": "Embedded lookup table: a source value maps to a target value or a list of target values, e.g. `{\"tenant-a\": [\"router-1\", \"router-2\"]}`; a single string is a list of one. In a Kubernetes `Line` resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps"
+            "description": "Embedded lookup table: a source value maps to a target value or a list of target values, e.g. `{\"tenant-a\": [\"line-1\", \"line-2\"]}`; a single string is a list of one. In a Kubernetes `Line` resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps"
           },
           {
             "name": "table_ref",
@@ -1988,7 +1988,7 @@
                 ]
               },
               "type": "object",
-              "description": "Embedded lookup table: a source value maps to a target value or a list of\ntarget values, e.g. `{\"tenant-a\": [\"router-1\", \"router-2\"]}`; a single\nstring is a list of one. In a Kubernetes `Line` resource, the table can\ncome from config maps selected by label, which keeps large tables out of\nthe resource; see Config Maps."
+              "description": "Embedded lookup table: a source value maps to a target value or a list of\ntarget values, e.g. `{\"tenant-a\": [\"line-1\", \"line-2\"]}`; a single\nstring is a list of one. In a Kubernetes `Line` resource, the table can\ncome from config maps selected by label, which keeps large tables out of\nthe resource; see Config Maps."
             },
             "table_ref": {
               "type": "string",
@@ -3668,7 +3668,7 @@
           "name": "bucket",
           "type": "string",
           "required": "Yes",
-          "description": "Existing destination bucket"
+          "description": "Existing bucket"
         },
         {
           "name": "region",
@@ -3778,7 +3778,7 @@
             "name": "bucket",
             "type": "string",
             "required": "Yes",
-            "description": "Existing destination bucket"
+            "description": "Existing bucket"
           },
           {
             "name": "region",
@@ -3928,7 +3928,7 @@
             },
             "bucket": {
               "type": "string",
-              "description": "Existing destination bucket."
+              "description": "Existing bucket."
             },
             "region": {
               "type": "string",
@@ -3996,7 +3996,7 @@
         "name": "destination",
         "type": "object",
         "required": "Yes",
-        "description": "CEL expressions per signal (`logs`, `metrics`, `traces`, at least one) that return the destination of each record, e.g. the NATS subject. Signals without an expression are not sent"
+        "description": "CEL expressions per signal (`logs`, `metrics`, `traces`, at least one) that return the address of each record, e.g. the NATS subject. Signals without an expression are not sent"
       },
       {
         "name": "max_pending",
@@ -4148,7 +4148,7 @@
             "name": "destination",
             "type": "object",
             "required": "Yes",
-            "description": "CEL expressions per signal (`logs`, `metrics`, `traces`, at least one) that return the destination of each record, e.g. the NATS subject. Signals without an expression are not sent"
+            "description": "CEL expressions per signal (`logs`, `metrics`, `traces`, at least one) that return the address of each record, e.g. the NATS subject. Signals without an expression are not sent"
           },
           {
             "name": "max_pending",
@@ -4217,19 +4217,19 @@
             "name": "logs",
             "type": "string",
             "required": "One of `logs`, `metrics`, `traces`",
-            "description": "CEL expression returning the destination of a log record, e.g. the NATS subject"
+            "description": "CEL expression returning the address of a log record, e.g. the NATS subject"
           },
           {
             "name": "metrics",
             "type": "string",
             "required": "One of `metrics`, `logs`, `traces`",
-            "description": "CEL expression returning the destination of a metric data point"
+            "description": "CEL expression returning the address of a metric data point"
           },
           {
             "name": "traces",
             "type": "string",
             "required": "One of `traces`, `logs`, `metrics`",
-            "description": "CEL expression returning the destination of a span"
+            "description": "CEL expression returning the address of a span"
           }
         ]
       },
@@ -4246,7 +4246,7 @@
             "name": "logs",
             "type": "string",
             "required": "No",
-            "description": "CEL expression returning the key of a log record, with `destination.logs`. It has the same variables as the destination expression, without `partition`"
+            "description": "CEL expression returning the key of a log record, with `destination.logs`. It has the same variables as the `destination` expression, without `partition`"
           },
           {
             "name": "metrics",
@@ -4526,20 +4526,20 @@
           "properties": {
             "logs": {
               "type": "string",
-              "description": "CEL expression returning the destination of a log record, e.g. the NATS\nsubject."
+              "description": "CEL expression returning the address of a log record, e.g. the NATS\nsubject."
             },
             "metrics": {
               "type": "string",
-              "description": "CEL expression returning the destination of a metric data point."
+              "description": "CEL expression returning the address of a metric data point."
             },
             "traces": {
               "type": "string",
-              "description": "CEL expression returning the destination of a span."
+              "description": "CEL expression returning the address of a span."
             }
           },
           "additionalProperties": false,
           "type": "object",
-          "description": "CEL expressions per signal (`logs`, `metrics`, `traces`, at least one) that\nreturn the destination of each record, e.g. the NATS subject. Signals\nwithout an expression are not sent."
+          "description": "CEL expressions per signal (`logs`, `metrics`, `traces`, at least one) that\nreturn the address of each record, e.g. the NATS subject. Signals\nwithout an expression are not sent."
         },
         "max_pending": {
           "type": "integer",
@@ -4557,7 +4557,7 @@
             },
             "logs": {
               "type": "string",
-              "description": "CEL expression returning the key of a log record, with `destination.logs`.\nIt has the same variables as the destination expression, without\n`partition`."
+              "description": "CEL expression returning the key of a log record, with `destination.logs`.\nIt has the same variables as the `destination` expression, without\n`partition`."
             },
             "metrics": {
               "type": "string",

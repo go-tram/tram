@@ -74,8 +74,8 @@ These examples demonstrate using the OTLP sink in TRAM for various use cases.
 
 #### [`otlp_tenant_routing.yaml`](examples/otlp_tenant_routing.yaml)
 **Purpose**: Route the data of several tenants by a header an ingress per tenant sets
-- Receives OTLP on ports 4331 (HTTP) and 4332 (gRPC); the ingress of each tenant sets `X-Tram-Router`, which the source copies into the resource attribute `tram.router.id`
-- Rejects requests without a valid router ID before the batch, then routes each record to `router.<router-id>.<signal>` in NATS
+- Receives OTLP on ports 4331 (HTTP) and 4332 (gRPC); the ingress of each tenant sets `X-Tram-Tenant`, which the source copies into the resource attribute `tram.tenant.id`
+- Rejects requests without a valid tenant ID before the batch, then routes each record to `tenant.<tenant-id>.<signal>` in NATS
 - Restrict the ports to the ingress controller with a NetworkPolicy, so no one sends with a header of their choice
 - **JSON version**: [../config/otlp_tenant_routing.json](../config/otlp_tenant_routing.json)
 

@@ -5,7 +5,7 @@
 
 ## Context
 
-`value_map` maps attribute values through a table in its spec, from config maps or from secrets. Mappings that change often, e.g. tenant to router, could come from an external store such as Redis.
+`value_map` maps attribute values through a table in its spec, from config maps or from secrets. Mappings that change often, e.g. tenant to team, could come from an external store such as Redis.
 
 ## Decision
 

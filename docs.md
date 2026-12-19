@@ -113,7 +113,7 @@ sequenceDiagram
     Note over C,K2: If a sink fails, or the delivery takes longer than the source's delivery_timeout,<br/>the client gets 503 and sends the data again (at-least-once).
 ```
 
-Until the source has answered, an event exists only in memory. If the process stops, a client that retries, as OTLP exporters do, sends the events in flight again, since it got no answer. To answer clients before the destination has the data, e.g. to ride out an outage of the destination, write events ahead to disk with **two lines and a buffer between them**; see [Buffers](COMPONENTS.md#buffers).
+Until the source has answered, an event exists only in memory. If the process stops, a client that retries, as OTLP exporters do, sends the events in flight again, since it got no answer. To answer clients before the data is downstream, e.g. to ride out an outage downstream, write events ahead to disk with **two lines and a buffer between them**; see [Buffers](COMPONENTS.md#buffers).
 
 ---
 
@@ -404,34 +404,34 @@ TRAM answers `503`, or `Unavailable` over gRPC, when a delivery fails or takes t
 
 ### One Ingress per Tenant
 
-When tenants send their own data, a proxy in front of TRAM can name the tenant, so the client cannot choose it: e.g. an ingress per tenant at `<router-id>.example.com` sets the header `X-Tram-Router`, and the OTLP source copies it into a resource attribute with `header_attributes`. Every resource of a request then carries it, and a broker sink routes each record by it, also when a batch stage has merged the requests of several tenants:
+When tenants send their own data, a proxy in front of TRAM can name the tenant, so the client cannot choose it: e.g. an ingress per tenant at `<tenant-id>.example.com` sets the header `X-Tram-Tenant`, and the OTLP source copies it into a resource attribute with `header_attributes`. Every resource of a request then carries it, and a broker sink routes each record by it, also when a batch stage has merged the requests of several tenants:
 
 ```mermaid
 flowchart LR
-    a(["Tenant A"]) -- "a.example.com" --> ia["Ingress, sets<br/>X-Tram-Router: a"]
-    b(["Tenant B"]) -- "b.example.com" --> ib["Ingress, sets<br/>X-Tram-Router: b"]
+    a(["Tenant A"]) -- "a.example.com" --> ia["Ingress, sets<br/>X-Tram-Tenant: a"]
+    b(["Tenant B"]) -- "b.example.com" --> ib["Ingress, sets<br/>X-Tram-Tenant: b"]
     ia --> src
     ib --> src
     subgraph line["one line"]
-        src(["OTLP source<br/>header_attributes"]) --> batch[batch] --> sink(["broker sink<br/>router. + tram.router.id + .logs"])
+        src(["OTLP source<br/>header_attributes"]) --> batch[batch] --> sink(["broker sink<br/>tenant. + tram.tenant.id + .logs"])
     end
-    sink --> ra[("router.a.logs")]
-    sink --> rb[("router.b.logs")]
+    sink --> ra[("tenant.a.logs")]
+    sink --> rb[("tenant.b.logs")]
 ```
 
-The header decides the attribute: a value a client sends in the attribute itself is replaced or removed. See [the OTLP Source](COMPONENTS.md#otlp-source) for the rules, and `examples/config/otlp_tenant_routing.json` for a line that validates the router ID before the batch. Let only the proxy reach the source's port, and authenticate tenants there.
+The header decides the attribute: a value a client sends in the attribute itself is replaced or removed. See [the OTLP Source](COMPONENTS.md#otlp-source) for the rules, and `examples/config/otlp_tenant_routing.json` for a line that validates the tenant ID before the batch. Let only the proxy reach the source's port, and authenticate tenants there.
 
 ---
 
 ## ✅ Checking Delivery End to End
 
-To know that every event reached its destination, number the events where they enter and check the numbers where they arrive. The [Sequence Stage](COMPONENTS.md#sequence-stage) numbers them per key, e.g. per tenant. The [Sequence Check Stage](COMPONENTS.md#sequence-check-stage) counts every number once, as delivered, lost or something in between.
+To know that every event arrived downstream, number the events where they enter and check the numbers where they arrive. The [Sequence Stage](COMPONENTS.md#sequence-stage) numbers them per key, e.g. per tenant. The [Sequence Check Stage](COMPONENTS.md#sequence-check-stage) counts every number once, as delivered, lost or something in between.
 
 ```mermaid
 flowchart LR
     client([Client]) --> ingest["Ingest line<br/>sequence stage"]
     ingest --> broker[(Broker)] --> route["Routing lines"]
-    route --> dest["Destination line<br/>sequence_check stage"] --> backend([Backend])
+    route --> dest["Last line<br/>sequence_check stage"] --> backend([Downstream])
 ```
 
 ### Setting It Up
@@ -452,7 +452,7 @@ Number the events in the first line, before anything can fail or split them. Wit
 
 An epoch ends when the line stops or its stages are replaced, and when `idle_ttl` forgets the counter of a quiet key. Without `idle_ttl`, the end of a tenant that goes quiet is checked only at the next stop. If the check has an `idle_ttl` too, make it the longer one, or it forgets an epoch before its close marker arrives.
 
-Check the numbers in the line that receives everything for the destination, in front of its sink:
+Check the numbers in the last line, the one that receives everything for its sink, in front of that sink:
 
 ```yaml
 - name: sequence-check
@@ -510,9 +510,9 @@ level=WARN msg="Numbers lost" stage=sequence-check epoch=01a28ab7-… from=4923 
 
 Group these log lines by `key` to see which tenants lost data. The metrics carry no key, as the number of tenants is unbounded.
 
-### Checking in the Destination, without TRAM Metrics
+### Checking Downstream, without TRAM Metrics
 
-The numbers travel with the data, so whoever reads the destination can check them too, e.g. a customer in their own log backend. The markers reach every destination of the line, as log records with no body:
+The numbers travel with the data, so whoever reads the data downstream can check them too, e.g. a tenant in their own log backend. The markers reach every sink of the line, and what is downstream of it, as log records with no body:
 
 - A **burn marker** carries the epoch and number of a failed event and `tram.seq.burned: true`.
 - A **close marker** carries the epoch, the number after the last of the epoch and `tram.seq.closed: true`. As the highest number of its epoch, it reveals the numbers lost before it.
@@ -609,7 +609,7 @@ The markers have no `tram_seq_count`, so the last two queries leave them out: th
 
 ### Limits
 
-- **Sequences that never arrive:** a check, and the queries above, see gaps only within the epochs that reach them. When all events of a key go missing, e.g. a tenant routed to a destination no line reads, there is no gap to see. Compare the numbers the sequence stage assigned with those the checks counted; below 1, numbers never reached a check:
+- **Sequences that never arrive:** a check, and the queries above, see gaps only within the epochs that reach them. When all events of a key go missing, e.g. a tenant routed to a subject no line reads, there is no gap to see. Compare the numbers the sequence stage assigned with those the checks counted; below 1, numbers never reached a check:
 
     ```promql
     sum(increase(tram_stage_sequence_check_numbers_total{outcome!="closed"}[1h]))
@@ -811,7 +811,7 @@ Give every line one source that owns it and change it only there:
 
 `GET /metrics` on the HTTP API serves TRAM's metrics in the Prometheus format, for Prometheus or any other scraper. By default the source and the sinks of every line are measured, whatever their type, and the stages are not; see [Choosing the metrics of a line](#choosing-the-metrics-of-a-line):
 
-To check that every event arrived, number the events and check the numbers at the destination; [Checking Delivery End to End](#checking-delivery-end-to-end) shows how, with these metrics and without them.
+To check that every event arrived, number the events and check the numbers downstream; [Checking Delivery End to End](#checking-delivery-end-to-end) shows how, with these metrics and without them.
 
 | Metric | Type | Labels | Description |
 |--------|------|--------|-------------|
@@ -878,11 +878,11 @@ The field is part of the line in the API, in the files of the file sync and in t
 
 ### Labelling the metrics of a line
 
-The `line` label names a line, but not what it belongs to, such as the router or customer it delivers for. Many lines of one router can run in one instance, so neither the pod nor the namespace tells them apart. `metrics.labels` adds fixed labels to every metric of the line, the core's and its components':
+The `line` label names a line, but not what it belongs to, such as the tenant it delivers for. Many lines of one tenant can run in one instance, so neither the pod nor the namespace tells them apart. `metrics.labels` adds fixed labels to every metric of the line, the core's and its components':
 
 ```json
 "metrics": {
-  "labels": {"router_id": "0b5e1d2c-3f4a-4b6c-8d9e-0a1b2c3d4e5f", "router_class": "shared", "class": "customer-logs"}
+  "labels": {"tenant_id": "0b5e1d2c-3f4a-4b6c-8d9e-0a1b2c3d4e5f", "tier": "shared", "class": "logs"}
 }
 ```
 
@@ -895,11 +895,11 @@ A line has one value per label, so labels add no series. The rules:
 
 A line with invalid labels is refused. Changing the labels rewires the line's stages and sinks but keeps its source running; the series with the old labels stay at their last value until TRAM restarts.
 
-What a router delivered, over all its lines, in bytes and records per second:
+What a tenant's lines delivered, over all of them, in bytes and records per second:
 
 ```promql
-sum by (router_id) (rate(tram_node_bytes_total{kind="sink"}[5m]))
-sum by (router_id) (rate(tram_node_records_total{kind="sink"}[5m]))
+sum by (tenant_id) (rate(tram_node_bytes_total{kind="sink"}[5m]))
+sum by (tenant_id) (rate(tram_node_records_total{kind="sink"}[5m]))
 ```
 
 Restrict `node` to the sinks that deliver, if lines also have sinks that hand events on inside TRAM, such as a buffer.

@@ -12,7 +12,7 @@ type Spec struct {
 	// brokers) or `amqp` (AMQP 1.0).
 	Driver string `json:"driver" validate:"required"`
 	// CEL expressions per signal (`logs`, `metrics`, `traces`, at least one) that
-	// return the destination of each record, e.g. the NATS subject. Signals
+	// return the address of each record, e.g. the NATS subject. Signals
 	// without an expression are not sent.
 	Destination DestinationSpec `json:"destination" validate:"required"`
 	// How many messages the sink sends before it waits for their acknowledgements.
@@ -64,23 +64,23 @@ type ClaimKeySpec struct {
 // DestinationSpec holds a CEL expression per signal; signals without one are
 // not sent.
 type DestinationSpec struct {
-	// CEL expression returning the destination of a log record, e.g. the NATS
+	// CEL expression returning the address of a log record, e.g. the NATS
 	// subject.
 	Logs string `json:"logs,omitempty" validate:"required_without_all=Metrics Traces"`
-	// CEL expression returning the destination of a metric data point.
+	// CEL expression returning the address of a metric data point.
 	Metrics string `json:"metrics,omitempty" validate:"required_without_all=Logs Traces"`
-	// CEL expression returning the destination of a span.
+	// CEL expression returning the address of a span.
 	Traces string `json:"traces,omitempty" validate:"required_without_all=Logs Metrics"`
 }
 
 // PartitionSpec spreads records over Count partitions by the key the
-// expression of their signal returns. The destination expressions read the
+// expression of their signal returns. The `destination` expressions read the
 // partition as the variable `partition`.
 type PartitionSpec struct {
 	// Number of partitions, from 1 to 1024.
 	Count int `json:"count" validate:"required,min=1,max=1024"`
 	// CEL expression returning the key of a log record, with `destination.logs`.
-	// It has the same variables as the destination expression, without
+	// It has the same variables as the `destination` expression, without
 	// `partition`.
 	Logs string `json:"logs,omitempty"`
 	// CEL expression returning the key of a metric data point, with

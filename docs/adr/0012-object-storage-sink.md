@@ -11,7 +11,7 @@ Data should be archived in object storage, e.g. for long retention or analysis. 
 
 - A sink `type: object_storage`, with the storage API as its driver ([0004](0004-components-as-concept-and-driver.md)): `s3` first, then `file` for local directories and tests; others only on demand. The driver interface stays small: check a key, put an object with its content type and encoding, close. A size limit joins it once the sink splits or rejects oversized objects
 - The format is a separate field, `format`, with its options under its own name (`otlp_proto`, `otlp_json`, `parquet`, `body`). Encoders live in their own package, so other sinks can use them
-- Keys come from a CEL expression per signal, like the destinations of the broker sink, with `timefmt` for time partitions. Records of one event with the same signal and key prefix become one object. By default a UUIDv7 ends every object name, so no upload overwrites another
+- Keys come from a CEL expression per signal, like the addresses of the broker sink, with `timefmt` for time partitions. Records of one event with the same signal and key prefix become one object. By default a UUIDv7 ends every object name, so no upload overwrites another
 - The sink, not the driver, builds keys, encodes and compresses, and acknowledges after the upload (at-least-once, [0006](0006-at-least-once-delivery.md)). It uploads the objects of an event concurrently. An object the store refuses for good, e.g. for its key, rejects the event; any other failure retries it
 - Order: `s3` with `otlp_proto`, then Parquet for logs and traces, then metrics
 

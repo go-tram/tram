@@ -28,9 +28,9 @@ Archives OTLP logs, metrics and traces as gzip-compressed protobuf in S3. [Stand
 
 #### [`otlp_tenant_routing.json`](otlp_tenant_routing.json)
 **Purpose**: Route the data of several tenants by a header an ingress per tenant sets.
-- Copies the header `X-Tram-Router` into the resource attribute `tram.router.id` with `header_attributes`, over HTTP (4331) and gRPC (4332); a value the client sent there itself is replaced
-- Rejects requests without a valid router ID before the batch, so one tenant's bad request does not fail a batch shared with others
-- Routes each record to the NATS subject `router.<router-id>.<signal>`
+- Copies the header `X-Tram-Tenant` into the resource attribute `tram.tenant.id` with `header_attributes`, over HTTP (4331) and gRPC (4332); a value the client sent there itself is replaced
+- Rejects requests without a valid tenant ID before the batch, so one tenant's bad request does not fail a batch shared with others
+- Routes each record to the NATS subject `tenant.<tenant-id>.<signal>`
 - Keeps requests and batches below NATS' default `max_payload` of 1 MB with `max_request_bytes` and the batch's `max_bytes`, so no message is too large for the server
 - **Kubernetes version**: [../k8s/examples/otlp_tenant_routing.yaml](../k8s/examples/otlp_tenant_routing.yaml)
 
@@ -65,9 +65,9 @@ Archives OTLP logs, metrics and traces as gzip-compressed protobuf in S3. [Stand
 - **Kubernetes version**: [../k8s/examples/otlp_batch.yaml](../k8s/examples/otlp_batch.yaml)
 
 #### [`otlp_to_buffer.json`](otlp_to_buffer.json) and [`buffer_to_otlp.json`](buffer_to_otlp.json)
-**Purpose**: OTLP forwarding that rides out outages of the destination, with two lines around a buffer queue.
+**Purpose**: OTLP forwarding that rides out outages downstream, with two lines around a buffer queue.
 - `otlp_to_buffer` stores every request in the queue `outbox` before answering the client
-- `buffer_to_otlp` delivers the queue to the destination, retrying for up to the queue's `max_age` (24 hours)
+- `buffer_to_otlp` delivers the queue downstream, retrying for up to the queue's `max_age` (24 hours)
 - Both run on the same instance, with `tram server --data-dir` on a persistent volume
 - **Kubernetes version**: [../k8s/examples/otlp_to_buffer.yaml](../k8s/examples/otlp_to_buffer.yaml) and [../k8s/examples/buffer_to_otlp.yaml](../k8s/examples/buffer_to_otlp.yaml), on a Depot with `storage`
 

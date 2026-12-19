@@ -8,7 +8,7 @@
 
 [0030](0030-close-markers-end-an-epoch.md) introduced close markers: when an epoch ends, the sequence stage sends one log record per key, so numbers lost at the end of an epoch become visible. The marker carried `tram.seq.last`, the last number of the epoch, and no number of its own.
 
-That made the marker a third kind of record. The sequence check needed logic of its own for it, and every query that looks for gaps in a destination had to learn it too: the SQL query had to add `last + 1` as a number, LogQL needed a query of its own for the end of an epoch, and the existing gap queries had to leave the markers out. A customer's gap query that worked before did not see the end of an epoch without changes.
+That made the marker a third kind of record. The sequence check needed logic of its own for it, and every query that looks for gaps downstream had to learn it too: the SQL query had to add `last + 1` as a number, LogQL needed a query of its own for the end of an epoch, and the existing gap queries had to leave the markers out. A customer's gap query that worked before did not see the end of an epoch without changes.
 
 0030 rejected closing with the number attribute, because a marker carrying the last number would count that number as arrived, though it may be the one that was lost. A marker that takes the next number has no such problem.
 
@@ -20,7 +20,7 @@ That made the marker a third kind of record. The sequence check needed logic of 
 
 ## Consequences
 
-- Gap queries in a destination find losses at the end of an epoch without changes; only queries for duplicates and incomplete numbers leave markers out, by `tram.seq.count`, as they do for burn markers
+- Gap queries downstream find losses at the end of an epoch without changes; only queries for duplicates and incomplete numbers leave markers out, by `tram.seq.count`, as they do for burn markers
 - A burn marker and a close marker are the same shape: a number and a flag
 - Every ended epoch adds one number, counted as `closed` by the check and not in `tram_stage_sequence_numbers_total`
 - A close marker sent twice, e.g. after a sink failed part of an event and it was sent again, counts as a `duplicate`
