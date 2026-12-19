@@ -2524,6 +2524,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#labelling-the-metrics-of-a-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Labelling the metrics of a line
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2690,6 +2701,8 @@
       
         
           
+        
+      
         
       
         
@@ -3642,6 +3655,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/decisions/0032-line-labels-and-bytes-in-metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0032: Line Labels and Bytes in Metrics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3710,6 +3750,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#labelling-the-metrics-of-a-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Labelling the metrics of a line
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3756,6 +3807,12 @@
 <td>Records a source or stage passed on: log records, metric data points and spans. With several children, each record counts once, not once per child. Sinks pass nothing on</td>
 </tr>
 <tr>
+<td><code>tram_node_bytes_total</code></td>
+<td>Counter</td>
+<td><code>line</code>, <code>node</code>, <code>kind</code>, <code>signal</code></td>
+<td>Size of the OTLP data the node received, in bytes, encoded as protobuf without compression: the volume, whatever a sink's compression or protocol. Recorded by sinks by default</td>
+</tr>
+<tr>
 <td><code>tram_node_duration_seconds</code></td>
 <td>Histogram</td>
 <td><code>line</code>, <code>node</code>, <code>kind</code>, <code>outcome</code></td>
@@ -3769,6 +3826,7 @@
 </tr>
 </tbody>
 </table>
+<p>Every metric of a line, the ones above and those of its components like the <a href="../../components/stages/sequence/">Sequence Stage</a>, also carries the labels the line sets in <a href="#labelling-the-metrics-of-a-line"><code>metrics.labels</code></a>.</p>
 <p>The endpoint also serves the Go runtime (<code>go_*</code>) and process (<code>process_*</code>) metrics.</p>
 <p>For a source, the records are what it accepted and passed on, each counted once however many branches the line has, and the outcome is the result its client gets: an event a single branch fails fails for the client. Events a source refuses before passing them on, such as an OTLP request that cannot be decoded, are not counted.</p>
 <p>Events pass through a line synchronously, so the duration of a source or stage includes the stages and sinks below it, and for a <code>batch</code> stage the time an event waits for its batch to be flushed. The duration of a source is the time its client waits for TRAM. Only the duration of a sink is its own.</p>
@@ -3812,6 +3870,11 @@
 <td><code>true</code></td>
 </tr>
 <tr>
+<td><code>bytes</code></td>
+<td><code>tram_node_bytes_total</code></td>
+<td><code>source: false</code>, <code>stages: false</code>, <code>sinks: true</code>; a source's sizes are in <code>tram_source_request_size_bytes</code></td>
+</tr>
+<tr>
 <td><code>lookups</code></td>
 <td>the lookup counters of <a href="../../components/stages/value-map/"><code>value_map</code></a> stages, per record</td>
 <td><code>false</code></td>
@@ -3829,7 +3892,27 @@
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="nt">"duration"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"stages"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">}</span>
 <a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="p">}</span>
 </code></pre></div>
+<p>The field also sets the labels of the line's metrics, see <a href="#labelling-the-metrics-of-a-line">Labelling the metrics of a line</a>.</p>
 <p>The field is part of the line in the API, in the files of the file sync and in the <code>Line</code> resource of the Kubernetes operator (<code>spec.metrics</code>). Changing it rewires the line's stages and sinks but keeps its source running. Series of a node that stops being measured stay at their last value until TRAM restarts.</p>
+<h2 id="labelling-the-metrics-of-a-line">Labelling the metrics of a line<a class="headerlink" href="#labelling-the-metrics-of-a-line" title="Permanent link">&para;</a></h2>
+<p>The <code>line</code> label names a line, but not what it belongs to, such as the router or customer it delivers for. Many lines of one router can run in one instance, so neither the pod nor the namespace tells them apart. <code>metrics.labels</code> adds fixed labels to every metric of the line, the core's and its components':</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">"metrics"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">"labels"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"router_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0b5e1d2c-3f4a-4b6c-8d9e-0a1b2c3d4e5f"</span><span class="p">,</span><span class="w"> </span><span class="nt">"router_class"</span><span class="p">:</span><span class="w"> </span><span class="s2">"shared"</span><span class="p">,</span><span class="w"> </span><span class="nt">"class"</span><span class="p">:</span><span class="w"> </span><span class="s2">"customer-logs"</span><span class="p">}</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="p">}</span>
+</code></pre></div>
+<p>A line has one value per label, so labels add no series. The rules:</p>
+<ul>
+<li>at most 16 labels</li>
+<li>names are letters, digits and underscores, and do not start with a digit or <code>__</code></li>
+<li><code>line</code>, <code>node</code>, <code>kind</code>, <code>signal</code>, <code>outcome</code>, <code>encoding</code>, <code>body</code> and <code>op</code> are TRAM's own and cannot be set</li>
+<li>values are at most 256 bytes</li>
+</ul>
+<p>A line with invalid labels is refused. Changing the labels rewires the line's stages and sinks but keeps its source running; the series with the old labels stay at their last value until TRAM restarts.</p>
+<p>What a router delivered, over all its lines, in bytes and records per second:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">router_id</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">rate</span><span class="o">(</span><span class="nv">tram_node_bytes_total</span><span class="p">{</span><span class="nl">kind</span><span class="o">=</span><span class="p">"</span><span class="s">sink</span><span class="p">"}[</span><span class="s">5m</span><span class="p">]</span><span class="o">))</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">router_id</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">rate</span><span class="o">(</span><span class="nv">tram_node_records_total</span><span class="p">{</span><span class="nl">kind</span><span class="o">=</span><span class="p">"</span><span class="s">sink</span><span class="p">"}[</span><span class="s">5m</span><span class="p">]</span><span class="o">))</span>
+</code></pre></div>
+<p>Restrict <code>node</code> to the sinks that deliver, if lines also have sinks that hand events on inside TRAM, such as a buffer.</p>
 
 
 

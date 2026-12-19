@@ -2787,6 +2787,8 @@
       
         
       
+        
+      
     
     
     
@@ -3675,6 +3677,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0032-line-labels-and-bytes-in-metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0032: Line Labels and Bytes in Metrics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3858,7 +3887,7 @@
 <tr>
 <td><code>metrics</code></td>
 <td>No</td>
-<td>The metrics the line records, per kind of node: <code>records</code> and <code>duration</code> (each with <code>source</code>, <code>stages</code>, <code>sinks</code>) and <code>request_size</code>; unset fields keep their defaults, see <a href="../../../operations/metrics/#choosing-the-metrics-of-a-line">Choosing the metrics of a line</a></td>
+<td>The metrics the line records, per kind of node: <code>records</code>, <code>duration</code> and <code>bytes</code> (each with <code>source</code>, <code>stages</code>, <code>sinks</code>), <code>request_size</code>, and <code>labels</code> added to all of them; unset fields keep their defaults, see <a href="../../../operations/metrics/#choosing-the-metrics-of-a-line">Choosing the metrics of a line</a> and <a href="../../../operations/metrics/#labelling-the-metrics-of-a-line">Labelling the metrics of a line</a></td>
 </tr>
 <tr>
 <td><code>suspended</code></td>
