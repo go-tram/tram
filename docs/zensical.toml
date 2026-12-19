@@ -39,6 +39,7 @@ nav = [
       { "Lines" = "guide/lines.md" },
       { "Testing Lines" = "guide/testing.md" },
       { "Sending Data to TRAM" = "guide/sending-data.md" },
+      { "Checking Delivery" = "guide/delivery.md" },
       { "HTTP API" = "guide/api.md" },
       { "Security" = "guide/security.md" },
   ] },

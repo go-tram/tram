@@ -423,6 +423,98 @@ The header decides the attribute: a value a client sends in the attribute itself
 
 ---
 
+## ✅ Checking Delivery End to End
+
+To know that every event reached its destination, number the events where they enter and check the numbers where they arrive. The [Sequence Stage](COMPONENTS.md#sequence-stage) numbers them per key, e.g. per tenant. The [Sequence Check Stage](COMPONENTS.md#sequence-check-stage) counts every number once, as delivered, lost or something in between.
+
+```mermaid
+flowchart LR
+    client([Client]) --> ingest["Ingest line<br/>sequence stage"]
+    ingest --> broker[(Broker)] --> route["Routing lines"]
+    route --> dest["Destination line<br/>sequence_check stage"] --> backend([Backend])
+```
+
+### Setting It Up
+
+Number the events in the first line, before anything can fail or split them. With `burn_markers`, a failed event is reported to the check, so it doesn't look lost:
+
+```yaml
+- name: sequence
+  type: sequence
+  from: otlp
+  spec:
+    key:
+      logs: "record.attributes.get_attr('tenant.id')"
+    burn_markers: true
+```
+
+Check the numbers in the line that receives everything for the destination, in front of its sink:
+
+```yaml
+- name: sequence-check
+  type: sequence_check
+  from: otlp
+  spec:
+    gap_timeout: 5m
+    key:
+      logs: "record.attributes.get_attr('tenant.id')"
+```
+
+The check has to see every event of an epoch. Run it where one instance receives everything, not behind a broker consumer that several instances share; see the [Sequence Check Stage](COMPONENTS.md#sequence-check-stage) for the details. The `key` of the check is optional and only names the tenant in the log.
+
+### Reading the Outcomes
+
+The check counts every number in `tram_stage_sequence_check_numbers_total`, labeled by `outcome`:
+
+| Outcome | What it means | Data lost? |
+|---------|---------------|------------|
+| `ok`, `reordered` | Arrived whole; `reordered` after a higher number | No |
+| `burned` | The event failed in the ingest line after it was numbered; its client got an error and sends it again, with a new number | No |
+| `late` | Arrived after `gap_timeout`, when it was already counted `lost` | No: subtract it from `lost` |
+| `duplicate` | Arrived more than once, e.g. after a redelivery | No, but the backend saw it twice |
+| `before_start` | Older than the first number the check saw of its epoch, after the check (re)started | Unknown: not checkable |
+| `lost` | Did not arrive within `gap_timeout` | Yes, unless `late` follows |
+| `incomplete` | Some records of the event did not arrive within `gap_timeout` | Yes |
+
+Data was lost when `lost` minus `late`, plus `incomplete`, is above 0:
+
+```promql
+clamp_min(
+    sum(increase(tram_stage_sequence_check_numbers_total{outcome="lost"}[24h]))
+  - sum(increase(tram_stage_sequence_check_numbers_total{outcome="late"}[24h])),
+  0)
++ sum(increase(tram_stage_sequence_check_numbers_total{outcome="incomplete"}[24h]))
+```
+
+`clamp_min` covers a number counted `lost` before the time range and `late` within it.
+
+### When Lost Is Not Lost
+
+- **A burn marker did not arrive.** The ingest line sends it with retries, but it can fail or be dropped; its numbers then count as `lost`. `tram_stage_sequence_burn_markers_total` with `outcome` `failed` or `dropped` counts these markers, and the ingest line logs `Burn marker failed, its numbers stay gaps`.
+- **No burn markers.** Without `burn_markers`, failed events count as `lost`; compare with `tram_stage_sequence_burned_total` of the sequence stage.
+
+### Finding the Tenant
+
+The check logs every lost range with its epoch and, with a `key`, the key it belongs to:
+
+```text
+level=WARN msg="Numbers lost" stage=sequence-check epoch=01a28ab7-… from=4923 to=4926 numbers=4 key=5e92460a-…
+```
+
+Group these log lines by `key` to see which tenants lost data. The metrics carry no key, as the number of tenants is unbounded.
+
+### Checking at the Customer
+
+Burn markers are log records with no body, carrying the epoch, the number and `tram.seq.burned: true` in place of the event that failed. They reach every destination of the line, so a customer can check the numbers of their own logs too, or drop the markers by that attribute.
+
+### Limits
+
+- **The end of an epoch:** a gap shows only once a higher number arrives. Numbers lost at the very end of an epoch, e.g. before an instance stopped, are never reported. Burned numbers are, through their markers.
+- **Restarts:** every restart of the ingest line starts a new epoch per key, and a restart of the check makes the next numbers of running epochs `before_start`.
+- **Only logs get burn markers.** Metrics and traces can be numbered and checked, but their burned numbers count as `lost`.
+
+---
+
 ## 🌐 API Endpoints
 
 The TRAM service provides the following HTTP endpoints:
