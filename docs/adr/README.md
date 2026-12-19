@@ -35,6 +35,7 @@ This directory records the decisions that shape TRAM, as Architecture Decision R
 | [0029](0029-sequence-numbers-per-key-and-epoch.md) | Sequence numbers per key and epoch | Accepted |
 | [0030](0030-close-markers-end-an-epoch.md) | Close markers end an epoch | Superseded by 0031 |
 | [0031](0031-close-markers-take-the-next-number.md) | Close markers take the next number | Accepted |
+| [0032](0032-line-labels-and-bytes-in-metrics.md) | Line labels and bytes in metrics | Accepted |
 
 ## Writing a Record
 

@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"go.opentelemetry.io/otel/attribute"
 
+	"github.com/go-tram/tram/internal/core/domain"
 	"github.com/go-tram/tram/internal/metrics"
 )
 
@@ -55,9 +56,34 @@ func TestNodeLabels(t *testing.T) {
 		attribute.String(metrics.LabelLine, "l"),
 		attribute.String(metrics.LabelNode, "n"),
 		extra,
-	}, metrics.NodeLabels("l", "n", extra))
+	}, metrics.NodeLabels(domain.LineContext{Name: "l"}, "n", extra))
 	assert.Equal(t, []attribute.KeyValue{
 		attribute.String(metrics.LabelLine, "l"),
 		attribute.String(metrics.LabelNode, "n"),
-	}, metrics.NodeLabels("l", "n"))
+	}, metrics.NodeLabels(domain.LineContext{Name: "l"}, "n"))
+}
+
+func TestNodeLabelsAddTheLabelsOfTheLineSortedByName(t *testing.T) {
+	t.Parallel()
+
+	line := domain.LineContext{Name: "l", Metrics: domain.MetricsSpec{
+		Labels: map[string]string{"router_id": "r1", "class": "customer-logs"},
+	}}
+	extra := attribute.String(metrics.LabelSignal, "logs")
+	assert.Equal(t, []attribute.KeyValue{
+		attribute.String(metrics.LabelLine, "l"),
+		attribute.String(metrics.LabelNode, "n"),
+		attribute.String("class", "customer-logs"),
+		attribute.String("router_id", "r1"),
+		extra,
+	}, metrics.NodeLabels(line, "n", extra))
+}
+
+func TestLinesCannotAddTheLabelsTRAMSets(t *testing.T) {
+	t.Parallel()
+
+	assert.ElementsMatch(t, []string{
+		metrics.LabelLine, metrics.LabelNode, metrics.LabelKind, metrics.LabelSignal,
+		metrics.LabelOutcome, metrics.LabelEncoding, metrics.LabelBody, metrics.LabelOp,
+	}, domain.ReservedMetricLabels(), "a line label of the same name would replace TRAM's own")
 }

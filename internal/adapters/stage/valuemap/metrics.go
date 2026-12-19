@@ -60,7 +60,7 @@ type lookupMetrics struct {
 	options [signalCount][]metric.AddOption
 }
 
-func newLookupMetrics(line, node string, meter metric.Meter) lookupMetrics {
+func newLookupMetrics(line domain.LineContext, node string, meter metric.Meter) lookupMetrics {
 	names := [outcomeCount + 1]string{"mapped", "lookup_missing_attr", "lookup_no_entry", "values"}
 	descriptions := [outcomeCount + 1]string{
 		"Records whose source value the table maps, which received the mapped values",
@@ -111,7 +111,7 @@ func (m lookupMetrics) add(ctx context.Context, counter, signal int, n int64) {
 // registerTableMetrics reports the state of t, enabled by the line's
 // metrics.tables, until the returned registration is unregistered. It returns
 // nil when the instruments cannot be created.
-func registerTableMetrics(line, node string, meter metric.Meter, t table.Table) metric.Registration {
+func registerTableMetrics(line domain.LineContext, node string, meter metric.Meter, t table.Table) metric.Registration {
 	keys, errKeys := meter.Int64ObservableGauge(metrics.Name("stage", Type, "table", "keys"),
 		metric.WithUnit("{key}"), metric.WithDescription("Keys the local copy of the table holds"))
 	values, errValues := meter.Int64ObservableGauge(metrics.Name("stage", Type, "table", "values"),

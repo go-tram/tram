@@ -78,7 +78,7 @@ func New(
 	validator *validator.Validate,
 	logger *slog.Logger,
 	provider metric.MeterProvider,
-	line string,
+	line domain.LineContext,
 ) (*Check, error) {
 	c, err := newCheck(stage, validator, logger, provider, line, time.Now)
 	if err != nil {
@@ -94,7 +94,7 @@ func newCheck(
 	validator *validator.Validate,
 	logger *slog.Logger,
 	provider metric.MeterProvider,
-	line string,
+	line domain.LineContext,
 	now func() time.Time,
 ) (*Check, error) {
 	b, err := base.New[Spec](stage.Name, stage.From, stage.Spec, validator)

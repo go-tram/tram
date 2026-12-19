@@ -1527,6 +1527,24 @@ export interface LineResource {
      */
     metrics?: {
       /**
+       * Bytes covers tram.node.bytes, the size of the OTLP data a node
+       * received. Sinks default to true, sources and stages to false.
+       */
+      bytes?: {
+        /**
+         * Defaults to true.
+         */
+        sinks?: boolean;
+        /**
+         * Defaults to true.
+         */
+        source?: boolean;
+        /**
+         * Defaults to false.
+         */
+        stages?: boolean;
+      };
+      /**
        * Duration covers tram.node.duration.
        */
       duration?: {
@@ -1542,6 +1560,14 @@ export interface LineResource {
          * Defaults to false.
          */
         stages?: boolean;
+      };
+      /**
+       * Labels are added to every metric of the line, e.g. the router or
+       * customer it belongs to. Names are letters, digits and underscores, do
+       * not start with a digit or __, and are not one of TRAM's own labels.
+       */
+      labels?: {
+        [k: string]: string | undefined;
       };
       /**
        * Lookups covers the lookup outcomes and values of value map stages,

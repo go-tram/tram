@@ -26,6 +26,8 @@ func TestMapperMapsMetrics(t *testing.T) {
 			Records:     &v1.NodeMetrics{Stages: new(true)},
 			Duration:    &v1.NodeMetrics{Sinks: new(false)},
 			RequestSize: new(false),
+			Bytes:       &v1.NodeMetrics{Source: new(true)},
+			Labels:      map[string]string{"router_id": "r1"},
 		},
 	}
 
@@ -34,6 +36,8 @@ func TestMapperMapsMetrics(t *testing.T) {
 		Records:     domain.NodeMetrics{Stages: new(true)},
 		Duration:    domain.NodeMetrics{Sinks: new(false)},
 		RequestSize: new(false),
+		Bytes:       domain.NodeMetrics{Source: new(true)},
+		Labels:      map[string]string{"router_id": "r1"},
 	}, spec.Metrics)
 	assert.True(t, proto.Equal(line.GetMetrics(), api.LineSpecToPBLine(spec).GetMetrics()),
 		"a response shows the metrics the line sets")

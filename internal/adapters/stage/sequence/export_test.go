@@ -25,7 +25,7 @@ func NewWithClock(
 	line string,
 	now func() time.Time,
 ) (*Sequence, error) {
-	return newSequence(stage, validator, logger, provider, line, now)
+	return newSequence(stage, validator, logger, provider, domain.LineContext{Name: line}, now)
 }
 
 // SetMarkerBackoff sets the wait between attempts to send a burn marker.

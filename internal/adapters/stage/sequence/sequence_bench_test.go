@@ -44,7 +44,7 @@ func BenchmarkNotifyLogs(b *testing.B) {
 			validator.New(validator.WithRequiredStructEnabled()),
 			slog.New(slog.DiscardHandler),
 			c.provider,
-			"line",
+			domain.LineContext{Name: "line"},
 		)
 		if err != nil {
 			b.Fatal(err)

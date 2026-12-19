@@ -65,7 +65,7 @@ type ValueMap struct {
 	stopped   chan struct{}
 
 	meter        metric.Meter
-	line         string
+	line         domain.LineContext
 	tablesOn     bool
 	registration metric.Registration
 	lookups      lookupMetrics
@@ -136,12 +136,12 @@ func newValueMap(
 		table:        t,
 		stopped:      make(chan struct{}),
 		meter:        meter,
-		line:         line.Name,
+		line:         line,
 		tablesOn:     line.Metrics.TablesEnabled(),
 		logger:       stageLogger,
 	}
 	if line.Metrics.LookupsEnabled() {
-		s.lookups = newLookupMetrics(line.Name, stage.Name, meter)
+		s.lookups = newLookupMetrics(line, stage.Name, meter)
 	}
 	return s, nil
 }

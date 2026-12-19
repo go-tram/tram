@@ -214,6 +214,47 @@ func TestLineRejectsInvalidDepotRefs(t *testing.T) {
 	}
 }
 
+func TestLineValidatesMetricLabels(t *testing.T) {
+	t.Parallel()
+	c := startCluster(t)
+	ns := c.newNamespace(t)
+
+	tooMany := map[string]string{}
+	for i := range 17 {
+		tooMany[fmt.Sprintf("label_%d", i)] = "x"
+	}
+	tests := map[string]struct {
+		labels map[string]string
+		valid  bool
+	}{
+		"valid":             {labels: map[string]string{"router_id": "r1", "_class": "shared"}, valid: true},
+		"reserved":          {labels: map[string]string{"signal": "x"}},
+		"dash":              {labels: map[string]string{"router-id": "x"}},
+		"leading digit":     {labels: map[string]string{"1router": "x"}},
+		"double underscore": {labels: map[string]string{"__name__": "x"}},
+		"long value":        {labels: map[string]string{"router_id": strings.Repeat("a", 257)}},
+		"too many":          {labels: tooMany},
+	}
+	i := 0
+	for name, tc := range tests {
+		i++
+		line := &tramv1.Line{
+			Namespace: ns, Name: fmt.Sprintf("m-%d", i),
+			Spec: tramv1.LineSpec{
+				Source:  tramv1.Spec{Name: "in", Type: "generator"},
+				Sinks:   []tramv1.ReceiverSpec{{Name: "out", Type: "debug", From: "in"}},
+				Metrics: &tramv1.MetricsSpec{Labels: tc.labels},
+			},
+		}
+		err := c.admin.Create(t.Context(), line)
+		if tc.valid {
+			assert.NoError(t, err, name)
+		} else {
+			assert.True(t, apierrors.IsInvalid(err), "%s: %v", name, err)
+		}
+	}
+}
+
 // Without the dispatcher, nobody corrects depot labels: a depot runs only the
 // Lines whose spec.depotRefs name it, whatever their labels.
 func TestDepotIgnoresDepotLabelsSetByHand(t *testing.T) {

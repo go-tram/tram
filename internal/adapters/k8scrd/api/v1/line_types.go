@@ -98,6 +98,19 @@ type MetricsSpec struct {
 	// true.
 	// +optional
 	Tables *bool `json:"tables,omitempty"`
+	// Bytes covers tram.node.bytes, the size of the OTLP data a node
+	// received. Sinks default to true, sources and stages to false.
+	// +optional
+	Bytes *NodeMetricsSpec `json:"bytes,omitempty"`
+	// Labels are added to every metric of the line, e.g. the router or
+	// customer it belongs to. Names are letters, digits and underscores, do
+	// not start with a digit or __, and are not one of TRAM's own labels.
+	// +optional
+	// +kubebuilder:validation:MaxProperties=16
+	// +kubebuilder:validation:XValidation:rule="self.all(k, k.matches('^[a-zA-Z_][a-zA-Z0-9_]*$') && !k.startsWith('__'))",message="label names are letters, digits and underscores, and do not start with a digit or __"
+	// +kubebuilder:validation:XValidation:rule="self.all(k, !(k in ['line', 'node', 'kind', 'signal', 'outcome', 'encoding', 'body', 'op']))",message="line, node, kind, signal, outcome, encoding, body and op are set by TRAM"
+	// +kubebuilder:validation:XValidation:rule="self.all(k, self[k].size() <= 256)",message="label values are at most 256 characters"
+	Labels map[string]string `json:"labels,omitempty"`
 }
 
 // NodeMetricsSpec enables a metric per kind of node.

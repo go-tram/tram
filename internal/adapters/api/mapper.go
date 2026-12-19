@@ -35,6 +35,8 @@ func pbMetricsToMetricsSpec(req *v1.Metrics) domain.MetricsSpec {
 		RequestSize: req.RequestSize,
 		Lookups:     req.Lookups,
 		Tables:      req.Tables,
+		Bytes:       pbNodeMetricsToNodeMetrics(req.GetBytes()),
+		Labels:      req.GetLabels(),
 	}
 }
 
@@ -86,7 +88,9 @@ func lineSpecToPBLine(spec domain.LineSpec) *v1.Line {
 func metricsSpecToPBMetrics(spec domain.MetricsSpec) *v1.Metrics {
 	records := nodeMetricsToPBNodeMetrics(spec.Records)
 	duration := nodeMetricsToPBNodeMetrics(spec.Duration)
-	if records == nil && duration == nil && spec.RequestSize == nil && spec.Lookups == nil && spec.Tables == nil {
+	bytes := nodeMetricsToPBNodeMetrics(spec.Bytes)
+	if records == nil && duration == nil && spec.RequestSize == nil && spec.Lookups == nil && spec.Tables == nil &&
+		bytes == nil && len(spec.Labels) == 0 {
 		return nil
 	}
 	return &v1.Metrics{
@@ -95,6 +99,8 @@ func metricsSpecToPBMetrics(spec domain.MetricsSpec) *v1.Metrics {
 		RequestSize: spec.RequestSize,
 		Lookups:     spec.Lookups,
 		Tables:      spec.Tables,
+		Bytes:       bytes,
+		Labels:      spec.Labels,
 	}
 }
 

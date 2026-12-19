@@ -82,7 +82,7 @@ func New(
 	validator *validator.Validate,
 	logger *slog.Logger,
 	provider metric.MeterProvider,
-	line string,
+	line domain.LineContext,
 ) (*Transform, error) {
 	return newTransform(stage, validator, logger, provider, line, drivers.Factory{})
 }
@@ -92,7 +92,7 @@ func newTransform(
 	validator *validator.Validate,
 	logger *slog.Logger,
 	provider metric.MeterProvider,
-	line string,
+	line domain.LineContext,
 	driverFactory driver.Factory[st.Driver],
 ) (*Transform, error) {
 	generic, opts, drv, err := driver.Split(stage.Spec, driverFactory)
@@ -130,7 +130,7 @@ func action(onError string) st.Action {
 
 func newFailureMetric(
 	provider metric.MeterProvider,
-	line, node string,
+	line domain.LineContext, node string,
 ) (metric.Int64Counter, map[domain.Signal][]metric.AddOption) {
 	counter, err := provider.Meter(meterName).Int64Counter(
 		metrics.Name("stage", Type, "failed"),

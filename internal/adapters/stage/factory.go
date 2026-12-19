@@ -76,11 +76,11 @@ func (f *Factory) New(spec domain.StageSpec, line domain.LineContext) (domain.St
 	case valuemap.Type:
 		return valuemap.New(spec, f.validator, f.logger, f.provider, line)
 	case transform.Type:
-		return transform.New(spec, f.validator, f.logger, f.provider, line.Name)
+		return transform.New(spec, f.validator, f.logger, f.provider, line)
 	case sequence.Type:
-		return sequence.New(spec, f.validator, f.logger, f.provider, line.Name)
+		return sequence.New(spec, f.validator, f.logger, f.provider, line)
 	case sequencecheck.Type:
-		return sequencecheck.New(spec, f.validator, f.logger, f.provider, line.Name)
+		return sequencecheck.New(spec, f.validator, f.logger, f.provider, line)
 	default:
 		return nil, fmt.Errorf("%w: %q", domain.ErrInvalidStageType, spec.Type)
 	}

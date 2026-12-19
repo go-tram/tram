@@ -28,6 +28,7 @@ var (
 	ErrLineWireSinks        = errors.New("cannot wire sink")
 	ErrLineNotFound         = errors.New("line not found")
 	ErrInvalidLineName      = errors.New("line name is invalid")
+	ErrInvalidMetricLabels  = errors.New("metric labels are invalid")
 	ErrLineStopFailed       = errors.New("line stop failed")
 	ErrLineWireFailed       = errors.New("line wire failed")
 	ErrLineBuildFailed      = errors.New("line build failed")

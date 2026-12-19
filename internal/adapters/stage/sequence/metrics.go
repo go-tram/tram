@@ -29,14 +29,14 @@ type stageMetrics struct {
 	evictions metric.Int64Counter
 	markers   metric.Int64Counter
 	closes    metric.Int64Counter
-	line      string
+	line      domain.LineContext
 	node      string
 	reg       metric.Registration
 }
 
 func newStageMetrics(
 	meter metric.Meter,
-	line, node string,
+	line domain.LineContext, node string,
 	signals []domain.Signal,
 	keys func() int,
 	burnMarkers, closeMarkers bool,

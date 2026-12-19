@@ -300,6 +300,8 @@ func metricsToDomain(m *tramv1.MetricsSpec) domain.MetricsSpec {
 		RequestSize: m.RequestSize,
 		Lookups:     m.Lookups,
 		Tables:      m.Tables,
+		Bytes:       nodeMetricsToDomain(m.Bytes),
+		Labels:      m.Labels,
 	}
 }
 

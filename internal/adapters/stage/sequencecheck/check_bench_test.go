@@ -56,7 +56,7 @@ func BenchmarkNotifyLogs(b *testing.B) {
 	logger := slog.New(slog.DiscardHandler)
 	for _, c := range cases {
 		check, err := sequencecheck.New(domain.StageSpec{Name: "check", From: "seq", Spec: c.spec},
-			v, logger, c.provider, "line")
+			v, logger, c.provider, domain.LineContext{Name: "line"})
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -65,7 +65,7 @@ func BenchmarkNotifyLogs(b *testing.B) {
 		}
 		seq, err := sequence.New(domain.StageSpec{Name: "seq", From: "source", Spec: map[string]any{
 			"key": map[string]any{"logs": "record.attributes.get_attr('team')"},
-		}}, v, logger, otel.GetMeterProvider(), "line")
+		}}, v, logger, otel.GetMeterProvider(), domain.LineContext{Name: "line"})
 		if err != nil {
 			b.Fatal(err)
 		}

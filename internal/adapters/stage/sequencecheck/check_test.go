@@ -359,7 +359,7 @@ func TestCountsTheBurnMarkersOfTheSequenceStage(t *testing.T) {
 	v := validator.New(validator.WithRequiredStructEnabled())
 	seq, err := sequence.New(domain.StageSpec{Name: "seq", Type: sequence.Type, From: "in", Spec: map[string]any{
 		"key": map[string]any{"logs": "record.attributes.get_attr('tenant')"}, "burn_markers": true,
-	}}, v, slog.New(slog.DiscardHandler), noop.NewMeterProvider(), "line")
+	}}, v, slog.New(slog.DiscardHandler), noop.NewMeterProvider(), domain.LineContext{Name: "line"})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = seq.Stop() })
 	h := newHarness(t, map[string]any{"gap_timeout": "1m"})
@@ -416,7 +416,7 @@ func TestChecksWhatTheSequenceStageNumbered(t *testing.T) {
 	v := validator.New(validator.WithRequiredStructEnabled())
 	seq, err := sequence.New(domain.StageSpec{Name: "seq", Type: sequence.Type, From: "in", Spec: map[string]any{
 		"key": map[string]any{"logs": "record.attributes.get_attr('tenant')"},
-	}}, v, slog.New(slog.DiscardHandler), noop.NewMeterProvider(), "line")
+	}}, v, slog.New(slog.DiscardHandler), noop.NewMeterProvider(), domain.LineContext{Name: "line"})
 	require.NoError(t, err)
 	h := newHarness(t, map[string]any{"gap_timeout": "1m"})
 
@@ -583,7 +583,7 @@ func TestFindsTheLossAtTheEndOfAnEpoch(t *testing.T) {
 	v := validator.New(validator.WithRequiredStructEnabled())
 	seq, err := sequence.New(domain.StageSpec{Name: "seq", Type: sequence.Type, From: "in", Spec: map[string]any{
 		"key": map[string]any{"logs": "record.attributes.get_attr('tenant')"}, "close_markers": true,
-	}}, v, slog.New(slog.DiscardHandler), noop.NewMeterProvider(), "line")
+	}}, v, slog.New(slog.DiscardHandler), noop.NewMeterProvider(), domain.LineContext{Name: "line"})
 	require.NoError(t, err)
 	h := newHarness(t, map[string]any{"gap_timeout": "1m"})
 	h.now = time.Now()
@@ -623,7 +623,7 @@ func TestInvalidSpecs(t *testing.T) {
 			t.Parallel()
 			_, err := sequencecheck.New(domain.StageSpec{Name: "c", Type: sequencecheck.Type, Spec: spec},
 				validator.New(validator.WithRequiredStructEnabled()), slog.New(slog.DiscardHandler),
-				noop.NewMeterProvider(), "line")
+				noop.NewMeterProvider(), domain.LineContext{Name: "line"})
 			assert.Error(t, err)
 		})
 	}

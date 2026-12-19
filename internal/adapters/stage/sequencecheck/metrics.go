@@ -25,13 +25,13 @@ const meterName = "github.com/go-tram/tram/internal/adapters/stage/sequencecheck
 type stageMetrics struct {
 	numbers     metric.Int64Counter
 	unsequenced metric.Int64Counter
-	line        string
+	line        domain.LineContext
 	node        string
 	byOutcome   map[string]metric.AddOption
 	reg         metric.Registration
 }
 
-func newStageMetrics(meter metric.Meter, line, node string, stats func() (int, int)) *stageMetrics {
+func newStageMetrics(meter metric.Meter, line domain.LineContext, node string, stats func() (int, int)) *stageMetrics {
 	m := &stageMetrics{line: line, node: node, byOutcome: map[string]metric.AddOption{}}
 	for _, outcome := range outcomes() {
 		m.byOutcome[outcome] = m.with(metrics.LabelOutcome, outcome)

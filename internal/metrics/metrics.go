@@ -19,6 +19,7 @@
 package metrics
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -60,16 +61,18 @@ func Name(parts ...string) string {
 }
 
 // NodeLabels returns the labels of a node's metrics: its line and its name,
-// then extra.
-func NodeLabels(line, node string, extra ...attribute.KeyValue) []attribute.KeyValue {
-	return slices.Concat([]attribute.KeyValue{
-		attribute.String(LabelLine, line),
-		attribute.String(LabelNode, node),
-	}, extra)
+// the labels the line adds to its metrics, then extra.
+func NodeLabels(line domain.LineContext, node string, extra ...attribute.KeyValue) []attribute.KeyValue {
+	labels := make([]attribute.KeyValue, 0, 2+len(line.Metrics.Labels)+len(extra))
+	labels = append(labels, attribute.String(LabelLine, line.Name), attribute.String(LabelNode, node))
+	for _, name := range slices.Sorted(maps.Keys(line.Metrics.Labels)) {
+		labels = append(labels, attribute.String(name, line.Metrics.Labels[name]))
+	}
+	return append(labels, extra...)
 }
 
 // WithNode is NodeLabels as the option of a measurement, for Add, Record and
 // Observe. Build it once per series: it sorts the labels into a set.
-func WithNode(line, node string, extra ...attribute.KeyValue) metric.MeasurementOption {
+func WithNode(line domain.LineContext, node string, extra ...attribute.KeyValue) metric.MeasurementOption {
 	return metric.WithAttributeSet(attribute.NewSet(NodeLabels(line, node, extra...)...))
 }

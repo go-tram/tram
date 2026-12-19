@@ -57,3 +57,44 @@ func TestLineSpecEqualComparesMetrics(t *testing.T) {
 	b.Metrics.Duration.Stages = new(true)
 	assert.False(t, a.Equal(b), "a change of the metrics is a change of the line")
 }
+
+func TestBytesDefaultToSinksOnly(t *testing.T) {
+	t.Parallel()
+
+	var unset domain.MetricsSpec
+	assert.False(t, unset.BytesEnabled(domain.KindSource), "tram.source.request.size has the sizes of sources")
+	assert.False(t, unset.BytesEnabled(domain.KindStage))
+	assert.True(t, unset.BytesEnabled(domain.KindSink))
+
+	set := domain.MetricsSpec{Bytes: domain.NodeMetrics{Source: new(true), Sinks: new(false)}}
+	assert.True(t, set.BytesEnabled(domain.KindSource))
+	assert.False(t, set.BytesEnabled(domain.KindSink))
+}
+
+func TestMetricsSpecEqualComparesBytesAndLabels(t *testing.T) {
+	t.Parallel()
+
+	assert.True(t, domain.MetricsSpec{}.Equal(domain.MetricsSpec{Bytes: domain.NodeMetrics{Sinks: new(true)}}),
+		"an unset field equals its default")
+	assert.False(t, domain.MetricsSpec{}.Equal(domain.MetricsSpec{Bytes: domain.NodeMetrics{Source: new(true)}}))
+	assert.True(t, domain.MetricsSpec{}.Equal(domain.MetricsSpec{Labels: map[string]string{}}),
+		"no labels and empty labels are the same")
+	assert.False(t, domain.MetricsSpec{Labels: map[string]string{"router_id": "r1"}}.Equal(
+		domain.MetricsSpec{Labels: map[string]string{"router_id": "r2"}}))
+}
+
+func TestValidateMetricLabels(t *testing.T) {
+	t.Parallel()
+
+	tooMany := map[string]string{}
+	for i := range domain.MaxMetricLabels + 1 {
+		tooMany[string(rune('a'+i))] = "x"
+	}
+	assert.NoError(t, domain.ValidateMetricLabels(nil))
+	assert.NoError(t, domain.ValidateMetricLabels(map[string]string{"router_id": "r1", "_x": "", "A9": "y"}))
+	for _, labels := range []map[string]string{
+		{"op": "x"}, {"9a": "x"}, {"a-b": "x"}, {"__a": "x"}, {"": "x"}, {"a": string(make([]byte, 257))}, tooMany,
+	} {
+		assert.ErrorIs(t, domain.ValidateMetricLabels(labels), domain.ErrInvalidMetricLabels, "%v", labels)
+	}
+}

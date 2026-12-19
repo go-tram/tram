@@ -1121,7 +1121,7 @@ spec:
 
 Put into the key everything that later splits the records of a key over different destinations, like the log type above: a check that sees only the audit logs of a tenant would otherwise report the numbers of its service logs as lost.
 
-**Metrics:** besides the node metrics of its line, with the `line` and the `node` of the stage as labels:
+**Metrics:** besides the node metrics of its line, with the `line` and the `node` of the stage and the labels of the line's [`metrics.labels`](docs.md#labelling-the-metrics-of-a-line) as labels:
 
 | Metric | Type | Labels | Description |
 |--------|------|--------|-------------|
@@ -1219,7 +1219,7 @@ spec:
 | `closed` | A close marker of the [Sequence Stage](#sequence-stage) took the number: its epoch ended before it |
 | `before_start` | Lower than the first number the check saw of its epoch; not checked |
 
-**Metrics:** besides the node metrics of its line, with the `line` and the `node` of the stage as labels:
+**Metrics:** besides the node metrics of its line, with the `line` and the `node` of the stage and the labels of the line's [`metrics.labels`](docs.md#labelling-the-metrics-of-a-line) as labels:
 
 | Metric | Type | Labels | Description |
 |--------|------|--------|-------------|
@@ -1358,7 +1358,7 @@ Within a signal, the resource statements run first, then the scope statements, t
 
 `examples/tests/otlp_with_transform.json` holds this line with test cases; run them with `tram test`.
 
-**Metrics:** besides the node metrics of its line, the stage counts the statements that failed, with the `line`, the `node` of the stage and the `signal` as labels:
+**Metrics:** besides the node metrics of its line, the stage counts the statements that failed, with the `line`, the `node` of the stage, the `signal` and the labels of the line's [`metrics.labels`](docs.md#labelling-the-metrics-of-a-line) as labels:
 
 | Metric | Type | Labels | Description |
 |--------|------|--------|-------------|
@@ -1575,7 +1575,7 @@ spec:
     prefix: links          # keys: links.<tenant>.<router>
 ```
 
-**Metrics:** besides the node metrics of its line, the stage records metrics of its own, with the `line` and the `node` of the stage as labels. The line's [`metrics`](docs.md#choosing-the-metrics-of-a-line) turns them on and off: `lookups` (off by default) for the counters per record, `tables` (on by default) for the state of the table:
+**Metrics:** besides the node metrics of its line, the stage records metrics of its own, with the `line` and the `node` of the stage and the labels of the line's [`metrics.labels`](docs.md#labelling-the-metrics-of-a-line) as labels. The line's [`metrics`](docs.md#choosing-the-metrics-of-a-line) turns them on and off: `lookups` (off by default) for the counters per record, `tables` (on by default) for the state of the table:
 
 | Metric | Type | Labels | Description |
 |--------|------|--------|-------------|

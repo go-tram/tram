@@ -15,6 +15,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/go-tram/tram/internal/core"
 	"github.com/go-tram/tram/internal/core/domain"
@@ -393,4 +394,113 @@ func TestMetricsRecordRequestSizeOfSources(t *testing.T) {
 		attrs("source", "source", encoding, attribute.String("body", "received")): {2, 200},
 		attrs("source", "source", encoding, attribute.String("body", "decoded")):  {2, 1000},
 	}, requestSizes(t, reader))
+}
+
+const bytesMetric = "tram.node.bytes"
+
+func TestMetricsCountBytesOfSinksByDefault(t *testing.T) {
+	t.Parallel()
+
+	c, reg, reader := newMeteredCore(t)
+	_, err := c.UpsertLine(t.Context(), stagedSpec(domain.MetricsSpec{}))
+	require.NoError(t, err)
+
+	event := &domain.Event{
+		Logs:   otlpgen.Logs(otlpgen.Shape{Records: 2, Resources: 1, Teams: 1}),
+		Traces: otlpgen.Traces(otlpgen.Shape{Records: 3, Resources: 1, Teams: 1}),
+	}
+	require.NoError(t, deliver(t, reg, event))
+	require.NoError(t, deliver(t, reg, event))
+
+	assert.Equal(t, map[attribute.Distinct]int64{
+		attrs("sink", "sink", signal(domain.SignalLogs)):   int64(2 * proto.Size(event.Logs)),
+		attrs("sink", "sink", signal(domain.SignalTraces)): int64(2 * proto.Size(event.Traces)),
+	}, collect(t, reader, bytesMetric), "sources and stages leave out their bytes by default")
+}
+
+func TestMetricsCountBytesOfEnabledKinds(t *testing.T) {
+	t.Parallel()
+
+	c, reg, reader := newMeteredCore(t)
+	_, err := c.UpsertLine(t.Context(), stagedSpec(domain.MetricsSpec{
+		Bytes: domain.NodeMetrics{Source: new(true), Stages: new(true), Sinks: new(false)},
+	}))
+	require.NoError(t, err)
+
+	event := logs(3)
+	require.NoError(t, deliver(t, reg, event))
+
+	size := int64(proto.Size(event.Logs))
+	assert.Equal(t, map[attribute.Distinct]int64{
+		attrs("source", "source", signal(domain.SignalLogs)): size,
+		attrs("stage", "stage", signal(domain.SignalLogs)):   size,
+	}, collect(t, reader, bytesMetric))
+}
+
+func TestMetricsCarryTheLabelsOfTheLine(t *testing.T) {
+	t.Parallel()
+
+	labels := []attribute.KeyValue{
+		attribute.String("class", "customer-logs"),
+		attribute.String("router_id", "r1"),
+	}
+	c, reg, reader := newMeteredCore(t)
+	_, err := c.UpsertLine(t.Context(), stagedSpec(domain.MetricsSpec{
+		Labels: map[string]string{"router_id": "r1", "class": "customer-logs"},
+	}))
+	require.NoError(t, err)
+
+	event := logs(1)
+	require.NoError(t, deliver(t, reg, event))
+
+	with := func(kv ...attribute.KeyValue) []attribute.KeyValue { return append(kv, labels...) }
+	assert.Equal(t, map[attribute.Distinct]int64{
+		attrs("source", "source", with(signal(domain.SignalLogs))...): 1,
+		attrs("sink", "sink", with(signal(domain.SignalLogs))...):     1,
+	}, collect(t, reader, recordsMetric))
+	assert.Equal(t, map[attribute.Distinct]int64{
+		attrs("sink", "sink", with(signal(domain.SignalLogs))...): int64(proto.Size(event.Logs)),
+	}, collect(t, reader, bytesMetric))
+	assert.Equal(t, map[attribute.Distinct]int64{
+		attrs("source", "source", with(outcome("ok"))...): 1,
+		attrs("sink", "sink", with(outcome("ok"))...):     1,
+	}, collect(t, reader, durationMetric))
+}
+
+func TestMetricsFollowChangedLabels(t *testing.T) {
+	t.Parallel()
+
+	c, reg, reader := newMeteredCore(t)
+	_, err := c.UpsertLine(t.Context(), stagedSpec(domain.MetricsSpec{Labels: map[string]string{"router_id": "r1"}}))
+	require.NoError(t, err)
+	_, err = c.UpsertLine(t.Context(), stagedSpec(domain.MetricsSpec{Labels: map[string]string{"router_id": "r2"}}))
+	require.NoError(t, err)
+	require.Equal(t, 1, reg.sourceCount(), "a change of the labels keeps the source running")
+
+	require.NoError(t, deliver(t, reg, logs(1)))
+
+	assert.Equal(t, map[attribute.Distinct]int64{
+		attrs("source", "source", signal(domain.SignalLogs), attribute.String("router_id", "r2")): 1,
+		attrs("sink", "sink", signal(domain.SignalLogs), attribute.String("router_id", "r2")):     1,
+	}, collect(t, reader, recordsMetric))
+}
+
+func TestLinesWithInvalidMetricLabelsAreRefused(t *testing.T) {
+	t.Parallel()
+
+	for name, labels := range map[string]map[string]string{
+		"reserved":          {"line": "x"},
+		"leading digit":     {"1router": "x"},
+		"dash":              {"router-id": "x"},
+		"double underscore": {"__name__": "x"},
+		"long value":        {"router_id": string(make([]byte, 257))},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			c, _ := newCore(t)
+			_, err := c.UpsertLine(t.Context(), stagedSpec(domain.MetricsSpec{Labels: labels}))
+			require.ErrorIs(t, err, domain.ErrInvalidMetricLabels)
+		})
+	}
 }

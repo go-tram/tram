@@ -17,6 +17,9 @@ import (
 )
 
 func newTree(spec domain.LineSpec) (*domain.Tree, error) {
+	if err := domain.ValidateMetricLabels(spec.Metrics.Labels); err != nil {
+		return nil, err
+	}
 	tree, err := domain.NewTree(spec)
 	if err != nil {
 		return nil, err

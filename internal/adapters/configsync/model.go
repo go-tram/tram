@@ -41,11 +41,13 @@ type LineSpec struct {
 // MetricsSpec and NodeMetricsSpec mirror domain.MetricsSpec; unset fields keep
 // the defaults and are left out of written files.
 type MetricsSpec struct {
-	Records     *NodeMetricsSpec `json:"records,omitempty"`
-	Duration    *NodeMetricsSpec `json:"duration,omitempty"`
-	RequestSize *bool            `json:"request_size,omitempty"`
-	Lookups     *bool            `json:"lookups,omitempty"`
-	Tables      *bool            `json:"tables,omitempty"`
+	Records     *NodeMetricsSpec  `json:"records,omitempty"`
+	Duration    *NodeMetricsSpec  `json:"duration,omitempty"`
+	RequestSize *bool             `json:"request_size,omitempty"`
+	Lookups     *bool             `json:"lookups,omitempty"`
+	Tables      *bool             `json:"tables,omitempty"`
+	Bytes       *NodeMetricsSpec  `json:"bytes,omitempty"`
+	Labels      map[string]string `json:"labels,omitempty"`
 }
 
 type NodeMetricsSpec struct {
@@ -64,6 +66,8 @@ func (m *MetricsSpec) asDomain() domain.MetricsSpec {
 		RequestSize: m.RequestSize,
 		Lookups:     m.Lookups,
 		Tables:      m.Tables,
+		Bytes:       m.Bytes.asDomain(),
+		Labels:      m.Labels,
 	}
 }
 
@@ -81,9 +85,11 @@ func metricsFromDomain(m domain.MetricsSpec) *MetricsSpec {
 		RequestSize: m.RequestSize,
 		Lookups:     m.Lookups,
 		Tables:      m.Tables,
+		Bytes:       nodeMetricsFromDomain(m.Bytes),
+		Labels:      m.Labels,
 	}
 	if spec.Records == nil && spec.Duration == nil && spec.RequestSize == nil &&
-		spec.Lookups == nil && spec.Tables == nil {
+		spec.Lookups == nil && spec.Tables == nil && spec.Bytes == nil && len(spec.Labels) == 0 {
 		return nil
 	}
 	return spec

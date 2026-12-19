@@ -817,8 +817,11 @@ To check that every event arrived, number the events and check the numbers at th
 |--------|------|--------|-------------|
 | `tram_node_records_total` | Counter | `line`, `node`, `kind`, `signal` | Records the node received: log records, metric data points and spans. `kind` is `source`, `stage` or `sink`, `signal` is `logs`, `metrics` or `traces` |
 | `tram_node_records_out_total` | Counter | `line`, `node`, `kind`, `signal` | Records a source or stage passed on: log records, metric data points and spans. With several children, each record counts once, not once per child. Sinks pass nothing on |
+| `tram_node_bytes_total` | Counter | `line`, `node`, `kind`, `signal` | Size of the OTLP data the node received, in bytes, encoded as protobuf without compression: the volume, whatever a sink's compression or protocol. Recorded by sinks by default |
 | `tram_node_duration_seconds` | Histogram | `line`, `node`, `kind`, `outcome` | Time the node took to handle an event. `outcome` is `ok`, `rejected` (the event was refused for good, e.g. by a `validation` stage), `cancelled` (the caller gave up, e.g. an OTLP client that closed its connection) or `error`. An expired `delivery_timeout` counts as `error`, since then TRAM took too long |
 | `tram_source_request_size_bytes` | Histogram | `line`, `node`, `kind`, `encoding`, `body` | Size of the requests a source decoded events from, such as the OTLP source. `body` is `received` (as sent, e.g. gzip-compressed) or `decoded` (after undoing the content encoding), `encoding` is `gzip` or `identity`. Sources that consume messages, like the broker source, report nothing |
+
+Every metric of a line, the ones above and those of its components like the [Sequence Stage](COMPONENTS.md#sequence-stage), also carries the labels the line sets in [`metrics.labels`](#labelling-the-metrics-of-a-line).
 
 The endpoint also serves the Go runtime (`go_*`) and process (`process_*`) metrics.
 
@@ -856,6 +859,7 @@ Every node is a series of its own per metric, so many lines with several stages 
 | `records` | `tram_node_records_total` and `tram_node_records_out_total` | `source: true`, `stages: false`, `sinks: true` |
 | `duration` | `tram_node_duration_seconds` | `source: true`, `stages: false`, `sinks: true` |
 | `request_size` | `tram_source_request_size_bytes` | `true` |
+| `bytes` | `tram_node_bytes_total` | `source: false`, `stages: false`, `sinks: true`; a source's sizes are in `tram_source_request_size_bytes` |
 | `lookups` | the lookup counters of [`value_map`](COMPONENTS.md#value-map-stage) stages, per record | `false` |
 | `tables` | the table metrics of [`value_map`](COMPONENTS.md#value-map-stage) stages: size, staleness, connection, updates | `true` |
 
@@ -868,7 +872,38 @@ To see what each stage of a line drops and how long it takes:
 }
 ```
 
+The field also sets the labels of the line's metrics, see [Labelling the metrics of a line](#labelling-the-metrics-of-a-line).
+
 The field is part of the line in the API, in the files of the file sync and in the `Line` resource of the Kubernetes operator (`spec.metrics`). Changing it rewires the line's stages and sinks but keeps its source running. Series of a node that stops being measured stay at their last value until TRAM restarts.
+
+### Labelling the metrics of a line
+
+The `line` label names a line, but not what it belongs to, such as the router or customer it delivers for. Many lines of one router can run in one instance, so neither the pod nor the namespace tells them apart. `metrics.labels` adds fixed labels to every metric of the line, the core's and its components':
+
+```json
+"metrics": {
+  "labels": {"router_id": "0b5e1d2c-3f4a-4b6c-8d9e-0a1b2c3d4e5f", "router_class": "shared", "class": "customer-logs"}
+}
+```
+
+A line has one value per label, so labels add no series. The rules:
+
+- at most 16 labels
+- names are letters, digits and underscores, and do not start with a digit or `__`
+- `line`, `node`, `kind`, `signal`, `outcome`, `encoding`, `body` and `op` are TRAM's own and cannot be set
+- values are at most 256 bytes
+
+A line with invalid labels is refused. Changing the labels rewires the line's stages and sinks but keeps its source running; the series with the old labels stay at their last value until TRAM restarts.
+
+What a router delivered, over all its lines, in bytes and records per second:
+
+```promql
+sum by (router_id) (rate(tram_node_bytes_total{kind="sink"}[5m]))
+sum by (router_id) (rate(tram_node_records_total{kind="sink"}[5m]))
+```
+
+Restrict `node` to the sinks that deliver, if lines also have sinks that hand events on inside TRAM, such as a buffer.
+
 
 ---
 

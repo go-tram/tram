@@ -321,7 +321,7 @@ spec:
 | `source` | Yes | The source: `name`, `type` and its `spec` |
 | `stages[]` | No | The stages: `name`, `type`, `from` (the source or a stage) and `spec` |
 | `sinks[]` | Yes | The sinks: `name`, `type`, `from` (the source or a stage) and `spec` |
-| `metrics` | No | The metrics the line records, per kind of node: `records` and `duration` (each with `source`, `stages`, `sinks`) and `request_size`; unset fields keep their defaults, see [Choosing the metrics of a line](../../../docs.md#choosing-the-metrics-of-a-line) |
+| `metrics` | No | The metrics the line records, per kind of node: `records`, `duration` and `bytes` (each with `source`, `stages`, `sinks`), `request_size`, and `labels` added to all of them; unset fields keep their defaults, see [Choosing the metrics of a line](../../../docs.md#choosing-the-metrics-of-a-line) and [Labelling the metrics of a line](../../../docs.md#labelling-the-metrics-of-a-line) |
 | `suspended` | No | `true` keeps the line defined but does not run its source: no ports are opened and no consumers are attached. Default `false` |
 
 The status:

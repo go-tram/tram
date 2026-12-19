@@ -13,6 +13,7 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/go-tram/tram/internal/core/domain"
 	metricnames "github.com/go-tram/tram/internal/metrics"
@@ -30,6 +31,7 @@ const (
 type metrics struct {
 	records     metric.Int64Counter
 	recordsOut  metric.Int64Counter
+	bytes       metric.Int64Counter
 	duration    metric.Float64Histogram
 	requestSize metric.Int64Histogram
 }
@@ -48,6 +50,12 @@ func newMetrics(provider metric.MeterProvider) (*metrics, error) {
 		),
 		metric.WithUnit("{record}"),
 	)
+	bytes, bytesErr := meter.Int64Counter(metricnames.Name("node", "bytes"),
+		metric.WithDescription(
+			"Size of the OTLP data a node received, encoded as protobuf without compression",
+		),
+		metric.WithUnit("By"),
+	)
 	duration, durationErr := meter.Float64Histogram(
 		metricnames.Name("node", "duration"),
 		metric.WithDescription("Time a node took to handle an event, including the nodes below it"),
@@ -62,8 +70,10 @@ func newMetrics(provider metric.MeterProvider) (*metrics, error) {
 		metric.WithUnit("By"),
 		metric.WithExplicitBucketBoundaries(requestSizeBuckets()...),
 	)
-	return &metrics{records: records, recordsOut: recordsOut, duration: duration, requestSize: requestSize},
-		errors.Join(recordsErr, recordsOutErr, durationErr, requestSizeErr)
+	return &metrics{
+			records: records, recordsOut: recordsOut, bytes: bytes, duration: duration, requestSize: requestSize,
+		},
+		errors.Join(recordsErr, recordsOutErr, bytesErr, durationErr, requestSizeErr)
 }
 
 // Ingresses commonly limit requests to 1 or 2 MB, and the OTLP source accepts
@@ -85,10 +95,45 @@ func durationBuckets() []float64 {
 	}
 }
 
-func nodeAttributes(line string, node *domain.Node) func(key, value string) metric.MeasurementOption {
+func nodeAttributes(line domain.LineContext, node *domain.Node) func(key, value string) metric.MeasurementOption {
 	kind := attribute.String(metricnames.LabelKind, string(node.Kind))
 	return func(key, value string) metric.MeasurementOption {
 		return metricnames.WithNode(line, node.Name, kind, attribute.String(key, value))
+	}
+}
+
+// byteCounter counts the size of the OTLP data of each signal of an event.
+type byteCounter struct {
+	counter              metric.Int64Counter
+	logs, metrics, spans []metric.AddOption
+}
+
+func newByteCounter(counter metric.Int64Counter, with func(key, value string) metric.MeasurementOption) byteCounter {
+	add := func(signal domain.Signal) []metric.AddOption {
+		return []metric.AddOption{with(metricnames.LabelSignal, string(signal))}
+	}
+	return byteCounter{
+		counter: counter,
+		logs:    add(domain.SignalLogs),
+		metrics: add(domain.SignalMetrics),
+		spans:   add(domain.SignalTraces),
+	}
+}
+
+// count does nothing for the zero byteCounter, the one of nodes whose line
+// leaves out their bytes.
+func (c *byteCounter) count(ctx context.Context, event *domain.Event) {
+	if c.counter == nil || event == nil {
+		return
+	}
+	c.add(ctx, event.Logs, c.logs)
+	c.add(ctx, event.Metrics, c.metrics)
+	c.add(ctx, event.Traces, c.spans)
+}
+
+func (c *byteCounter) add(ctx context.Context, data proto.Message, signal []metric.AddOption) {
+	if size := proto.Size(data); size > 0 {
+		c.counter.Add(ctx, int64(size), signal...)
 	}
 }
 
@@ -134,7 +179,7 @@ func (m *metrics) output(spec domain.LineSpec, node *domain.Node) recordCounter 
 	if !spec.Metrics.Records.Enabled(node.Kind) {
 		return recordCounter{}
 	}
-	return newRecordCounter(m.recordsOut, nodeAttributes(spec.Name, node))
+	return newRecordCounter(m.recordsOut, nodeAttributes(lineContext(spec), node))
 }
 
 // instrument returns the subscriber unchanged if its line leaves out every
@@ -145,16 +190,21 @@ func (m *metrics) instrument(
 	subscriber domain.Subscriber,
 ) domain.Subscriber {
 	records := spec.Metrics.Records.Enabled(node.Kind)
+	bytes := spec.Metrics.BytesEnabled(node.Kind)
 	duration := spec.Metrics.Duration.Enabled(node.Kind)
 	requests := node.Kind == domain.KindSource && spec.Metrics.RequestSizeEnabled()
-	if !records && !duration && !requests {
+	if !records && !bytes && !duration && !requests {
 		return subscriber
 	}
 
-	with := nodeAttributes(spec.Name, node)
+	line := lineContext(spec)
+	with := nodeAttributes(line, node)
 	s := &instrumentedSubscriber{Subscriber: subscriber}
 	if records {
 		s.records = newRecordCounter(m.records, with)
+	}
+	if bytes {
+		s.bytes = newByteCounter(m.bytes, with)
 	}
 	if duration {
 		record := func(outcome string) []metric.RecordOption {
@@ -167,7 +217,7 @@ func (m *metrics) instrument(
 		s.failed = record(outcomeError)
 	}
 	if requests {
-		s.requests = newRequestSizes(m.requestSize, spec.Name, node)
+		s.requests = newRequestSizes(m.requestSize, line, node)
 	}
 	return s
 }
@@ -184,7 +234,7 @@ type sizeOptions struct {
 	received, decoded metric.RecordOption
 }
 
-func newRequestSizes(histogram metric.Int64Histogram, line string, node *domain.Node) *requestSizes {
+func newRequestSizes(histogram metric.Int64Histogram, line domain.LineContext, node *domain.Node) *requestSizes {
 	r := &requestSizes{histogram: histogram, base: metricnames.NodeLabels(line, node.Name,
 		attribute.String(metricnames.LabelKind, string(node.Kind)))}
 	r.byEncoding = map[string]sizeOptions{"identity": r.options("identity"), "gzip": r.options("gzip")}
@@ -213,6 +263,7 @@ type instrumentedSubscriber struct {
 	domain.Subscriber
 
 	records recordCounter
+	bytes   byteCounter
 	// duration is nil if the line leaves out the duration of the node.
 	duration                        metric.Float64Histogram
 	ok, rejected, cancelled, failed []metric.RecordOption
@@ -222,6 +273,7 @@ type instrumentedSubscriber struct {
 
 func (s *instrumentedSubscriber) Notify(ctx context.Context, event *domain.Event) error {
 	s.records.count(ctx, event)
+	s.bytes.count(ctx, event)
 	if s.requests != nil && event.Request != nil {
 		s.requests.record(ctx, event.Request)
 	}

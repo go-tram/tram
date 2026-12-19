@@ -598,7 +598,7 @@ func TestAStopWaitsForTheEventsInFlightBeforeClosing(t *testing.T) {
 	s, err := sequence.New(domain.StageSpec{Name: "seq", Type: sequence.Type, From: "in", Spec: map[string]any{
 		"key": map[string]any{"logs": tenantKey}, "close_markers": true,
 	}}, validator.New(validator.WithRequiredStructEnabled()), slog.New(slog.DiscardHandler),
-		noop.NewMeterProvider(), "line")
+		noop.NewMeterProvider(), domain.LineContext{Name: "line"})
 	require.NoError(t, err)
 	out := &gate{entered: make(chan struct{}), open: make(chan struct{})}
 	require.NoError(t, s.Subscribe(out))
@@ -703,7 +703,7 @@ func TestInvalidSpecs(t *testing.T) {
 			t.Parallel()
 			_, err := sequence.New(domain.StageSpec{Name: "seq", Type: sequence.Type, Spec: spec},
 				validator.New(validator.WithRequiredStructEnabled()), slog.New(slog.DiscardHandler),
-				noop.NewMeterProvider(), "line")
+				noop.NewMeterProvider(), domain.LineContext{Name: "line"})
 			assert.Error(t, err)
 		})
 	}
@@ -771,4 +771,40 @@ func series(t *testing.T, reader sdkmetric.Reader) map[string]int64 {
 		}
 	}
 	return out
+}
+
+func TestTheMetricsCarryTheLabelsOfTheLine(t *testing.T) {
+	t.Parallel()
+	reader := sdkmetric.NewManualReader()
+	line := domain.LineContext{Name: "line", Metrics: domain.MetricsSpec{Labels: map[string]string{"router_id": "r1"}}}
+	s, err := sequence.New(
+		domain.StageSpec{Name: "seq", Type: sequence.Type, From: "in", Spec: map[string]any{
+			"key": map[string]any{"logs": tenantKey},
+		}},
+		validator.New(validator.WithRequiredStructEnabled()), slog.New(slog.DiscardHandler),
+		sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)), line,
+	)
+	require.NoError(t, err)
+	require.NoError(t, s.Subscribe(&collector{}))
+	t.Cleanup(func() { _ = s.Stop() })
+
+	require.NoError(t, s.Notify(t.Context(), logs("a")))
+
+	var rm metricdata.ResourceMetrics
+	require.NoError(t, reader.Collect(t.Context(), &rm))
+	var seen int
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			sum, ok := m.Data.(metricdata.Sum[int64])
+			if !ok {
+				continue
+			}
+			for _, dp := range sum.DataPoints {
+				v, found := dp.Attributes.Value("router_id")
+				assert.True(t, found && v.AsString() == "r1", "%s carries the line's labels", m.Name)
+				seen++
+			}
+		}
+	}
+	assert.Positive(t, seen)
 }

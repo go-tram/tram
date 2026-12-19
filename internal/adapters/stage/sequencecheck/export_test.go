@@ -26,7 +26,7 @@ func NewWithClock(
 	line string,
 	now func() time.Time,
 ) (*Check, error) {
-	return newCheck(stage, validator, logger, provider, line, now)
+	return newCheck(stage, validator, logger, provider, domain.LineContext{Name: line}, now)
 }
 
 // Sweep settles what waited longer than the gap timeout.

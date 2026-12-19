@@ -69,7 +69,7 @@ func New(
 	validator *validator.Validate,
 	logger *slog.Logger,
 	provider metric.MeterProvider,
-	line string,
+	line domain.LineContext,
 ) (*Sequence, error) {
 	return newSequence(stage, validator, logger, provider, line, time.Now)
 }
@@ -79,7 +79,7 @@ func newSequence(
 	validator *validator.Validate,
 	logger *slog.Logger,
 	provider metric.MeterProvider,
-	line string,
+	line domain.LineContext,
 	now func() time.Time,
 ) (*Sequence, error) {
 	b, err := base.New[Spec](stage.Name, stage.From, stage.Spec, validator)

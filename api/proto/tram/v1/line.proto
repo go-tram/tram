@@ -55,6 +55,13 @@ message Metrics {
   // The state of the tables of value map stages: entries, staleness,
   // connection and updates. Defaults to true.
   optional bool tables = 5;
+  // tram.node.bytes, the size of the OTLP data a node received. Sinks default
+  // to true, sources and stages to false.
+  NodeMetrics bytes = 6;
+  // Labels added to every metric of the line. Names are letters, digits and
+  // underscores, do not start with a digit or __, and are not one of TRAM's
+  // own labels.
+  map<string, string> labels = 7;
 }
 
 message Line {

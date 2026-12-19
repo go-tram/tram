@@ -27,7 +27,9 @@ func TestLineFileMapsMetrics(t *testing.T) {
 		"metrics": {
 			"records": {"stages": true},
 			"duration": {"source": false},
-			"request_size": false
+			"request_size": false,
+			"bytes": {"source": true},
+			"labels": {"router_id": "r1"}
 		}
 	}}`), &line))
 
@@ -35,6 +37,8 @@ func TestLineFileMapsMetrics(t *testing.T) {
 		Records:     domain.NodeMetrics{Stages: new(true)},
 		Duration:    domain.NodeMetrics{Source: new(false)},
 		RequestSize: new(false),
+		Bytes:       domain.NodeMetrics{Source: new(true)},
+		Labels:      map[string]string{"router_id": "r1"},
 	}
 	assert.Equal(t, want, line.AsDomain().Metrics)
 	assert.Equal(t, line.Line.Metrics, configsync.LineFromDomain(*line.AsDomain()).Line.Metrics,
