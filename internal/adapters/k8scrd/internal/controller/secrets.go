@@ -19,23 +19,15 @@ import (
 
 	tramv1 "github.com/go-tram/tram/internal/adapters/k8scrd/api/v1"
 	"github.com/go-tram/tram/internal/core/domain"
+	"github.com/go-tram/tram/internal/valueref"
 )
 
-const (
-	valueFromKey         = "valueFrom"
-	secretKeyRefKey      = "secretKeyRef"
-	configMapSelectorKey = "configMapSelector"
-	// mergeKey chooses, next to a configMapSelector, how keys that several
-	// selected config maps hold are merged: mergeUnique or mergeUnion.
-	mergeKey = "merge"
-
-	// secretIndex indexes Line resources by the secrets they refer to.
-	secretIndex = "spec.secretRefs" //nolint:gosec // The name of an index, no credential.
-)
+// secretIndex indexes Line resources by the secrets they refer to.
+const secretIndex = "spec.secretRefs" //nolint:gosec // The name of an index, no credential.
 
 var (
 	// ErrInvalidSecretRef is a reference that resolving cannot fix by retrying.
-	ErrInvalidSecretRef = errors.New("invalid secret reference")
+	ErrInvalidSecretRef = valueref.ErrInvalidSecretKeyRef
 	// ErrSecretNotFound may go away once the secret or its key is created.
 	ErrSecretNotFound = errors.New("secret not found")
 )
@@ -52,90 +44,29 @@ type ref struct {
 	configMaps *configMapSelector
 }
 
-// refOf reports whether value is a reference:
-// {"valueFrom": {"secretKeyRef": {"name": ..., "key": ...}}} or
-// {"valueFrom": {"configMapSelector": {"matchLabels": ...}}}, optionally with
-// "merge" next to the configMapSelector. Other objects with a valueFrom key
-// are not references.
-func refOf(value any) (ref, bool, error) {
-	object, ok := value.(map[string]any)
-	if !ok || len(object) != 1 {
-		return ref{}, false, nil
-	}
-	valueFrom, ok := object[valueFromKey].(map[string]any)
-	if !ok {
-		return ref{}, false, nil
-	}
-	if selector, isSelector := valueFrom[configMapSelectorKey]; isSelector {
-		merge, hasMerge := valueFrom[mergeKey]
-		if len(valueFrom) > 2 || (len(valueFrom) == 2 && !hasMerge) {
-			return ref{}, false, nil
-		}
-		configMaps, err := configMapSelectorOf(selector, merge)
+// refOf parses the config map selector of r, and its merge: mergeUnique or
+// mergeUnion.
+func refOf(r valueref.Ref) (ref, error) {
+	if r.ConfigMaps != nil {
+		configMaps, err := configMapSelectorOf(r.ConfigMaps.Selector, r.ConfigMaps.Merge)
 		if err != nil {
-			return ref{}, true, err
+			return ref{}, err
 		}
-		return ref{configMaps: configMaps}, true, nil
+		return ref{configMaps: configMaps}, nil
 	}
-	if len(valueFrom) != 1 {
-		return ref{}, false, nil
-	}
-	selector, ok := valueFrom[secretKeyRefKey]
-	if !ok {
-		return ref{}, false, nil
-	}
-
-	fields, ok := selector.(map[string]any)
-	if !ok {
-		return ref{}, true, fmt.Errorf("%w: secretKeyRef is not an object", ErrInvalidSecretRef)
-	}
-	name, _ := fields["name"].(string)
-	key, _ := fields["key"].(string)
-	if name == "" || key == "" || len(fields) != 2 {
-		return ref{}, true, fmt.Errorf("%w: secretKeyRef needs exactly a name and a key", ErrInvalidSecretRef)
-	}
-	return ref{secret: &secretRef{name: name, key: key}}, true, nil
+	return ref{secret: &secretRef{name: r.Secret.Name, key: r.Secret.Key}}, nil
 }
 
 // replaceRefs returns a copy of value in which replace has replaced every
 // reference, and whether there were any. value is not modified.
 func replaceRefs(value any, replace func(ref) (any, error)) (any, bool, error) {
-	r, isRef, err := refOf(value)
-	if err != nil {
-		return nil, true, err
-	}
-	if isRef {
-		replaced, replaceErr := replace(r)
-		return replaced, true, replaceErr
-	}
-
-	var found bool
-	switch v := value.(type) {
-	case map[string]any:
-		out := make(map[string]any, len(v))
-		for key, item := range v {
-			replaced, itemFound, itemErr := replaceRefs(item, replace)
-			if itemErr != nil {
-				return nil, true, fmt.Errorf("%s: %w", key, itemErr)
-			}
-			found = found || itemFound
-			out[key] = replaced
+	return valueref.Replace(value, func(r valueref.Ref) (any, error) {
+		parsed, err := refOf(r)
+		if err != nil {
+			return nil, err
 		}
-		return out, found, nil
-	case []any:
-		out := make([]any, len(v))
-		for i, item := range v {
-			replaced, itemFound, itemErr := replaceRefs(item, replace)
-			if itemErr != nil {
-				return nil, true, fmt.Errorf("[%d]: %w", i, itemErr)
-			}
-			found = found || itemFound
-			out[i] = replaced
-		}
-		return out, found, nil
-	default:
-		return value, false, nil
-	}
+		return replace(parsed)
+	})
 }
 
 // specRefs walks the component specs of spec.

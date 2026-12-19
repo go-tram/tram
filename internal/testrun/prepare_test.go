@@ -104,6 +104,40 @@ func TestPrepareConfigMapSelectorNotResolvable(t *testing.T) {
 	assert.Contains(t, err.Error(), "configMapSelector")
 }
 
+// A valueFrom of another kind is no reference, as for the dispatcher: the
+// stage gets it as it is.
+func TestPrepareKeepsOtherValueFromKinds(t *testing.T) {
+	t.Parallel()
+
+	other := map[string]any{"valueFrom": map[string]any{"configMapKeyRef": map[string]any{"name": "c"}}}
+	spec := domain.LineSpec{
+		Name: "s",
+		Stages: []domain.StageSpec{
+			{Name: "stage", Type: "some_stage", From: "in", Spec: map[string]any{"value": other}},
+		},
+	}
+
+	prepared, err := testrun.Prepare(spec, map[string]string{})
+	require.NoError(t, err)
+	assert.Equal(t, other, prepared.Stages[0].Spec["value"])
+}
+
+func TestPrepareRejectsAnInvalidSecretKeyRef(t *testing.T) {
+	t.Parallel()
+
+	spec := domain.LineSpec{
+		Name: "s",
+		Stages: []domain.StageSpec{{
+			Name: "stage", Type: "some_stage", From: "in",
+			Spec: map[string]any{"token": secretRef("my-secret", "")},
+		}},
+	}
+
+	_, err := testrun.Prepare(spec, map[string]string{"my-secret/": "x"})
+	require.ErrorIs(t, err, testrun.ErrUnresolvableRef)
+	assert.Contains(t, err.Error(), "secretKeyRef needs exactly a name and a key")
+}
+
 func TestPrepareLeavesSourceAndSinkSpecsUntouched(t *testing.T) {
 	t.Parallel()
 
