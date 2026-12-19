@@ -8,8 +8,6 @@ package sequence
 import (
 	"context"
 
-	"google.golang.org/protobuf/proto"
-
 	"github.com/go-tram/tram/internal/adapters/celentry"
 	"github.com/go-tram/tram/internal/core/domain"
 
@@ -135,7 +133,7 @@ func (s *Sequence) keysOfMetrics(data *metricspb.MetricsData) (*keyed, error) {
 	for _, rm := range data.GetResourceMetrics() {
 		for _, sm := range rm.GetScopeMetrics() {
 			for _, m := range sm.GetMetrics() {
-				for _, dp := range dataPoints(m) {
+				for dp := range domain.DataPoints(m) {
 					key, err := keyOf(rm, sm, m, dp)
 					if err != nil {
 						return nil, err
@@ -146,32 +144,4 @@ func (s *Sequence) keysOfMetrics(data *metricspb.MetricsData) (*keyed, error) {
 		}
 	}
 	return k, nil
-}
-
-// dataPoints returns the data points of m, whatever its type.
-func dataPoints(m *metricspb.Metric) []proto.Message {
-	var out []proto.Message
-	switch data := m.GetData().(type) {
-	case *metricspb.Metric_Gauge:
-		for _, dp := range data.Gauge.GetDataPoints() {
-			out = append(out, dp)
-		}
-	case *metricspb.Metric_Sum:
-		for _, dp := range data.Sum.GetDataPoints() {
-			out = append(out, dp)
-		}
-	case *metricspb.Metric_Histogram:
-		for _, dp := range data.Histogram.GetDataPoints() {
-			out = append(out, dp)
-		}
-	case *metricspb.Metric_ExponentialHistogram:
-		for _, dp := range data.ExponentialHistogram.GetDataPoints() {
-			out = append(out, dp)
-		}
-	case *metricspb.Metric_Summary:
-		for _, dp := range data.Summary.GetDataPoints() {
-			out = append(out, dp)
-		}
-	}
-	return out
 }

@@ -81,33 +81,14 @@ func (c *keyCheck) traces(traces *tracepb.TracesData) {
 	}
 }
 
+// metric checks the attributes of each data point and of its exemplars;
+// summaries have no exemplars.
 func (c *keyCheck) metric(m *metricspb.Metric) {
-	switch data := m.GetData().(type) {
-	case *metricspb.Metric_Gauge:
-		c.numberDataPoints(data.Gauge.GetDataPoints())
-	case *metricspb.Metric_Sum:
-		c.numberDataPoints(data.Sum.GetDataPoints())
-	case *metricspb.Metric_Histogram:
-		for _, dp := range data.Histogram.GetDataPoints() {
-			c.attributes(dp.GetAttributes())
-			c.exemplars(dp.GetExemplars())
-		}
-	case *metricspb.Metric_ExponentialHistogram:
-		for _, dp := range data.ExponentialHistogram.GetDataPoints() {
-			c.attributes(dp.GetAttributes())
-			c.exemplars(dp.GetExemplars())
-		}
-	case *metricspb.Metric_Summary:
-		for _, dp := range data.Summary.GetDataPoints() {
-			c.attributes(dp.GetAttributes())
-		}
-	}
-}
-
-func (c *keyCheck) numberDataPoints(points []*metricspb.NumberDataPoint) {
-	for _, dp := range points {
+	for dp := range domain.DataPoints(m) {
 		c.attributes(dp.GetAttributes())
-		c.exemplars(dp.GetExemplars())
+		if withExemplars, ok := dp.(interface{ GetExemplars() []*metricspb.Exemplar }); ok {
+			c.exemplars(withExemplars.GetExemplars())
+		}
 	}
 }
 

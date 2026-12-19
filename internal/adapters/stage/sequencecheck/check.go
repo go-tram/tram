@@ -17,6 +17,7 @@
 package sequencecheck
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -29,16 +30,15 @@ import (
 
 	"github.com/go-tram/tram/internal/adapters/celentry"
 	"github.com/go-tram/tram/internal/adapters/stage/base"
+	"github.com/go-tram/tram/internal/adapters/stage/sequence"
 	"github.com/go-tram/tram/internal/core/domain"
 )
 
 const Type = "sequence_check"
 
-// Defaults of the spec, the names the sequence stage writes by default.
+// Defaults of the spec. The attribute names default to those the sequence
+// stage writes.
 const (
-	defaultEpochAttr  = "tram.seq.epoch"
-	defaultNumberAttr = "tram.seq.number"
-	defaultCountAttr  = "tram.seq.count"
 	defaultGapTimeout = 5 * time.Minute
 )
 
@@ -101,9 +101,9 @@ func newCheck(
 	spec := b.Spec()
 	c := &Check{
 		Stage:      b,
-		epochAttr:  valueOr(spec.EpochAttr, defaultEpochAttr),
-		numberAttr: valueOr(spec.NumberAttr, defaultNumberAttr),
-		countAttr:  valueOr(spec.CountAttr, defaultCountAttr),
+		epochAttr:  cmp.Or(spec.EpochAttr, sequence.DefaultEpochAttr),
+		numberAttr: cmp.Or(spec.NumberAttr, sequence.DefaultNumberAttr),
+		countAttr:  cmp.Or(spec.CountAttr, sequence.DefaultCountAttr),
 		keyLogs:    spec.Key.Logs != "",
 		keyMetrics: spec.Key.Metrics != "",
 		keyTraces:  spec.Key.Traces != "",
@@ -120,7 +120,7 @@ func newCheck(
 			return nil, fmt.Errorf("%w: gap_timeout %q", ErrInvalidSpec, spec.GapTimeout)
 		}
 	}
-	idleTTL, err := time.ParseDuration(valueOr(spec.IdleTTL, "0s"))
+	idleTTL, err := time.ParseDuration(cmp.Or(spec.IdleTTL, "0s"))
 	if err != nil || idleTTL < 0 {
 		return nil, fmt.Errorf("%w: idle_ttl %q", ErrInvalidSpec, spec.IdleTTL)
 	}
@@ -216,11 +216,4 @@ func (c *Check) report(ctx context.Context, counts map[string]int, gaps []gap) {
 // report a gap soon after its timeout, but not more often than needed.
 func sweepInterval(gapTimeout time.Duration) time.Duration {
 	return min(max(gapTimeout/4, minSweep), maxSweep) //nolint:mnd // A quarter of the timeout.
-}
-
-func valueOr(value, fallback string) string {
-	if value == "" {
-		return fallback
-	}
-	return value
 }
