@@ -4066,6 +4066,16 @@
 <td><code>'logs.' + resource.attributes.get_attr('service.name')</code></td>
 </tr>
 <tr>
+<td><code>is_uuid(value)</code></td>
+<td><code>true</code> if the string is a UUID in lowercase hex with hyphens, e.g. <code>0b5e1d2c-3f4a-4b6c-8d9e-0a1b2c3d4e5f</code>; uppercase, braces or a missing hyphen are <code>false</code></td>
+<td><code>is_uuid(record.attributes.get_attr('tenant.id'))</code></td>
+</tr>
+<tr>
+<td><code>is_identifier(value)</code></td>
+<td><code>true</code> if the string is at least one character of ASCII letters, digits, <code>_</code> and <code>-</code>; dots, whitespace and wildcards are <code>false</code></td>
+<td><code>is_identifier(resource.attributes.get_attr('service.name'))</code></td>
+</tr>
+<tr>
 <td><a href="https://github.com/cel-expr/cel-go/blob/master/ext/README.md#strings">string functions</a></td>
 <td>e.g. <code>lowerAscii</code>, <code>upperAscii</code>, <code>split</code>, <code>replace</code>, <code>substring</code>, <code>trim</code>, <code>indexOf</code></td>
 <td><code>attr(resource.attributes, 'env').lowerAscii() == 'prod'</code></td>
@@ -4073,6 +4083,7 @@
 </tbody>
 </table>
 <p><code>attr</code> is the general one: it keeps the type and tells a missing attribute (<code>null</code>) from an empty one. <code>get_attr</code> suits routing expressions, which build a string anyway.</p>
+<p><code>is_uuid</code> and <code>is_identifier</code> check a value before it is used, e.g. in a NATS subject, an object key or a URL, where a dot, whitespace or wildcard would change the meaning. They take a string: with <code>get_attr</code>, a missing attribute is <code>""</code> and so <code>false</code>; with <code>attr</code>, a missing attribute is <code>null</code>, and the expression fails, which rejects the event. They do the same as <code>matches</code> with an anchored pattern, e.g. <code>'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'</code>, without a regular expression, so they are shorter and cannot be left unanchored by mistake.</p>
 <p><strong>Variables</strong> depend on what an expression looks at:</p>
 <table>
 <thead>
