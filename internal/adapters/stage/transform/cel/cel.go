@@ -228,14 +228,10 @@ func compileStatement(envs map[statements.Context]*cel.Env, spec Statement) (*st
 }
 
 func compileExpression(env *cel.Env, expression string, boolean bool) (cel.Program, error) {
-	ast, issues := env.Compile(expression)
-	if issues != nil && issues.Err() != nil {
-		return nil, issues.Err()
+	if boolean {
+		return celenv.CompileBool(env, expression)
 	}
-	if boolean && ast.OutputType() != cel.BoolType && ast.OutputType() != cel.DynType {
-		return nil, fmt.Errorf("must return a bool, not %s", ast.OutputType())
-	}
-	return env.Program(ast, celenv.ProgramOptions()...)
+	return celenv.Compile(env, expression)
 }
 
 type program struct {

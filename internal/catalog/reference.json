@@ -1027,19 +1027,19 @@
           "name": "logs",
           "type": "string",
           "required": "No",
-          "description": "CEL expression evaluated once for all logs of an event. Must return a boolean. Without it, all logs match"
+          "description": "CEL expression evaluated once for all logs of an event. Must return a boolean; an expression of another type fails when the Line is loaded. Without it, all logs match"
         },
         {
           "name": "metrics",
           "type": "string",
           "required": "No",
-          "description": "CEL expression evaluated once for all metrics of an event. Must return a boolean. Without it, all metrics match"
+          "description": "CEL expression evaluated once for all metrics of an event. Must return a boolean; an expression of another type fails when the Line is loaded. Without it, all metrics match"
         },
         {
           "name": "traces",
           "type": "string",
           "required": "No",
-          "description": "CEL expression evaluated once for all traces of an event. Must return a boolean. Without it, all traces match"
+          "description": "CEL expression evaluated once for all traces of an event. Must return a boolean; an expression of another type fails when the Line is loaded. Without it, all traces match"
         }
       ]
     },
@@ -1073,19 +1073,19 @@
             "name": "logs",
             "type": "string",
             "required": "No",
-            "description": "CEL expression evaluated once for all logs of an event. Must return a boolean. Without it, all logs match"
+            "description": "CEL expression evaluated once for all logs of an event. Must return a boolean; an expression of another type fails when the Line is loaded. Without it, all logs match"
           },
           {
             "name": "metrics",
             "type": "string",
             "required": "No",
-            "description": "CEL expression evaluated once for all metrics of an event. Must return a boolean. Without it, all metrics match"
+            "description": "CEL expression evaluated once for all metrics of an event. Must return a boolean; an expression of another type fails when the Line is loaded. Without it, all metrics match"
           },
           {
             "name": "traces",
             "type": "string",
             "required": "No",
-            "description": "CEL expression evaluated once for all traces of an event. Must return a boolean. Without it, all traces match"
+            "description": "CEL expression evaluated once for all traces of an event. Must return a boolean; an expression of another type fails when the Line is loaded. Without it, all traces match"
           }
         ]
       }
@@ -1132,15 +1132,15 @@
           "properties": {
             "logs": {
               "type": "string",
-              "description": "CEL expression evaluated once for all logs of an event. Must return a\nboolean. Without it, all logs match."
+              "description": "CEL expression evaluated once for all logs of an event. Must return a\nboolean; an expression of another type fails when the Line is loaded.\nWithout it, all logs match."
             },
             "metrics": {
               "type": "string",
-              "description": "CEL expression evaluated once for all metrics of an event. Must return a\nboolean. Without it, all metrics match."
+              "description": "CEL expression evaluated once for all metrics of an event. Must return a\nboolean; an expression of another type fails when the Line is loaded.\nWithout it, all metrics match."
             },
             "traces": {
               "type": "string",
-              "description": "CEL expression evaluated once for all traces of an event. Must return a\nboolean. Without it, all traces match."
+              "description": "CEL expression evaluated once for all traces of an event. Must return a\nboolean; an expression of another type fails when the Line is loaded.\nWithout it, all traces match."
             }
           },
           "additionalProperties": false,

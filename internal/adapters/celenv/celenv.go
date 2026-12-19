@@ -22,13 +22,15 @@
 //     digits, underscores or hyphens, with at least one character.
 //   - is_uuid(value): whether value is a lowercase, hyphenated UUID.
 //
-// Every program is created with ProgramOptions, so constant parts of an
-// expression, e.g. the pattern of matches, are prepared once and not on every
-// evaluation.
+// Compile, CompileBool and Bool compile and evaluate the expressions of all
+// users alike. Every program is created with ProgramOptions, so constant parts
+// of an expression, e.g. the pattern of matches, are prepared once and not on
+// every evaluation.
 package celenv
 
 import (
 	"errors"
+	"fmt"
 
 	"cel.dev/cel-go/cel"
 	"cel.dev/cel-go/common/types"
@@ -63,6 +65,10 @@ const (
 var (
 	errNotAttributes = errors.New("attr needs a list of attributes")
 	errKeyNotString  = errors.New("attr needs a string key")
+
+	// ErrNotBool is returned by CompileBool for an expression of another type
+	// and by Bool for a dyn expression that returned something else.
+	ErrNotBool = errors.New("CEL expression must return a bool")
 )
 
 // New returns the environment with the OTLP types and the functions, extended
@@ -111,6 +117,59 @@ func New(opts ...cel.EnvOption) (*cel.Env, error) {
 // matches once; without it, cel-go compiles the pattern on every evaluation.
 func ProgramOptions() []cel.ProgramOption {
 	return []cel.ProgramOption{cel.EvalOptions(cel.OptOptimize)}
+}
+
+// Compile compiles expression in env, extended by vars, into a program created
+// with ProgramOptions.
+func Compile(env *cel.Env, expression string, vars ...cel.EnvOption) (cel.Program, error) {
+	program, _, err := compile(env, expression, vars)
+	return program, err
+}
+
+// CompileBool compiles like Compile an expression that returns a bool. An
+// expression whose type is only known at evaluation, dyn, e.g. attr(...),
+// passes; Bool checks its result.
+func CompileBool(env *cel.Env, expression string, vars ...cel.EnvOption) (cel.Program, error) {
+	program, out, err := compile(env, expression, vars)
+	if err != nil {
+		return nil, err
+	}
+	if out != cel.BoolType && out != cel.DynType {
+		return nil, fmt.Errorf("%w, not %s", ErrNotBool, out)
+	}
+	return program, nil
+}
+
+func compile(env *cel.Env, expression string, vars []cel.EnvOption) (cel.Program, *cel.Type, error) {
+	if len(vars) > 0 {
+		var err error
+		if env, err = env.Extend(vars...); err != nil {
+			return nil, nil, err
+		}
+	}
+	ast, issues := env.Compile(expression)
+	if issues != nil && issues.Err() != nil {
+		return nil, nil, fmt.Errorf("failed to compile CEL expression: %w", issues.Err())
+	}
+	program, err := env.Program(ast, ProgramOptions()...)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to build CEL program: %w", err)
+	}
+	return program, ast.OutputType(), nil
+}
+
+// Bool evaluates program, compiled with CompileBool, with vars: a map of the
+// variables or an activation.
+func Bool(program cel.Program, vars any) (bool, error) {
+	out, _, err := program.Eval(vars)
+	if err != nil {
+		return false, err
+	}
+	value, ok := out.Value().(bool)
+	if !ok {
+		return false, fmt.Errorf("%w, it returned %T", ErrNotBool, out.Value())
+	}
+	return value, nil
 }
 
 // lookup returns the value of key in list, nil if it is missing.

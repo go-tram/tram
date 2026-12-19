@@ -29,13 +29,16 @@ const Name = "cel"
 // A signal without an expression matches.
 type Spec struct {
 	// CEL expression evaluated once for all logs of an event. Must return a
-	// boolean. Without it, all logs match.
+	// boolean; an expression of another type fails when the Line is loaded.
+	// Without it, all logs match.
 	Logs string `json:"logs,omitempty"`
 	// CEL expression evaluated once for all metrics of an event. Must return a
-	// boolean. Without it, all metrics match.
+	// boolean; an expression of another type fails when the Line is loaded.
+	// Without it, all metrics match.
 	Metrics string `json:"metrics,omitempty"`
 	// CEL expression evaluated once for all traces of an event. Must return a
-	// boolean. Without it, all traces match.
+	// boolean; an expression of another type fails when the Line is loaded.
+	// Without it, all traces match.
 	Traces string `json:"traces,omitempty"`
 }
 
@@ -65,43 +68,27 @@ func (d *Driver) Compile(opts map[string]any) (validationrules.Rules, error) {
 
 	r := &rules{}
 	if expression := spec.Logs; expression != "" {
-		r.logs, err = compile(env, expression,
+		r.logs, err = celenv.CompileBool(env, expression,
 			cel.Variable("logs", cel.ObjectType("opentelemetry.proto.logs.v1.LogsData")))
 		if err != nil {
 			return nil, errors.Join(ErrInvalidLogsExpression, err)
 		}
 	}
 	if expression := spec.Metrics; expression != "" {
-		r.metrics, err = compile(env, expression,
+		r.metrics, err = celenv.CompileBool(env, expression,
 			cel.Variable("metrics", cel.ObjectType("opentelemetry.proto.metrics.v1.MetricsData")))
 		if err != nil {
 			return nil, errors.Join(ErrInvalidMetricsExpression, err)
 		}
 	}
 	if expression := spec.Traces; expression != "" {
-		r.traces, err = compile(env, expression,
+		r.traces, err = celenv.CompileBool(env, expression,
 			cel.Variable("traces", cel.ObjectType("opentelemetry.proto.trace.v1.TracesData")))
 		if err != nil {
 			return nil, errors.Join(ErrInvalidTracesExpression, err)
 		}
 	}
 	return r, nil
-}
-
-func compile(env *cel.Env, expression string, vars ...cel.EnvOption) (cel.Program, error) {
-	env, err := env.Extend(vars...)
-	if err != nil {
-		return nil, err
-	}
-	ast, issues := env.Compile(expression)
-	if issues != nil && issues.Err() != nil {
-		return nil, fmt.Errorf("failed to compile CEL expression: %w", issues.Err())
-	}
-	program, err := env.Program(ast, celenv.ProgramOptions()...)
-	if err != nil {
-		return nil, fmt.Errorf("failed to build CEL program: %w", err)
-	}
-	return program, nil
 }
 
 // rules holds a program per signal; a signal without an expression has no
@@ -128,13 +115,9 @@ func eval(program cel.Program, name string, data any) (bool, error) {
 	if program == nil {
 		return true, nil
 	}
-	out, _, err := program.Eval(map[string]any{name: data})
+	match, err := celenv.Bool(program, map[string]any{name: data})
 	if err != nil {
 		return false, fmt.Errorf("%w: %w", ErrEvaluation, err)
-	}
-	match, ok := out.Value().(bool)
-	if !ok {
-		return false, fmt.Errorf("%w: expression returned %T instead of bool", ErrEvaluation, out.Value())
 	}
 	return match, nil
 }

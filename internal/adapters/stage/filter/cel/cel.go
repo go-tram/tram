@@ -67,7 +67,7 @@ func (d *Driver) Compile(opts map[string]any) (filterrules.Rules, error) {
 
 	r := &rules{}
 	if expression := spec.Logs; expression != "" {
-		r.logs, err = compile(env, expression,
+		r.logs, err = celenv.CompileBool(env, expression,
 			cel.Variable("record", cel.ObjectType("opentelemetry.proto.logs.v1.LogRecord")))
 		if err != nil {
 			return nil, errors.Join(ErrInvalidLogsExpression, err)
@@ -75,7 +75,7 @@ func (d *Driver) Compile(opts map[string]any) (filterrules.Rules, error) {
 	}
 
 	if expression := spec.Metrics; expression != "" {
-		r.metrics, err = compile(env, expression,
+		r.metrics, err = celenv.CompileBool(env, expression,
 			cel.Variable("metric", cel.ObjectType("opentelemetry.proto.metrics.v1.Metric")),
 			cel.Variable("datapoint", cel.DynType))
 		if err != nil {
@@ -84,28 +84,13 @@ func (d *Driver) Compile(opts map[string]any) (filterrules.Rules, error) {
 	}
 
 	if expression := spec.Traces; expression != "" {
-		r.traces, err = compile(env, expression,
+		r.traces, err = celenv.CompileBool(env, expression,
 			cel.Variable("span", cel.ObjectType("opentelemetry.proto.trace.v1.Span")))
 		if err != nil {
 			return nil, errors.Join(ErrInvalidTracesExpression, err)
 		}
 	}
 	return r, nil
-}
-
-func compile(env *cel.Env, expression string, vars ...cel.EnvOption) (cel.Program, error) {
-	env, err := env.Extend(vars...)
-	if err != nil {
-		return nil, err
-	}
-	ast, issues := env.Compile(expression)
-	if issues != nil && issues.Err() != nil {
-		return nil, fmt.Errorf("failed to compile CEL expression: %w", issues.Err())
-	}
-	if t := ast.OutputType(); t != cel.BoolType && t != cel.DynType {
-		return nil, fmt.Errorf("CEL expression must return a bool, not %s", t)
-	}
-	return env.Program(ast, celenv.ProgramOptions()...)
 }
 
 // rules holds a program per signal; a nil program keeps every record.
@@ -146,13 +131,9 @@ func (r *rules) Predicates() filterrules.Predicates {
 }
 
 func eval(program cel.Program, vars *activation) (bool, error) {
-	out, _, err := program.Eval(vars)
+	keep, err := celenv.Bool(program, vars)
 	if err != nil {
 		return false, fmt.Errorf("%w: %w", ErrEvaluation, err)
-	}
-	keep, ok := out.Value().(bool)
-	if !ok {
-		return false, fmt.Errorf("%w: expression returned %T instead of bool", ErrEvaluation, out.Value())
 	}
 	return keep, nil
 }
