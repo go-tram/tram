@@ -18,11 +18,11 @@ Like a tram network carries people, TRAM carries data: a **Line** takes it from 
 
 ## ✨ Features
 
-- **Tree-Based Pipelines**: Define complex data flows with a single source, optional stages, and multiple sinks as leaves
+- **Tree-Based Lines**: Define complex data flows with a single source, optional stages, and multiple sinks as leaves
 - **Cloud-Native**: Configure lines through the HTTP/gRPC API, JSON files, or Kubernetes custom resources; everything runs in memory
 - **Extensible Architecture**: Easily add custom sources, stages, and sinks
 - **Real-time Processing**: Event-driven architecture for low-latency data flows
-- **OTLP-Native**: Logs, metrics and traces flow through pipelines as OpenTelemetry Protocol (OTLP) data
+- **OTLP-Native**: Logs, metrics and traces flow through lines as OpenTelemetry Protocol (OTLP) data
 - **Web UI on Kubernetes**: `tram dispatch` serves a UI for Depots and Lines, to edit, validate, test and tap them as the signed-in user
 
 ---
@@ -45,11 +45,11 @@ docker run --rm -p 8080:8080 -p 50051:50051 ghcr.io/go-tram/tram
 Create a line whose `generator` source emits an event every 5 seconds and whose `debug` sink logs it to stdout:
 
 ```bash
-curl -X PUT http://localhost:8080/v1/streams/my-pipeline \
+curl -X PUT http://localhost:8080/v1/lines/my-line \
   -H "Content-Type: application/json" \
   -d '{
     "line": {
-      "name": "my-pipeline",
+      "name": "my-line",
       "source": {
         "name": "event-generator",
         "type": "generator",
@@ -71,7 +71,7 @@ The full walkthrough — installation from source, the first line with the CLI, 
 - **Documentation website**: [gotram.dev](https://gotram.dev) — the guide, every component, deployment on Kubernetes, and the CLI
 - **This repository**: the long-form documentation lives in [docs.md](docs.md); [COMPONENTS.md](COMPONENTS.md) documents every source, stage and sink with its drivers
 - **Kubernetes Operator**: see [the operator documentation](internal/adapters/k8scrd/README.md), and [the Helm chart](charts/tram/README.md)
-- **Performance and Sizing**: see [BENCHMARK.md](BENCHMARK.md) for pipeline benchmarks and sizing guidance
+- **Performance and Sizing**: see [BENCHMARK.md](BENCHMARK.md) for line benchmarks and sizing guidance
 - **Development**: see [CONTRIBUTING.md](CONTRIBUTING.md) for development and contribution guidelines
 
 ---
