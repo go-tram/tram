@@ -13,12 +13,7 @@ import (
 	"os"
 
 	"github.com/go-tram/tram/internal/core/domain"
-)
-
-const (
-	valueFromKey         = "valueFrom"
-	secretKeyRefKey      = "secretKeyRef"
-	configMapSelectorKey = "configMapSelector"
+	"github.com/go-tram/tram/internal/valueref"
 )
 
 // ErrUnresolvableRef is a reference that cannot be resolved locally. The
@@ -85,77 +80,22 @@ func resolveSpec(name string, spec map[string]any, secrets map[string]string) (m
 // resolveRefs returns a copy of value in which every secret reference has
 // been replaced by its value from secrets.
 func resolveRefs(value any, secrets map[string]string) (any, error) {
-	if isRef(value) {
-		return resolveRef(value, secrets)
-	}
-	switch v := value.(type) {
-	case map[string]any:
-		out := make(map[string]any, len(v))
-		for key, item := range v {
-			resolved, err := resolveRefs(item, secrets)
-			if err != nil {
-				return nil, fmt.Errorf("%s: %w", key, err)
-			}
-			out[key] = resolved
+	resolved, _, err := valueref.Replace(value, func(r valueref.Ref) (any, error) {
+		if r.ConfigMaps != nil {
+			return nil, fmt.Errorf("%w: configMapSelector cannot be resolved locally, provide the value directly",
+				ErrUnresolvableRef)
 		}
-		return out, nil
-	case []any:
-		out := make([]any, len(v))
-		for i, item := range v {
-			resolved, err := resolveRefs(item, secrets)
-			if err != nil {
-				return nil, fmt.Errorf("[%d]: %w", i, err)
-			}
-			out[i] = resolved
+		resolved, ok := secrets[r.Secret.Name+"/"+r.Secret.Key]
+		if !ok {
+			return nil, fmt.Errorf("%w: secret %q key %q is not in the secrets file",
+				ErrUnresolvableRef, r.Secret.Name, r.Secret.Key)
 		}
-		return out, nil
-	default:
-		return value, nil
+		return resolved, nil
+	})
+	if errors.Is(err, valueref.ErrInvalidSecretKeyRef) {
+		return nil, fmt.Errorf("%w: %w", ErrUnresolvableRef, err)
 	}
-}
-
-// isRef reports whether value is a reference:
-// {"valueFrom": {"secretKeyRef": {"name": ..., "key": ...}}} or
-// {"valueFrom": {"configMapSelector": {...}}}, optionally with "merge" next to
-// the configMapSelector.
-func isRef(value any) bool {
-	object, ok := value.(map[string]any)
-	if !ok || len(object) != 1 {
-		return false
-	}
-	valueFrom, ok := object[valueFromKey].(map[string]any)
-	if !ok {
-		return false
-	}
-	if _, isConfigMap := valueFrom[configMapSelectorKey]; isConfigMap {
-		_, hasMerge := valueFrom["merge"]
-		return len(valueFrom) == 1 || (len(valueFrom) == 2 && hasMerge)
-	}
-	return len(valueFrom) == 1
-}
-
-func resolveRef(value any, secrets map[string]string) (any, error) {
-	object, _ := value.(map[string]any)
-	valueFrom, ok := object[valueFromKey].(map[string]any)
-	if !ok {
-		return nil, fmt.Errorf("%w: unsupported valueFrom", ErrUnresolvableRef)
-	}
-	if _, isConfigMap := valueFrom[configMapSelectorKey]; isConfigMap {
-		return nil, fmt.Errorf("%w: configMapSelector cannot be resolved locally, provide the value directly",
-			ErrUnresolvableRef)
-	}
-	selector, ok := valueFrom[secretKeyRefKey].(map[string]any)
-	if !ok {
-		return nil, fmt.Errorf("%w: unsupported valueFrom", ErrUnresolvableRef)
-	}
-	name, _ := selector["name"].(string)
-	key, _ := selector["key"].(string)
-	resolved, ok := secrets[name+"/"+key]
-	if !ok {
-		return nil, fmt.Errorf("%w: secret %q key %q is not in the secrets file",
-			ErrUnresolvableRef, name, key)
-	}
-	return resolved, nil
+	return resolved, err
 }
 
 // LoadSecrets reads a JSON file mapping "<name>/<key>" to secret values.
