@@ -3697,21 +3697,21 @@
 <td>string</td>
 <td>No</td>
 <td>-</td>
-<td>CEL expression evaluated once for all logs of an event. Must return a boolean. Without it, all logs match</td>
+<td>CEL expression evaluated once for all logs of an event. Must return a boolean; an expression of another type fails when the Line is loaded. Without it, all logs match</td>
 </tr>
 <tr>
 <td><code>metrics</code></td>
 <td>string</td>
 <td>No</td>
 <td>-</td>
-<td>CEL expression evaluated once for all metrics of an event. Must return a boolean. Without it, all metrics match</td>
+<td>CEL expression evaluated once for all metrics of an event. Must return a boolean; an expression of another type fails when the Line is loaded. Without it, all metrics match</td>
 </tr>
 <tr>
 <td><code>traces</code></td>
 <td>string</td>
 <td>No</td>
 <td>-</td>
-<td>CEL expression evaluated once for all traces of an event. Must return a boolean. Without it, all traces match</td>
+<td>CEL expression evaluated once for all traces of an event. Must return a boolean; an expression of another type fails when the Line is loaded. Without it, all traces match</td>
 </tr>
 </tbody>
 </table>
