@@ -30,6 +30,9 @@ const (
 	// A burn marker settled the number: the event failed after it was
 	// numbered, so it was never accepted.
 	outcomeBurned = "burned"
+	// A close marker took the number: the epoch ended before it, and the
+	// numbers below it that did not arrive are missing.
+	outcomeClosed = "closed"
 	// The number is lower than the first the check saw of its epoch, e.g.
 	// after the check started amid a sequence; it is not checked.
 	outcomeBeforeStart = "before_start"
@@ -39,7 +42,7 @@ const (
 func outcomes() []string {
 	return []string{
 		outcomeOK, outcomeReordered, outcomeDuplicate, outcomeLost,
-		outcomeLate, outcomeIncomplete, outcomeBurned, outcomeBeforeStart,
+		outcomeLate, outcomeIncomplete, outcomeBurned, outcomeClosed, outcomeBeforeStart,
 	}
 }
 
@@ -67,14 +70,8 @@ type arrival struct {
 	count   int
 	// burned marks the burn marker of the number.
 	burned bool
-}
-
-// closing is a close marker of an epoch: every number up to last was
-// assigned.
-type closing struct {
-	epoch string
-	key   string
-	last  int64
+	// closed marks the close marker of the epoch, which took the number.
+	closed bool
 }
 
 // gap is a range of numbers of an epoch with the same outcome, to be logged.
@@ -152,15 +149,20 @@ func (t *tracker) observe(now time.Time, arrivals []arrival) (map[string]int, []
 				t.waiting[e] = struct{}{}
 			}
 			e.next = a.number + 1
-			if a.burned {
+			switch {
+			case a.burned:
 				counts[outcomeBurned]++
-			} else {
+			case a.closed:
+				counts[outcomeClosed]++
+			default:
 				t.land(e, a, outcomeOK, now, counts)
 			}
 		case a.number < e.first:
 			counts[outcomeBeforeStart]++
 		case a.burned:
-			burnedAgain(e, a, counts)
+			markerAgain(e, a, outcomeBurned, counts)
+		case a.closed:
+			markerAgain(e, a, outcomeClosed, counts)
 		default:
 			t.again(e, a, now, counts)
 		}
@@ -220,46 +222,6 @@ func (t *tracker) seenFromStart(epoch string, now time.Time) bool {
 	return created.After(t.start.Add(clockMargin))
 }
 
-// close takes the close markers of one event: every number of an epoch up to
-// its last that has not arrived is missing. It returns the numbers counted
-// lost at once and how many markers ended an epoch the check tracks; the
-// marker of an epoch the check did not see begin, and of which it saw no
-// number, is not checked.
-func (t *tracker) close(now time.Time, closings []closing) (map[string]int, []gap, int) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-
-	counts := map[string]int{}
-	var gaps []gap
-	checked := 0
-	for _, c := range closings {
-		e, ok := t.epochs[c.epoch]
-		switch {
-		case ok:
-			t.recent.MoveToFront(e.elem)
-		case t.seenFromStart(c.epoch, now):
-			e = t.newEpoch(c.epoch, 1)
-		default:
-			continue
-		}
-		checked++
-		if e.key == "" {
-			e.key = c.key
-		}
-		e.used = now
-		if c.last < e.next {
-			continue
-		}
-		if g, lost := e.markMissing(c.last+1, now); lost {
-			counts[outcomeLost] += int(g.to - g.from + 1)
-			gaps = append(gaps, g)
-		}
-		e.next = c.last + 1
-		t.waiting[e] = struct{}{}
-	}
-	return counts, gaps, checked
-}
-
 // markMissing marks the numbers between the highest seen and n missing. Of a
 // jump larger than maxMarkedGap, it returns the numbers beyond the bound,
 // counted lost at once.
@@ -305,19 +267,20 @@ func (t *tracker) again(e *epochState, a arrival, now time.Time, counts map[stri
 	counts[outcomeDuplicate]++
 }
 
-// burnedAgain handles the burn marker of a number at or below the highest
-// seen. It settles a number waited for as burned, and one counted lost as
-// late, as for a late event. A marker for a number that arrived means the
-// event was delivered after all, e.g. to one of two sinks: a duplicate.
-func burnedAgain(e *epochState, a arrival, counts map[string]int) {
+// markerAgain handles a burn or close marker of a number at or below the
+// highest seen. It settles a number waited for with the marker's outcome,
+// and one counted lost as late, as for a late event. A burn marker for a
+// number that arrived means the event was delivered after all, e.g. to one of
+// two sinks; a close marker that arrived before was sent again: a duplicate.
+func markerAgain(e *epochState, a arrival, outcome string, counts map[string]int) {
 	if _, ok := e.missing[a.number]; ok {
 		delete(e.missing, a.number)
-		counts[outcomeBurned]++
+		counts[outcome]++
 		return
 	}
 	if _, ok := e.partial[a.number]; ok {
 		delete(e.partial, a.number)
-		counts[outcomeBurned]++
+		counts[outcome]++
 		return
 	}
 	if _, ok := e.lost[a.number]; ok {

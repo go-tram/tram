@@ -22,19 +22,9 @@ const meterName = "github.com/go-tram/tram/internal/adapters/stage/sequencecheck
 // could not be created stays nil and records nothing. Every series a stage can
 // record starts at zero: a series that first appears with its first count,
 // e.g. the first lost numbers, would lose that count to rate() and increase().
-// Outcomes of a close marker, the values of the outcome label of closes.
-const (
-	// The marker ended an epoch the check tracks, or saw begin.
-	closeChecked = "checked"
-	// The marker ended an epoch the check neither saw begin nor saw a
-	// number of, e.g. one that began before the check started.
-	closeUnchecked = "unchecked"
-)
-
 type stageMetrics struct {
 	numbers     metric.Int64Counter
 	unsequenced metric.Int64Counter
-	closes      metric.Int64Counter
 	line        string
 	node        string
 	byOutcome   map[string]metric.AddOption
@@ -50,16 +40,13 @@ func newStageMetrics(meter metric.Meter, line, node string, stats func() (int, i
 		metrics.Name("stage", Type, "numbers"),
 		metric.WithUnit("{number}"),
 		metric.WithDescription(
-			"Numbers checked, by outcome: ok, reordered, duplicate, lost, late, incomplete or before_start",
+			"Numbers checked, by outcome: ok, reordered, duplicate, lost, late, incomplete, burned, closed "+
+				"or before_start",
 		),
 	)
 	m.unsequenced, _ = meter.Int64Counter(metrics.Name("stage", Type, "unsequenced"),
 		metric.WithUnit("{record}"),
 		metric.WithDescription("Records without an epoch or number, which the stage cannot check"))
-	m.closes, _ = meter.Int64Counter(metrics.Name("stage", Type, "closes"),
-		metric.WithUnit("{epoch}"),
-		metric.WithDescription("Close markers of the sequence stage by outcome: checked, as they ended an epoch "+
-			"the stage tracks, or unchecked"))
 	m.zero()
 	epochs, errEpochs := meter.Int64ObservableGauge(metrics.Name("stage", Type, "epochs"),
 		metric.WithUnit("{epoch}"),
@@ -92,15 +79,6 @@ func (m *stageMetrics) zero() {
 			m.unsequenced.Add(ctx, 0, m.withSignal(signal))
 		}
 	}
-	if m.closes != nil {
-		for _, outcome := range []string{closeChecked, closeUnchecked} {
-			m.closes.Add(ctx, 0, m.withCloseOutcome(outcome))
-		}
-	}
-}
-
-func (m *stageMetrics) withCloseOutcome(outcome string) metric.AddOption {
-	return m.with(metrics.LabelOutcome, outcome)
 }
 
 func (m *stageMetrics) with(key, value string) metric.AddOption {

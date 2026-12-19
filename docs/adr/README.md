@@ -33,7 +33,8 @@ This directory records the decisions that shape TRAM, as Architecture Decision R
 | [0027](0027-claim-check-in-the-broker-source-and-sink.md) | Claim check in the broker source and sink | Accepted, claim format superseded by [0028](0028-claims-are-cloudevents.md) |
 | [0028](0028-claims-are-cloudevents.md) | Claims are CloudEvents | Accepted |
 | [0029](0029-sequence-numbers-per-key-and-epoch.md) | Sequence numbers per key and epoch | Accepted |
-| [0030](0030-close-markers-end-an-epoch.md) | Close markers end an epoch | Accepted |
+| [0030](0030-close-markers-end-an-epoch.md) | Close markers end an epoch | Superseded by 0031 |
+| [0031](0031-close-markers-take-the-next-number.md) | Close markers take the next number | Accepted |
 
 ## Writing a Record
 

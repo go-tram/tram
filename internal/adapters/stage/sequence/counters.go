@@ -30,11 +30,11 @@ type counter struct {
 	template *logTemplate
 }
 
-// ended is an epoch that ended: its last number and the record its close
-// marker copies.
+// ended is an epoch that ended: the number of its close marker, the one
+// after its last, and the record the marker copies.
 type ended struct {
 	epoch    string
-	last     int64
+	number   int64
 	template *logTemplate
 }
 
@@ -157,7 +157,7 @@ func (c *counters) remove(ctr *counter) {
 }
 
 func (ctr *counter) ended() ended {
-	return ended{epoch: ctr.epoch, last: ctr.next - 1, template: ctr.template}
+	return ended{epoch: ctr.epoch, number: ctr.next, template: ctr.template}
 }
 
 // remember sets the template of the counter of key, if it is still in epoch

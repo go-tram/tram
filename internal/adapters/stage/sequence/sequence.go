@@ -47,7 +47,7 @@ type Sequence struct {
 	programs                         celentry.Programs
 	keyLogs, keyMetrics, keyTraces   bool
 	epochAttr, numberAttr, countAttr string
-	burnedAttr, lastAttr             string
+	burnedAttr, closedAttr           string
 	counters                         *counters
 	// markers sends burn and close markers; nil without either.
 	markers *markerSender
@@ -96,14 +96,14 @@ func newSequence(
 		numberAttr: cmp.Or(spec.NumberAttr, DefaultNumberAttr),
 		countAttr:  cmp.Or(spec.CountAttr, DefaultCountAttr),
 		burnedAttr: cmp.Or(spec.BurnedAttr, DefaultBurnedAttr),
-		lastAttr:   cmp.Or(spec.LastAttr, DefaultLastAttr),
+		closedAttr: cmp.Or(spec.ClosedAttr, DefaultClosedAttr),
 		burning:    spec.BurnMarkers,
 		closing:    spec.CloseMarkers,
 		logger:     logger.With(slog.String("stage", stage.Name)),
 		now:        now,
 	}
-	if !distinct(s.epochAttr, s.numberAttr, s.countAttr, s.burnedAttr, s.lastAttr) {
-		return nil, fmt.Errorf("%w: epoch_attr, number_attr, count_attr, burned_attr and last_attr must differ",
+	if !distinct(s.epochAttr, s.numberAttr, s.countAttr, s.burnedAttr, s.closedAttr) {
+		return nil, fmt.Errorf("%w: epoch_attr, number_attr, count_attr, burned_attr and closed_attr must differ",
 			ErrInvalidSpec)
 	}
 	if spec.BurnMarkers && !s.keyLogs {
@@ -239,7 +239,7 @@ func (s *Sequence) attributes(own, kvs []*commonpb.KeyValue) []*commonpb.KeyValu
 	out := make([]*commonpb.KeyValue, 0, len(own)+len(kvs))
 	for _, kv := range own {
 		switch kv.GetKey() {
-		case s.epochAttr, s.numberAttr, s.countAttr, s.burnedAttr, s.lastAttr:
+		case s.epochAttr, s.numberAttr, s.countAttr, s.burnedAttr, s.closedAttr:
 		default:
 			out = append(out, kv)
 		}

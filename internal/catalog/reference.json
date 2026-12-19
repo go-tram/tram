@@ -2808,14 +2808,14 @@
         "name": "close_markers",
         "type": "bool",
         "required": "No",
-        "description": "Send a close marker when an epoch ends: when the stage stops, or `idle_ttl` or `max_keys` forgets a counter. Per log key, one log record with the attributes, resource and scope of the first record of its epoch, the epoch and `last_attr`, but no body, number or count. A sequence check then expects every number up to the last, so numbers lost at the end of an epoch count as lost. Only logs get markers; needs `key.logs`"
+        "description": "Send a close marker when an epoch ends: when the stage stops, or `idle_ttl` or `max_keys` forgets a counter. Per log key, one log record with the attributes, resource and scope of the first record of its epoch, the epoch, the epoch's next number and `closed_attr`, but no body and no count. As the highest number of its epoch, it reveals the numbers lost before it, to a sequence check or any consumer that looks for gaps. Only logs get markers; needs `key.logs`"
       },
       {
-        "name": "last_attr",
+        "name": "closed_attr",
         "type": "string",
         "required": "No",
-        "default": "tram.seq.last",
-        "description": "Attribute of a close marker that holds the last number of its epoch"
+        "default": "tram.seq.closed",
+        "description": "Attribute that marks a close marker, set to true"
       },
       {
         "name": "max_keys",
@@ -2879,14 +2879,14 @@
             "name": "close_markers",
             "type": "bool",
             "required": "No",
-            "description": "Send a close marker when an epoch ends: when the stage stops, or `idle_ttl` or `max_keys` forgets a counter. Per log key, one log record with the attributes, resource and scope of the first record of its epoch, the epoch and `last_attr`, but no body, number or count. A sequence check then expects every number up to the last, so numbers lost at the end of an epoch count as lost. Only logs get markers; needs `key.logs`"
+            "description": "Send a close marker when an epoch ends: when the stage stops, or `idle_ttl` or `max_keys` forgets a counter. Per log key, one log record with the attributes, resource and scope of the first record of its epoch, the epoch, the epoch's next number and `closed_attr`, but no body and no count. As the highest number of its epoch, it reveals the numbers lost before it, to a sequence check or any consumer that looks for gaps. Only logs get markers; needs `key.logs`"
           },
           {
-            "name": "last_attr",
+            "name": "closed_attr",
             "type": "string",
             "required": "No",
-            "default": "tram.seq.last",
-            "description": "Attribute of a close marker that holds the last number of its epoch"
+            "default": "tram.seq.closed",
+            "description": "Attribute that marks a close marker, set to true"
           },
           {
             "name": "max_keys",
@@ -2995,12 +2995,12 @@
         },
         "close_markers": {
           "type": "boolean",
-          "description": "Send a close marker when an epoch ends: when the stage stops, or\n`idle_ttl` or `max_keys` forgets a counter. Per log key, one log record\nwith the attributes, resource and scope of the first record of its\nepoch, the epoch and `last_attr`, but no body, number or count. A\nsequence check then expects every number up to the last, so numbers\nlost at the end of an epoch count as lost. Only logs get markers; needs\n`key.logs`."
+          "description": "Send a close marker when an epoch ends: when the stage stops, or\n`idle_ttl` or `max_keys` forgets a counter. Per log key, one log record\nwith the attributes, resource and scope of the first record of its\nepoch, the epoch, the epoch's next number and `closed_attr`, but no body\nand no count. As the highest number of its epoch, it reveals the numbers\nlost before it, to a sequence check or any consumer that looks for gaps.\nOnly logs get markers; needs `key.logs`."
         },
-        "last_attr": {
+        "closed_attr": {
           "type": "string",
-          "description": "Attribute of a close marker that holds the last number of its epoch.",
-          "default": "tram.seq.last"
+          "description": "Attribute that marks a close marker, set to true.",
+          "default": "tram.seq.closed"
         },
         "max_keys": {
           "type": "integer",
@@ -3051,11 +3051,11 @@
         "description": "Attribute that marks a burn marker of the sequence stage: it settles its number as burned instead of lost"
       },
       {
-        "name": "last_attr",
+        "name": "closed_attr",
         "type": "string",
         "required": "No",
-        "default": "tram.seq.last",
-        "description": "Attribute of a close marker of the sequence stage that holds the last number of its epoch: every number up to it is expected"
+        "default": "tram.seq.closed",
+        "description": "Attribute that marks a close marker of the sequence stage: the highest number of its epoch, which the stage sent when the epoch ended"
       },
       {
         "name": "gap_timeout",
@@ -3110,11 +3110,11 @@
             "description": "Attribute that marks a burn marker of the sequence stage: it settles its number as burned instead of lost"
           },
           {
-            "name": "last_attr",
+            "name": "closed_attr",
             "type": "string",
             "required": "No",
-            "default": "tram.seq.last",
-            "description": "Attribute of a close marker of the sequence stage that holds the last number of its epoch: every number up to it is expected"
+            "default": "tram.seq.closed",
+            "description": "Attribute that marks a close marker of the sequence stage: the highest number of its epoch, which the stage sent when the epoch ended"
           },
           {
             "name": "gap_timeout",
@@ -3185,10 +3185,10 @@
           "description": "Attribute that marks a burn marker of the sequence stage: it settles its\nnumber as burned instead of lost.",
           "default": "tram.seq.burned"
         },
-        "last_attr": {
+        "closed_attr": {
           "type": "string",
-          "description": "Attribute of a close marker of the sequence stage that holds the last\nnumber of its epoch: every number up to it is expected.",
-          "default": "tram.seq.last"
+          "description": "Attribute that marks a close marker of the sequence stage: the highest\nnumber of its epoch, which the stage sent when the epoch ended.",
+          "default": "tram.seq.closed"
         },
         "gap_timeout": {
           "type": "string",

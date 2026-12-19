@@ -447,23 +447,25 @@ func TestEverySeriesStartsAtZero(t *testing.T) {
 	}, series(t, reader), "a series that first appears with its first count loses it to increase()")
 }
 
-// closed returns the epoch and last number of a close marker, and whether it
-// is one.
+// closed returns the epoch and number of a close marker, and whether it is
+// one.
 func closed(attrs []*commonpb.KeyValue) (string, int64, bool) {
 	var epoch string
-	var last int64
+	var number int64
 	var ok bool
 	for _, kv := range attrs {
 		switch kv.GetKey() {
 		case sequence.DefaultEpochAttr:
 			epoch = kv.GetValue().GetStringValue()
-		case sequence.DefaultLastAttr:
-			last, ok = kv.GetValue().GetIntValue(), true
-		case sequence.DefaultNumberAttr, sequence.DefaultCountAttr, sequence.DefaultBurnedAttr:
+		case sequence.DefaultNumberAttr:
+			number = kv.GetValue().GetIntValue()
+		case sequence.DefaultClosedAttr:
+			ok = kv.GetValue().GetBoolValue()
+		case sequence.DefaultCountAttr, sequence.DefaultBurnedAttr:
 			return "", 0, false
 		}
 	}
-	return epoch, last, ok
+	return epoch, number, ok
 }
 
 // closeOutcomes returns the close markers counted per outcome.
@@ -510,15 +512,15 @@ func TestCloseMarkersEndEveryEpochWhenTheStageStops(t *testing.T) {
 	assert.Same(t, first.Logs.GetResourceLogs()[0].GetResource(), got.Logs.GetResourceLogs()[0].GetResource())
 	markers := records(got)
 	require.Len(t, markers, 2, "one marker per epoch")
-	want := map[string]int64{epochA: 3, epochB: 1}
+	want := map[string]int64{epochA: 4, epochB: 2}
 	var markerA *logspb.LogRecord
 	for _, m := range markers {
 		epoch, last, ok := closed(m.GetAttributes())
 		if epoch == epochA {
 			markerA = m
 		}
-		require.True(t, ok, "a close marker has the last number, but no number, count or burned attribute")
-		assert.Equal(t, want[epoch], last, "the last number of the epoch")
+		require.True(t, ok, "a close marker is marked closed and has no count or burned attribute")
+		assert.Equal(t, want[epoch], last, "the number after the last of the epoch")
 		delete(want, epoch)
 		assert.Nil(t, m.GetBody())
 		assert.GreaterOrEqual(t, m.GetTimeUnixNano(), uint64(before.UnixNano()), "the time it is sent")
@@ -571,7 +573,7 @@ func TestCloseMarkersEndTheEpochsOfForgottenCounters(t *testing.T) {
 			require.Len(t, markers, 1, "only a's epoch ended")
 			gotEpoch, last, _ := closed(markers[0].GetAttributes())
 			assert.Equal(t, epoch, gotEpoch)
-			assert.Equal(t, int64(2), last)
+			assert.Equal(t, int64(3), last, "the number after the last")
 		})
 	}
 }
@@ -621,7 +623,7 @@ func TestAStopWaitsForTheEventsInFlightBeforeClosing(t *testing.T) {
 	assert.Equal(t, int64(1), numbersOf(records(got[0])[0].GetAttributes()).number)
 	_, last, ok := closed(records(got[1])[0].GetAttributes())
 	assert.True(t, ok, "the close marker follows the event")
-	assert.Equal(t, int64(1), last)
+	assert.Equal(t, int64(2), last)
 }
 
 func TestQueuedBurnMarkersGoOutBeforeTheCloseMarkers(t *testing.T) {
@@ -638,7 +640,7 @@ func TestQueuedBurnMarkersGoOutBeforeTheCloseMarkers(t *testing.T) {
 	assert.True(t, burned(records(got[0])[0].GetAttributes()), "the burn marker of number 1")
 	_, last, ok := closed(records(got[1])[0].GetAttributes())
 	assert.True(t, ok)
-	assert.Equal(t, int64(1), last)
+	assert.Equal(t, int64(2), last, "the burned number 1 is not taken again")
 }
 
 func TestFailingCloseMarkersAreCounted(t *testing.T) {
@@ -664,14 +666,17 @@ func TestNoCloseMarkersWithoutTheOption(t *testing.T) {
 	assert.Len(t, out.received(), 1)
 }
 
-func TestANumberedRecordIsNoCloseMarker(t *testing.T) {
+func TestAnIncomingClosedAttributeIsRemoved(t *testing.T) {
 	t.Parallel()
 	s, out := newStage(t, map[string]any{"key": map[string]any{"logs": tenantKey}})
 	in := logs("a")
-	records(in)[0].Attributes = append(records(in)[0].Attributes, integer(sequence.DefaultLastAttr, 7))
+	records(in)[0].Attributes = append(records(in)[0].Attributes, &commonpb.KeyValue{
+		Key:   sequence.DefaultClosedAttr,
+		Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_BoolValue{BoolValue: true}},
+	})
 	require.NoError(t, s.Notify(t.Context(), in))
 	for _, kv := range records(out.last())[0].GetAttributes() {
-		assert.NotEqual(t, sequence.DefaultLastAttr, kv.GetKey(), "an earlier last attribute is removed")
+		assert.NotEqual(t, sequence.DefaultClosedAttr, kv.GetKey(), "an earlier closed attribute is removed")
 	}
 }
 
@@ -692,7 +697,7 @@ func TestInvalidSpecs(t *testing.T) {
 		"close markers, no logs": {
 			"key": map[string]any{"metrics": "datapoint.attributes.get_attr('tenant')"}, "close_markers": true,
 		},
-		"same as last": {"key": map[string]any{"logs": tenantKey}, "last_attr": sequence.DefaultBurnedAttr},
+		"same as closed": {"key": map[string]any{"logs": tenantKey}, "closed_attr": sequence.DefaultBurnedAttr},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

@@ -1,6 +1,6 @@
 # 0030: Close Markers End an Epoch
 
-- **Status:** Accepted
+- **Status:** Superseded by [0031](0031-close-markers-take-the-next-number.md)
 - **Date:** 2026-12-19
 
 ## Context

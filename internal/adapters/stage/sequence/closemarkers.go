@@ -112,7 +112,8 @@ func (s *Sequence) closeMarkers(gone []ended) (*domain.Event, int) {
 		}
 		record := otlpcopy.LogRecord(t.record, s.attributes(t.record.GetAttributes(), []*commonpb.KeyValue{
 			{Key: s.epochAttr, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: e.epoch}}},
-			{Key: s.lastAttr, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_IntValue{IntValue: e.last}}},
+			{Key: s.numberAttr, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_IntValue{IntValue: e.number}}},
+			{Key: s.closedAttr, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_BoolValue{BoolValue: true}}},
 		}))
 		at := now + uint64(n)
 		record.TimeUnixNano, record.ObservedTimeUnixNano = at, at

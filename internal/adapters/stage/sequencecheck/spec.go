@@ -16,9 +16,9 @@ type Spec struct {
 	// Attribute that marks a burn marker of the sequence stage: it settles its
 	// number as burned instead of lost.
 	BurnedAttr string `json:"burned_attr,omitempty" default:"tram.seq.burned"`
-	// Attribute of a close marker of the sequence stage that holds the last
-	// number of its epoch: every number up to it is expected.
-	LastAttr string `json:"last_attr,omitempty" default:"tram.seq.last"`
+	// Attribute that marks a close marker of the sequence stage: the highest
+	// number of its epoch, which the stage sent when the epoch ended.
+	ClosedAttr string `json:"closed_attr,omitempty" default:"tram.seq.closed"`
 	// How long a missing number, or a number with records missing, may still
 	// arrive before it counts as lost or incomplete, as a Go duration.
 	GapTimeout string `json:"gap_timeout,omitempty" default:"5m"`

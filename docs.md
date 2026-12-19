@@ -474,6 +474,7 @@ The check counts every number in `tram_stage_sequence_check_numbers_total`, labe
 |---------|---------------|------------|
 | `ok`, `reordered` | Arrived whole; `reordered` after a higher number | No |
 | `burned` | The event failed in the ingest line after it was numbered; its client got an error and sends it again, with a new number | No |
+| `closed` | A close marker took the number: the epoch ended before it | No |
 | `late` | Arrived after `gap_timeout`, when it was already counted `lost` | No: subtract it from `lost` |
 | `duplicate` | Arrived more than once, e.g. after a redelivery | No, but the backend saw it twice |
 | `before_start` | Older than the first number the check saw of its epoch, after the check (re)started | Unknown: not checkable |
@@ -497,7 +498,7 @@ clamp_min(
 - **A burn marker did not arrive.** The ingest line sends it with retries, but it can fail or be dropped; its numbers then count as `lost`. `tram_stage_sequence_burn_markers_total` with `outcome` `failed` or `dropped` counts these markers, and the ingest line logs `Burn marker failed, its numbers stay gaps`.
 - **No burn markers.** Without `burn_markers`, failed events count as `lost`; compare with `tram_stage_sequence_burned_total` of the sequence stage.
 
-The other way round, a loss can go unseen at the end of an epoch: `tram_stage_sequence_close_markers_total` with `outcome` `failed` or `dropped` counts close markers that did not go out, and `tram_stage_sequence_check_closes_total{outcome="unchecked"}` those that arrived for an epoch that began before the check started.
+The other way round, a loss can go unseen at the end of an epoch: `tram_stage_sequence_close_markers_total` with `outcome` `failed` or `dropped` counts close markers that did not go out.
 
 #### Finding the Tenant
 
@@ -514,43 +515,40 @@ Group these log lines by `key` to see which tenants lost data. The metrics carry
 The numbers travel with the data, so whoever reads the destination can check them too, e.g. a customer in their own log backend. The markers reach every destination of the line, as log records with no body:
 
 - A **burn marker** carries the epoch and number of a failed event and `tram.seq.burned: true`.
-- A **close marker** carries the epoch and `tram.seq.last`, the last number of the epoch, but no number.
+- A **close marker** carries the epoch, the number after the last of the epoch and `tram.seq.closed: true`. As the highest number of its epoch, it reveals the numbers lost before it.
 
 Only data records carry `tram.seq.count`, so filtering on it leaves the markers out.
 
 The rules, whatever the backend:
 
 1. **Check every epoch on its own.** Every instance of the ingest line, and every restart, starts its own epoch; numbers only compare within one.
-2. **Count numbers, not records.** Every number from the lowest to the highest of an epoch must be there at least once, and up to `tram.seq.last` once its close marker arrived. A burn marker counts as there: its number was burned, not lost.
+2. **Count numbers, not records.** Every number from the lowest to the highest of an epoch must be there at least once. A burn or close marker counts as there: its number was burned, or the epoch ended.
 3. **Gaps first, duplicates after.** A record that arrives twice, or a log the client sent again with a new number, must not remove a number before the gap analysis. Removing duplicates first, e.g. by a log ID of your own, turns the numbers of the removed copies into false gaps. Find duplicates separately, and only among data records: markers copy the attributes of a record of their key, so they would look like copies.
 4. **Wait for late numbers.** Leave out the last minutes, about the `gap_timeout` of a check.
-5. **Mind the edges.** A gap shows only between two numbers in the time range, or between the highest number and the close marker: at the start and end of the range, and after the last number of an epoch whose close marker has not arrived, nothing tells a gap.
+5. **Mind the edges.** A gap shows only between two numbers in the time range: at its start and end, and after the last number of an epoch whose close marker has not arrived, nothing tells a gap.
 
 #### With SQL
 
-The ranges of missing numbers per epoch, here for a table `logs` with a column per attribute. The close markers add `last + 1` as a number, so the numbers missing after the highest that arrived show up as a gap too:
+The ranges of missing numbers per epoch, here for a table `logs` with a column per attribute:
 
 ```sql
 SELECT epoch, number + 1 AS missing_from, next_number - 1 AS missing_to
 FROM (
   SELECT epoch, number,
          LEAD(number) OVER (PARTITION BY epoch ORDER BY number) AS next_number
-  FROM (SELECT epoch, number FROM logs
-        WHERE ts < now() - INTERVAL '10 minutes' AND number IS NOT NULL
-        UNION
-        SELECT epoch, last + 1 FROM logs
-        WHERE ts < now() - INTERVAL '10 minutes' AND last IS NOT NULL) AS seen
+  FROM (SELECT DISTINCT epoch, number FROM logs
+        WHERE ts < now() - INTERVAL '10 minutes')
 ) AS numbered
 WHERE next_number > number + 1;
 ```
 
-Epochs of which only the close marker arrived, all of whose numbers are missing if the range covers the epoch:
+Epochs of which only markers arrived, e.g. an epoch whose events were all lost before its close marker:
 
 ```sql
-SELECT epoch, MAX(last) AS last FROM logs
+SELECT epoch, MIN(number) AS first_number FROM logs
 WHERE ts < now() - INTERVAL '10 minutes'
 GROUP BY epoch
-HAVING COUNT(number) = 0 AND MAX(last) IS NOT NULL;
+HAVING COUNT(count) = 0;
 ```
 
 Numbers with records missing, counting every data record once by its log ID:
@@ -575,27 +573,17 @@ HAVING COUNT(*) > 1;
 
 #### With Loki
 
-Loki keeps OTLP attributes as structured metadata, with dots replaced by underscores: `tram_seq_epoch`, `tram_seq_number`, `tram_seq_count`, `tram_seq_burned`, `tram_seq_last`. LogQL cannot compare neighboring numbers, so it counts: the missing numbers per epoch are its highest number minus its lowest plus 1, minus the distinct numbers that arrived. The filter on `tram_seq_number` leaves the close markers out, which have none:
+Loki keeps OTLP attributes as structured metadata, with dots replaced by underscores: `tram_seq_epoch`, `tram_seq_number`, `tram_seq_count`, `tram_seq_burned`, `tram_seq_closed`. LogQL cannot compare neighboring numbers, so it counts: the missing numbers per epoch are its highest number minus its lowest plus 1, minus the distinct numbers that arrived:
 
 ```logql
 (
-    max_over_time({service_name="audit"} | tram_seq_number != "" | unwrap tram_seq_number [1h] offset 10m) by (tram_seq_epoch)
-  - min_over_time({service_name="audit"} | tram_seq_number != "" | unwrap tram_seq_number [1h] offset 10m) by (tram_seq_epoch)
+    max_over_time({service_name="audit"} | unwrap tram_seq_number [1h] offset 10m) by (tram_seq_epoch)
+  - min_over_time({service_name="audit"} | unwrap tram_seq_number [1h] offset 10m) by (tram_seq_epoch)
   + 1
 )
 - count by (tram_seq_epoch) (
-    sum by (tram_seq_epoch, tram_seq_number) (
-      count_over_time({service_name="audit"} | tram_seq_number != "" [1h] offset 10m)
-    )
+    sum by (tram_seq_epoch, tram_seq_number) (count_over_time({service_name="audit"} [1h] offset 10m))
   )
-> 0
-```
-
-Numbers missing at the end of an epoch, between its highest number and its close marker:
-
-```logql
-max_over_time({service_name="audit"} | tram_seq_last != "" | unwrap tram_seq_last [1h] offset 10m) by (tram_seq_epoch)
-- max_over_time({service_name="audit"} | tram_seq_number != "" | unwrap tram_seq_number [1h] offset 10m) by (tram_seq_epoch)
 > 0
 ```
 
@@ -617,14 +605,14 @@ sum by (log_id) (
 ) > 1
 ```
 
-Leave none of the filters out: without them, the markers distort the counts, and an epoch with a close marker may drop out of the first query altogether. The queries hold a series per epoch and number while they run, so they hit Loki's `max_query_series` (500 by default) quickly: narrow them to a tenant, or a shorter range. Unlike the SQL query, they say how many numbers an epoch misses, not which; the incomplete query counts every record, so a record that arrives twice hides a missing one.
+The markers have no `tram_seq_count`, so the last two queries leave them out: they copy the attributes of a record of their key and would look like copies. The queries hold a series per epoch and number while they run, so they hit Loki's `max_query_series` (500 by default) quickly: narrow them to a tenant, or a shorter range. Unlike the SQL query, they say how many numbers an epoch misses, not which; the incomplete query counts every record, so a record that arrives twice hides a missing one.
 
 ### Limits
 
 - **Sequences that never arrive:** a check, and the queries above, see gaps only within the epochs that reach them. When all events of a key go missing, e.g. a tenant routed to a destination no line reads, there is no gap to see. Compare the numbers the sequence stage assigned with those the checks counted; below 1, numbers never reached a check:
 
     ```promql
-    sum(increase(tram_stage_sequence_check_numbers_total[1h]))
+    sum(increase(tram_stage_sequence_check_numbers_total{outcome!="closed"}[1h]))
       / sum(increase(tram_stage_sequence_numbers_total[1h]))
     ```
 
