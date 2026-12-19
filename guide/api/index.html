@@ -780,10 +780,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#create-a-pipeline-with-stages" class="md-nav__link">
+  <a href="#create-a-line-with-stages" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Create a Pipeline with Stages
+        Create a Line with Stages
       </span>
     </span>
   </a>
@@ -3687,10 +3687,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#create-a-pipeline-with-stages" class="md-nav__link">
+  <a href="#create-a-line-with-stages" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Create a Pipeline with Stages
+        Create a Line with Stages
       </span>
     </span>
   </a>
@@ -3802,13 +3802,13 @@
 </tr>
 </tbody>
 </table>
-<h2 id="create-a-pipeline-with-stages">Create a Pipeline with Stages<a class="headerlink" href="#create-a-pipeline-with-stages" title="Permanent link">&para;</a></h2>
+<h2 id="create-a-line-with-stages">Create a Line with Stages<a class="headerlink" href="#create-a-line-with-stages" title="Permanent link">&para;</a></h2>
 <p>This example adds a <code>noop</code> stage between the source and sinks:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>PUT<span class="w"> </span>http://localhost:8080/v1/streams/processing-pipeline<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>PUT<span class="w"> </span>http://localhost:8080/v1/lines/processing-line<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="s1">    "line": {</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="s1">      "name": "processing-pipeline",</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="s1">      "name": "processing-line",</span>
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="s1">      "source": {</span>
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="s1">        "name": "events-source",</span>
 <a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="s1">        "type": "generator",</span>
@@ -3834,10 +3834,10 @@
 <a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a><span class="s1">  }'</span>
 </code></pre></div>
 <h2 id="get-line-configuration">Get Line Configuration<a class="headerlink" href="#get-line-configuration" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>http://localhost:8080/v1/streams/my-pipeline
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>http://localhost:8080/v1/lines/my-line
 </code></pre></div>
 <h2 id="delete-a-line">Delete a Line<a class="headerlink" href="#delete-a-line" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>DELETE<span class="w"> </span>http://localhost:8080/v1/streams/my-pipeline
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>DELETE<span class="w"> </span>http://localhost:8080/v1/lines/my-line
 </code></pre></div>
 
 

@@ -671,10 +671,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#pipeline-structure" class="md-nav__link">
+  <a href="#line-structure" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Pipeline Structure
+        Line Structure
       </span>
     </span>
   </a>
@@ -3725,10 +3725,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#pipeline-structure" class="md-nav__link">
+  <a href="#line-structure" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Pipeline Structure
+        Line Structure
       </span>
     </span>
   </a>
@@ -3872,10 +3872,10 @@
 
 
 <h1 id="lines">Lines<a class="headerlink" href="#lines" title="Permanent link">&para;</a></h1>
-<h2 id="pipeline-structure">Pipeline Structure<a class="headerlink" href="#pipeline-structure" title="Permanent link">&para;</a></h2>
+<h2 id="line-structure">Line Structure<a class="headerlink" href="#line-structure" title="Permanent link">&para;</a></h2>
 <p>Lines follow a <strong>tree structure</strong> with these rules:</p>
 <ol>
-<li>Each pipeline has <strong>exactly one source</strong> (root)</li>
+<li>Each line has <strong>exactly one source</strong> (root)</li>
 <li><strong>Stages</strong> can be connected to the source or other stages</li>
 <li><strong>Sinks</strong> must be connected to either the source or a stage</li>
 <li><strong>All leaves must be sinks</strong> (no dangling stages)</li>
@@ -3941,7 +3941,7 @@
     tram --&gt; debug(["debug sink"])</code></pre>
 <h2 id="fan-out-pattern">Fan-out Pattern<a class="headerlink" href="#fan-out-pattern" title="Permanent link">&para;</a></h2>
 <p>Route data from a single source to multiple sinks. Every sink receives every event:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>PUT<span class="w"> </span>http://localhost:8080/v1/streams/fanout-example<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>PUT<span class="w"> </span>http://localhost:8080/v1/lines/fanout-example<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>--data-binary<span class="w"> </span>@-<span class="w"> </span><span class="s">&lt;&lt;'EOF'</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="s">{</span>
@@ -3978,11 +3978,11 @@
 <p>The <code>broker</code> sink with <code>driver: nats</code> needs a NATS server with JetStream enabled, e.g. <code>docker compose -f examples/nats/docker-compose.yaml up -d</code>, and a stream for its subjects, which TRAM does not create: <code>nats stream add telemetry --subjects 'logs.&gt;' --defaults</code>.</p>
 <h2 id="chained-stages">Chained Stages<a class="headerlink" href="#chained-stages" title="Permanent link">&para;</a></h2>
 <p>Process data through multiple stages before reaching sinks:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>PUT<span class="w"> </span>http://localhost:8080/v1/streams/chained-pipeline<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>PUT<span class="w"> </span>http://localhost:8080/v1/lines/chained-line<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{</span>
 <a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="s1">    "line": {</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="s1">      "name": "chained-pipeline",</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="s1">      "name": "chained-line",</span>
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="s1">      "source": {</span>
 <a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="s1">        "name": "source",</span>
 <a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="s1">        "type": "generator",</span>
@@ -4068,7 +4068,7 @@
 <ul>
 <li><strong>Component Type vs Name:</strong> The <code>type</code> field in configuration refers to the component implementation type (e.g., <code>generator</code>, <code>validation</code>), while the <code>name</code> field is a user-defined identifier for the component instance within a line.</li>
 <li><strong>Connections:</strong> The <code>from</code> field in stages and sinks specifies which component they receive data from.</li>
-<li><strong>Tree Structure:</strong> Pipelines form a tree with the source as root, stages as intermediate nodes, and sinks as leaves.</li>
+<li><strong>Tree Structure:</strong> Lines form a tree with the source as root, stages as intermediate nodes, and sinks as leaves.</li>
 <li><strong>Delivery Guarantee:</strong> Delivery is at-least-once, and TRAM does not deduplicate. A sink can receive the same data again, e.g. when a client retries after a <code>503</code> although some sinks had already accepted the data, when a broker message is redelivered after one branch of its line failed, or when a publish succeeded but its acknowledgement was lost. Deduplicate at the destination where duplicates matter.</li>
 </ul>
 <h3 id="buffers">Buffers<a class="headerlink" href="#buffers" title="Permanent link">&para;</a></h3>
@@ -4087,7 +4087,7 @@
         queue -- "deliver, retry until max_age" --&gt; bufsource
     end
     otlpsink --&gt; backend([destination])</code></pre>
-<p>This is a write-ahead log for a pipeline: the writing line answers its clients as soon as an event is on disk, and the reading line delivers it later, retrying while the destination is down:</p>
+<p>This is a write-ahead log for a line: the writing line answers its clients as soon as an event is on disk, and the reading line delivers it later, retrying while the destination is down:</p>
 <pre class="mermaid"><code>sequenceDiagram
     participant C as Client
     participant W as line otlp-to-buffer

@@ -3596,7 +3596,7 @@
 <li><strong>Where it connects</strong>: the <a href="../../../guide/api/#admin-api">admin API</a> of the server over gRPC, see <a href="../connecting/">Where the CLI Connects</a>. <code>-o json</code> writes one <code>TapLineResponse</code> per line, in the JSON mapping of Protobuf: like OTLP/JSON, but with trace and span IDs in base64 instead of hex</li>
 </ul>
 <p>Over HTTP, the admin API streams the same events, one JSON object per line:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>curl<span class="w"> </span>-N<span class="w"> </span><span class="s1">'http://localhost:50052/v1/streams/my-stream/tap?component=loki&amp;rate=5'</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>curl<span class="w"> </span>-N<span class="w"> </span><span class="s1">'http://localhost:50052/v1/lines/my-line/tap?component=loki&amp;rate=5'</span>
 </code></pre></div>
 
 

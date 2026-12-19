@@ -3699,11 +3699,11 @@
 <p>By default the HTTP API listens on <code>localhost:8080</code>, the gRPC API on <code>localhost:50051</code> and the <a href="../api/#admin-api">admin API</a> on <code>localhost:50052</code>. <code>--log-level</code> sets the log level (<code>debug</code>, <code>info</code>, <code>warn</code> or <code>error</code>; default <code>info</code>). See <code>./tram server --help</code> for all flags.</p>
 <h2 id="create-a-first-line">Create a First Line<a class="headerlink" href="#create-a-first-line" title="Permanent link">&para;</a></h2>
 <p>Create a line whose <code>generator</code> source emits an event every 5 seconds and whose <code>debug</code> sink logs it to stdout:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>PUT<span class="w"> </span>http://localhost:8080/v1/streams/my-pipeline<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>PUT<span class="w"> </span>http://localhost:8080/v1/lines/my-line<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{</span>
 <a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="s1">    "line": {</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="s1">      "name": "my-pipeline",</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="s1">      "name": "my-line",</span>
 <a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="s1">      "source": {</span>
 <a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="s1">        "name": "event-generator",</span>
 <a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="s1">        "type": "generator",</span>
@@ -3722,8 +3722,8 @@
 <a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="s1">  }'</span>
 </code></pre></div>
 <p>Or with the <a href="../../operations/cli/">CLI</a>, from the line as a file, and watch its events pass:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>tram<span class="w"> </span>line<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>my-pipeline.json<span class="w">   </span><span class="c1"># the "line" object above</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>tram<span class="w"> </span>tap<span class="w"> </span>my-pipeline
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>tram<span class="w"> </span>line<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>my-line.json<span class="w">   </span><span class="c1"># the "line" object above</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>tram<span class="w"> </span>tap<span class="w"> </span>my-line
 </code></pre></div>
 <p>More examples are under <a href="../api/">Example API Usage</a>.</p>
 
