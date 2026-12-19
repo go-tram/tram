@@ -49,6 +49,7 @@ TITLES = {
     LINES: "Lines",
     "guide/testing.md": "Testing Lines",
     "guide/sending-data.md": "Sending Data to TRAM",
+    "guide/delivery.md": "Checking Delivery End to End",
     API: "HTTP API",
     "guide/security.md": "Security",
     COMPONENTS_INDEX: "Overview",
@@ -106,6 +107,7 @@ SECTIONS = {
         "Checking Line Files": ("operations/cli/checking.md", UNWRAP),
         "Tapping a Line": ("operations/cli/tapping.md", UNWRAP),
         "Sending Data to TRAM": ("guide/sending-data.md", UNWRAP),
+        "Checking Delivery End to End": ("guide/delivery.md", UNWRAP),
         "Container Image": ("deployment/container.md", False),
         "Configuration Sources": ("deployment/container.md", False),
         # The operator has pages of its own.
