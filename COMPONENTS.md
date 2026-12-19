@@ -1450,6 +1450,8 @@ The counter of a key starts at 1 in an epoch of its own: when the key is seen fi
 | `number_attr` | string | No | `tram.seq.number` | Attribute that receives the number of the event for the record's key |
 | `count_attr` | string | No | `tram.seq.count` | Attribute that receives how many records of the key the event holds |
 | `idle_ttl` | string | No | `0s` | How long the counter of a key is kept without events, as a Go duration; the next event of the key starts a new epoch. `0s` keeps every counter as long as the stage runs |
+| `burn_markers` | bool | No | - | Send a burn marker when an event fails after it was numbered: per log key of the event, one log record with the attributes of the key's first record, its epoch and number and `burned_attr`, but no body and no count. A sequence check, or any consumer, then counts the number as burned instead of lost. Only logs get markers, as a marker data point or span would change the data of receivers that do not know it; needs `key.logs` |
+| `burned_attr` | string | No | `tram.seq.burned` | Attribute that marks a burn marker, set to true |
 | `max_keys` | int | No | `0` | Most keys counted at once; beyond it the key idle the longest is forgotten and starts a new epoch with its next event. 0 means no limit |
 
 **Fields of `key`:**
@@ -1483,13 +1485,16 @@ Put into the key everything that later splits the records of a key over differen
 | `tram_stage_sequence_unkeyed_total` | Counter | `line`, `node`, `signal` | Records passed on unnumbered because their key is empty |
 | `tram_stage_sequence_evictions_total` | Counter | `line`, `node`, `op` | Counters forgotten, `op` is `idle` or `max_keys`; their keys continue in a new epoch |
 | `tram_stage_sequence_keys` | Gauge | `line`, `node` | Keys the stage counts |
+| `tram_stage_sequence_burn_markers_total` | Counter | `line`, `node`, `outcome` | With `burn_markers`: markers `sent`, `failed` after three attempts, or `dropped` because more than 1024 were waiting or the stage stopped |
 
-The counters of every keyed signal and both eviction reasons start at 0 when the stage starts, so `increase()` and `rate()` count the first burned number too.
+The counters of every keyed signal, both eviction reasons and, with `burn_markers`, every marker outcome start at 0 when the stage starts, so `increase()` and `rate()` count the first burned number too.
 
 ??? note "Behavior"
 
     - Put the stage as early as possible, right after the source: everything after it that loses, duplicates or reorders events becomes visible, including NATS or Solace redeliveries between lines, since a redelivered event keeps its numbers
     - An event that fails after the stage keeps its numbers burned: the source's client or broker sends it again, and it receives new numbers. The stage logs such numbers with a sample of key, epoch and number and counts them in `tram_stage_sequence_burned_total`, so the gaps a check reports can be told apart from losses
+    - With `burn_markers: true` the stage also sends a **burn marker** for such an event, so a consumer further down can tell burned numbers from lost ones without access to the stage's metrics or logs, e.g. a customer checking that it received every audit log. Per log key of the event, the marker is one log record with the resource, scope, attributes and metadata of the key's first record, so routing and validation further down treat it like the event, and with the epoch, the number and `burned_attr: true`, but without body and count. The [Sequence Check Stage](#sequence-check-stage) counts its number as `burned` instead of `lost`; other consumers should leave records with `burned_attr` out of their data
+    - Markers are sent from the background, up to three times, after the failed event has returned its error. A marker that cannot be sent is dropped and its numbers stay gaps: a loss is never taken for a burn, but a burn may still show as a loss. Only logs get markers: a marker data point or span would change metric values and traces for a receiver that does not know it. If the event reached one of several sinks after all, the receiver behind it sees the number twice, once as data and once as marker
     - A client that sends an event again before the stage, e.g. after a timeout, produces new numbers: the copy is a new event to the stage and no duplicate
     - Numbers count per instance and key. With several instances of a line, a key has several epochs at once, one per instance; the order of events across instances is not defined
     - Numbers are not kept across restarts: a restarted instance starts every key in a new epoch. Events lost right before a restart, at the end of an epoch, cannot be detected, since nothing follows them in their epoch
@@ -1525,6 +1530,7 @@ Checks the numbers the [Sequence Stage](#sequence-stage) wrote, per epoch, and c
 | `epoch_attr` | string | No | `tram.seq.epoch` | Attribute holding the epoch, as the sequence stage writes it |
 | `number_attr` | string | No | `tram.seq.number` | Attribute holding the number of the event for the record's key |
 | `count_attr` | string | No | `tram.seq.count` | Attribute holding how many records of the key the numbered event held |
+| `burned_attr` | string | No | `tram.seq.burned` | Attribute that marks a burn marker of the sequence stage: it settles its number as burned instead of lost |
 | `gap_timeout` | string | No | `5m` | How long a missing number, or a number with records missing, may still arrive before it counts as lost or incomplete, as a Go duration |
 | `idle_ttl` | string | No | `0s` | How long an epoch is tracked without events, as a Go duration. `0s` tracks every epoch as long as the stage runs; a forgotten epoch starts anew with its next number, so a gap across the pause goes unseen |
 | `key` | object | No | - | Optional CEL expressions per signal returning the key of a record, e.g. its tenant, to name it in the log when its numbers are lost. The epoch alone identifies the sequence; the key is only for people |
@@ -1555,10 +1561,11 @@ spec:
 |---------|---------|
 | `ok` | Arrived complete and in order |
 | `reordered` | Arrived complete after a later number of its epoch |
-| `duplicate` | The number, or records of it, arrived again |
+| `duplicate` | The number, or records of it, arrived again; also a burn marker for a number that arrived, or the other way round |
 | `lost` | Did not arrive within `gap_timeout` |
-| `late` | Arrived after it was counted lost |
+| `late` | Arrived, or its burn marker arrived, after it was counted lost |
 | `incomplete` | Records of the number were still missing after `gap_timeout`, e.g. a part of a split event |
+| `burned` | A burn marker of the [Sequence Stage](#sequence-stage) arrived: the event failed after it was numbered and was never accepted, so the number is no loss |
 | `before_start` | Lower than the first number the check saw of its epoch; not checked |
 
 **Metrics:** besides the node metrics of its line, with the `line` and the `node` of the stage as labels:

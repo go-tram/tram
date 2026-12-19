@@ -45,9 +45,12 @@ type Sequence struct {
 	programs                         celentry.Programs
 	keyLogs, keyMetrics, keyTraces   bool
 	epochAttr, numberAttr, countAttr string
+	burnedAttr                       string
 	counters                         *counters
-	metrics                          *stageMetrics
-	logger                           *slog.Logger
+	// markers sends burn markers; nil without burn_markers.
+	markers *markerSender
+	metrics *stageMetrics
+	logger  *slog.Logger
 }
 
 // New creates the sequence stage of the line named line, with its metrics
@@ -83,10 +86,14 @@ func newSequence(
 		epochAttr:  cmp.Or(spec.EpochAttr, DefaultEpochAttr),
 		numberAttr: cmp.Or(spec.NumberAttr, DefaultNumberAttr),
 		countAttr:  cmp.Or(spec.CountAttr, DefaultCountAttr),
+		burnedAttr: cmp.Or(spec.BurnedAttr, DefaultBurnedAttr),
 		logger:     logger.With(slog.String("stage", stage.Name)),
 	}
-	if s.epochAttr == s.numberAttr || s.epochAttr == s.countAttr || s.numberAttr == s.countAttr {
-		return nil, fmt.Errorf("%w: epoch_attr, number_attr and count_attr must differ", ErrInvalidSpec)
+	if !distinct(s.epochAttr, s.numberAttr, s.countAttr, s.burnedAttr) {
+		return nil, fmt.Errorf("%w: epoch_attr, number_attr, count_attr and burned_attr must differ", ErrInvalidSpec)
+	}
+	if spec.BurnMarkers && !s.keyLogs {
+		return nil, fmt.Errorf("%w: burn_markers needs key.logs, only logs get markers", ErrInvalidSpec)
 	}
 	idleTTL, err := time.ParseDuration(cmp.Or(spec.IdleTTL, "0s"))
 	if err != nil || idleTTL < 0 {
@@ -102,7 +109,12 @@ func newSequence(
 	// The counters report evictions only from assign, once the metrics exist.
 	s.counters = newCounters(idleTTL, spec.MaxKeys, now, func() string { return uuid.NewV7().String() },
 		func(reason string, n int) { s.metrics.evicted(reason, n) })
-	s.metrics = newStageMetrics(provider.Meter(meterName), line, stage.Name, s.keyedSignals(), s.counters.len)
+	s.metrics = newStageMetrics(provider.Meter(meterName), line, stage.Name, s.keyedSignals(), s.counters.len,
+		spec.BurnMarkers)
+	if spec.BurnMarkers {
+		s.markers = newMarkerSender()
+		go s.sendMarkers()
+	}
 	return s, nil
 }
 
@@ -139,10 +151,22 @@ func (s *Sequence) Notify(ctx context.Context, event *domain.Event) error {
 	}
 
 	if err = s.NotifySubscribers(ctx, &out); err != nil {
-		s.burn(ctx, err, []*keyed{logs, metrics, traces})
+		s.failed(ctx, err, event, logs, metrics, traces)
 		return err
 	}
 	return nil
+}
+
+// failed burns the numbers of an event that failed after the stage and, with
+// burn_markers, queues the markers of its log numbers.
+func (s *Sequence) failed(ctx context.Context, err error, event *domain.Event, logs, metrics, traces *keyed) {
+	s.burn(ctx, err, []*keyed{logs, metrics, traces})
+	if s.markers == nil {
+		return
+	}
+	if markers := s.burnMarkers(event.Logs, logs); markers != nil {
+		s.queueMarkers(markers)
+	}
 }
 
 // keyedSignals returns the signals the stage numbers.
@@ -161,6 +185,7 @@ func (s *Sequence) keyedSignals() []domain.Signal {
 }
 
 func (s *Sequence) Stop() error {
+	s.stopMarkers()
 	s.metrics.stop()
 	return s.Stage.Stop()
 }
@@ -175,12 +200,13 @@ func (s *Sequence) keyValues(a assignment, count int) []*commonpb.KeyValue {
 	}
 }
 
-// attributes returns own without the stage's attributes, followed by kvs.
+// attributes returns own without the stage's attributes, followed by kvs. An
+// earlier burned attribute goes too: a record numbered anew is no marker.
 func (s *Sequence) attributes(own, kvs []*commonpb.KeyValue) []*commonpb.KeyValue {
 	out := make([]*commonpb.KeyValue, 0, len(own)+len(kvs))
 	for _, kv := range own {
 		switch kv.GetKey() {
-		case s.epochAttr, s.numberAttr, s.countAttr:
+		case s.epochAttr, s.numberAttr, s.countAttr, s.burnedAttr:
 		default:
 			out = append(out, kv)
 		}
@@ -210,6 +236,18 @@ func (s *Sequence) burn(ctx context.Context, err error, all []*keyed) {
 		s.logger.WarnContext(ctx, "Event failed after it was numbered, its numbers appear as gaps",
 			slog.Int("numbers", total), slog.Any("sample", sample), slog.Any("error", err))
 	}
+}
+
+// distinct reports whether no two names are the same.
+func distinct(names ...string) bool {
+	seen := make(map[string]struct{}, len(names))
+	for _, name := range names {
+		if _, ok := seen[name]; ok {
+			return false
+		}
+		seen[name] = struct{}{}
+	}
+	return true
 }
 
 func reject(err error) error {

@@ -34,20 +34,21 @@ func newSeen() *seen {
 
 // add counts a record; key returns its key, asked only for the first record
 // of a number.
-func (s *seen) add(signal domain.Signal, epoch string, number int64, count int, ok bool, key func() string) {
+func (s *seen) add(signal domain.Signal, n numbered, ok bool, key func() string) {
 	if !ok {
 		s.unsequenced[signal]++
 		return
 	}
-	k := numberKey{epoch: epoch, number: number}
+	k := numberKey{epoch: n.epoch, number: n.number}
 	a, found := s.arrivals[k]
 	if !found {
-		a = &arrival{epoch: epoch, number: number, key: key()}
+		a = &arrival{epoch: n.epoch, number: n.number, key: key()}
 		s.arrivals[k] = a
 		s.order = append(s.order, k)
 	}
 	a.records++
-	a.count = max(a.count, count)
+	a.count = max(a.count, n.count)
+	a.burned = a.burned || n.burned
 }
 
 func (s *seen) list() []arrival {
@@ -58,23 +59,33 @@ func (s *seen) list() []arrival {
 	return out
 }
 
+// numbered is what the sequence stage wrote on a record.
+type numbered struct {
+	epoch  string
+	number int64
+	count  int
+	// burned marks a burn marker.
+	burned bool
+}
+
 // numbers reads the stage's attributes from attrs; ok is false without an
 // epoch or a number.
-func (c *Check) numbers(attrs []*commonpb.KeyValue) (string, int64, int, bool) {
-	var epoch string
-	var number, count int64
+func (c *Check) numbers(attrs []*commonpb.KeyValue) (numbered, bool) {
+	var n numbered
 	var hasEpoch, hasNumber bool
 	for _, kv := range attrs {
 		switch kv.GetKey() {
 		case c.epochAttr:
-			epoch, hasEpoch = kv.GetValue().GetStringValue(), true
+			n.epoch, hasEpoch = kv.GetValue().GetStringValue(), true
 		case c.numberAttr:
-			number, hasNumber = kv.GetValue().GetIntValue(), true
+			n.number, hasNumber = kv.GetValue().GetIntValue(), true
 		case c.countAttr:
-			count = kv.GetValue().GetIntValue()
+			n.count = int(kv.GetValue().GetIntValue())
+		case c.burnedAttr:
+			n.burned = kv.GetValue().GetBoolValue()
 		}
 	}
-	return epoch, number, int(count), hasEpoch && hasNumber && epoch != ""
+	return n, hasEpoch && hasNumber && n.epoch != ""
 }
 
 func (c *Check) readLogs(s *seen, data *logspb.LogsData) {
@@ -85,8 +96,8 @@ func (c *Check) readLogs(s *seen, data *logspb.LogsData) {
 	for _, rl := range data.GetResourceLogs() {
 		for _, sl := range rl.GetScopeLogs() {
 			for _, r := range sl.GetLogRecords() {
-				epoch, number, count, ok := c.numbers(r.GetAttributes())
-				s.add(domain.SignalLogs, epoch, number, count, ok, func() string {
+				n, ok := c.numbers(r.GetAttributes())
+				s.add(domain.SignalLogs, n, ok, func() string {
 					if keyOf == nil {
 						return ""
 					}
@@ -106,8 +117,8 @@ func (c *Check) readTraces(s *seen, data *tracepb.TracesData) {
 	for _, rs := range data.GetResourceSpans() {
 		for _, ss := range rs.GetScopeSpans() {
 			for _, span := range ss.GetSpans() {
-				epoch, number, count, ok := c.numbers(span.GetAttributes())
-				s.add(domain.SignalTraces, epoch, number, count, ok, func() string {
+				n, ok := c.numbers(span.GetAttributes())
+				s.add(domain.SignalTraces, n, ok, func() string {
 					if keyOf == nil {
 						return ""
 					}
@@ -128,8 +139,8 @@ func (c *Check) readMetrics(s *seen, data *metricspb.MetricsData) {
 		for _, sm := range rm.GetScopeMetrics() {
 			for _, m := range sm.GetMetrics() {
 				for dp := range domain.DataPoints(m) {
-					epoch, number, count, ok := c.numbers(dp.GetAttributes())
-					s.add(domain.SignalMetrics, epoch, number, count, ok, func() string {
+					n, ok := c.numbers(dp.GetAttributes())
+					s.add(domain.SignalMetrics, n, ok, func() string {
 						if keyOf == nil {
 							return ""
 						}

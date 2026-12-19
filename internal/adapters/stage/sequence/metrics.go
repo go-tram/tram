@@ -27,12 +27,19 @@ type stageMetrics struct {
 	burned    metric.Int64Counter
 	unkeyed   metric.Int64Counter
 	evictions metric.Int64Counter
+	markers   metric.Int64Counter
 	line      string
 	node      string
 	reg       metric.Registration
 }
 
-func newStageMetrics(meter metric.Meter, line, node string, signals []domain.Signal, keys func() int) *stageMetrics {
+func newStageMetrics(
+	meter metric.Meter,
+	line, node string,
+	signals []domain.Signal,
+	keys func() int,
+	burnMarkers bool,
+) *stageMetrics {
 	m := &stageMetrics{line: line, node: node}
 	m.numbers, _ = meter.Int64Counter(metrics.Name("stage", Type, "numbers"),
 		metric.WithUnit("{number}"),
@@ -46,6 +53,12 @@ func newStageMetrics(meter metric.Meter, line, node string, signals []domain.Sig
 	m.evictions, _ = meter.Int64Counter(metrics.Name("stage", Type, "evictions"),
 		metric.WithUnit("{key}"),
 		metric.WithDescription("Counters forgotten, by idle_ttl or max_keys; their keys start a new epoch"))
+	if burnMarkers {
+		m.markers, _ = meter.Int64Counter(metrics.Name("stage", Type, "burn_markers"),
+			metric.WithUnit("{event}"),
+			metric.WithDescription("Burn markers by outcome: sent, failed after retries, or dropped "+
+				"because the queue was full or the stage stopped"))
+	}
 	m.zero(signals)
 	gauge, err := meter.Int64ObservableGauge(metrics.Name("stage", Type, "keys"),
 		metric.WithUnit("{key}"),
@@ -60,7 +73,8 @@ func newStageMetrics(meter metric.Meter, line, node string, signals []domain.Sig
 	return m
 }
 
-// zero starts the series of the keyed signals and of both eviction reasons.
+// zero starts the series of the keyed signals, of both eviction reasons and
+// of every marker outcome.
 func (m *stageMetrics) zero(signals []domain.Signal) {
 	ctx := context.Background()
 	for _, signal := range signals {
@@ -76,6 +90,16 @@ func (m *stageMetrics) zero(signals []domain.Signal) {
 			m.evictions.Add(ctx, 0, m.with(metrics.LabelOp, reason))
 		}
 	}
+	if m.markers != nil {
+		for _, outcome := range markerOutcomes() {
+			m.markers.Add(ctx, 0, m.with(metrics.LabelOutcome, outcome))
+		}
+	}
+}
+
+// marker counts a burn marker with its outcome.
+func (m *stageMetrics) marker(outcome string) {
+	m.add(context.Background(), m.markers, 1, m.with(metrics.LabelOutcome, outcome))
 }
 
 func (m *stageMetrics) withSignal(signal domain.Signal) metric.AddOption {

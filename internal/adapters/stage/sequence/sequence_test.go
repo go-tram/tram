@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -28,6 +29,7 @@ import (
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
+	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 )
 
 const tenantKey = "record.attributes.get_attr('tenant')"
@@ -36,6 +38,9 @@ type collector struct {
 	mu     sync.Mutex
 	events []*domain.Event
 	fail   error
+	// failures fails as many events with fail, then passes them.
+	failures int
+	calls    int
 }
 
 func (c *collector) Name() string { return "collector" }
@@ -45,11 +50,18 @@ func (c *collector) Stop() error  { return nil }
 func (c *collector) Notify(_ context.Context, event *domain.Event) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.fail != nil {
+	c.calls++
+	if c.fail != nil && (c.failures == 0 || c.calls <= c.failures) {
 		return c.fail
 	}
 	c.events = append(c.events, event)
 	return nil
+}
+
+func (c *collector) received() []*domain.Event {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.events)
 }
 
 func (c *collector) last() *domain.Event {
@@ -305,6 +317,120 @@ func TestNumbersOfAFailedEventAreBurned(t *testing.T) {
 	assert.Equal(t, int64(3), counter(t, reader, "tram.stage.sequence.numbers"))
 }
 
+func burned(attrs []*commonpb.KeyValue) bool {
+	for _, kv := range attrs {
+		if kv.GetKey() == sequence.DefaultBurnedAttr {
+			return kv.GetValue().GetBoolValue()
+		}
+	}
+	return false
+}
+
+func TestABurnMarkerFollowsAFailedEvent(t *testing.T) {
+	t.Parallel()
+	reader := sdkmetric.NewManualReader()
+	s, out := newStage(t, map[string]any{"key": map[string]any{"logs": tenantKey}, "burn_markers": true},
+		withReader(reader))
+	out.fail, out.failures = context.Canceled, 1
+
+	in := logs("a", "a", "b", "")
+	in.Logs.ResourceLogs[0].Resource = &resourcepb.Resource{Attributes: []*commonpb.KeyValue{str("service", "s")}}
+	require.ErrorIs(t, s.Notify(t.Context(), in), context.Canceled)
+	require.Eventually(t, func() bool { return len(out.received()) == 1 }, 5*time.Second, 10*time.Millisecond)
+
+	got := out.received()[0]
+	assert.Nil(t, got.Metrics)
+	assert.Nil(t, got.Traces)
+	require.Len(t, got.Logs.GetResourceLogs(), 1)
+	assert.Same(t, in.Logs.GetResourceLogs()[0].GetResource(), got.Logs.GetResourceLogs()[0].GetResource())
+	markers := records(got)
+	require.Len(t, markers, 2, "one marker per key, none for the unkeyed record")
+	for i, tenant := range []string{"a", "b"} {
+		attrs := markers[i].GetAttributes()
+		assert.Nil(t, markers[i].GetBody(), "a marker has no body")
+		assert.True(t, burned(attrs))
+		assert.Equal(t, "tenant", attrs[0].GetKey(), "the attributes of the key's first record")
+		assert.Equal(t, tenant, attrs[0].GetValue().GetStringValue())
+		n := numbersOf(attrs)
+		assert.Equal(t, numbered{epoch: n.epoch, number: 1, ok: true}, n, "epoch and number, but no count")
+	}
+	assert.NotNil(t, records(in)[0].GetBody(), "the input is not changed")
+
+	require.NoError(t, s.Notify(t.Context(), logs("a")))
+	assert.Equal(t, int64(2), numbersOf(records(out.last())[0].GetAttributes()).number)
+	assert.Equal(t, map[string]int64{"sent": 1, "failed": 0, "dropped": 0}, markerOutcomes(t, reader))
+}
+
+func TestBurnMarkersAreOnlyForLogs(t *testing.T) {
+	t.Parallel()
+	s, out := newStage(t, map[string]any{"burn_markers": true, "key": map[string]any{
+		"logs": tenantKey, "metrics": "datapoint.attributes.get_attr('tenant')",
+	}})
+	out.fail, out.failures = context.Canceled, 1
+
+	event := logs("a")
+	event.Metrics = &metricspb.MetricsData{ResourceMetrics: []*metricspb.ResourceMetrics{{
+		ScopeMetrics: []*metricspb.ScopeMetrics{{Metrics: []*metricspb.Metric{{
+			Name: "m",
+			Data: &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: []*metricspb.NumberDataPoint{
+				{Attributes: []*commonpb.KeyValue{str("tenant", "a")}},
+			}}},
+		}}}},
+	}}}
+	require.Error(t, s.Notify(t.Context(), event))
+	require.Eventually(t, func() bool { return len(out.received()) == 1 }, 5*time.Second, 10*time.Millisecond)
+	assert.Nil(t, out.received()[0].Metrics)
+	assert.Len(t, records(out.received()[0]), 1)
+}
+
+func TestAFailingBurnMarkerIsCounted(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		err   error
+		calls int
+	}{
+		"retried":  {err: errors.New("sink down"), calls: 1 + 3},
+		"rejected": {err: domain.Reject(errors.New("too large")), calls: 1 + 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			reader := sdkmetric.NewManualReader()
+			s, out := newStage(t, map[string]any{"key": map[string]any{"logs": tenantKey}, "burn_markers": true},
+				withReader(reader))
+			s.SetMarkerBackoff(time.Millisecond)
+			out.fail = tc.err
+
+			require.Error(t, s.Notify(t.Context(), logs("a")))
+			require.Eventually(t, func() bool { return markerOutcomes(t, reader)["failed"] == 1 },
+				5*time.Second, 10*time.Millisecond)
+			out.mu.Lock()
+			defer out.mu.Unlock()
+			assert.Equal(t, tc.calls, out.calls, "the event, then the marker's attempts")
+		})
+	}
+}
+
+func TestNoBurnMarkersWithoutTheOption(t *testing.T) {
+	t.Parallel()
+	s, out := newStage(t, map[string]any{"key": map[string]any{"logs": tenantKey}})
+	out.fail, out.failures = context.Canceled, 1
+	require.Error(t, s.Notify(t.Context(), logs("a")))
+	require.NoError(t, s.Notify(t.Context(), logs("a")))
+	assert.Len(t, out.received(), 1, "only the second event")
+}
+
+func TestANumberedRecordIsNoMarker(t *testing.T) {
+	t.Parallel()
+	s, out := newStage(t, map[string]any{"key": map[string]any{"logs": tenantKey}})
+	in := logs("a")
+	records(in)[0].Attributes = append(records(in)[0].Attributes, &commonpb.KeyValue{
+		Key:   sequence.DefaultBurnedAttr,
+		Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_BoolValue{BoolValue: true}},
+	})
+	require.NoError(t, s.Notify(t.Context(), in))
+	assert.False(t, burned(records(out.last())[0].GetAttributes()), "an earlier burned attribute is removed")
+}
+
 func TestEverySeriesStartsAtZero(t *testing.T) {
 	t.Parallel()
 	reader := sdkmetric.NewManualReader()
@@ -330,6 +456,10 @@ func TestInvalidSpecs(t *testing.T) {
 		"invalid ttl":     {"key": map[string]any{"logs": tenantKey}, "idle_ttl": "soon"},
 		"invalid key":     {"key": map[string]any{"logs": "record."}},
 		"negative max":    {"key": map[string]any{"logs": tenantKey}, "max_keys": -1},
+		"same as burned":  {"key": map[string]any{"logs": tenantKey}, "burned_attr": sequence.DefaultCountAttr},
+		"markers, no logs": {
+			"key": map[string]any{"metrics": "datapoint.attributes.get_attr('tenant')"}, "burn_markers": true,
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -339,6 +469,26 @@ func TestInvalidSpecs(t *testing.T) {
 			assert.Error(t, err)
 		})
 	}
+}
+
+// markerOutcomes returns the burn markers counted per outcome.
+func markerOutcomes(t *testing.T, reader sdkmetric.Reader) map[string]int64 {
+	t.Helper()
+	var rm metricdata.ResourceMetrics
+	require.NoError(t, reader.Collect(t.Context(), &rm))
+	out := map[string]int64{}
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			if m.Name != "tram.stage.sequence.burn_markers" {
+				continue
+			}
+			for _, dp := range m.Data.(metricdata.Sum[int64]).DataPoints {
+				outcome, _ := dp.Attributes.Value("outcome")
+				out[outcome.AsString()] += dp.Value
+			}
+		}
+	}
+	return out
 }
 
 // counter returns the sum of the counter named name.

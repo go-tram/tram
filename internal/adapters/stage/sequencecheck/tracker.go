@@ -26,6 +26,9 @@ const (
 	outcomeLate = "late"
 	// Records of the number were still missing after the gap timeout.
 	outcomeIncomplete = "incomplete"
+	// A burn marker settled the number: the event failed after it was
+	// numbered, so it was never accepted.
+	outcomeBurned = "burned"
 	// The number is lower than the first the check saw of its epoch, e.g.
 	// after the check started amid a sequence; it is not checked.
 	outcomeBeforeStart = "before_start"
@@ -35,7 +38,7 @@ const (
 func outcomes() []string {
 	return []string{
 		outcomeOK, outcomeReordered, outcomeDuplicate, outcomeLost,
-		outcomeLate, outcomeIncomplete, outcomeBeforeStart,
+		outcomeLate, outcomeIncomplete, outcomeBurned, outcomeBeforeStart,
 	}
 }
 
@@ -57,6 +60,8 @@ type arrival struct {
 	number  int64
 	records int
 	count   int
+	// burned marks the burn marker of the number.
+	burned bool
 }
 
 // gap is a range of numbers of an epoch with the same outcome, to be logged.
@@ -130,9 +135,15 @@ func (t *tracker) observe(now time.Time, arrivals []arrival) (map[string]int, []
 				t.waiting[e] = struct{}{}
 			}
 			e.next = a.number + 1
-			t.land(e, a, outcomeOK, now, counts)
+			if a.burned {
+				counts[outcomeBurned]++
+			} else {
+				t.land(e, a, outcomeOK, now, counts)
+			}
 		case a.number < e.first:
 			counts[outcomeBeforeStart]++
+		case a.burned:
+			burnedAgain(e, a, counts)
 		default:
 			t.again(e, a, now, counts)
 		}
@@ -195,6 +206,29 @@ func (t *tracker) again(e *epochState, a arrival, now time.Time, counts map[stri
 			counts[p.outcome]++
 			counts[outcomeDuplicate]++
 		}
+		return
+	}
+	if _, ok := e.lost[a.number]; ok {
+		delete(e.lost, a.number)
+		counts[outcomeLate]++
+		return
+	}
+	counts[outcomeDuplicate]++
+}
+
+// burnedAgain handles the burn marker of a number at or below the highest
+// seen. It settles a number waited for as burned, and one counted lost as
+// late, as for a late event. A marker for a number that arrived means the
+// event was delivered after all, e.g. to one of two sinks: a duplicate.
+func burnedAgain(e *epochState, a arrival, counts map[string]int) {
+	if _, ok := e.missing[a.number]; ok {
+		delete(e.missing, a.number)
+		counts[outcomeBurned]++
+		return
+	}
+	if _, ok := e.partial[a.number]; ok {
+		delete(e.partial, a.number)
+		counts[outcomeBurned]++
 		return
 	}
 	if _, ok := e.lost[a.number]; ok {

@@ -91,6 +91,21 @@ func event(records ...rec) *domain.Event {
 
 func one(n int64) *domain.Event { return event(rec{epochA, n, 1}) }
 
+// marker is the burn marker of number n: no count, the burned attribute set.
+func marker(n int64) *domain.Event {
+	return &domain.Event{Logs: &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{
+		ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{{Attributes: []*commonpb.KeyValue{
+			str("tenant", "t-1"),
+			str(sequence.DefaultEpochAttr, epochA),
+			integer(sequence.DefaultNumberAttr, n),
+			{
+				Key:   sequence.DefaultBurnedAttr,
+				Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_BoolValue{BoolValue: true}},
+			},
+		}}}}},
+	}}}}
+}
+
 type harness struct {
 	check  *sequencecheck.Check
 	out    *collector
@@ -182,7 +197,9 @@ func TestEverySeriesStartsAtZero(t *testing.T) {
 		}
 	}
 	want := map[string]int64{}
-	for _, outcome := range []string{"ok", "reordered", "duplicate", "lost", "late", "incomplete", "before_start"} {
+	for _, outcome := range []string{
+		"ok", "reordered", "duplicate", "lost", "late", "incomplete", "burned", "before_start",
+	} {
 		want["tram.stage.sequence_check.numbers/"+outcome] = 0
 	}
 	for _, signal := range []string{"logs", "metrics", "traces"} {
@@ -296,6 +313,100 @@ func TestARecordWithoutNumbersIsUnsequenced(t *testing.T) {
 	assert.Equal(t, 1, h.out.count())
 }
 
+func TestABurnMarkerSettlesItsNumber(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, map[string]any{"gap_timeout": "1m"})
+	h.send(t, one(1), one(3), marker(2), marker(5))
+	h.now = h.now.Add(2 * time.Minute)
+	h.check.Sweep(t.Context())
+	assert.Equal(t, map[string]int64{"ok": 2, "burned": 2, "lost": 1}, h.outcomes(t),
+		"2 and 5 are burned, 4 was skipped by marker 5 and is lost")
+	assert.Equal(t, 4, h.out.count(), "markers are passed on like events")
+}
+
+func TestABurnMarkerAfterTheGapTimeoutIsLate(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, map[string]any{"gap_timeout": "1m"})
+	h.send(t, one(1), one(3))
+	h.now = h.now.Add(2 * time.Minute)
+	h.check.Sweep(t.Context())
+	h.send(t, marker(2))
+	assert.Equal(t, map[string]int64{"ok": 2, "lost": 1, "late": 1}, h.outcomes(t))
+}
+
+func TestABurnMarkerForADeliveredNumberIsADuplicate(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, nil)
+	h.send(t, one(1), marker(1), marker(2), one(2))
+	assert.Equal(t, map[string]int64{"ok": 1, "burned": 1, "duplicate": 2}, h.outcomes(t))
+}
+
+func TestABurnMarkerSettlesAnIncompleteNumber(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, map[string]any{"gap_timeout": "1m"})
+	h.send(t, event(rec{epochA, 1, 3}), marker(1))
+	h.now = h.now.Add(2 * time.Minute)
+	h.check.Sweep(t.Context())
+	assert.Equal(t, map[string]int64{"burned": 1}, h.outcomes(t))
+}
+
+// TestCountsTheBurnMarkersOfTheSequenceStage runs both stages in a row: the
+// third event fails once, and its marker settles its numbers.
+func TestCountsTheBurnMarkersOfTheSequenceStage(t *testing.T) {
+	t.Parallel()
+	v := validator.New(validator.WithRequiredStructEnabled())
+	seq, err := sequence.New(domain.StageSpec{Name: "seq", Type: sequence.Type, From: "in", Spec: map[string]any{
+		"key": map[string]any{"logs": "record.attributes.get_attr('tenant')"}, "burn_markers": true,
+	}}, v, slog.New(slog.DiscardHandler), noop.NewMeterProvider(), "line")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = seq.Stop() })
+	h := newHarness(t, map[string]any{"gap_timeout": "1m"})
+
+	failer := &failNth{next: h.check, fail: 3}
+	require.NoError(t, seq.Subscribe(failer))
+	for i := range 5 {
+		in := &domain.Event{Logs: &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{
+			ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{
+				{Attributes: []*commonpb.KeyValue{str("tenant", "a")}},
+				{Attributes: []*commonpb.KeyValue{str("tenant", "b")}},
+			}}},
+		}}}}
+		notifyErr := seq.Notify(t.Context(), in)
+		if i == 2 {
+			require.Error(t, notifyErr)
+			continue
+		}
+		require.NoError(t, notifyErr)
+	}
+	require.Eventually(t, func() bool { return h.outcomes(t)["burned"] == 2 }, 5*time.Second, 10*time.Millisecond)
+	h.now = h.now.Add(2 * time.Minute)
+	h.check.Sweep(t.Context())
+	assert.Equal(t, map[string]int64{"ok": 8, "burned": 2}, h.outcomes(t), "nothing is lost")
+}
+
+// failNth fails the fail-th event and passes every other on to next.
+type failNth struct {
+	next domain.Subscriber
+	fail int
+	n    int
+	mu   sync.Mutex
+}
+
+func (f *failNth) Name() string { return "fail" }
+func (f *failNth) From() string { return "" }
+func (f *failNth) Stop() error  { return nil }
+
+func (f *failNth) Notify(ctx context.Context, e *domain.Event) error {
+	f.mu.Lock()
+	f.n++
+	n := f.n
+	f.mu.Unlock()
+	if n == f.fail {
+		return context.Canceled
+	}
+	return f.next.Notify(ctx, e)
+}
+
 // TestChecksWhatTheSequenceStageNumbered runs both stages in a row: every
 // event passes, and dropping one is reported.
 func TestChecksWhatTheSequenceStageNumbered(t *testing.T) {
@@ -348,6 +459,7 @@ func TestInvalidSpecs(t *testing.T) {
 	t.Parallel()
 	for name, spec := range map[string]map[string]any{
 		"same attributes": {"count_attr": sequence.DefaultNumberAttr},
+		"same as burned":  {"burned_attr": sequence.DefaultEpochAttr},
 		"zero timeout":    {"gap_timeout": "0s"},
 		"invalid timeout": {"gap_timeout": "soon"},
 		"negative ttl":    {"idle_ttl": "-1s"},

@@ -54,6 +54,7 @@ type Check struct {
 	*base.Stage[Spec]
 
 	epochAttr, numberAttr, countAttr string
+	burnedAttr                       string
 	programs                         celentry.Programs
 	keyLogs, keyMetrics, keyTraces   bool
 
@@ -104,6 +105,7 @@ func newCheck(
 		epochAttr:  cmp.Or(spec.EpochAttr, sequence.DefaultEpochAttr),
 		numberAttr: cmp.Or(spec.NumberAttr, sequence.DefaultNumberAttr),
 		countAttr:  cmp.Or(spec.CountAttr, sequence.DefaultCountAttr),
+		burnedAttr: cmp.Or(spec.BurnedAttr, sequence.DefaultBurnedAttr),
 		keyLogs:    spec.Key.Logs != "",
 		keyMetrics: spec.Key.Metrics != "",
 		keyTraces:  spec.Key.Traces != "",
@@ -111,8 +113,8 @@ func newCheck(
 		now:        now,
 		stop:       make(chan struct{}),
 	}
-	if c.epochAttr == c.numberAttr || c.epochAttr == c.countAttr || c.numberAttr == c.countAttr {
-		return nil, fmt.Errorf("%w: epoch_attr, number_attr and count_attr must differ", ErrInvalidSpec)
+	if !distinct(c.epochAttr, c.numberAttr, c.countAttr, c.burnedAttr) {
+		return nil, fmt.Errorf("%w: epoch_attr, number_attr, count_attr and burned_attr must differ", ErrInvalidSpec)
 	}
 	gapTimeout := defaultGapTimeout
 	if spec.GapTimeout != "" {
@@ -214,6 +216,18 @@ func (c *Check) report(ctx context.Context, counts map[string]int, gaps []gap) {
 
 // sweepInterval returns how often to sweep for a gap timeout: often enough to
 // report a gap soon after its timeout, but not more often than needed.
+// distinct reports whether no two names are the same.
+func distinct(names ...string) bool {
+	seen := make(map[string]struct{}, len(names))
+	for _, name := range names {
+		if _, ok := seen[name]; ok {
+			return false
+		}
+		seen[name] = struct{}{}
+	}
+	return true
+}
+
 func sweepInterval(gapTimeout time.Duration) time.Duration {
 	return min(max(gapTimeout/4, minSweep), maxSweep) //nolint:mnd // A quarter of the timeout.
 }

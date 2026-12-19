@@ -2792,6 +2792,19 @@
         "description": "How long the counter of a key is kept without events, as a Go duration; the next event of the key starts a new epoch. `0s` keeps every counter as long as the stage runs"
       },
       {
+        "name": "burn_markers",
+        "type": "bool",
+        "required": "No",
+        "description": "Send a burn marker when an event fails after it was numbered: per log key of the event, one log record with the attributes of the key's first record, its epoch and number and `burned_attr`, but no body and no count. A sequence check, or any consumer, then counts the number as burned instead of lost. Only logs get markers, as a marker data point or span would change the data of receivers that do not know it; needs `key.logs`"
+      },
+      {
+        "name": "burned_attr",
+        "type": "string",
+        "required": "No",
+        "default": "tram.seq.burned",
+        "description": "Attribute that marks a burn marker, set to true"
+      },
+      {
         "name": "max_keys",
         "type": "int",
         "required": "No",
@@ -2835,6 +2848,19 @@
             "required": "No",
             "default": "0s",
             "description": "How long the counter of a key is kept without events, as a Go duration; the next event of the key starts a new epoch. `0s` keeps every counter as long as the stage runs"
+          },
+          {
+            "name": "burn_markers",
+            "type": "bool",
+            "required": "No",
+            "description": "Send a burn marker when an event fails after it was numbered: per log key of the event, one log record with the attributes of the key's first record, its epoch and number and `burned_attr`, but no body and no count. A sequence check, or any consumer, then counts the number as burned instead of lost. Only logs get markers, as a marker data point or span would change the data of receivers that do not know it; needs `key.logs`"
+          },
+          {
+            "name": "burned_attr",
+            "type": "string",
+            "required": "No",
+            "default": "tram.seq.burned",
+            "description": "Attribute that marks a burn marker, set to true"
           },
           {
             "name": "max_keys",
@@ -2932,6 +2958,15 @@
           "description": "How long the counter of a key is kept without events, as a Go duration;\nthe next event of the key starts a new epoch. `0s` keeps every counter\nas long as the stage runs.",
           "default": "0s"
         },
+        "burn_markers": {
+          "type": "boolean",
+          "description": "Send a burn marker when an event fails after it was numbered: per log\nkey of the event, one log record with the attributes of the key's first\nrecord, its epoch and number and `burned_attr`, but no body and no\ncount. A sequence check, or any consumer, then counts the number as\nburned instead of lost. Only logs get markers, as a marker data point or\nspan would change the data of receivers that do not know it; needs\n`key.logs`."
+        },
+        "burned_attr": {
+          "type": "string",
+          "description": "Attribute that marks a burn marker, set to true.",
+          "default": "tram.seq.burned"
+        },
         "max_keys": {
           "type": "integer",
           "minimum": 0,
@@ -2972,6 +3007,13 @@
         "required": "No",
         "default": "tram.seq.count",
         "description": "Attribute holding how many records of the key the numbered event held"
+      },
+      {
+        "name": "burned_attr",
+        "type": "string",
+        "required": "No",
+        "default": "tram.seq.burned",
+        "description": "Attribute that marks a burn marker of the sequence stage: it settles its number as burned instead of lost"
       },
       {
         "name": "gap_timeout",
@@ -3017,6 +3059,13 @@
             "required": "No",
             "default": "tram.seq.count",
             "description": "Attribute holding how many records of the key the numbered event held"
+          },
+          {
+            "name": "burned_attr",
+            "type": "string",
+            "required": "No",
+            "default": "tram.seq.burned",
+            "description": "Attribute that marks a burn marker of the sequence stage: it settles its number as burned instead of lost"
           },
           {
             "name": "gap_timeout",
@@ -3081,6 +3130,11 @@
           "type": "string",
           "description": "Attribute holding how many records of the key the numbered event held.",
           "default": "tram.seq.count"
+        },
+        "burned_attr": {
+          "type": "string",
+          "description": "Attribute that marks a burn marker of the sequence stage: it settles its\nnumber as burned instead of lost.",
+          "default": "tram.seq.burned"
         },
         "gap_timeout": {
           "type": "string",

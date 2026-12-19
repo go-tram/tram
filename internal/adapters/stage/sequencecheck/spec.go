@@ -13,6 +13,9 @@ type Spec struct {
 	NumberAttr string `json:"number_attr,omitempty" default:"tram.seq.number"`
 	// Attribute holding how many records of the key the numbered event held.
 	CountAttr string `json:"count_attr,omitempty" default:"tram.seq.count"`
+	// Attribute that marks a burn marker of the sequence stage: it settles its
+	// number as burned instead of lost.
+	BurnedAttr string `json:"burned_attr,omitempty" default:"tram.seq.burned"`
 	// How long a missing number, or a number with records missing, may still
 	// arrive before it counts as lost or incomplete, as a Go duration.
 	GapTimeout string `json:"gap_timeout,omitempty" default:"5m"`
