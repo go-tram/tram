@@ -7,8 +7,10 @@ package compression_test
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
+	"github.com/klauspost/compress/gzip"
 	"github.com/klauspost/compress/zstd"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -24,21 +26,65 @@ func otlpBody() []byte {
 
 func TestRoundTrip(t *testing.T) {
 	t.Parallel()
-	for _, method := range []string{compression.Gzip, compression.Zstd} {
-		t.Run(method, func(t *testing.T) {
-			t.Parallel()
-			compress, err := compression.Compressor(method)
-			require.NoError(t, err)
-			body := otlpBody()
-			packed, err := compress(body)
-			require.NoError(t, err)
-			assert.Less(t, len(packed), len(body)/4)
+	compressors := map[string]func(string) (func([]byte) ([]byte, error), error){
+		"messages": compression.Compressor,
+		"storage":  compression.StorageCompressor,
+	}
+	for name, compressor := range compressors {
+		for _, method := range []string{compression.Gzip, compression.Zstd} {
+			t.Run(name+"/"+method, func(t *testing.T) {
+				t.Parallel()
+				compress, err := compressor(method)
+				require.NoError(t, err)
+				body := otlpBody()
+				packed, err := compress(body)
+				require.NoError(t, err)
+				assert.Less(t, len(packed), len(body)/4)
 
-			out, err := compression.Decompress(packed)
+				out, err := compression.Decompress(packed)
+				require.NoError(t, err)
+				assert.Equal(t, body, out)
+			})
+		}
+	}
+}
+
+// Messages are gzipped at the fastest level and stored objects at the default
+// level, also with writers reused from the pool.
+func TestGzipLevels(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		compressor func(string) (func([]byte) ([]byte, error), error)
+		level      int
+	}{
+		"messages": {compression.Compressor, gzip.BestSpeed},
+		"storage":  {compression.StorageCompressor, gzip.DefaultCompression},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			body := []byte(strings.Repeat("tenant-1234 log line with some varying text ", 50))
+			var want bytes.Buffer
+			writer, err := gzip.NewWriterLevel(&want, tc.level)
 			require.NoError(t, err)
-			assert.Equal(t, body, out)
+			_, err = writer.Write(body)
+			require.NoError(t, err)
+			require.NoError(t, writer.Close())
+
+			compress, err := tc.compressor(compression.Gzip)
+			require.NoError(t, err)
+			for range 3 {
+				packed, compressErr := compress(body)
+				require.NoError(t, compressErr)
+				assert.Equal(t, want.Bytes(), packed)
+			}
 		})
 	}
+}
+
+func TestStorageCompressorRejectsUnknown(t *testing.T) {
+	t.Parallel()
+	_, err := compression.StorageCompressor("brotli")
+	require.Error(t, err)
 }
 
 // A plain body is returned as it is, also an empty one.
