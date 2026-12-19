@@ -2839,6 +2839,8 @@
       
         
       
+        
+      
     
     
     
@@ -3700,6 +3702,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/decisions/0031-close-markers-take-the-next-number/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0031: Close Markers Take the Next Number
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3928,6 +3957,11 @@
 <td>No</td>
 </tr>
 <tr>
+<td><code>closed</code></td>
+<td>A close marker took the number: the epoch ended before it</td>
+<td>No</td>
+</tr>
+<tr>
 <td><code>late</code></td>
 <td>Arrived after <code>gap_timeout</code>, when it was already counted <code>lost</code></td>
 <td>No: subtract it from <code>lost</code></td>
@@ -3967,7 +4001,7 @@
 <li><strong>A burn marker did not arrive.</strong> The ingest line sends it with retries, but it can fail or be dropped; its numbers then count as <code>lost</code>. <code>tram_stage_sequence_burn_markers_total</code> with <code>outcome</code> <code>failed</code> or <code>dropped</code> counts these markers, and the ingest line logs <code>Burn marker failed, its numbers stay gaps</code>.</li>
 <li><strong>No burn markers.</strong> Without <code>burn_markers</code>, failed events count as <code>lost</code>; compare with <code>tram_stage_sequence_burned_total</code> of the sequence stage.</li>
 </ul>
-<p>The other way round, a loss can go unseen at the end of an epoch: <code>tram_stage_sequence_close_markers_total</code> with <code>outcome</code> <code>failed</code> or <code>dropped</code> counts close markers that did not go out, and <code>tram_stage_sequence_check_closes_total{outcome="unchecked"}</code> those that arrived for an epoch that began before the check started.</p>
+<p>The other way round, a loss can go unseen at the end of an epoch: <code>tram_stage_sequence_close_markers_total</code> with <code>outcome</code> <code>failed</code> or <code>dropped</code> counts close markers that did not go out.</p>
 <h3 id="finding-the-tenant">Finding the Tenant<a class="headerlink" href="#finding-the-tenant" title="Permanent link">&para;</a></h3>
 <p>The check logs every lost range with its epoch and, with a <code>key</code>, the key it belongs to:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>level=WARN msg="Numbers lost" stage=sequence-check epoch=01a28ab7-… from=4923 to=4926 numbers=4 key=5e92460a-…
@@ -3977,36 +4011,33 @@
 <p>The numbers travel with the data, so whoever reads the destination can check them too, e.g. a customer in their own log backend. The markers reach every destination of the line, as log records with no body:</p>
 <ul>
 <li>A <strong>burn marker</strong> carries the epoch and number of a failed event and <code>tram.seq.burned: true</code>.</li>
-<li>A <strong>close marker</strong> carries the epoch and <code>tram.seq.last</code>, the last number of the epoch, but no number.</li>
+<li>A <strong>close marker</strong> carries the epoch, the number after the last of the epoch and <code>tram.seq.closed: true</code>. As the highest number of its epoch, it reveals the numbers lost before it.</li>
 </ul>
 <p>Only data records carry <code>tram.seq.count</code>, so filtering on it leaves the markers out.</p>
 <p>The rules, whatever the backend:</p>
 <ol>
 <li><strong>Check every epoch on its own.</strong> Every instance of the ingest line, and every restart, starts its own epoch; numbers only compare within one.</li>
-<li><strong>Count numbers, not records.</strong> Every number from the lowest to the highest of an epoch must be there at least once, and up to <code>tram.seq.last</code> once its close marker arrived. A burn marker counts as there: its number was burned, not lost.</li>
+<li><strong>Count numbers, not records.</strong> Every number from the lowest to the highest of an epoch must be there at least once. A burn or close marker counts as there: its number was burned, or the epoch ended.</li>
 <li><strong>Gaps first, duplicates after.</strong> A record that arrives twice, or a log the client sent again with a new number, must not remove a number before the gap analysis. Removing duplicates first, e.g. by a log ID of your own, turns the numbers of the removed copies into false gaps. Find duplicates separately, and only among data records: markers copy the attributes of a record of their key, so they would look like copies.</li>
 <li><strong>Wait for late numbers.</strong> Leave out the last minutes, about the <code>gap_timeout</code> of a check.</li>
-<li><strong>Mind the edges.</strong> A gap shows only between two numbers in the time range, or between the highest number and the close marker: at the start and end of the range, and after the last number of an epoch whose close marker has not arrived, nothing tells a gap.</li>
+<li><strong>Mind the edges.</strong> A gap shows only between two numbers in the time range: at its start and end, and after the last number of an epoch whose close marker has not arrived, nothing tells a gap.</li>
 </ol>
 <h3 id="with-sql">With SQL<a class="headerlink" href="#with-sql" title="Permanent link">&para;</a></h3>
-<p>The ranges of missing numbers per epoch, here for a table <code>logs</code> with a column per attribute. The close markers add <code>last + 1</code> as a number, so the numbers missing after the highest that arrived show up as a gap too:</p>
+<p>The ranges of missing numbers per epoch, here for a table <code>logs</code> with a column per attribute:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">SELECT</span><span class="w"> </span><span class="n">epoch</span><span class="p">,</span><span class="w"> </span><span class="nb">number</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">missing_from</span><span class="p">,</span><span class="w"> </span><span class="n">next_number</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">missing_to</span>
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">FROM</span><span class="w"> </span><span class="p">(</span>
 <a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span><span class="k">SELECT</span><span class="w"> </span><span class="n">epoch</span><span class="p">,</span><span class="w"> </span><span class="nb">number</span><span class="p">,</span>
 <a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">         </span><span class="n">LEAD</span><span class="p">(</span><span class="nb">number</span><span class="p">)</span><span class="w"> </span><span class="n">OVER</span><span class="w"> </span><span class="p">(</span><span class="n">PARTITION</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">epoch</span><span class="w"> </span><span class="k">ORDER</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="nb">number</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">next_number</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">  </span><span class="k">FROM</span><span class="w"> </span><span class="p">(</span><span class="k">SELECT</span><span class="w"> </span><span class="n">epoch</span><span class="p">,</span><span class="w"> </span><span class="nb">number</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">logs</span>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">        </span><span class="k">WHERE</span><span class="w"> </span><span class="n">ts</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">now</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nb">INTERVAL</span><span class="w"> </span><span class="s1">'10 minutes'</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="nb">number</span><span class="w"> </span><span class="k">IS</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">NULL</span>
-<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">        </span><span class="k">UNION</span>
-<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">        </span><span class="k">SELECT</span><span class="w"> </span><span class="n">epoch</span><span class="p">,</span><span class="w"> </span><span class="k">last</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">logs</span>
-<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">        </span><span class="k">WHERE</span><span class="w"> </span><span class="n">ts</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">now</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nb">INTERVAL</span><span class="w"> </span><span class="s1">'10 minutes'</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="k">last</span><span class="w"> </span><span class="k">IS</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">NULL</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">seen</span>
-<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">numbered</span>
-<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="k">WHERE</span><span class="w"> </span><span class="n">next_number</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nb">number</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">  </span><span class="k">FROM</span><span class="w"> </span><span class="p">(</span><span class="k">SELECT</span><span class="w"> </span><span class="k">DISTINCT</span><span class="w"> </span><span class="n">epoch</span><span class="p">,</span><span class="w"> </span><span class="nb">number</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">logs</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">        </span><span class="k">WHERE</span><span class="w"> </span><span class="n">ts</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">now</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nb">INTERVAL</span><span class="w"> </span><span class="s1">'10 minutes'</span><span class="p">)</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">numbered</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="k">WHERE</span><span class="w"> </span><span class="n">next_number</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nb">number</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
 </code></pre></div>
-<p>Epochs of which only the close marker arrived, all of whose numbers are missing if the range covers the epoch:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">SELECT</span><span class="w"> </span><span class="n">epoch</span><span class="p">,</span><span class="w"> </span><span class="k">MAX</span><span class="p">(</span><span class="k">last</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="k">last</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">logs</span>
+<p>Epochs of which only markers arrived, e.g. an epoch whose events were all lost before its close marker:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">SELECT</span><span class="w"> </span><span class="n">epoch</span><span class="p">,</span><span class="w"> </span><span class="k">MIN</span><span class="p">(</span><span class="nb">number</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">first_number</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">logs</span>
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">WHERE</span><span class="w"> </span><span class="n">ts</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">now</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nb">INTERVAL</span><span class="w"> </span><span class="s1">'10 minutes'</span>
 <a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="k">GROUP</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">epoch</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="k">HAVING</span><span class="w"> </span><span class="k">COUNT</span><span class="p">(</span><span class="nb">number</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="k">MAX</span><span class="p">(</span><span class="k">last</span><span class="p">)</span><span class="w"> </span><span class="k">IS</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">NULL</span><span class="p">;</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="k">HAVING</span><span class="w"> </span><span class="k">COUNT</span><span class="p">(</span><span class="k">count</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 </code></pre></div>
 <p>Numbers with records missing, counting every data record once by its log ID:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">SELECT</span><span class="w"> </span><span class="n">epoch</span><span class="p">,</span><span class="w"> </span><span class="nb">number</span><span class="p">,</span><span class="w"> </span><span class="k">COUNT</span><span class="p">(</span><span class="k">DISTINCT</span><span class="w"> </span><span class="n">log_id</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">arrived</span><span class="p">,</span><span class="w"> </span><span class="k">MAX</span><span class="p">(</span><span class="k">count</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">expected</span>
@@ -4023,43 +4054,36 @@
 <a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="k">HAVING</span><span class="w"> </span><span class="k">COUNT</span><span class="p">(</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
 </code></pre></div>
 <h3 id="with-loki">With Loki<a class="headerlink" href="#with-loki" title="Permanent link">&para;</a></h3>
-<p>Loki keeps OTLP attributes as structured metadata, with dots replaced by underscores: <code>tram_seq_epoch</code>, <code>tram_seq_number</code>, <code>tram_seq_count</code>, <code>tram_seq_burned</code>, <code>tram_seq_last</code>. LogQL cannot compare neighboring numbers, so it counts: the missing numbers per epoch are its highest number minus its lowest plus 1, minus the distinct numbers that arrived. The filter on <code>tram_seq_number</code> leaves the close markers out, which have none:</p>
+<p>Loki keeps OTLP attributes as structured metadata, with dots replaced by underscores: <code>tram_seq_epoch</code>, <code>tram_seq_number</code>, <code>tram_seq_count</code>, <code>tram_seq_burned</code>, <code>tram_seq_closed</code>. LogQL cannot compare neighboring numbers, so it counts: the missing numbers per epoch are its highest number minus its lowest plus 1, minus the distinct numbers that arrived:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>(
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>    max_over_time({service_name="audit"} | tram_seq_number != "" | unwrap tram_seq_number [1h] offset 10m) by (tram_seq_epoch)
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>  - min_over_time({service_name="audit"} | tram_seq_number != "" | unwrap tram_seq_number [1h] offset 10m) by (tram_seq_epoch)
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>    max_over_time({service_name="audit"} | unwrap tram_seq_number [1h] offset 10m) by (tram_seq_epoch)
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>  - min_over_time({service_name="audit"} | unwrap tram_seq_number [1h] offset 10m) by (tram_seq_epoch)
 <a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>  + 1
 <a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>)
 <a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>- count by (tram_seq_epoch) (
-<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>    sum by (tram_seq_epoch, tram_seq_number) (
-<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a>      count_over_time({service_name="audit"} | tram_seq_number != "" [1h] offset 10m)
-<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a>    )
-<a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a>  )
-<a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a>&gt; 0
-</code></pre></div>
-<p>Numbers missing at the end of an epoch, between its highest number and its close marker:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>max_over_time({service_name="audit"} | tram_seq_last != "" | unwrap tram_seq_last [1h] offset 10m) by (tram_seq_epoch)
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>- max_over_time({service_name="audit"} | tram_seq_number != "" | unwrap tram_seq_number [1h] offset 10m) by (tram_seq_epoch)
-<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>&gt; 0
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>    sum by (tram_seq_epoch, tram_seq_number) (count_over_time({service_name="audit"} [1h] offset 10m))
+<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a>  )
+<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a>&gt; 0
 </code></pre></div>
 <p>Numbers with fewer records than their <code>tram_seq_count</code>, among data records only:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>sum by (tram_seq_epoch, tram_seq_number) (
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>  count_over_time({service_name="audit"} | tram_seq_count != "" [1h] offset 10m)
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>)
-<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>&lt; max_over_time({service_name="audit"} | tram_seq_count != "" | unwrap tram_seq_count [1h] offset 10m)
-<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>    by (tram_seq_epoch, tram_seq_number)
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>sum by (tram_seq_epoch, tram_seq_number) (
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>  count_over_time({service_name="audit"} | tram_seq_count != "" [1h] offset 10m)
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>)
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>&lt; max_over_time({service_name="audit"} | tram_seq_count != "" | unwrap tram_seq_count [1h] offset 10m)
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>    by (tram_seq_epoch, tram_seq_number)
 </code></pre></div>
 <p>Logs that arrived more than once, by a <code>log_id</code> attribute of your own:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>sum by (log_id) (
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>  count_over_time({service_name="audit"} | tram_seq_count != "" [1h] offset 10m)
-<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>) &gt; 1
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>sum by (log_id) (
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>  count_over_time({service_name="audit"} | tram_seq_count != "" [1h] offset 10m)
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>) &gt; 1
 </code></pre></div>
-<p>Leave none of the filters out: without them, the markers distort the counts, and an epoch with a close marker may drop out of the first query altogether. The queries hold a series per epoch and number while they run, so they hit Loki's <code>max_query_series</code> (500 by default) quickly: narrow them to a tenant, or a shorter range. Unlike the SQL query, they say how many numbers an epoch misses, not which; the incomplete query counts every record, so a record that arrives twice hides a missing one.</p>
+<p>The markers have no <code>tram_seq_count</code>, so the last two queries leave them out: they copy the attributes of a record of their key and would look like copies. The queries hold a series per epoch and number while they run, so they hit Loki's <code>max_query_series</code> (500 by default) quickly: narrow them to a tenant, or a shorter range. Unlike the SQL query, they say how many numbers an epoch misses, not which; the incomplete query counts every record, so a record that arrives twice hides a missing one.</p>
 <h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
 <ul>
 <li>
 <p><strong>Sequences that never arrive:</strong> a check, and the queries above, see gaps only within the epochs that reach them. When all events of a key go missing, e.g. a tenant routed to a destination no line reads, there is no gap to see. Compare the numbers the sequence stage assigned with those the checks counted; below 1, numbers never reached a check:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="k">sum</span><span class="o">(</span><span class="kr">increase</span><span class="o">(</span><span class="nv">tram_stage_sequence_check_numbers_total</span><span class="p">[</span><span class="s">1h</span><span class="p">]</span><span class="o">))</span>
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="w">  </span><span class="o">/</span><span class="w"> </span><span class="k">sum</span><span class="o">(</span><span class="kr">increase</span><span class="o">(</span><span class="nv">tram_stage_sequence_numbers_total</span><span class="p">[</span><span class="s">1h</span><span class="p">]</span><span class="o">))</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="k">sum</span><span class="o">(</span><span class="kr">increase</span><span class="o">(</span><span class="nv">tram_stage_sequence_check_numbers_total</span><span class="p">{</span><span class="nl">outcome</span><span class="o">!=</span><span class="p">"</span><span class="s">closed</span><span class="p">"}[</span><span class="s">1h</span><span class="p">]</span><span class="o">))</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">  </span><span class="o">/</span><span class="w"> </span><span class="k">sum</span><span class="o">(</span><span class="kr">increase</span><span class="o">(</span><span class="nv">tram_stage_sequence_numbers_total</span><span class="p">[</span><span class="s">1h</span><span class="p">]</span><span class="o">))</span>
 </code></pre></div>
 </li>
 <li>
