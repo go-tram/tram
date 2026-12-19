@@ -3845,7 +3845,7 @@
 <details class="note">
 <summary>Behavior</summary>
 <ul>
-<li>An event that a node below rejects for good, e.g. a <code>422</code> of the destination, is removed at once; an event older than the queue's <code>max_age</code> is removed after its next failed delivery, or by the cleanup every minute. Both are logged as warnings</li>
+<li>An event that a node below rejects for good, e.g. a <code>422</code> from downstream, is removed at once; an event older than the queue's <code>max_age</code> is removed after its next failed delivery, or by the cleanup every minute. Both are logged as warnings</li>
 <li>Delivery is at-least-once: an event is delivered again if the instance stops during its delivery. The order of deliveries is not guaranteed</li>
 <li>Retries keep their schedule across restarts. An event whose delivery was interrupted by a restart is delivered again right away</li>
 <li>Like the Broker Source, it waits for nothing: its stages and sinks get each event as soon as it is due, and their hold times do not count against any timeout of the source</li>

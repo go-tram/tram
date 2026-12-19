@@ -3833,7 +3833,7 @@
 </ul>
 <h2 id="context">Context<a class="headerlink" href="#context" title="Permanent link">&para;</a></h2>
 <p><a href="../0030-close-markers-end-an-epoch/">0030</a> introduced close markers: when an epoch ends, the sequence stage sends one log record per key, so numbers lost at the end of an epoch become visible. The marker carried <code>tram.seq.last</code>, the last number of the epoch, and no number of its own.</p>
-<p>That made the marker a third kind of record. The sequence check needed logic of its own for it, and every query that looks for gaps in a destination had to learn it too: the SQL query had to add <code>last + 1</code> as a number, LogQL needed a query of its own for the end of an epoch, and the existing gap queries had to leave the markers out. A customer's gap query that worked before did not see the end of an epoch without changes.</p>
+<p>That made the marker a third kind of record. The sequence check needed logic of its own for it, and every query that looks for gaps downstream had to learn it too: the SQL query had to add <code>last + 1</code> as a number, LogQL needed a query of its own for the end of an epoch, and the existing gap queries had to leave the markers out. A customer's gap query that worked before did not see the end of an epoch without changes.</p>
 <p>0030 rejected closing with the number attribute, because a marker carrying the last number would count that number as arrived, though it may be the one that was lost. A marker that takes the next number has no such problem.</p>
 <h2 id="decision">Decision<a class="headerlink" href="#decision" title="Permanent link">&para;</a></h2>
 <ul>
@@ -3843,7 +3843,7 @@
 </ul>
 <h2 id="consequences">Consequences<a class="headerlink" href="#consequences" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Gap queries in a destination find losses at the end of an epoch without changes; only queries for duplicates and incomplete numbers leave markers out, by <code>tram.seq.count</code>, as they do for burn markers</li>
+<li>Gap queries downstream find losses at the end of an epoch without changes; only queries for duplicates and incomplete numbers leave markers out, by <code>tram.seq.count</code>, as they do for burn markers</li>
 <li>A burn marker and a close marker are the same shape: a number and a flag</li>
 <li>Every ended epoch adds one number, counted as <code>closed</code> by the check and not in <code>tram_stage_sequence_numbers_total</code></li>
 <li>A close marker sent twice, e.g. after a sink failed part of an event and it was sent again, counts as a <code>duplicate</code></li>

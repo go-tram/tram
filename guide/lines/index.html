@@ -4025,7 +4025,7 @@
     end
     S--&gt;&gt;C: 200 OK
     Note over C,K2: If a sink fails, or the delivery takes longer than the source's delivery_timeout,&lt;br/&gt;the client gets 503 and sends the data again (at-least-once).</code></pre>
-<p>Until the source has answered, an event exists only in memory. If the process stops, a client that retries, as OTLP exporters do, sends the events in flight again, since it got no answer. To answer clients before the destination has the data, e.g. to ride out an outage of the destination, write events ahead to disk with <strong>two lines and a buffer between them</strong>; see <a href="#buffers">Buffers</a>.</p>
+<p>Until the source has answered, an event exists only in memory. If the process stops, a client that retries, as OTLP exporters do, sends the events in flight again, since it got no answer. To answer clients before the data is downstream, e.g. to ride out an outage downstream, write events ahead to disk with <strong>two lines and a buffer between them</strong>; see <a href="#buffers">Buffers</a>.</p>
 <h2 id="available-components">Available Components<a class="headerlink" href="#available-components" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -4187,7 +4187,7 @@
 <li><strong>Component Type vs Name:</strong> The <code>type</code> field in configuration refers to the component implementation type (e.g., <code>generator</code>, <code>validation</code>), while the <code>name</code> field is a user-defined identifier for the component instance within a line.</li>
 <li><strong>Connections:</strong> The <code>from</code> field in stages and sinks specifies which component they receive data from.</li>
 <li><strong>Tree Structure:</strong> Lines form a tree with the source as root, stages as intermediate nodes, and sinks as leaves.</li>
-<li><strong>Delivery Guarantee:</strong> Delivery is at-least-once, and TRAM does not deduplicate. A sink can receive the same data again, e.g. when a client retries after a <code>503</code> although some sinks had already accepted the data, when a broker message is redelivered after one branch of its line failed, or when a publish succeeded but its acknowledgement was lost. Deduplicate at the destination where duplicates matter.</li>
+<li><strong>Delivery Guarantee:</strong> Delivery is at-least-once, and TRAM does not deduplicate. A sink can receive the same data again, e.g. when a client retries after a <code>503</code> although some sinks had already accepted the data, when a broker message is redelivered after one branch of its line failed, or when a publish succeeded but its acknowledgement was lost. Deduplicate downstream where duplicates matter.</li>
 </ul>
 <h3 id="buffers">Buffers<a class="headerlink" href="#buffers" title="Permanent link">&para;</a></h3>
 <p>A line processes events <strong>only in memory</strong>: it answers its source once every sink accepted an event, and keeps nothing on disk. A line therefore cannot write events ahead by itself. A buffer does that with <strong>two lines</strong>: one writes events to a queue on the instance's disk with a <a href="../../components/sinks/buffer/">Buffer Sink</a>, the other reads them with a <a href="../../components/sources/buffer/">Buffer Source</a> and delivers them. The queue name connects the two. Both lines stay synchronous and in memory; the queue between them is a broker embedded in the instance, and the Buffer Source handles deliveries like the Broker Source.</p>
@@ -4204,14 +4204,14 @@
         bufsink -- "store, sync to disk" --&gt; queue
         queue -- "deliver, retry until max_age" --&gt; bufsource
     end
-    otlpsink --&gt; backend([destination])</code></pre>
-<p>This is a write-ahead log for a line: the writing line answers its clients as soon as an event is on disk, and the reading line delivers it later, retrying while the destination is down:</p>
+    otlpsink --&gt; backend([downstream])</code></pre>
+<p>This is a write-ahead log for a line: the writing line answers its clients as soon as an event is on disk, and the reading line delivers it later, retrying while downstream is down:</p>
 <pre class="mermaid"><code>sequenceDiagram
     participant C as Client
     participant W as line otlp-to-buffer
     participant Q as queue on disk
     participant R as line buffer-to-otlp
-    participant D as destination
+    participant D as downstream
     C-&gt;&gt;W: Export request
     W-&gt;&gt;Q: store event
     Q--&gt;&gt;W: synced to disk
@@ -4219,7 +4219,7 @@
     Note over C,W: The client is done, the event is safe on disk.
     Q-&gt;&gt;R: deliver event
     R-&gt;&gt;D: send
-    D--&gt;&gt;R: 503, destination down
+    D--&gt;&gt;R: 503, downstream down
     Note over Q,R: back off and retry, until max_age
     Q-&gt;&gt;R: deliver event again
     R-&gt;&gt;D: send
@@ -4234,7 +4234,7 @@
 <li><strong>Throughput.</strong> Every commit is synced to disk, so the latency of the volume limits the throughput. Size the volume above <code>max_bytes</code>, which counts the payloads only, for the write-ahead log and space not yet returned to the file system</li>
 </ul>
 <h3 id="suspended-lines">Suspended Lines<a class="headerlink" href="#suspended-lines" title="Permanent link">&para;</a></h3>
-<p>A line with <code>"suspended": true</code> stays defined but does not run: its source is not started, and its stages and sinks are not built, so it opens no port and reads from no broker or buffer. Setting it back to <code>false</code> starts the line again. Use it to pause a line, e.g. during maintenance of a destination, or to drain a buffer.</p>
+<p>A line with <code>"suspended": true</code> stays defined but does not run: its source is not started, and its stages and sinks are not built, so it opens no port and reads from no broker or buffer. Setting it back to <code>false</code> starts the line again. Use it to pause a line, e.g. during maintenance downstream, or to drain a buffer.</p>
 <h3 id="hold-times">Hold Times<a class="headerlink" href="#hold-times" title="Permanent link">&para;</a></h3>
 <p>A source like OTLP waits for a delivery only for a limited time, its <code>delivery_timeout</code>, and then answers with <code>503</code>. <code>batch</code> stages can hold an event back for up to their <code>timeout</code>, <code>delay</code> stages for their <code>delay</code>. When a line is created or updated, TRAM adds up these hold times on the way from the source to each sink and rejects the line if the sum reaches the source's limit: every event that does not fill its batch would be cancelled, so the line would fail as soon as traffic gets low. The error names the stages:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>line spec is invalid: on the way to sink openobserve-traces, batch-traces (10s) can hold an event for 10s, but source otlp cancels deliveries after 8s

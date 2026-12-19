@@ -3858,7 +3858,7 @@
 <ul>
 <li>A sink <code>type: object_storage</code>, with the storage API as its driver (<a href="../0004-components-as-concept-and-driver/">0004</a>): <code>s3</code> first, then <code>file</code> for local directories and tests; others only on demand. The driver interface stays small: check a key, put an object with its content type and encoding, close. A size limit joins it once the sink splits or rejects oversized objects</li>
 <li>The format is a separate field, <code>format</code>, with its options under its own name (<code>otlp_proto</code>, <code>otlp_json</code>, <code>parquet</code>, <code>body</code>). Encoders live in their own package, so other sinks can use them</li>
-<li>Keys come from a CEL expression per signal, like the destinations of the broker sink, with <code>timefmt</code> for time partitions. Records of one event with the same signal and key prefix become one object. By default a UUIDv7 ends every object name, so no upload overwrites another</li>
+<li>Keys come from a CEL expression per signal, like the addresses of the broker sink, with <code>timefmt</code> for time partitions. Records of one event with the same signal and key prefix become one object. By default a UUIDv7 ends every object name, so no upload overwrites another</li>
 <li>The sink, not the driver, builds keys, encodes and compresses, and acknowledges after the upload (at-least-once, <a href="../0006-at-least-once-delivery/">0006</a>). It uploads the objects of an event concurrently. An object the store refuses for good, e.g. for its key, rejects the event; any other failure retries it</li>
 <li>Order: <code>s3</code> with <code>otlp_proto</code>, then Parquet for logs and traces, then metrics</li>
 </ul>

@@ -5161,8 +5161,8 @@
 - <strong>JSON version</strong>: <a href="https://github.com/go-tram/tram/blob/main/examples/config/otlp_basic.json">../config/otlp_basic.json</a></p>
 <h4 id="otlp_tenant_routingyaml"><a href="https://github.com/go-tram/tram/blob/main/examples/k8s/examples/otlp_tenant_routing.yaml"><code>otlp_tenant_routing.yaml</code></a><a class="headerlink" href="#otlp_tenant_routingyaml" title="Permanent link">&para;</a></h4>
 <p><strong>Purpose</strong>: Route the data of several tenants by a header an ingress per tenant sets
-- Receives OTLP on ports 4331 (HTTP) and 4332 (gRPC); the ingress of each tenant sets <code>X-Tram-Router</code>, which the source copies into the resource attribute <code>tram.router.id</code>
-- Rejects requests without a valid router ID before the batch, then routes each record to <code>router.&lt;router-id&gt;.&lt;signal&gt;</code> in NATS
+- Receives OTLP on ports 4331 (HTTP) and 4332 (gRPC); the ingress of each tenant sets <code>X-Tram-Tenant</code>, which the source copies into the resource attribute <code>tram.tenant.id</code>
+- Rejects requests without a valid tenant ID before the batch, then routes each record to <code>tenant.&lt;tenant-id&gt;.&lt;signal&gt;</code> in NATS
 - Restrict the ports to the ingress controller with a NetworkPolicy, so no one sends with a header of their choice
 - <strong>JSON version</strong>: <a href="https://github.com/go-tram/tram/blob/main/examples/config/otlp_tenant_routing.json">../config/otlp_tenant_routing.json</a></p>
 <h4 id="otlp_grpcyaml"><a href="https://github.com/go-tram/tram/blob/main/examples/k8s/examples/otlp_grpc.yaml"><code>otlp_grpc.yaml</code></a><a class="headerlink" href="#otlp_grpcyaml" title="Permanent link">&para;</a></h4>

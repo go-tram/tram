@@ -5466,7 +5466,7 @@
 <td>±6%</td>
 </tr>
 <tr>
-<td>Broker sink (in-memory broker): group and publish, 10 destinations</td>
+<td>Broker sink (in-memory broker): group and publish, 10 addresses</td>
 <td>1.82 µs</td>
 <td>1.90 µs</td>
 <td>12.0</td>
@@ -5825,7 +5825,7 @@
 </tr>
 <tr>
 <td>Topology</td>
-<td>OTLP → batch → NATS stream <code>telemetry</code>; 500 links, one per tenant, each a consumer filtering <code>telemetry</code> and publishing to the stream <code>router</code>; 50 routers delivering to OpenObserve; 2 consumers delivering audit logs and metrics. All batch stages 200 ms; both lines <code>retention: interest</code></td>
+<td>OTLP → batch → NATS stream <code>telemetry</code>; 500 links, one per tenant, each a consumer filtering <code>telemetry</code> and publishing to the stream <code>tenants</code>; 50 lines delivering over OTLP; 2 consumers delivering audit logs and metrics. All batch stages 200 ms; both lines <code>retention: interest</code></td>
 </tr>
 <tr>
 <td>Load</td>
@@ -5901,7 +5901,7 @@
 <li><strong>NATS sets the limit of the system, at about 650 to 700 requests/s.</strong> NATS used only 2 of its 4 cores: half of its CPU went to the 500 link consumers searching <code>telemetry</code> for their next message, 15% to writing consumer state on acknowledgements. Publishes compete with that, so their latency jumps from 140 ms to 1.7 s. More TRAM replicas do not move this limit, as they share the same consumers</li>
 <li><strong>NATS needs fast storage when many consumers filter one stream.</strong> On block storage with 500 IOPS, the same setup collapsed at 100 requests/s: NATS kept re-reading blocks from disk for the filtered consumers, publishes took up to 7 s, and NATS grew to its 8 GB memory limit. With 60,000 IOPS, 100 requests/s took 47 ms per publish</li>
 <li><strong><code>retention: interest</code> made NATS' work lighter.</strong> At 100 requests/s, the streams stayed at a few MB instead of 2.6 GB with <code>limits</code> and 5 minutes of retention; NATS publishes took 7 to 9 ms instead of 47 ms</li>
-<li><strong>The batch timeout limited the routers.</strong> With 20 workers and a timeout of 1 s, each router handled at most 20 messages/s per replica, and a backlog built up at 400 requests/s; with 200 ms it did not</li>
+<li><strong>The batch timeout limited the delivering lines.</strong> With 20 workers and a timeout of 1 s, each of them handled at most 20 messages/s per replica, and a backlog built up at 400 requests/s; with 200 ms it did not</li>
 </ul>
 <h2 id="known-limits">Known Limits<a class="headerlink" href="#known-limits" title="Permanent link">&para;</a></h2>
 <ul>

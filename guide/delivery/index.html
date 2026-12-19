@@ -806,15 +806,15 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#checking-in-the-destination-without-tram-metrics" class="md-nav__link">
+  <a href="#checking-downstream-without-tram-metrics" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Checking in the Destination, without TRAM Metrics
+        Checking Downstream, without TRAM Metrics
       </span>
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Checking in the Destination, without TRAM Metrics">
+    <nav class="md-nav" aria-label="Checking Downstream, without TRAM Metrics">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -3866,15 +3866,15 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#checking-in-the-destination-without-tram-metrics" class="md-nav__link">
+  <a href="#checking-downstream-without-tram-metrics" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Checking in the Destination, without TRAM Metrics
+        Checking Downstream, without TRAM Metrics
       </span>
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Checking in the Destination, without TRAM Metrics">
+    <nav class="md-nav" aria-label="Checking Downstream, without TRAM Metrics">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -3936,11 +3936,11 @@
 
 
 <h1 id="checking-delivery-end-to-end">Checking Delivery End to End<a class="headerlink" href="#checking-delivery-end-to-end" title="Permanent link">&para;</a></h1>
-<p>To know that every event reached its destination, number the events where they enter and check the numbers where they arrive. The <a href="../../components/stages/sequence/">Sequence Stage</a> numbers them per key, e.g. per tenant. The <a href="../../components/stages/sequence-check/">Sequence Check Stage</a> counts every number once, as delivered, lost or something in between.</p>
+<p>To know that every event arrived downstream, number the events where they enter and check the numbers where they arrive. The <a href="../../components/stages/sequence/">Sequence Stage</a> numbers them per key, e.g. per tenant. The <a href="../../components/stages/sequence-check/">Sequence Check Stage</a> counts every number once, as delivered, lost or something in between.</p>
 <pre class="mermaid"><code>flowchart LR
     client([Client]) --&gt; ingest["Ingest line&lt;br/&gt;sequence stage"]
     ingest --&gt; broker[(Broker)] --&gt; route["Routing lines"]
-    route --&gt; dest["Destination line&lt;br/&gt;sequence_check stage"] --&gt; backend([Backend])</code></pre>
+    route --&gt; dest["Last line&lt;br/&gt;sequence_check stage"] --&gt; backend([Downstream])</code></pre>
 <h2 id="setting-it-up">Setting It Up<a class="headerlink" href="#setting-it-up" title="Permanent link">&para;</a></h2>
 <p>Number the events in the first line, before anything can fail or split them. With <code>burn_markers</code>, a failed event is reported to the check, so it doesn't look lost. With <code>close_markers</code>, the end of every epoch is reported, so events lost right before it count as lost too:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sequence</span>
@@ -3954,7 +3954,7 @@
 <a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">    </span><span class="nt">idle_ttl</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1h</span>
 </code></pre></div>
 <p>An epoch ends when the line stops or its stages are replaced, and when <code>idle_ttl</code> forgets the counter of a quiet key. Without <code>idle_ttl</code>, the end of a tenant that goes quiet is checked only at the next stop. If the check has an <code>idle_ttl</code> too, make it the longer one, or it forgets an epoch before its close marker arrives.</p>
-<p>Check the numbers in the line that receives everything for the destination, in front of its sink:</p>
+<p>Check the numbers in the last line, the one that receives everything for its sink, in front of that sink:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sequence-check</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sequence_check</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">otlp</span>
@@ -4036,8 +4036,8 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>level=WARN msg="Numbers lost" stage=sequence-check epoch=01a28ab7-… from=4923 to=4926 numbers=4 key=5e92460a-…
 </code></pre></div>
 <p>Group these log lines by <code>key</code> to see which tenants lost data. The metrics carry no key, as the number of tenants is unbounded.</p>
-<h2 id="checking-in-the-destination-without-tram-metrics">Checking in the Destination, without TRAM Metrics<a class="headerlink" href="#checking-in-the-destination-without-tram-metrics" title="Permanent link">&para;</a></h2>
-<p>The numbers travel with the data, so whoever reads the destination can check them too, e.g. a customer in their own log backend. The markers reach every destination of the line, as log records with no body:</p>
+<h2 id="checking-downstream-without-tram-metrics">Checking Downstream, without TRAM Metrics<a class="headerlink" href="#checking-downstream-without-tram-metrics" title="Permanent link">&para;</a></h2>
+<p>The numbers travel with the data, so whoever reads the data downstream can check them too, e.g. a tenant in their own log backend. The markers reach every sink of the line, and what is downstream of it, as log records with no body:</p>
 <ul>
 <li>A <strong>burn marker</strong> carries the epoch and number of a failed event and <code>tram.seq.burned: true</code>.</li>
 <li>A <strong>close marker</strong> carries the epoch, the number after the last of the epoch and <code>tram.seq.closed: true</code>. As the highest number of its epoch, it reveals the numbers lost before it.</li>
@@ -4110,7 +4110,7 @@
 <h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
 <ul>
 <li>
-<p><strong>Sequences that never arrive:</strong> a check, and the queries above, see gaps only within the epochs that reach them. When all events of a key go missing, e.g. a tenant routed to a destination no line reads, there is no gap to see. Compare the numbers the sequence stage assigned with those the checks counted; below 1, numbers never reached a check:</p>
+<p><strong>Sequences that never arrive:</strong> a check, and the queries above, see gaps only within the epochs that reach them. When all events of a key go missing, e.g. a tenant routed to a subject no line reads, there is no gap to see. Compare the numbers the sequence stage assigned with those the checks counted; below 1, numbers never reached a check:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="k">sum</span><span class="o">(</span><span class="kr">increase</span><span class="o">(</span><span class="nv">tram_stage_sequence_check_numbers_total</span><span class="p">{</span><span class="nl">outcome</span><span class="o">!=</span><span class="p">"</span><span class="s">closed</span><span class="p">"}[</span><span class="s">1h</span><span class="p">]</span><span class="o">))</span>
 <a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">  </span><span class="o">/</span><span class="w"> </span><span class="k">sum</span><span class="o">(</span><span class="kr">increase</span><span class="o">(</span><span class="nv">tram_stage_sequence_numbers_total</span><span class="p">[</span><span class="s">1h</span><span class="p">]</span><span class="o">))</span>
 </code></pre></div>

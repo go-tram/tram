@@ -3811,7 +3811,7 @@
 <h2 id="context">Context<a class="headerlink" href="#context" title="Permanent link">&para;</a></h2>
 <p>Data can be lost or duplicated between a client and a sink: a sink fails after others accepted the data, a broker redelivers a message, an acknowledgement gets lost. Exactly-once would need deduplication by ID across restarts and instances, which OTLP data does not provide.</p>
 <h2 id="decision">Decision<a class="headerlink" href="#decision" title="Permanent link">&para;</a></h2>
-<p>Delivery is at-least-once: TRAM answers a request with success only once all sinks accepted the data, and otherwise answers so that the client retries. It does not deduplicate. Duplicates are left to the destination, which can deduplicate where it matters.</p>
+<p>Delivery is at-least-once: TRAM answers a request with success only once all sinks accepted the data, and otherwise answers so that the client retries. It does not deduplicate. Duplicates are left to the downstream system, which can deduplicate where it matters.</p>
 <h2 id="consequences">Consequences<a class="headerlink" href="#consequences" title="Permanent link">&para;</a></h2>
 <ul>
 <li>A sink can receive the same data more than once, e.g. after a <code>503</code> that the client retries although some sinks had accepted the data; COMPONENTS.md documents the cases under Stream Behavior</li>

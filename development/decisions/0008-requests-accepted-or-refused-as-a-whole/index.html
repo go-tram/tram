@@ -3814,7 +3814,7 @@
 <ul>
 <li>A request becomes one event, which is never split, and it is accepted or refused as a whole; partial success is not used</li>
 <li>A response is retriable only if the client did nothing wrong: <code>503</code> (<code>Unavailable</code> with <code>RetryInfo</code>) when delivery failed or took longer than <code>delivery_timeout</code>. Data that cannot be read or that a stage or sink rejects gets <code>422</code> (<code>InvalidArgument</code>), an unsupported content type <code>415</code>, a body above the size limit <code>413</code> (<code>ResourceExhausted</code>)</li>
-<li>A rejection is <code>422</code> wherever it comes from, including a sink whose destination refuses the data permanently because of its own configuration. That is documented as a caveat rather than turned into a retriable status</li>
+<li>A rejection is <code>422</code> wherever it comes from, including a sink whose downstream system refuses the data permanently because of its own configuration. That is documented as a caveat rather than turned into a retriable status</li>
 </ul>
 <h2 id="consequences">Consequences<a class="headerlink" href="#consequences" title="Permanent link">&para;</a></h2>
 <ul>

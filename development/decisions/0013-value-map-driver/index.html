@@ -3809,7 +3809,7 @@
 <li><strong>Date:</strong> 2026-11-23</li>
 </ul>
 <h2 id="context">Context<a class="headerlink" href="#context" title="Permanent link">&para;</a></h2>
-<p><code>value_map</code> maps attribute values through a table in its spec, from config maps or from secrets. Mappings that change often, e.g. tenant to router, could come from an external store such as Redis.</p>
+<p><code>value_map</code> maps attribute values through a table in its spec, from config maps or from secrets. Mappings that change often, e.g. tenant to team, could come from an external store such as Redis.</p>
 <h2 id="decision">Decision<a class="headerlink" href="#decision" title="Permanent link">&para;</a></h2>
 <p><code>value_map</code> does not get a <code>driver</code> field now. When an external store is needed, it becomes concept and driver (<a href="../0004-components-as-concept-and-driver/">0004</a>): <code>driver: table</code> for today's tables, <code>driver: redis</code> with its options. The stage-level fields (<code>source_attr</code>, <code>target_attr</code>, <code>default</code>, <code>level</code>, metrics) stay. The change is breaking, since <code>driver</code> becomes required, which before 1.0 is a minor version.</p>
 <h2 id="open-before-a-redis-driver">Open Before a Redis Driver<a class="headerlink" href="#open-before-a-redis-driver" title="Permanent link">&para;</a></h2>

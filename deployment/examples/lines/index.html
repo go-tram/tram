@@ -4603,9 +4603,9 @@
 - <strong>Kubernetes version</strong>: <a href="https://github.com/go-tram/tram/blob/main/examples/k8s/examples/otlp_s3.yaml">../k8s/examples/otlp_s3.yaml</a></p>
 <h4 id="otlp_tenant_routingjson"><a href="https://github.com/go-tram/tram/blob/main/examples/config/otlp_tenant_routing.json"><code>otlp_tenant_routing.json</code></a><a class="headerlink" href="#otlp_tenant_routingjson" title="Permanent link">&para;</a></h4>
 <p><strong>Purpose</strong>: Route the data of several tenants by a header an ingress per tenant sets.
-- Copies the header <code>X-Tram-Router</code> into the resource attribute <code>tram.router.id</code> with <code>header_attributes</code>, over HTTP (4331) and gRPC (4332); a value the client sent there itself is replaced
-- Rejects requests without a valid router ID before the batch, so one tenant's bad request does not fail a batch shared with others
-- Routes each record to the NATS subject <code>router.&lt;router-id&gt;.&lt;signal&gt;</code>
+- Copies the header <code>X-Tram-Tenant</code> into the resource attribute <code>tram.tenant.id</code> with <code>header_attributes</code>, over HTTP (4331) and gRPC (4332); a value the client sent there itself is replaced
+- Rejects requests without a valid tenant ID before the batch, so one tenant's bad request does not fail a batch shared with others
+- Routes each record to the NATS subject <code>tenant.&lt;tenant-id&gt;.&lt;signal&gt;</code>
 - Keeps requests and batches below NATS' default <code>max_payload</code> of 1 MB with <code>max_request_bytes</code> and the batch's <code>max_bytes</code>, so no message is too large for the server
 - <strong>Kubernetes version</strong>: <a href="https://github.com/go-tram/tram/blob/main/examples/k8s/examples/otlp_tenant_routing.yaml">../k8s/examples/otlp_tenant_routing.yaml</a></p>
 <h4 id="otlp_grpcjson"><a href="https://github.com/go-tram/tram/blob/main/examples/config/otlp_grpc.json"><code>otlp_grpc.json</code></a><a class="headerlink" href="#otlp_grpcjson" title="Permanent link">&para;</a></h4>
@@ -4634,9 +4634,9 @@
 - 200ms timeout for batch flush
 - <strong>Kubernetes version</strong>: <a href="https://github.com/go-tram/tram/blob/main/examples/k8s/examples/otlp_batch.yaml">../k8s/examples/otlp_batch.yaml</a></p>
 <h4 id="otlp_to_bufferjson-and-buffer_to_otlpjson"><a href="https://github.com/go-tram/tram/blob/main/examples/config/otlp_to_buffer.json"><code>otlp_to_buffer.json</code></a> and <a href="https://github.com/go-tram/tram/blob/main/examples/config/buffer_to_otlp.json"><code>buffer_to_otlp.json</code></a><a class="headerlink" href="#otlp_to_bufferjson-and-buffer_to_otlpjson" title="Permanent link">&para;</a></h4>
-<p><strong>Purpose</strong>: OTLP forwarding that rides out outages of the destination, with two lines around a buffer queue.
+<p><strong>Purpose</strong>: OTLP forwarding that rides out outages downstream, with two lines around a buffer queue.
 - <code>otlp_to_buffer</code> stores every request in the queue <code>outbox</code> before answering the client
-- <code>buffer_to_otlp</code> delivers the queue to the destination, retrying for up to the queue's <code>max_age</code> (24 hours)
+- <code>buffer_to_otlp</code> delivers the queue downstream, retrying for up to the queue's <code>max_age</code> (24 hours)
 - Both run on the same instance, with <code>tram server --data-dir</code> on a persistent volume
 - <strong>Kubernetes version</strong>: <a href="https://github.com/go-tram/tram/blob/main/examples/k8s/examples/otlp_to_buffer.yaml">../k8s/examples/otlp_to_buffer.yaml</a> and <a href="https://github.com/go-tram/tram/blob/main/examples/k8s/examples/buffer_to_otlp.yaml">../k8s/examples/buffer_to_otlp.yaml</a>, on a Depot with <code>storage</code></p>
 <h4 id="otlp_with_filtersjson"><a href="https://github.com/go-tram/tram/blob/main/examples/tests/otlp_with_filters.json"><code>otlp_with_filters.json</code></a><a class="headerlink" href="#otlp_with_filtersjson" title="Permanent link">&para;</a></h4>

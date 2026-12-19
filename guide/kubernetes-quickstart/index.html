@@ -3908,7 +3908,7 @@
 <p>To send to the new Line, forward its port in another terminal and send to <code>localhost:4319</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>kubectl<span class="w"> </span>--context<span class="w"> </span>kind-tram-quickstart<span class="w"> </span>port-forward<span class="w"> </span>deployment/tram-depot-quickstart<span class="w"> </span><span class="m">4319</span>
 </code></pre></div>
-<p>Sinks that send elsewhere need a destination in the cluster, e.g. an OpenTelemetry Collector or NATS; the <a href="https://github.com/go-tram/tram/blob/main/examples/k8s">Kubernetes examples</a> have Lines for them. Secrets go into a <code>Secret</code> in the namespace <code>default</code>, see <a href="../../deployment/kubernetes/lines/#secrets">Secrets</a>.</p>
+<p>Sinks that send elsewhere need something downstream in the cluster, e.g. an OpenTelemetry Collector or NATS; the <a href="https://github.com/go-tram/tram/blob/main/examples/k8s">Kubernetes examples</a> have Lines for them. Secrets go into a <code>Secret</code> in the namespace <code>default</code>, see <a href="../../deployment/kubernetes/lines/#secrets">Secrets</a>.</p>
 <h2 id="clean-up">Clean Up<a class="headerlink" href="#clean-up" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>task<span class="w"> </span>quickstart:down
 </code></pre></div>

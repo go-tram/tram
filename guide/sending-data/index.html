@@ -3823,18 +3823,18 @@
 </code></pre></div>
 <p>TRAM answers <code>503</code>, or <code>Unavailable</code> over gRPC, when a delivery fails or takes too long, and agents and SDKs retry it; keep their retries and queues enabled, since TRAM's delivery is at-least-once only as far as the sender retries.</p>
 <h2 id="one-ingress-per-tenant">One Ingress per Tenant<a class="headerlink" href="#one-ingress-per-tenant" title="Permanent link">&para;</a></h2>
-<p>When tenants send their own data, a proxy in front of TRAM can name the tenant, so the client cannot choose it: e.g. an ingress per tenant at <code>&lt;router-id&gt;.example.com</code> sets the header <code>X-Tram-Router</code>, and the OTLP source copies it into a resource attribute with <code>header_attributes</code>. Every resource of a request then carries it, and a broker sink routes each record by it, also when a batch stage has merged the requests of several tenants:</p>
+<p>When tenants send their own data, a proxy in front of TRAM can name the tenant, so the client cannot choose it: e.g. an ingress per tenant at <code>&lt;tenant-id&gt;.example.com</code> sets the header <code>X-Tram-Tenant</code>, and the OTLP source copies it into a resource attribute with <code>header_attributes</code>. Every resource of a request then carries it, and a broker sink routes each record by it, also when a batch stage has merged the requests of several tenants:</p>
 <pre class="mermaid"><code>flowchart LR
-    a(["Tenant A"]) -- "a.example.com" --&gt; ia["Ingress, sets&lt;br/&gt;X-Tram-Router: a"]
-    b(["Tenant B"]) -- "b.example.com" --&gt; ib["Ingress, sets&lt;br/&gt;X-Tram-Router: b"]
+    a(["Tenant A"]) -- "a.example.com" --&gt; ia["Ingress, sets&lt;br/&gt;X-Tram-Tenant: a"]
+    b(["Tenant B"]) -- "b.example.com" --&gt; ib["Ingress, sets&lt;br/&gt;X-Tram-Tenant: b"]
     ia --&gt; src
     ib --&gt; src
     subgraph line["one line"]
-        src(["OTLP source&lt;br/&gt;header_attributes"]) --&gt; batch[batch] --&gt; sink(["broker sink&lt;br/&gt;router. + tram.router.id + .logs"])
+        src(["OTLP source&lt;br/&gt;header_attributes"]) --&gt; batch[batch] --&gt; sink(["broker sink&lt;br/&gt;tenant. + tram.tenant.id + .logs"])
     end
-    sink --&gt; ra[("router.a.logs")]
-    sink --&gt; rb[("router.b.logs")]</code></pre>
-<p>The header decides the attribute: a value a client sends in the attribute itself is replaced or removed. See <a href="../../components/sources/otlp/">the OTLP Source</a> for the rules, and <code>examples/config/otlp_tenant_routing.json</code> for a line that validates the router ID before the batch. Let only the proxy reach the source's port, and authenticate tenants there.</p>
+    sink --&gt; ra[("tenant.a.logs")]
+    sink --&gt; rb[("tenant.b.logs")]</code></pre>
+<p>The header decides the attribute: a value a client sends in the attribute itself is replaced or removed. See <a href="../../components/sources/otlp/">the OTLP Source</a> for the rules, and <code>examples/config/otlp_tenant_routing.json</code> for a line that validates the tenant ID before the batch. Let only the proxy reach the source's port, and authenticate tenants there.</p>
 
 
 

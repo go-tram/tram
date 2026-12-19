@@ -3833,14 +3833,14 @@
 <h2 id="context">Context<a class="headerlink" href="#context" title="Permanent link">&para;</a></h2>
 <p><a href="../0013-value-map-driver/">0013</a> left <code>value_map</code> without a driver until an external store was needed. Two needs have come up together:</p>
 <ul>
-<li><strong>External tables:</strong> the tenant-to-router table of a routing setup changes often and is written by systems outside Kubernetes. Keeping it in config maps means every link is a Kubernetes object; a key-value store such as NATS KV, which these setups run anyway, suits it better.</li>
-<li><strong>Several values per key:</strong> a tenant may have several interested routers. Today a key maps to one value; two config maps with different values for one key are refused as a conflict.</li>
+<li><strong>External tables:</strong> the tenant-to-line table of a routing setup changes often and is written by systems outside Kubernetes. Keeping it in config maps means every link is a Kubernetes object; a key-value store such as NATS KV, which these setups run anyway, suits it better.</li>
+<li><strong>Several values per key:</strong> a tenant may have several interested lines. Today a key maps to one value; two config maps with different values for one key are refused as a conflict.</li>
 </ul>
 <p>A lookup runs per record, ~50,000 times per second in a preprocessing stream at 10,000 requests per second, so a network round trip per lookup is ruled out.</p>
 <h2 id="decision">Decision<a class="headerlink" href="#decision" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Concept and driver</strong> (<a href="../0004-components-as-concept-and-driver/">0004</a>): <code>driver</code> is required. <code>static</code> holds today's tables (<code>table</code>, <code>table_ref</code>, config maps); <code>nats_kv</code> reads a NATS JetStream key-value bucket. The contract is <code>valuemap/table</code>, the drivers are known only to <code>valuemap/drivers</code></li>
-<li><strong>A key maps to a list; the record is copied per value.</strong> The stage passes a record on once per value, each copy with one value in <code>target_attr</code> as a plain string. A single string in a table is a list of one; an empty list is a miss. Everything after the stage works per record and stays unchanged: a second <code>value_map</code> keyed by the result, filters, and the sinks, whose destination expressions return one string per record</li>
+<li><strong>A key maps to a list; the record is copied per value.</strong> The stage passes a record on once per value, each copy with one value in <code>target_attr</code> as a plain string. A single string in a table is a list of one; an empty list is a miss. Everything after the stage works per record and stays unchanged: a second <code>value_map</code> keyed by the result, filters, and the sinks, whose routing expressions return one string per record</li>
 <li><strong>A local copy, never a lookup over the network.</strong> A driver keeps the whole table in memory. <code>nats_kv</code> loads the bucket with a key watcher and applies every change as it comes, deletions included; it reloads completely at an interval (<code>resync</code>) and after every reconnect. One key per pair, <code>&lt;prefix&gt;.&lt;source&gt;.&lt;target&gt;</code>, so adding or removing a link touches one key without read-modify-write</li>
 <li><strong>Unreachable store: keep the last copy</strong>, report it in metrics, reconnect</li>
 <li><strong>Ready before the source runs.</strong> Stages may implement <code>domain.Readier</code>; the core waits for them before it runs the stream's source and stops waiting when the stream is stopped. <code>value_map</code> is ready once its first copy is complete, at most <code>ready_timeout</code>; an event that reaches it earlier waits as well. Creating a stage does no I/O, since stages are also created only to validate a stream</li>
@@ -3850,13 +3850,13 @@
 <h2 id="consequences">Consequences<a class="headerlink" href="#consequences" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Breaking: every <code>value_map</code> needs <code>driver</code> and its options under the driver's name, and the lookup counters need <code>metrics.lookups: true</code>. Before 1.0 that is a minor version</li>
-<li>A fanned-out record costs a copy per value in the stage, and its sinks send it once per value. Since a source acknowledges a message only after all sinks, a failing destination makes the source redeliver the copies of the other destinations as well (<a href="../0006-at-least-once-delivery/">0006</a>)</li>
+<li>A fanned-out record costs a copy per value in the stage, and its sinks send it once per value. Since a source acknowledges a message only after all sinks, a failure downstream of one copy makes the source redeliver the other copies as well (<a href="../0006-at-least-once-delivery/">0006</a>)</li>
 <li>A table in <code>nats_kv</code> is eventually consistent: a change applies when the watcher delivers it, after a reconnect at the latest with the next reload</li>
-<li>Metric data points are copied per data point, so one metric can be split between destinations</li>
+<li>Metric data points are copied per data point, so one metric can be split between addresses</li>
 </ul>
 <h2 id="alternatives">Alternatives<a class="headerlink" href="#alternatives" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>An array attribute on the record instead of copies:</strong> every consumer would have to make the copies itself. <code>get_attr</code> reads an array as an empty string without an error, the sinks partition a record by one key, and a filter cannot split one record between a shared and a dedicated destination</li>
+<li><strong>An array attribute on the record instead of copies:</strong> every consumer would have to make the copies itself. <code>get_attr</code> reads an array as an empty string without an error, the sinks partition a record by one key, and a filter cannot split one record between a shared and a dedicated line</li>
 <li><strong>A cache filled on a miss, with a TTL (0013):</strong> a lookup on a miss blocks the record on the network, deletions apply only after the TTL, and unknown keys need negative caching. With the whole table in memory and pushed changes, none of this applies; tables of millions of keys would need it again</li>
 <li><strong>A list per key in the store:</strong> removing one value is a read-modify-write that needs revision checks against concurrent writers</li>
 <li><strong>Redis first:</strong> NATS is already part of the routing setups; a Redis driver can follow on the same contract</li>

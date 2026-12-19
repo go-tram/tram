@@ -3760,11 +3760,11 @@
 
 
 <h1 id="value-map-stage">Value Map Stage<a class="headerlink" href="#value-map-stage" title="Permanent link">&para;</a></h1>
-<p>Looks up a source attribute in a table for every record and sets a target attribute to the mapped value, or to <code>default</code> on a miss (missing attribute or no table entry). A source value maps to a list of values, and the record is passed on <strong>once per value</strong>, each copy with one of them: a tenant with four interested routers becomes four records, one per router. Nothing is filtered, dropped or held back. It maps values by data, a table; to compute attributes from others by logic, use the <a href="../transform/">Transform Stage</a>, e.g. after this stage on its result.</p>
+<p>Looks up a source attribute in a table for every record and sets a target attribute to the mapped value, or to <code>default</code> on a miss (missing attribute or no table entry). A source value maps to a list of values, and the record is passed on <strong>once per value</strong>, each copy with one of them: a tenant with four interested Lines becomes four records, one per Line. Nothing is filtered, dropped or held back. It maps values by data, a table; to compute attributes from others by logic, use the <a href="../transform/">Transform Stage</a>, e.g. after this stage on its result.</p>
 <p>The table comes from the driver <code>driver</code> names:</p>
 <ul>
 <li><strong><code>static</code></strong>: the table is part of the spec, embedded in <code>table</code> or read from the JSON file <code>table_ref</code>. In a Kubernetes <code>Line</code> resource, <code>table</code> can come from config maps selected by label; with <code>merge: union</code>, a key in several config maps maps to all their values, so a table can keep one config map per link (see <a href="../../../deployment/kubernetes/lines/#config-maps">Config Maps</a>)</li>
-<li><strong><code>nats_kv</code></strong>: the table is a NATS JetStream key-value bucket with one key per pair of values, <code>&lt;prefix&gt;.&lt;source value&gt;.&lt;target value&gt;</code>. Adding or removing a value is putting or deleting one key, e.g. <code>nats kv put routing links.tenant-a.router-1 ""</code>; the KV value is ignored</li>
+<li><strong><code>nats_kv</code></strong>: the table is a NATS JetStream key-value bucket with one key per pair of values, <code>&lt;prefix&gt;.&lt;source value&gt;.&lt;target value&gt;</code>. Adding or removing a value is putting or deleting one key, e.g. <code>nats kv put routing links.tenant-a.line-1 ""</code>; the KV value is ignored</li>
 </ul>
 <p><strong>Type:</strong> <code>value_map</code></p>
 <!-- reference: stage/value_map -->
@@ -3897,7 +3897,7 @@
 <td>map of []string</td>
 <td>One of <code>table</code>, <code>table_ref</code></td>
 <td>-</td>
-<td>Embedded lookup table: a source value maps to a target value or a list of target values, e.g. <code>{"tenant-a": ["router-1", "router-2"]}</code>; a single string is a list of one. In a Kubernetes <code>Line</code> resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps</td>
+<td>Embedded lookup table: a source value maps to a target value or a list of target values, e.g. <code>{"tenant-a": ["line-1", "line-2"]}</code>; a single string is a list of one. In a Kubernetes <code>Line</code> resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps</td>
 </tr>
 <tr>
 <td><code>table_ref</code></td>
@@ -3930,17 +3930,17 @@
 <a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="w">  </span><span class="p">}</span>
 <a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="p">}</span>
 </code></pre></div>
-<p><strong>Example:</strong> route tenants to routers from a NATS KV bucket, one key per link:</p>
+<p><strong>Example:</strong> route tenants to Lines from a NATS KV bucket, one key per link:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">value_map</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">spec</span><span class="p">:</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">source_attr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example.tenant.id</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">target_attr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example.router.id</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">target_attr</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">example.line</span>
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">  </span><span class="nt">default</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">unknown</span>
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">  </span><span class="nt">driver</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">nats_kv</span>
 <a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">  </span><span class="nt">nats_kv</span><span class="p">:</span>
 <a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">nats://nats:4222</span>
 <a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="nt">bucket</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">routing</span>
-<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="nt">prefix</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">links</span><span class="w">          </span><span class="c1"># keys: links.&lt;tenant&gt;.&lt;router&gt;</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="nt">prefix</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">links</span><span class="w">          </span><span class="c1"># keys: links.&lt;tenant&gt;.&lt;line&gt;</span>
 </code></pre></div>
 <p><strong>Metrics:</strong> besides the node metrics of its line, the stage records metrics of its own, with the <code>line</code> and the <code>node</code> of the stage and the labels of the line's <a href="../../../operations/metrics/#labelling-the-metrics-of-a-line"><code>metrics.labels</code></a> as labels. The line's <a href="../../../operations/metrics/#choosing-the-metrics-of-a-line"><code>metrics</code></a> turns them on and off: <code>lookups</code> (off by default) for the counters per record, <code>tables</code> (on by default) for the state of the table:</p>
 <table>
@@ -4014,8 +4014,8 @@
 <summary>Behavior</summary>
 <ul>
 <li>A lookup miss is a defined state, not an error: the record is still passed on, with the target attribute set to <code>default</code></li>
-<li>A source value that maps to several values is passed on once per value, in the order of the table (<code>static</code>) or sorted (<code>nats_kv</code>), duplicates removed; an empty list is a miss. Everything after the stage sees the copies as records of their own: a second <code>value_map</code> keyed by the result, filters and the destination expressions of the sinks work per copy, so one tenant can go to a shared and a dedicated router at once. A metric's data points are copied, the metric stays one</li>
-<li>The copies cost memory and CPU per value, and the sinks send each of them. The copies are one event: if one of them fails at its sink, the event fails for its source, and a source that retries, such as the broker source, delivers it again, so the destinations of the other copies receive theirs again as well (at least once)</li>
+<li>A source value that maps to several values is passed on once per value, in the order of the table (<code>static</code>) or sorted (<code>nats_kv</code>), duplicates removed; an empty list is a miss. Everything after the stage sees the copies as records of their own: a second <code>value_map</code> keyed by the result, filters and the routing expressions of the sinks work per copy, so one tenant can go to a shared and a dedicated Line at once. A metric's data points are copied, the metric stays one</li>
+<li>The copies cost memory and CPU per value, and the sinks send each of them. The copies are one event: if one of them fails at its sink, the event fails for its source, and a source that retries, such as the broker source, delivers it again, so the other copies are sent downstream again as well (at least once)</li>
 <li>With fan-out, <code>tram_node_records_out_total</code> of the stage counts every copy, so it can exceed <code>tram_node_records_total</code>; the share a stage drops does not apply to it</li>
 <li>Every record is annotated, so the stage always passes on a copy of the event: the containers it annotates (records of each signal) are rebuilt, resources, scopes and metric metadata are shared</li>
 <li>Lookups read a copy of the table in memory, never over the network. <code>static</code> tables are fixed while the line runs; to change one, update the line with a changed spec, through the API, the config sync or a <code>Line</code> resource, or change the config maps a <code>Line</code> resource selects its table from; an update with just a changed spec replaces the stage without touching the source</li>

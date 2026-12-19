@@ -3848,7 +3848,7 @@
 
 
 <h1 id="broker-sink">Broker Sink<a class="headerlink" href="#broker-sink" title="Permanent link">&para;</a></h1>
-<p>Sends OTLP data to a message broker chosen by <code>driver</code> (driver options under <code>nats:</code>, <code>kafka:</code>, <code>amqp:</code>). A CEL expression per signal computes each record's destination; the records of one signal and destination become one message, optionally compressed (see <a href="#broker-compression">Compression</a>). With <code>claim_check</code>, the message bodies are stored in object storage and the broker carries only small claims (see <a href="#broker-claim-check">Claim Check</a>). The broker is set up outside TRAM: the sink creates no lines, topics or queues.</p>
+<p>Sends OTLP data to a message broker chosen by <code>driver</code> (driver options under <code>nats:</code>, <code>kafka:</code>, <code>amqp:</code>). A CEL expression per signal, <code>destination</code>, computes each record's subject, topic or address; the records of one signal and address become one message, optionally compressed (see <a href="#broker-compression">Compression</a>). With <code>claim_check</code>, the message bodies are stored in object storage and the broker carries only small claims (see <a href="#broker-claim-check">Claim Check</a>). The broker is set up outside TRAM: the sink creates no lines, topics or queues.</p>
 <p><strong>Type:</strong> <code>broker</code></p>
 <!-- reference: sink/broker -->
 <p><strong>Configuration:</strong></p>
@@ -3875,7 +3875,7 @@
 <td>object</td>
 <td>Yes</td>
 <td>-</td>
-<td>CEL expressions per signal (<code>logs</code>, <code>metrics</code>, <code>traces</code>, at least one) that return the destination of each record, e.g. the NATS subject. Signals without an expression are not sent</td>
+<td>CEL expressions per signal (<code>logs</code>, <code>metrics</code>, <code>traces</code>, at least one) that return the address of each record, e.g. the NATS subject. Signals without an expression are not sent</td>
 </tr>
 <tr>
 <td><code>max_pending</code></td>
@@ -3959,21 +3959,21 @@
 <td>string</td>
 <td>One of <code>logs</code>, <code>metrics</code>, <code>traces</code></td>
 <td>-</td>
-<td>CEL expression returning the destination of a log record, e.g. the NATS subject</td>
+<td>CEL expression returning the address of a log record, e.g. the NATS subject</td>
 </tr>
 <tr>
 <td><code>metrics</code></td>
 <td>string</td>
 <td>One of <code>metrics</code>, <code>logs</code>, <code>traces</code></td>
 <td>-</td>
-<td>CEL expression returning the destination of a metric data point</td>
+<td>CEL expression returning the address of a metric data point</td>
 </tr>
 <tr>
 <td><code>traces</code></td>
 <td>string</td>
 <td>One of <code>traces</code>, <code>logs</code>, <code>metrics</code></td>
 <td>-</td>
-<td>CEL expression returning the destination of a span</td>
+<td>CEL expression returning the address of a span</td>
 </tr>
 </tbody>
 </table>
@@ -4001,7 +4001,7 @@
 <td>string</td>
 <td>No</td>
 <td>-</td>
-<td>CEL expression returning the key of a log record, with <code>destination.logs</code>. It has the same variables as the destination expression, without <code>partition</code></td>
+<td>CEL expression returning the key of a log record, with <code>destination.logs</code>. It has the same variables as the <code>destination</code> expression, without <code>partition</code></td>
 </tr>
 <tr>
 <td><code>metrics</code></td>
@@ -4300,20 +4300,20 @@
 <ul>
 <li>Each expression is evaluated once per log record, metric data point and span and must return a string. The payload variable holds only the current log record, metric or span with its resource and scope, so <code>[0]</code> indexes address it, e.g. <code>logs.resource_logs[0].scope_logs[0].log_records[0]</code>. For metrics it holds the whole metric with all its data points</li>
 <li><code>resource</code> and <code>scope</code> are empty messages when the payload has none. Field names follow the OTLP protobuf definitions, e.g. <code>record.severity_text</code>, <code>datapoint.attributes</code></li>
-<li>Metrics are routed per data point: a metric whose data points resolve to different destinations is split into one metric per destination, each with the metric's name, description, unit, metadata and type-specific fields. A metric whose data points all resolve to the same destination is sent as it is</li>
+<li>Metrics are routed per data point: a metric whose data points resolve to different addresses is split into one metric per address, each with the metric's name, description, unit, metadata and type-specific fields. A metric whose data points all resolve to the same address is sent as it is</li>
 <li>A metric without data points is evaluated once without <code>datapoint</code>; an expression that reads it fails for that metric and rejects the event</li>
 <li><code>get_attr(key)</code> on an attribute list returns the string value of an attribute, or <code>""</code> if it is missing, e.g. <code>resource.attributes.get_attr('service.name')</code>; <code>attr</code>, the string functions and the rest of the <a href="../../#cel-expressions">functions of every CEL expression</a> work as well, e.g. <code>'logs.' + attr(resource.attributes, 'tenant').lowerAscii()</code></li>
 </ul>
 <p><strong>Example:</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"to-routers"</span><span class="p">,</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"to-lines"</span><span class="p">,</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"broker"</span><span class="p">,</span>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">"from"</span><span class="p">:</span><span class="w"> </span><span class="s2">"map-router"</span><span class="p">,</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">"from"</span><span class="p">:</span><span class="w"> </span><span class="s2">"map-line"</span><span class="p">,</span>
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="nt">"spec"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">    </span><span class="nt">"driver"</span><span class="p">:</span><span class="w"> </span><span class="s2">"nats"</span><span class="p">,</span>
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="nt">"nats"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"nats://localhost:4222"</span><span class="w"> </span><span class="p">},</span>
 <a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="nt">"destination"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">      </span><span class="nt">"logs"</span><span class="p">:</span><span class="w"> </span><span class="s2">"'router.audit.' + record.attributes.get_attr('example.router.id') + '.logs'"</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">      </span><span class="nt">"logs"</span><span class="p">:</span><span class="w"> </span><span class="s2">"'audit.' + record.attributes.get_attr('example.line') + '.logs'"</span>
 <a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">    </span><span class="p">},</span>
 <a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">    </span><span class="nt">"max_pending"</span><span class="p">:</span><span class="w"> </span><span class="mi">256</span>
 <a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">  </span><span class="p">}</span>
@@ -4322,20 +4322,20 @@
 <details class="note">
 <summary>Behavior</summary>
 <ul>
-<li><strong>One signal per destination.</strong> Messages name no signal, so a consumer can only decode a destination that holds one signal. Give each signal its own destinations, e.g. by a signal token in the subject</li>
-<li>Records keep their resource and scope. If all records of a signal resolve to the same destination, the payload is sent unchanged. Resources that appear in several entries of an event, e.g. after a <code>batch</code> stage, stay separate entries in the message, which OTLP allows</li>
-<li>An event is rejected if a destination expression fails for one of its records, does not return a string, or returns a destination the driver refuses, e.g. a NATS subject with an empty token, whitespace or a wildcard. <code>get_attr</code> returns <code>""</code> for a missing attribute, so <code>'logs.' + ...get_attr('team')</code> gives the invalid <code>logs.</code> for records without it. The OTLP source answers with HTTP 422, the Broker Source rejects the message instead of redelivering it</li>
-<li>A message larger than the broker accepts (NATS: the server's <code>max_payload</code>) rejects the event instead of failing on every retry. Messages of the event sent before it stay sent. Keep batches small enough that the largest message per destination stays below the limit</li>
+<li><strong>One signal per address.</strong> Messages name no signal, so a consumer can only decode an address that holds one signal. Give each signal its own addresses, e.g. by a signal token in the subject</li>
+<li>Records keep their resource and scope. If all records of a signal resolve to the same address, the payload is sent unchanged. Resources that appear in several entries of an event, e.g. after a <code>batch</code> stage, stay separate entries in the message, which OTLP allows</li>
+<li>An event is rejected if a <code>destination</code> expression fails for one of its records, does not return a string, or returns an address the driver refuses, e.g. a NATS subject with an empty token, whitespace or a wildcard. <code>get_attr</code> returns <code>""</code> for a missing attribute, so <code>'logs.' + ...get_attr('team')</code> gives the invalid <code>logs.</code> for records without it. The OTLP source answers with HTTP 422, the Broker Source rejects the message instead of redelivering it</li>
+<li>A message larger than the broker accepts (NATS: the server's <code>max_payload</code>) rejects the event instead of failing on every retry. Messages of the event sent before it stay sent. Keep batches small enough that the largest message per address stays below the limit</li>
 <li>The sink encodes and sends the messages of an event one after another without waiting in between, and reports success once the broker has acknowledged every message. If one cannot be sent or is not acknowledged within 10 seconds, the event fails and the source retries it, so messages already stored are stored again</li>
 <li><strong>NATS:</strong> JetStream stores each message in the stream whose subjects cover its subject; a subject no stream covers fails the publish (<code>503</code> at the OTLP source). Set the streams up before the sink sends, e.g. with NACK or the <code>nats</code> CLI</li>
 <li><strong>NATS:</strong> each sink has its own connection. A lost connection is retried every 2 seconds, with up to 1 second of jitter, for as long as the sink runs. While disconnected, publishing fails at once instead of being buffered, so the OTLP source answers with <code>503</code> and clients retry until NATS is back</li>
-<li><strong>Kafka:</strong> destinations are topics, which may contain letters, digits, <code>.</code>, <code>_</code> and <code>-</code>, at most 249 characters. A topic that does not exist fails the send after a few metadata retries (<code>503</code> at the OTLP source); TRAM creates no topics. Messages have no key, so Kafka spreads them over the topic's partitions; with partitioning, put the partition into the topic name</li>
+<li><strong>Kafka:</strong> addresses are topics, which may contain letters, digits, <code>.</code>, <code>_</code> and <code>-</code>, at most 249 characters. A topic that does not exist fails the send after a few metadata retries (<code>503</code> at the OTLP source); TRAM creates no topics. Messages have no key, so Kafka spreads them over the topic's partitions; with partitioning, put the partition into the topic name</li>
 <li><strong>Kafka:</strong> <code>max_pending</code> bounds the records buffered and in flight; a record not acknowledged within 10 seconds, retries included, fails the event</li>
-<li><strong>AMQP:</strong> destinations are addresses, in the broker's form; the sink refuses only empty addresses and whitespace and leaves the rest to the broker. By default each address gets its own sender link on one connection. With <code>anonymous_relay: true</code>, every message goes over a single anonymous sender link with the destination in its <code>to</code> property (for dynamic topics on brokers that support the AMQP 1.0 ANONYMOUS-RELAY extension). Up to <code>max_pending</code> messages are sent at once, each waiting for the broker's disposition for up to 10 seconds. A lost connection is opened again on the next message, so the OTLP source answers <code>503</code> until the broker is back</li>
+<li><strong>AMQP:</strong> addresses are in the broker's form; the sink refuses only empty addresses and whitespace and leaves the rest to the broker. By default each address gets its own sender link on one connection. With <code>anonymous_relay: true</code>, every message goes over a single anonymous sender link with the address in its <code>to</code> property (for dynamic topics on brokers that support the AMQP 1.0 ANONYMOUS-RELAY extension). Up to <code>max_pending</code> messages are sent at once, each waiting for the broker's disposition for up to 10 seconds. A lost connection is opened again on the next message, so the OTLP source answers <code>503</code> until the broker is back</li>
 </ul>
 </details>
 <h2 id="broker-partitioning">Broker Partitioning<a class="headerlink" href="#broker-partitioning" title="Permanent link">&para;</a></h2>
-<p>With <code>partition</code>, the sink computes a partition per record from a key, e.g. the tenant, and gives it to the destination expressions as <code>partition</code>. Put it into the destination, e.g. <code>'audit.' + string(partition) + '.' + ...</code>, and set up one line per partition, so each line holds a part of the data and the lines can be led by different servers.</p>
+<p>With <code>partition</code>, the sink computes a partition per record from a key, e.g. the tenant, and gives it to the <code>destination</code> expressions as <code>partition</code>. Put it into the address, e.g. <code>'audit.' + string(partition) + '.' + ...</code>, and set up one line per partition, so each line holds a part of the data and the lines can be led by different servers.</p>
 <p>Its fields are above, under <code>partition</code>.</p>
 <ul>
 <li>The partition of a key is its 32-bit FNV-1a hash modulo <code>count</code>, the same as the former NATS sink's. It never changes, so consumers can compute which partition holds a key; the <a href="../../sources/broker/">Broker Source</a> does so with its <code>partition</code> field</li>
@@ -4343,7 +4343,7 @@
 <li>Changing <code>count</code> moves keys to other partitions. Data already stored stays where it is, so changing it is a migration</li>
 </ul>
 <h2 id="oversize">Oversize<a class="headerlink" href="#oversize" title="Permanent link">&para;</a></h2>
-<p>The broker refuses a message larger than its limit, e.g. NATS <code>max_payload</code> (1 MB by default), and would refuse it again. By default (<code>oversize: reject</code>), the sink rejects the event. With <code>oversize: split</code>, it splits the records of such a message (log records, spans or data points) over messages to the same destination that fit, each with copies of the resource and scope of its records, in their order:</p>
+<p>The broker refuses a message larger than its limit, e.g. NATS <code>max_payload</code> (1 MB by default), and would refuse it again. By default (<code>oversize: reject</code>), the sink rejects the event. With <code>oversize: split</code>, it splits the records of such a message (log records, spans or data points) over messages to the same address that fit, each with copies of the resource and scope of its records, in their order:</p>
 <ul>
 <li><strong>The limit</strong> is the broker's, or <code>max_payload_bytes</code> if that is lower. Without <code>split</code>, <code>max_payload_bytes</code> rejects larger events, too, before anything of them is sent</li>
 <li><strong>A single record</strong> larger than the limit rejects the event</li>
@@ -4394,7 +4394,7 @@
 <a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a><span class="w">    </span><span class="nt">s3</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> endpoint</span><span class="p">:</span><span class="w"> </span><span class="nv">https</span><span class="p p-Indicator">:</span><span class="nv">//s3.example.com</span><span class="p p-Indicator">,</span><span class="nt"> bucket</span><span class="p">:</span><span class="w"> </span><span class="nv">tram-claims</span><span class="w"> </span><span class="p p-Indicator">}</span>
 </code></pre></div>
 <ul>
-<li><strong>Per signal and key.</strong> <code>key</code> holds a CEL expression per signal, with the variables of the destination expressions (and <code>timefmt</code>, as in the Object Storage Sink). It returns the key prefix of a record's object, e.g. its tenant, so each tenant's data lands under its own prefix. The records of one signal, destination and prefix become one object; one destination with several prefixes publishes one claim per prefix. Signals without an expression stay in the message</li>
+<li><strong>Per signal and key.</strong> <code>key</code> holds a CEL expression per signal, with the variables of the <code>destination</code> expressions (and <code>timefmt</code>, as in the Object Storage Sink). It returns the key prefix of a record's object, e.g. its tenant, so each tenant's data lands under its own prefix. The records of one signal, address and prefix become one object; one address with several prefixes publishes one claim per prefix. Signals without an expression stay in the message</li>
 <li><strong>Order:</strong> the sink groups the records, encodes each group as OTLP protobuf, compresses it with <code>compression</code>, stores it as <code>&lt;prefix&gt;&lt;UUIDv7&gt;.otlp.pb</code> (<code>.gz</code>, <code>.zst</code> when compressed, with the content encoding set) and publishes the claim. All objects of an event are stored, up to 8 at once, before any of its messages is published</li>
 <li><strong>Threshold:</strong> bodies up to <code>threshold_bytes</code> stay in the message, larger ones are stored; with 0, every body of the signal is stored. A body above the broker's limit is stored whatever the threshold, so <code>oversize</code> and <code>max_payload_bytes</code> apply only to bodies that stay in the message</li>
 <li><strong>Failures:</strong> a store that fails or does not answer within <code>timeout</code> fails the event, and the source retries it; nothing of the event is published. A key the store refuses, e.g. with an empty path segment, rejects the event. Objects stored before a failure stay without a claim</li>
@@ -4411,7 +4411,7 @@
 </li>
 </ul>
 <h2 id="performance">Performance<a class="headerlink" href="#performance" title="Permanent link">&para;</a></h2>
-<p>Every message waits for the broker's acknowledgement, which dominates small events; put a batch stage before the sink, so fewer, larger messages are published. The drivers differ most there; in the benchmarks, a single Kafka publish waits much longer than one to NATS or AMQP, so with Kafka a batch stage or many concurrent callers matter even more. Up to about ten destinations per event change the cost per record little; with hundreds, e.g. when a line routes a batch to many tenants, messages get small and the cost per record grows several times, up to a message per record. Batch per destination where possible, or route to fewer, coarser destinations first.</p>
+<p>Every message waits for the broker's acknowledgement, which dominates small events; put a batch stage before the sink, so fewer, larger messages are published. The drivers differ most there; in the benchmarks, a single Kafka publish waits much longer than one to NATS or AMQP, so with Kafka a batch stage or many concurrent callers matter even more. Up to about ten addresses per event change the cost per record little; with hundreds, e.g. when a line routes a batch to many tenants, messages get small and the cost per record grows several times, up to a message per record. Batch per address where possible, or route to fewer, coarser addresses first.</p>
 <!-- BEGIN benchreport:component:broker-sink -->
 <table>
 <thead>
@@ -4474,7 +4474,7 @@
 <td>±6%</td>
 </tr>
 <tr>
-<td>Broker sink (in-memory broker): group and publish, 10 destinations</td>
+<td>Broker sink (in-memory broker): group and publish, 10 addresses</td>
 <td>1.82 µs</td>
 <td>1.90 µs</td>
 <td>12.0</td>

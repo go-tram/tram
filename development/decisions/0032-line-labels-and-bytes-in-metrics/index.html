@@ -3829,8 +3829,8 @@
 <li><strong>Date:</strong> 2026-12-19</li>
 </ul>
 <h2 id="context">Context<a class="headerlink" href="#context" title="Permanent link">&para;</a></h2>
-<p>A setup with many tenants often builds one line per tenant and destination: a router of a customer, say, with a line each for its logs, metrics and traces, and one for each internal destination. The lines of many routers share one instance, so neither the pod nor the namespace says which router a series belongs to. The <code>line</code> label names the line, and the router only shows in it by a naming convention that queries have to parse with <code>label_replace</code>.</p>
-<p>What a router costs is mostly what it delivers, in bytes as much as in records. TRAM counted records, but no bytes: the network counters of a pod mix every line it runs, and the request sizes of sources say nothing about what sinks send.</p>
+<p>A setup with many tenants often builds several lines per tenant: one each for its logs, metrics and traces, say, and one per sink. The lines of many tenants share one instance, so neither the pod nor the namespace says which tenant a series belongs to. The <code>line</code> label names the line, and the tenant only shows in it by a naming convention that queries have to parse with <code>label_replace</code>.</p>
+<p>What a tenant's lines cost is mostly what they deliver, in bytes as much as in records. TRAM counted records, but no bytes: the network counters of a pod mix every line it runs, and the request sizes of sources say nothing about what sinks send.</p>
 <h2 id="decision">Decision<a class="headerlink" href="#decision" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>A line may label its metrics.</strong> <code>metrics.labels</code> is a map of label names to values. TRAM adds them to every metric of the line: the core's (<code>tram_node_*</code>, <code>tram_source_request_size_bytes</code>) and the components' (<code>sequence</code>, <code>sequence_check</code>, <code>transform</code>, <code>value_map</code>). The labels reach the components through the <code>LineContext</code> the factories already pass on, so a component that builds its labels with <code>metrics.WithNode</code> carries them without code of its own</li>
@@ -3840,16 +3840,16 @@
 </ul>
 <h2 id="consequences">Consequences<a class="headerlink" href="#consequences" title="Permanent link">&para;</a></h2>
 <ul>
-<li>What a router delivered over all its lines is <code>sum by (router_id) (rate(tram_node_bytes_total{kind="sink"}[5m]))</code>, the same query for lines in a shared instance and in an instance of their own</li>
+<li>What a tenant's lines delivered is <code>sum by (tenant_id) (rate(tram_node_bytes_total{kind="sink"}[5m]))</code>, the same query for lines in a shared instance and in an instance of their own</li>
 <li>Labels add no series, since a line has one value per label; they add bytes to each series</li>
-<li>The bytes are the data's volume, not what went over the network: a sink's compression, its protocol and its retries are not in them. They stay the same when a sink's compression changes, so they compare destinations and customers fairly</li>
+<li>The bytes are the data's volume, not what went over the network: a sink's compression, its protocol and its retries are not in them. They stay the same when a sink's compression changes, so they compare sinks and tenants fairly</li>
 <li><code>proto.Size</code> costs about a quarter of encoding the data and allocates nothing, roughly 1 GB/s per sink on one core</li>
 <li>The series with the old labels of a line whose labels changed stay at their last value until TRAM restarts, like series of nodes that stop being measured</li>
 </ul>
 <h2 id="alternatives">Alternatives<a class="headerlink" href="#alternatives" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Copy the labels of the <code>Line</code> resource.</strong> The dispatcher could copy selected labels of the resource, e.g. everything under a prefix. Rejected: it only works with Kubernetes, not with the API or the file sync, and Kubernetes label names (<code>tram.io/router.id</code>) are no Prometheus label names, so they would need a mapping of their own</li>
-<li><strong>An info metric per line.</strong> <code>tram_line_info{line, router_id}</code> joined in queries with <code>group_left</code>. Rejected: every query needs the join, some Prometheus-compatible stores handle joins poorly, and component metrics would still lack the labels</li>
+<li><strong>Copy the labels of the <code>Line</code> resource.</strong> The dispatcher could copy selected labels of the resource, e.g. everything under a prefix. Rejected: it only works with Kubernetes, not with the API or the file sync, and Kubernetes label names (<code>example.com/tenant-id</code>) are no Prometheus label names, so they would need a mapping of their own</li>
+<li><strong>An info metric per line.</strong> <code>tram_line_info{line, tenant_id}</code> joined in queries with <code>group_left</code>. Rejected: every query needs the join, some Prometheus-compatible stores handle joins poorly, and component metrics would still lack the labels</li>
 <li><strong>Bytes as sent, per sink.</strong> Each sink driver could count what it writes after compression. Rejected for now: every driver needs code of its own, and the number changes with compression and protocol. It can come later as a metric of its own if network costs matter</li>
 </ul>
 

@@ -3714,7 +3714,7 @@
 <tbody>
 <tr>
 <td><a href="broker/"><code>broker</code></a></td>
-<td>Sends OTLP data to a message broker through a driver (NATS JetStream, Kafka, AMQP 1.0), with the destination of each record computed by CEL</td>
+<td>Sends OTLP data to a message broker through a driver (NATS JetStream, Kafka, AMQP 1.0), with the subject, topic or address of each record computed by CEL</td>
 </tr>
 <tr>
 <td><a href="buffer/"><code>buffer</code></a></td>
@@ -3726,7 +3726,7 @@
 </tr>
 <tr>
 <td><a href="no-op/"><code>noop</code></a></td>
-<td>Drops every event, e.g. to measure a line without a destination</td>
+<td>Drops every event, e.g. to measure a line without anything downstream</td>
 </tr>
 <tr>
 <td><a href="object-storage/"><code>object_storage</code></a></td>

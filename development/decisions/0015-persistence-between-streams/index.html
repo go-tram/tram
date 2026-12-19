@@ -3831,7 +3831,7 @@
 <li><strong>Date:</strong> 2026-11-21</li>
 </ul>
 <h2 id="context">Context<a class="headerlink" href="#context" title="Permanent link">&para;</a></h2>
-<p>Some setups need to answer clients before the destination has the data, e.g. to ride out an outage of the destination, and some have no broker such as NATS to put in between. A stream could get a write-ahead log of its own, e.g. as a stage that persists events before passing them on.</p>
+<p>Some setups need to answer clients before the data is downstream, e.g. to ride out an outage downstream, and some have no broker such as NATS to put in between. A stream could get a write-ahead log of its own, e.g. as a stage that persists events before passing them on.</p>
 <h2 id="decision">Decision<a class="headerlink" href="#decision" title="Permanent link">&para;</a></h2>
 <p>A stream processes events only in memory and keeps nothing on disk (<a href="../0007-synchronous-delivery-and-backpressure/">0007</a>). Writing ahead is built from two streams and a queue between them: a buffer sink stores events in a queue on the instance's disk (driver <code>sqlite</code>), and a buffer source in another stream reads and delivers them, retrying until the queue's <code>max_age</code>. The queue name connects the two. The buffer is a broker embedded in the instance, and its source and sink behave like the broker source and sink.</p>
 <h2 id="consequences">Consequences<a class="headerlink" href="#consequences" title="Permanent link">&para;</a></h2>

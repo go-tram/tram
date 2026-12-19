@@ -3991,7 +3991,7 @@
 <td><a href="sources/broker/"><code>broker</code> source</a> and <a href="sinks/broker/"><code>broker</code> sink</a></td>
 </tr>
 <tr>
-<td>ride out an outage of a destination</td>
+<td>ride out an outage downstream</td>
 <td>a <a href="sinks/buffer/"><code>buffer</code> sink</a> in one line and a <a href="sources/buffer/"><code>buffer</code> source</a> in another; see <a href="../guide/lines/#buffers">Buffers</a></td>
 </tr>
 <tr>
@@ -4007,7 +4007,7 @@
 <td><a href="stages/transform/"><code>transform</code></a></td>
 </tr>
 <tr>
-<td>set an attribute from a table, e.g. tenant → router, or send a record to several destinations, one per value</td>
+<td>set an attribute from a table, e.g. tenant → team, or send a copy of a record per value, e.g. to the subjects of several Lines</td>
 <td><a href="stages/value-map/"><code>value_map</code></a></td>
 </tr>
 <tr>
@@ -4019,7 +4019,7 @@
 <td><a href="stages/batch/"><code>batch</code></a> before the sink</td>
 </tr>
 <tr>
-<td>route each record to its own destination</td>
+<td>route each record on its own, e.g. per tenant</td>
 <td>the <code>destination</code> expressions of the <a href="sinks/broker/"><code>broker</code> sink</a>, or <code>url_expression</code> of the <a href="sinks/otlp/"><code>otlp</code> sink</a></td>
 </tr>
 <tr>
@@ -4112,7 +4112,7 @@
 <li><code>resource</code> and <code>scope</code> are empty messages when the payload has none, so their fields can be read without checks</li>
 <li><code>datapoint</code>'s type depends on the metric's type; a metric without data points has none, and an expression that reads it fails</li>
 <li>Transform statements on <code>resource.attributes[...]</code> see only <code>resource</code>, those on <code>scope.attributes[...]</code> only <code>resource</code> and <code>scope</code>, see <a href="stages/transform/">Transform Stage</a></li>
-<li>The broker sink's destination has <code>partition</code> (int) as well when it partitions</li>
+<li>The broker sink's <code>destination</code> expressions have <code>partition</code> (int) as well when it partitions</li>
 </ul>
 <h2 id="compression">Compression<a class="headerlink" href="#compression" title="Permanent link">&para;</a></h2>
 <p>Every sink that sends or stores OTLP data compresses it with the same field, <code>compression</code>, and the same values: <code>none</code> (default), <code>gzip</code> or <code>zstd</code>. Sources decompress on their own; they have no field for it.</p>

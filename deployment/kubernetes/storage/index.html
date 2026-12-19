@@ -3814,7 +3814,7 @@
 <ol>
 <li>Suspend the Lines that write to buffers (<code>spec.suspended: true</code>), or remove their buffer sinks. Their sources stop, so their clients can no longer send to them. Keep the Lines that read from the buffers</li>
 <li>Remove <code>spec.storage</code> from the Depot. The dispatcher starts a Deployment; once it is ready, it deletes the StatefulSet</li>
-<li>A drain Job per volume runs the reading Lines against it and delivers through their sinks. A volume is deleted once its queues are empty, or their events expired because the destination stayed down</li>
+<li>A drain Job per volume runs the reading Lines against it and delivers through their sinks. A volume is deleted once its queues are empty, or their events expired because downstream stayed down</li>
 <li>Delete the reading Lines, or keep them for when the Depot gets storage again</li>
 </ol>
 <p>On instances without storage, Lines with a buffer sink or source do not run: they are not mounted (<code>status.mounted</code> is <code>false</code>), and report <code>StorageAvailable=False</code> per Depot.</p>

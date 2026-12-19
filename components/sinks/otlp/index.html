@@ -3959,17 +3959,17 @@
 <li>Proxy settings are taken from the <code>HTTPS_PROXY</code>, <code>HTTP_PROXY</code> and <code>NO_PROXY</code> environment variables</li>
 <li>Connection pooling is used for better performance with multiple requests</li>
 <li>Timeout applies to the entire request lifecycle, including connection establishment and reading the response</li>
-<li>The requests of an event are sent at the same time, at most 16 at once. If one fails in a way that may go away, e.g. with 503, the event fails retriably even if another destination rejected its data, so the source retries all of it. Only if every failed request was rejected is the event rejected</li>
+<li>The requests of an event are sent at the same time, at most 16 at once. If one fails in a way that may go away, e.g. with 503, the event fails retriably even if another URL rejected its data, so the source retries all of it. Only if every failed request was rejected is the event rejected</li>
 </ul>
 </details>
 <h2 id="routing-by-url">Routing by URL<a class="headerlink" href="#routing-by-url" title="Permanent link">&para;</a></h2>
 <p>With <code>url_expression</code>, the sink sends each log record, metric data point and span to the URL its expression returns, e.g. to a tenant's own endpoint. It groups the entries by URL and sends one request per URL and signal type.</p>
 <p>Its fields are above, under <code>url_expression</code>.</p>
 <ul>
-<li>The expressions have the same variables and <a href="../../#cel-expressions">functions</a> as the destination expressions of the <a href="../broker/">Broker Sink</a>, e.g. <code>record</code>, <code>resource</code> and <code>datapoint</code>. Metrics are split per data point the same way</li>
+<li>The expressions have the same variables and <a href="../../#cel-expressions">functions</a> as the <code>destination</code> expressions of the <a href="../broker/">Broker Sink</a>, e.g. <code>record</code>, <code>resource</code> and <code>datapoint</code>. Metrics are split per data point the same way</li>
 <li>A URL is the base URL like <code>url</code>; the sink appends <code>/v1/logs</code>, <code>/v1/metrics</code> or <code>/v1/traces</code>. It must be <code>http</code> or <code>https</code> and have a host. An expression that fails, does not return a string, or returns another URL rejects the event. <code>get_attr</code> returns <code>""</code> for a missing attribute, which is not a valid URL</li>
 <li>Signals without an expression are sent to <code>url</code>. Without <code>url</code>, they are not sent</li>
-<li><code>headers</code>, <code>timeout</code> and <code>insecure</code> apply to every destination</li>
+<li><code>headers</code>, <code>timeout</code> and <code>insecure</code> apply to every URL</li>
 <li>The data decides where it is sent. Make sure only trusted values can reach the expression, e.g. by deriving the URL from a tenant ID that a <code>validation</code> stage checks, rather than taking a URL from an attribute</li>
 </ul>
 <p><strong>Example with an endpoint per tenant:</strong></p>
@@ -4003,7 +4003,7 @@
 <a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="p">}</span>
 </code></pre></div>
 <h2 id="performance">Performance<a class="headerlink" href="#performance" title="Permanent link">&para;</a></h2>
-<p>Every request waits for the destination's answer, which dominates small events; put a batch stage before the sink, so fewer, larger requests are sent. The numbers measure TRAM's side, against a local server that does no work.</p>
+<p>Every request waits for the answer from downstream, which dominates small events; put a batch stage before the sink, so fewer, larger requests are sent. The numbers measure TRAM's side, against a local server that does no work.</p>
 <!-- BEGIN benchreport:component:otlp-sink -->
 <table>
 <thead>

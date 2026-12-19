@@ -3881,7 +3881,7 @@
 </ul>
 </details>
 <h2 id="overflow">Overflow<a class="headerlink" href="#overflow" title="Permanent link">&para;</a></h2>
-<p>A queue that holds <code>max_bytes</code> cannot take another event. By default (<code>overflow: reject</code>), the sink refuses it with an error sources retry: the OTLP source answers <code>503</code>, a Broker Source has the message redelivered, so the backlog moves to the client or the broker. With <code>overflow: drop_oldest</code>, the sink drops the oldest entries of the queue to store the event and answers as usual, so a destination that is down costs the oldest data of this queue instead of slowing down the sources:</p>
+<p>A queue that holds <code>max_bytes</code> cannot take another event. By default (<code>overflow: reject</code>), the sink refuses it with an error sources retry: the OTLP source answers <code>503</code>, a Broker Source has the message redelivered, so the backlog moves to the client or the broker. With <code>overflow: drop_oldest</code>, the sink drops the oldest entries of the queue to store the event and answers as usual, so an outage downstream costs the oldest data of this queue instead of slowing down the sources:</p>
 <ul>
 <li><strong>What is dropped:</strong> the entries that arrived first, at least as much as the event needs and at least 1/64 of <code>max_bytes</code> at a time, so a queue that stays full drops in steps instead of for every event. Each drop is logged as a warning with the number of entries and bytes</li>
 <li><strong>Entries being delivered are kept.</strong> If the others do not make room, e.g. because they are all being delivered, or still being written, the sink refuses the event as with <code>reject</code></li>
