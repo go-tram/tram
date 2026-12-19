@@ -6,6 +6,7 @@
 package depots
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -47,6 +48,8 @@ const (
 	defaultAdminPort        = tramv1alpha1.DefaultAdminPort
 	defaultTargetCPUPercent = 80
 	defaultLogLevel         = "info"
+	// textLogFormat is the default of --log-format, so it is not passed.
+	textLogFormat = "text"
 
 	// VolumeLabel marks the volumes of a Depot's instances.
 	VolumeLabel = "tram.io/volume"
@@ -105,6 +108,8 @@ type resources struct {
 type buildParams struct {
 	// image runs when the Depot sets none.
 	image string
+	// logFormat is the log format of the Depots that set none.
+	logFormat string
 	// clusterRole is bound to the Depot's service account in its namespace.
 	clusterRole string
 	// replicas of the Deployment; nil leaves them to the autoscaler.
@@ -135,7 +140,7 @@ func buildResources(depot *tramv1alpha1.Depot, params buildParams) (resources, e
 	labels := managedLabels(depot.Name)
 	owner := ownerOf(depot)
 
-	podSpec, err := podSpecOf(depot, image, name, ports)
+	podSpec, err := podSpecOf(depot, image, name, ports, logArgs(depot, params.logFormat))
 	if err != nil {
 		return resources{}, err
 	}
@@ -317,18 +322,13 @@ func orDefault(value, def int32) int32 {
 // args are the arguments of `tram`, the image's entrypoint. The line APIs
 // listen on all interfaces to be reachable through the Service; the admin API
 // and pprof only on the pod's localhost, reachable with kubectl port-forward.
-func args(depot *tramv1alpha1.Depot, ports []port) []string {
-	logLevel := depot.Spec.Runtime.LogLevel
-	if logLevel == "" {
-		logLevel = defaultLogLevel
-	}
-	out := []string{
-		"server",
-		"--log-level=" + logLevel,
-		"--http-endpoint=0.0.0.0:" + strconv.Itoa(int(ports[0].number)),
-		"--grpc-endpoint=0.0.0.0:" + strconv.Itoa(int(ports[1].number)),
-		"--admin-endpoint=127.0.0.1:" + strconv.Itoa(int(ports[2].number)),
-	}
+func args(depot *tramv1alpha1.Depot, ports []port, logs []string) []string {
+	out := append([]string{"server"}, logs...)
+	out = append(out,
+		"--http-endpoint=0.0.0.0:"+strconv.Itoa(int(ports[0].number)),
+		"--grpc-endpoint=0.0.0.0:"+strconv.Itoa(int(ports[1].number)),
+		"--admin-endpoint=127.0.0.1:"+strconv.Itoa(int(ports[2].number)),
+	)
 	if pprof := depot.Spec.Runtime.Pprof; pprof != nil {
 		out = append(out, "--pprof-endpoint=127.0.0.1:"+strconv.Itoa(int(pprof.Port)))
 	}
@@ -342,12 +342,24 @@ func args(depot *tramv1alpha1.Depot, ports []port) []string {
 	)
 }
 
+// logArgs are the log flags of the Depot's processes: its level, and its
+// format, or defaultFormat, unless that is text, the default of the flag.
+func logArgs(depot *tramv1alpha1.Depot, defaultFormat string) []string {
+	level := cmp.Or(depot.Spec.Runtime.LogLevel, defaultLogLevel)
+	out := []string{"--log-level=" + level}
+	if format := cmp.Or(depot.Spec.Runtime.LogFormat, defaultFormat); format != "" && format != textLogFormat {
+		out = append(out, "--log-format="+format)
+	}
+	return out
+}
+
 func podSpecOf(
 	depot *tramv1alpha1.Depot,
 	image, serviceAccount string,
 	ports []port,
+	logs []string,
 ) (*corev1ac.PodSpecApplyConfiguration, error) {
-	container, err := containerOf(depot, image, ports)
+	container, err := containerOf(depot, image, ports, logs)
 	if err != nil {
 		return nil, err
 	}
@@ -408,11 +420,12 @@ func containerOf(
 	depot *tramv1alpha1.Depot,
 	image string,
 	ports []port,
+	logs []string,
 ) (*corev1ac.ContainerApplyConfiguration, error) {
 	container := corev1ac.Container().
 		WithName(containerName).
 		WithImage(image).
-		WithArgs(args(depot, ports)...).
+		WithArgs(args(depot, ports, logs)...).
 		WithReadinessProbe(corev1ac.Probe().
 			WithTCPSocket(corev1ac.TCPSocketAction().WithPort(intstr.FromString("http")))).
 		WithSecurityContext(corev1ac.SecurityContext().

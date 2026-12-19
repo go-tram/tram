@@ -191,6 +191,11 @@ type RuntimeSpec struct {
 	// +optional
 	// +kubebuilder:validation:Enum=debug;info;warn;error
 	LogLevel string `json:"logLevel,omitempty"`
+	// LogFormat is --log-format: text (logfmt) or json, one JSON object per
+	// line. Defaults to the dispatcher's --depot-log-format, else text.
+	// +optional
+	// +kubebuilder:validation:Enum=text;json
+	LogFormat string `json:"logFormat,omitempty"`
 	// +optional
 	API APISpec `json:"api,omitempty"`
 	// Pprof serves the Go profiles on the port, bound to the pod's localhost:

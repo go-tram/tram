@@ -55,6 +55,9 @@ type DepotReconciler struct {
 
 	// Image runs the Depots that set no spec.image.
 	Image string
+	// LogFormat is the log format of the Depots that set no
+	// spec.runtime.logFormat; empty for text.
+	LogFormat string
 	// ClusterRole is bound to the service account of every Depot in its
 	// namespace: the role of a Tram instance with the operator enabled.
 	ClusterRole string
@@ -149,7 +152,9 @@ func (r *DepotReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl
 // a Deployment, or a StatefulSet if the Depot has storage; the other kind is
 // left to migrate, which deletes it once the new one is ready.
 func (r *DepotReconciler) applyAll(ctx context.Context, depot *tramv1alpha1.Depot, state *depotState) error {
-	params := buildParams{image: r.Image, clusterRole: r.ClusterRole, storageOnly: state.storageServes(depot)}
+	params := buildParams{
+		image: r.Image, logFormat: r.LogFormat, clusterRole: r.ClusterRole, storageOnly: state.storageServes(depot),
+	}
 	replicas, apply, err := r.replicas(ctx, depot, state)
 	if err != nil {
 		return err

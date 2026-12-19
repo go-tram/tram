@@ -111,6 +111,7 @@ kubectl -n tram-system port-forward deploy/tram 8443
 | `dispatcher.depotImage` | `""` | Image of the Depots' instances and drain Jobs; defaults to the dispatcher's image |
 | `dispatcher.leaderElect` | `true` | Let only one replica work at a time; leave it on with more than one replica |
 | `dispatcher.logLevel` | `info` | Log level: `debug`, `info`, `warn` or `error` |
+| `dispatcher.logFormat` | `text` | Log format of the dispatcher and of the Depots that set no `spec.runtime.logFormat`: `text` (logfmt) or `json` |
 | `dispatcher.extraArgs` | `[]` | More arguments for `tram dispatch` |
 | `dispatcher.extraEnv` | `[]` | Environment variables of the dispatcher's container |
 | `ui.enabled` | `false` | Serve the web UI on every replica, see [Web UI](#web-ui) |

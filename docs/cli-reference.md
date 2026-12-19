@@ -28,6 +28,7 @@ tram [flags]
 
 ```
   -h, --help[=true|false]   help for tram
+      --log-format string   Log format: text (logfmt) or json, one JSON object per line (default "text")
       --log-level string    Log level: debug, info, warn or error (default "info")
 ```
 
@@ -49,7 +50,8 @@ See each sub-command's help for details on how to use the generated script.
 **Inherited flags**
 
 ```
-      --log-level string   Log level: debug, info, warn or error (default "info")
+      --log-format string   Log format: text (logfmt) or json, one JSON object per line (default "text")
+      --log-level string    Log level: debug, info, warn or error (default "info")
 ```
 
 ## tram components
@@ -73,7 +75,8 @@ tram components [sources|stages|sinks] [flags]
 **Inherited flags**
 
 ```
-      --log-level string   Log level: debug, info, warn or error (default "info")
+      --log-format string   Log format: text (logfmt) or json, one JSON object per line (default "text")
+      --log-level string    Log level: debug, info, warn or error (default "info")
 ```
 
 ## tram dispatch
@@ -91,6 +94,7 @@ tram dispatch [flags]
 ```
       --depot-cluster-role string          ClusterRole bound to the service account of every Depot in its namespace; the dispatcher needs the bind verb on it (default "tram-depot")
       --depot-image string                 Tram image of the Depots that set no spec.image, usually the dispatcher's own image
+      --depot-log-format string            Log format of the Depots that set no spec.runtime.logFormat: text or json (default "text")
   -h, --help[=true|false]                  help for dispatch
       --kubeconfig string                  Kubernetes config file
       --leader-elect[=true|false]          Let only one of several dispatcher replicas work at a time (default true)
@@ -103,7 +107,8 @@ tram dispatch [flags]
 **Inherited flags**
 
 ```
-      --log-level string   Log level: debug, info, warn or error (default "info")
+      --log-format string   Log format: text (logfmt) or json, one JSON object per line (default "text")
+      --log-level string    Log level: debug, info, warn or error (default "info")
 ```
 
 ## tram drain
@@ -134,7 +139,8 @@ tram drain [flags]
 **Inherited flags**
 
 ```
-      --log-level string   Log level: debug, info, warn or error (default "info")
+      --log-format string   Log format: text (logfmt) or json, one JSON object per line (default "text")
+      --log-level string    Log level: debug, info, warn or error (default "info")
 ```
 
 ## tram line
@@ -185,7 +191,8 @@ resource is its name, in the namespace of -n or the kubeconfig, or
 **Inherited flags**
 
 ```
-      --log-level string   Log level: debug, info, warn or error (default "info")
+      --log-format string   Log format: text (logfmt) or json, one JSON object per line (default "text")
+      --log-level string    Log level: debug, info, warn or error (default "info")
 ```
 
 **Commands:** [tram line apply](#tram-line-apply), [tram line delete](#tram-line-delete), [tram line diff](#tram-line-diff), [tram line get](#tram-line-get), [tram line list](#tram-line-list)
@@ -237,6 +244,7 @@ tram line apply -f <file or directory>... [flags]
       --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
       --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the line: the Depots its Line resource names (env TRAM_KUBE)
       --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
+      --log-format string                       Log format: text (logfmt) or json, one JSON object per line (default "text")
       --log-level string                        Log level: debug, info, warn or error (default "info")
   -n, --namespace string                        If present, the namespace scope for this CLI request
       --password string                         Password for basic authentication to the API server
@@ -282,6 +290,7 @@ tram line delete <name>... [flags]
       --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
       --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the line: the Depots its Line resource names (env TRAM_KUBE)
       --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
+      --log-format string                       Log format: text (logfmt) or json, one JSON object per line (default "text")
       --log-level string                        Log level: debug, info, warn or error (default "info")
   -n, --namespace string                        If present, the namespace scope for this CLI request
       --password string                         Password for basic authentication to the API server
@@ -331,6 +340,7 @@ tram line diff -f <file or directory>... [flags]
       --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
       --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the line: the Depots its Line resource names (env TRAM_KUBE)
       --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
+      --log-format string                       Log format: text (logfmt) or json, one JSON object per line (default "text")
       --log-level string                        Log level: debug, info, warn or error (default "info")
   -n, --namespace string                        If present, the namespace scope for this CLI request
       --password string                         Password for basic authentication to the API server
@@ -376,6 +386,7 @@ tram line get <name> [flags]
       --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
       --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the line: the Depots its Line resource names (env TRAM_KUBE)
       --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
+      --log-format string                       Log format: text (logfmt) or json, one JSON object per line (default "text")
       --log-level string                        Log level: debug, info, warn or error (default "info")
   -n, --namespace string                        If present, the namespace scope for this CLI request
       --password string                         Password for basic authentication to the API server
@@ -422,6 +433,7 @@ tram line list [flags]
       --insecure-skip-tls-verify[=true|false]   If true, the server's certificate will not be checked for validity. This will make your HTTPS connections insecure
       --kube[=true|false]                       Talk to the TRAM pods in Kubernetes that run the line: the Depots its Line resource names (env TRAM_KUBE)
       --kubeconfig string                       Path to the kubeconfig file (default as kubectl)
+      --log-format string                       Log format: text (logfmt) or json, one JSON object per line (default "text")
       --log-level string                        Log level: debug, info, warn or error (default "info")
   -n, --namespace string                        If present, the namespace scope for this CLI request
       --password string                         Password for basic authentication to the API server
@@ -465,7 +477,8 @@ tram server [flags]
 **Inherited flags**
 
 ```
-      --log-level string   Log level: debug, info, warn or error (default "info")
+      --log-format string   Log format: text (logfmt) or json, one JSON object per line (default "text")
+      --log-level string    Log level: debug, info, warn or error (default "info")
 ```
 
 ## tram tap
@@ -554,7 +567,8 @@ tram tap <line> [flags]
 **Inherited flags**
 
 ```
-      --log-level string   Log level: debug, info, warn or error (default "info")
+      --log-format string   Log format: text (logfmt) or json, one JSON object per line (default "text")
+      --log-level string    Log level: debug, info, warn or error (default "info")
 ```
 
 ## tram test
@@ -586,7 +600,8 @@ tram test <line.json> [flags]
 **Inherited flags**
 
 ```
-      --log-level string   Log level: debug, info, warn or error (default "info")
+      --log-format string   Log format: text (logfmt) or json, one JSON object per line (default "text")
+      --log-level string    Log level: debug, info, warn or error (default "info")
 ```
 
 ## tram validate
@@ -627,5 +642,6 @@ tram validate <file or directory>... [flags]
 **Inherited flags**
 
 ```
-      --log-level string   Log level: debug, info, warn or error (default "info")
+      --log-format string   Log format: text (logfmt) or json, one JSON object per line (default "text")
+      --log-level string    Log level: debug, info, warn or error (default "info")
 ```

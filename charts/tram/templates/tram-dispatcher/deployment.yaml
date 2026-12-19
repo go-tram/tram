@@ -39,6 +39,8 @@ spec:
           args:
             - dispatch
             - --log-level={{ .Values.dispatcher.logLevel }}
+            - --log-format={{ .Values.dispatcher.logFormat }}
+            - --depot-log-format={{ .Values.dispatcher.logFormat }}
             - --leader-elect={{ .Values.dispatcher.leaderElect }}
             - --depot-image={{ default (include "tram.image" .) .Values.dispatcher.depotImage }}
             {{- with (include "tram.watchNamespaces" . | fromJsonArray) }}

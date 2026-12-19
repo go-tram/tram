@@ -29,6 +29,9 @@ dispatcher:
   leaderElect: true
   # -- Log level: debug, info, warn or error.
   logLevel: info
+  # -- Log format of the dispatcher, and of the Depots that set no
+  # spec.runtime.logFormat: text (logfmt) or json, one JSON object per line.
+  logFormat: text
   # -- More arguments for `tram dispatch`.
   extraArgs: []
   # -- Environment variables of the dispatcher's container.

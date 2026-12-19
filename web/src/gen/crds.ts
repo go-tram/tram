@@ -1312,6 +1312,11 @@ export interface DepotResource {
         httpPort?: number;
       };
       /**
+       * LogFormat is --log-format: text (logfmt) or json, one JSON object per
+       * line. Defaults to the dispatcher's --depot-log-format, else text.
+       */
+      logFormat?: "text" | "json";
+      /**
        * LogLevel is --log-level. Defaults to info.
        */
       logLevel?: "debug" | "info" | "warn" | "error";

@@ -62,7 +62,11 @@ func MaxBufferAge(lines []tramv1.Line) time.Duration { return maxBufferAge(lines
 func DrainJobOf(
 	depot *tramv1alpha1.Depot, image string, ordinal int, claim types.UID, scheme *runtime.Scheme,
 ) (*batchv1.Job, error) {
-	return drainJobOf(depot, image, ordinal, claim, scheme)
+	return drainJobOf(depot, image, "", ordinal, claim, scheme)
+}
+
+func LogArgs(depot *tramv1alpha1.Depot, defaultFormat string) []string {
+	return logArgs(depot, defaultFormat)
 }
 
 func CreateDrainJob(

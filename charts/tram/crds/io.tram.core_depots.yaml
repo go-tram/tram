@@ -1680,6 +1680,14 @@ spec:
                         minimum: 1
                         type: integer
                     type: object
+                  logFormat:
+                    description: |-
+                      LogFormat is --log-format: text (logfmt) or json, one JSON object per
+                      line. Defaults to the dispatcher's --depot-log-format, else text.
+                    enum:
+                    - text
+                    - json
+                    type: string
                   logLevel:
                     description: LogLevel is --log-level. Defaults to info.
                     enum:

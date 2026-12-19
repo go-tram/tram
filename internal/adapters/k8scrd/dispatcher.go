@@ -56,6 +56,9 @@ type DispatcherOptions struct {
 	LeaderElectionNamespace string
 	// DepotImage runs the Depots that set no spec.image.
 	DepotImage string
+	// DepotLogFormat is the log format of the Depots that set no
+	// spec.runtime.logFormat; empty for text.
+	DepotLogFormat string
 	// DepotClusterRole is bound to the service account of every Depot in
 	// its namespace; DefaultDepotClusterRole without it.
 	DepotClusterRole string
@@ -134,6 +137,7 @@ func NewDispatcher(opts DispatcherOptions, logger *slog.Logger) (*Dispatcher, er
 	if err = (&depots.DepotReconciler{
 		Client:      mgr.GetClient(),
 		Image:       opts.DepotImage,
+		LogFormat:   opts.DepotLogFormat,
 		ClusterRole: clusterRole,
 		Recorder:    mgr.GetEventRecorder(depots.FieldOwner),
 	}).SetupWithManager(mgr); err != nil {

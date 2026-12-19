@@ -70,6 +70,7 @@ spec:
     type: ClusterIP                 # default
   runtime:                          # maps to flags of tram server
     logLevel: info                  # --log-level, default info
+    logFormat: text                 # --log-format: text or json, default the dispatcher's --depot-log-format
     api:
       httpPort: 8080                # --http-endpoint, also serves /metrics; default 8080
       grpcPort: 50051               # --grpc-endpoint; default 50051

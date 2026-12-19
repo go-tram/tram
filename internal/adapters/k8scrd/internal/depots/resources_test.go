@@ -332,3 +332,28 @@ func TestGoMemLimitFollowsTheMemoryLimit(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "94371840", gomemlimit(job.Spec.Template.Spec.Containers[0].Env))
 }
+
+func TestLogFormat(t *testing.T) {
+	t.Parallel()
+
+	e := testDepot()
+	assert.Equal(t, []string{"--log-level=info"}, depots.LogArgs(e, ""), "text needs no flag")
+	assert.Equal(t, []string{"--log-level=info"}, depots.LogArgs(e, "text"))
+	assert.Equal(t, []string{"--log-level=info", "--log-format=json"}, depots.LogArgs(e, "json"),
+		"the dispatcher's default")
+
+	e.Spec.Runtime.LogFormat = "text"
+	assert.Equal(t, []string{"--log-level=info"}, depots.LogArgs(e, "json"), "the Depot's own format wins")
+
+	e.Spec.Runtime.LogFormat = "json"
+	container := typed[appsv1.Deployment](t, build(t, e, new(int32(1))).Deployment()).Spec.Template.Spec.Containers[0]
+	assert.Equal(t, []string{"server", "--log-level=info", "--log-format=json"}, container.Args[:3])
+
+	scheme := runtime.NewScheme()
+	require.NoError(t, tramv1alpha1.AddToScheme(scheme))
+	e.Spec.Storage = &tramv1alpha1.StorageSpec{Size: resource.MustParse("1Gi")}
+	job, err := depots.DrainJobOf(e, "tram:default", 0, "claim-uid", scheme)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"drain", "--log-level=info", "--log-format=json"},
+		job.Spec.Template.Spec.Containers[0].Args[:3], "the drain Job logs alike")
+}

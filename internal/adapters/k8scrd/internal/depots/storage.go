@@ -521,7 +521,7 @@ func (r *DepotReconciler) createDrainJob(
 	ordinal int,
 	claim *corev1.PersistentVolumeClaim,
 ) error {
-	job, err := drainJobOf(depot, r.Image, ordinal, claim.UID, r.Scheme())
+	job, err := drainJobOf(depot, r.Image, r.LogFormat, ordinal, claim.UID, r.Scheme())
 	if err != nil {
 		return err
 	}
@@ -676,7 +676,11 @@ func claimDepot(_ context.Context, obj client.Object) []reconcile.Request {
 // carries no DepotLabel, so the Service and the disruption budget leave it
 // alone. Its name is drainJobName of the claim.
 func drainJobOf(
-	depot *tramv1alpha1.Depot, defaultImage string, ordinal int, claim types.UID, scheme *runtime.Scheme,
+	depot *tramv1alpha1.Depot,
+	defaultImage, defaultLogFormat string,
+	ordinal int,
+	claim types.UID,
+	scheme *runtime.Scheme,
 ) (*batchv1.Job, error) {
 	image := depot.Spec.Image
 	if image == "" {
@@ -693,11 +697,6 @@ func drainJobOf(
 		"app.kubernetes.io/instance":  depot.Name,
 		"app.kubernetes.io/component": "drain",
 	}
-	logLevel := depot.Spec.Runtime.LogLevel
-	if logLevel == "" {
-		logLevel = defaultLogLevel
-	}
-
 	pod := depot.Spec.PodTemplate.Spec
 	security := &corev1.PodSecurityContext{}
 	if pod.SecurityContext != nil {
@@ -734,13 +733,11 @@ func drainJobOf(
 						Name:            containerName,
 						Image:           image,
 						ImagePullPolicy: depot.Spec.ImagePullPolicy,
-						Args: []string{
-							"drain",
-							"--log-level=" + logLevel,
-							"--depot=" + depot.Name,
-							"--watch-namespace=" + depot.Namespace,
-							"--data-dir=" + drainMountPath,
-						},
+						Args: append(append([]string{"drain"}, logArgs(depot, defaultLogFormat)...),
+							"--depot="+depot.Name,
+							"--watch-namespace="+depot.Namespace,
+							"--data-dir="+drainMountPath,
+						),
 						Resources: resources,
 						Env:       goMemLimit(resources),
 						VolumeMounts: []corev1.VolumeMount{

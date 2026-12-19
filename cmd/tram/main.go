@@ -103,13 +103,13 @@ func newRootCmd(logger *slog.Logger, level *slog.LevelVar) *cobra.Command {
 // newRootCmdFor is the root command; as a kubectl plugin, it has only the
 // commands of the CLI, and Kubernetes is their default target.
 func newRootCmdFor(logger *slog.Logger, level *slog.LevelVar, plugin bool) *cobra.Command {
-	var logLevel string
+	var logLevel, logFormat string
 	root := &cobra.Command{
-		PersistentPreRunE: func(*cobra.Command, []string) error {
+		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
 			if err := level.UnmarshalText([]byte(logLevel)); err != nil {
 				return fmt.Errorf("invalid --log-level %q: use debug, info, warn or error", logLevel)
 			}
-			return nil
+			return setLogFormat(logger, logFormat, cmd.ErrOrStderr(), level)
 		},
 		Use:   "tram",
 		Short: "TRAM receives, processes and forwards OpenTelemetry logs, metrics and traces",
@@ -127,6 +127,8 @@ line files without one.`,
 		SilenceErrors: true,
 	}
 	root.PersistentFlags().StringVar(&logLevel, "log-level", "info", "Log level: debug, info, warn or error")
+	root.PersistentFlags().StringVar(&logFormat, "log-format", textLogFormat,
+		"Log format: text (logfmt) or json, one JSON object per line")
 	if !plugin {
 		root.AddGroup(&cobra.Group{ID: groupRun, Title: "Run TRAM:"})
 	}
@@ -167,4 +169,24 @@ is its name, in the namespace of -n, or <namespace>.<name>.`
 		root.AddCommand(newReferenceCmd())
 	}
 	return root
+}
+
+const (
+	textLogFormat = "text"
+	jsonLogFormat = "json"
+)
+
+// setLogFormat switches logger to JSON for the json format. The commands hold
+// logger itself and derive their loggers only when they run, after the flags
+// are parsed, so they all log in the format.
+func setLogFormat(logger *slog.Logger, format string, out io.Writer, level slog.Leveler) error {
+	switch format {
+	case textLogFormat:
+		return nil
+	case jsonLogFormat:
+		*logger = *slog.New(slog.NewJSONHandler(out, &slog.HandlerOptions{Level: level}))
+		return nil
+	default:
+		return fmt.Errorf("invalid --log-format %q: use text or json", format)
+	}
 }

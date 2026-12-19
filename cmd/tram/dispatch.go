@@ -23,6 +23,7 @@ type dispatcherOptions struct {
 	leaderElect             bool
 	leaderElectionNamespace string
 	depotImage              string
+	depotLogFormat          string
 	depotClusterRole        string
 	ui                      uiFlags
 }
@@ -48,6 +49,8 @@ func newDispatcherCmd(logger *slog.Logger) *cobra.Command {
 		"Namespace of the leader election lease (default the pod's namespace; required outside a cluster)")
 	flags.StringVar(&opts.depotImage, "depot-image", "",
 		"Tram image of the Depots that set no spec.image, usually the dispatcher's own image")
+	flags.StringVar(&opts.depotLogFormat, "depot-log-format", textLogFormat,
+		"Log format of the Depots that set no spec.runtime.logFormat: text or json")
 	flags.StringVar(&opts.depotClusterRole, "depot-cluster-role", k8scrd.DefaultDepotClusterRole,
 		"ClusterRole bound to the service account of every Depot in its namespace; "+
 			"the dispatcher needs the bind verb on it")
@@ -59,6 +62,11 @@ func runDispatcher(ctx context.Context, logger *slog.Logger, opts dispatcherOpti
 	ctx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	switch opts.depotLogFormat {
+	case "", textLogFormat, jsonLogFormat:
+	default:
+		return fmt.Errorf("invalid --depot-log-format %q: use text or json", opts.depotLogFormat)
+	}
 	uiOpts, err := opts.ui.options(logger)
 	if err != nil {
 		return fmt.Errorf("web UI: %w", err)
@@ -69,6 +77,7 @@ func runDispatcher(ctx context.Context, logger *slog.Logger, opts dispatcherOpti
 		LeaderElection:          opts.leaderElect,
 		LeaderElectionNamespace: opts.leaderElectionNamespace,
 		DepotImage:              opts.depotImage,
+		DepotLogFormat:          opts.depotLogFormat,
 		DepotClusterRole:        opts.depotClusterRole,
 		UI:                      uiOpts,
 	}, logger)

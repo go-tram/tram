@@ -33,3 +33,10 @@ func TestDispatcherFlagDefaults(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, leaderElect, "replicas of the dispatcher elect a leader by default")
 }
+
+func TestRunDispatcherRejectsAnUnknownDepotLogFormat(t *testing.T) {
+	t.Parallel()
+
+	err := runDispatcher(t.Context(), slog.New(slog.DiscardHandler), dispatcherOptions{depotLogFormat: "xml"})
+	require.ErrorContains(t, err, "invalid --depot-log-format")
+}
