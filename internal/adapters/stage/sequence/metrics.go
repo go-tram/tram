@@ -7,7 +7,6 @@ package sequence
 
 import (
 	"context"
-	"slices"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
@@ -28,15 +27,13 @@ type stageMetrics struct {
 	burned    metric.Int64Counter
 	unkeyed   metric.Int64Counter
 	evictions metric.Int64Counter
-	labels    []attribute.KeyValue
+	line      string
+	node      string
 	reg       metric.Registration
 }
 
 func newStageMetrics(meter metric.Meter, line, node string, signals []domain.Signal, keys func() int) *stageMetrics {
-	m := &stageMetrics{labels: []attribute.KeyValue{
-		attribute.String(metrics.LabelLine, line),
-		attribute.String(metrics.LabelNode, node),
-	}}
+	m := &stageMetrics{line: line, node: node}
 	m.numbers, _ = meter.Int64Counter(metrics.Name("stage", Type, "numbers"),
 		metric.WithUnit("{number}"),
 		metric.WithDescription("Numbers the stage assigned: one per event and key"))
@@ -54,7 +51,7 @@ func newStageMetrics(meter metric.Meter, line, node string, signals []domain.Sig
 		metric.WithUnit("{key}"),
 		metric.WithDescription("Keys the stage counts"))
 	if err == nil {
-		attrs := metric.WithAttributes(m.labels...)
+		attrs := metrics.WithNode(line, node)
 		m.reg, _ = meter.RegisterCallback(func(_ context.Context, o metric.Observer) error {
 			o.ObserveInt64(gauge, int64(keys()), attrs)
 			return nil
@@ -86,8 +83,7 @@ func (m *stageMetrics) withSignal(signal domain.Signal) metric.AddOption {
 }
 
 func (m *stageMetrics) with(key, value string) metric.AddOption {
-	return metric.WithAttributeSet(attribute.NewSet(slices.Concat(m.labels,
-		[]attribute.KeyValue{attribute.String(key, value)})...))
+	return metrics.WithNode(m.line, m.node, attribute.String(key, value))
 }
 
 func (m *stageMetrics) add(ctx context.Context, counter metric.Int64Counter, n int, opt metric.AddOption) {

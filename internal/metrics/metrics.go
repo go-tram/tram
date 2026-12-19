@@ -19,7 +19,11 @@
 package metrics
 
 import (
+	"slices"
 	"strings"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
 
 	"github.com/go-tram/tram/internal/core/domain"
 )
@@ -53,4 +57,19 @@ const (
 // Name("node", "records") is "tram.node.records".
 func Name(parts ...string) string {
 	return strings.Join(append([]string{Prefix}, parts...), ".")
+}
+
+// NodeLabels returns the labels of a node's metrics: its line and its name,
+// then extra.
+func NodeLabels(line, node string, extra ...attribute.KeyValue) []attribute.KeyValue {
+	return slices.Concat([]attribute.KeyValue{
+		attribute.String(LabelLine, line),
+		attribute.String(LabelNode, node),
+	}, extra)
+}
+
+// WithNode is NodeLabels as the option of a measurement, for Add, Record and
+// Observe. Build it once per series: it sorts the labels into a set.
+func WithNode(line, node string, extra ...attribute.KeyValue) metric.MeasurementOption {
+	return metric.WithAttributeSet(attribute.NewSet(NodeLabels(line, node, extra...)...))
 }

@@ -81,11 +81,9 @@ func newLookupMetrics(line, node string, meter metric.Meter) lookupMetrics {
 		m.counters[i] = counter
 	}
 	for signal, sig := range [signalCount]domain.Signal{domain.SignalLogs, domain.SignalMetrics, domain.SignalTraces} {
-		m.options[signal] = []metric.AddOption{metric.WithAttributeSet(attribute.NewSet(
-			attribute.String(metrics.LabelLine, line),
-			attribute.String(metrics.LabelNode, node),
-			attribute.String(metrics.LabelSignal, string(sig)),
-		))}
+		m.options[signal] = []metric.AddOption{
+			metrics.WithNode(line, node, attribute.String(metrics.LabelSignal, string(sig))),
+		}
 	}
 	return m
 }
@@ -137,13 +135,9 @@ func registerTableMetrics(line, node string, meter metric.Meter, t table.Table) 
 		}
 	}
 
-	labels := []attribute.KeyValue{
-		attribute.String(metrics.LabelLine, line),
-		attribute.String(metrics.LabelNode, node),
-	}
-	common := metric.WithAttributeSet(attribute.NewSet(labels...))
+	common := metrics.WithNode(line, node)
 	opOption := func(op string) metric.ObserveOption {
-		return metric.WithAttributeSet(attribute.NewSet(append(labels, attribute.String(metrics.LabelOp, op))...))
+		return metrics.WithNode(line, node, attribute.String(metrics.LabelOp, op))
 	}
 	puts, deletes, resyncs := opOption("put"), opOption("delete"), opOption("resync")
 

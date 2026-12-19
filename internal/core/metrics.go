@@ -86,13 +86,9 @@ func durationBuckets() []float64 {
 }
 
 func nodeAttributes(line string, node *domain.Node) func(key, value string) metric.MeasurementOption {
-	base := []attribute.KeyValue{
-		attribute.String(metricnames.LabelLine, line),
-		attribute.String(metricnames.LabelNode, node.Name),
-		attribute.String(metricnames.LabelKind, string(node.Kind)),
-	}
+	kind := attribute.String(metricnames.LabelKind, string(node.Kind))
 	return func(key, value string) metric.MeasurementOption {
-		return metric.WithAttributeSet(attribute.NewSet(append(base, attribute.String(key, value))...))
+		return metricnames.WithNode(line, node.Name, kind, attribute.String(key, value))
 	}
 }
 
@@ -189,11 +185,8 @@ type sizeOptions struct {
 }
 
 func newRequestSizes(histogram metric.Int64Histogram, line string, node *domain.Node) *requestSizes {
-	r := &requestSizes{histogram: histogram, base: []attribute.KeyValue{
-		attribute.String(metricnames.LabelLine, line),
-		attribute.String(metricnames.LabelNode, node.Name),
-		attribute.String(metricnames.LabelKind, string(node.Kind)),
-	}}
+	r := &requestSizes{histogram: histogram, base: metricnames.NodeLabels(line, node.Name,
+		attribute.String(metricnames.LabelKind, string(node.Kind)))}
 	r.byEncoding = map[string]sizeOptions{"identity": r.options("identity"), "gzip": r.options("gzip")}
 	return r
 }

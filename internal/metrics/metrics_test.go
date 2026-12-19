@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/go-tram/tram/internal/metrics"
 )
@@ -44,4 +45,19 @@ func TestContract(t *testing.T) {
 		[]string{metrics.KindSource, metrics.KindStage, metrics.KindSink},
 		[]string{"source", "stage", "sink"},
 		"the kind values never change; a rename in domain breaks dashboards")
+}
+
+func TestNodeLabels(t *testing.T) {
+	t.Parallel()
+
+	extra := attribute.String(metrics.LabelSignal, "logs")
+	assert.Equal(t, []attribute.KeyValue{
+		attribute.String(metrics.LabelLine, "l"),
+		attribute.String(metrics.LabelNode, "n"),
+		extra,
+	}, metrics.NodeLabels("l", "n", extra))
+	assert.Equal(t, []attribute.KeyValue{
+		attribute.String(metrics.LabelLine, "l"),
+		attribute.String(metrics.LabelNode, "n"),
+	}, metrics.NodeLabels("l", "n"))
 }

@@ -7,7 +7,6 @@ package sequencecheck
 
 import (
 	"context"
-	"slices"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
@@ -26,16 +25,14 @@ const meterName = "github.com/go-tram/tram/internal/adapters/stage/sequencecheck
 type stageMetrics struct {
 	numbers     metric.Int64Counter
 	unsequenced metric.Int64Counter
-	labels      []attribute.KeyValue
+	line        string
+	node        string
 	byOutcome   map[string]metric.AddOption
 	reg         metric.Registration
 }
 
 func newStageMetrics(meter metric.Meter, line, node string, stats func() (int, int)) *stageMetrics {
-	m := &stageMetrics{labels: []attribute.KeyValue{
-		attribute.String(metrics.LabelLine, line),
-		attribute.String(metrics.LabelNode, node),
-	}, byOutcome: map[string]metric.AddOption{}}
+	m := &stageMetrics{line: line, node: node, byOutcome: map[string]metric.AddOption{}}
 	for _, outcome := range outcomes() {
 		m.byOutcome[outcome] = m.with(metrics.LabelOutcome, outcome)
 	}
@@ -57,7 +54,7 @@ func newStageMetrics(meter metric.Meter, line, node string, stats func() (int, i
 		metric.WithUnit("{number}"),
 		metric.WithDescription("Numbers missing, or with records missing, within the gap timeout"))
 	if errEpochs == nil && errWaiting == nil {
-		attrs := metric.WithAttributes(m.labels...)
+		attrs := metrics.WithNode(line, node)
 		m.reg, _ = meter.RegisterCallback(func(_ context.Context, o metric.Observer) error {
 			e, w := stats()
 			o.ObserveInt64(epochs, int64(e), attrs)
@@ -84,8 +81,7 @@ func (m *stageMetrics) zero() {
 }
 
 func (m *stageMetrics) with(key, value string) metric.AddOption {
-	return metric.WithAttributeSet(attribute.NewSet(slices.Concat(m.labels,
-		[]attribute.KeyValue{attribute.String(key, value)})...))
+	return metrics.WithNode(m.line, m.node, attribute.String(key, value))
 }
 
 func (m *stageMetrics) withSignal(signal domain.Signal) metric.AddOption {

@@ -144,11 +144,9 @@ func newFailureMetric(
 		domain.SignalLogs: nil, domain.SignalMetrics: nil, domain.SignalTraces: nil,
 	}
 	for _, signal := range []domain.Signal{domain.SignalLogs, domain.SignalMetrics, domain.SignalTraces} {
-		options[signal] = []metric.AddOption{metric.WithAttributeSet(attribute.NewSet(
-			attribute.String(metrics.LabelLine, line),
-			attribute.String(metrics.LabelNode, node),
-			attribute.String(metrics.LabelSignal, string(signal)),
-		))}
+		options[signal] = []metric.AddOption{
+			metrics.WithNode(line, node, attribute.String(metrics.LabelSignal, string(signal))),
+		}
 	}
 	return counter, options
 }
