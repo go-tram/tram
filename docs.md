@@ -423,6 +423,184 @@ The header decides the attribute: a value a client sends in the attribute itself
 
 ---
 
+## ✅ Checking Delivery End to End
+
+To know that every event reached its destination, number the events where they enter and check the numbers where they arrive. The [Sequence Stage](COMPONENTS.md#sequence-stage) numbers them per key, e.g. per tenant. The [Sequence Check Stage](COMPONENTS.md#sequence-check-stage) counts every number once, as delivered, lost or something in between.
+
+```mermaid
+flowchart LR
+    client([Client]) --> ingest["Ingest line<br/>sequence stage"]
+    ingest --> broker[(Broker)] --> route["Routing lines"]
+    route --> dest["Destination line<br/>sequence_check stage"] --> backend([Backend])
+```
+
+### Setting It Up
+
+Number the events in the first line, before anything can fail or split them. With `burn_markers`, a failed event is reported to the check, so it doesn't look lost:
+
+```yaml
+- name: sequence
+  type: sequence
+  from: otlp
+  spec:
+    key:
+      logs: "record.attributes.get_attr('tenant.id')"
+    burn_markers: true
+```
+
+Check the numbers in the line that receives everything for the destination, in front of its sink:
+
+```yaml
+- name: sequence-check
+  type: sequence_check
+  from: otlp
+  spec:
+    gap_timeout: 5m
+    key:
+      logs: "record.attributes.get_attr('tenant.id')"
+```
+
+The check has to see every event of an epoch. Run it where one instance receives everything, not behind a broker consumer that several instances share; see the [Sequence Check Stage](COMPONENTS.md#sequence-check-stage) for the details. The `key` of the check is optional and only names the tenant in the log.
+
+### Checking with TRAM Metrics
+
+The check counts every number in `tram_stage_sequence_check_numbers_total`, labeled by `outcome`:
+
+| Outcome | What it means | Data lost? |
+|---------|---------------|------------|
+| `ok`, `reordered` | Arrived whole; `reordered` after a higher number | No |
+| `burned` | The event failed in the ingest line after it was numbered; its client got an error and sends it again, with a new number | No |
+| `late` | Arrived after `gap_timeout`, when it was already counted `lost` | No: subtract it from `lost` |
+| `duplicate` | Arrived more than once, e.g. after a redelivery | No, but the backend saw it twice |
+| `before_start` | Older than the first number the check saw of its epoch, after the check (re)started | Unknown: not checkable |
+| `lost` | Did not arrive within `gap_timeout` | Yes, unless `late` follows |
+| `incomplete` | Some records of the event did not arrive within `gap_timeout` | Yes |
+
+Data was lost when `lost` minus `late`, plus `incomplete`, is above 0:
+
+```promql
+clamp_min(
+    sum(increase(tram_stage_sequence_check_numbers_total{outcome="lost"}[24h]))
+  - sum(increase(tram_stage_sequence_check_numbers_total{outcome="late"}[24h])),
+  0)
++ sum(increase(tram_stage_sequence_check_numbers_total{outcome="incomplete"}[24h]))
+```
+
+`clamp_min` covers a number counted `lost` before the time range and `late` within it.
+
+#### When Lost Is Not Lost
+
+- **A burn marker did not arrive.** The ingest line sends it with retries, but it can fail or be dropped; its numbers then count as `lost`. `tram_stage_sequence_burn_markers_total` with `outcome` `failed` or `dropped` counts these markers, and the ingest line logs `Burn marker failed, its numbers stay gaps`.
+- **No burn markers.** Without `burn_markers`, failed events count as `lost`; compare with `tram_stage_sequence_burned_total` of the sequence stage.
+
+#### Finding the Tenant
+
+The check logs every lost range with its epoch and, with a `key`, the key it belongs to:
+
+```text
+level=WARN msg="Numbers lost" stage=sequence-check epoch=01a28ab7-… from=4923 to=4926 numbers=4 key=5e92460a-…
+```
+
+Group these log lines by `key` to see which tenants lost data. The metrics carry no key, as the number of tenants is unbounded.
+
+### Checking in the Destination, without TRAM Metrics
+
+The numbers travel with the data, so whoever reads the destination can check them too, e.g. a customer in their own log backend. Burn markers reach every destination of the line: log records with no body, carrying the epoch and number of a failed event and `tram.seq.burned: true`.
+
+The rules, whatever the backend:
+
+1. **Check every epoch on its own.** Every instance of the ingest line, and every restart, starts its own epoch; numbers only compare within one.
+2. **Count numbers, not records.** Every number from the lowest to the highest of an epoch must be there at least once. A burn marker counts as there: its number was burned, not lost.
+3. **Gaps first, duplicates after.** A record that arrives twice, or a log the client sent again with a new number, must not remove a number before the gap analysis. Removing duplicates first, e.g. by a log ID of your own, turns the numbers of the removed copies into false gaps. Find duplicates separately, and without the burn markers: they copy the attributes of a record of their key, so they would look like copies.
+4. **Wait for late numbers.** Leave out the last minutes, about the `gap_timeout` of a check.
+5. **Mind the edges.** A gap shows only between two numbers in the time range: at its start and end, and after the last number of an epoch, nothing tells a gap.
+
+#### With SQL
+
+The ranges of missing numbers per epoch, here for a table `logs` with a column per attribute:
+
+```sql
+SELECT epoch, number + 1 AS missing_from, next_number - 1 AS missing_to
+FROM (
+  SELECT epoch, number,
+         LEAD(number) OVER (PARTITION BY epoch ORDER BY number) AS next_number
+  FROM (SELECT DISTINCT epoch, number FROM logs
+        WHERE ts < now() - INTERVAL '10 minutes')
+) AS numbered
+WHERE next_number > number + 1;
+```
+
+Numbers with records missing, counting every record once by its log ID:
+
+```sql
+SELECT epoch, number, COUNT(DISTINCT log_id) AS arrived, MAX(count) AS expected
+FROM logs
+WHERE ts < now() - INTERVAL '10 minutes' AND burned IS NOT TRUE
+GROUP BY epoch, number
+HAVING COUNT(DISTINCT log_id) < MAX(count);
+```
+
+Logs that arrived more than once:
+
+```sql
+SELECT log_id, COUNT(*) AS copies
+FROM logs
+WHERE ts < now() - INTERVAL '10 minutes' AND burned IS NOT TRUE
+GROUP BY log_id
+HAVING COUNT(*) > 1;
+```
+
+#### With Loki
+
+Loki keeps OTLP attributes as structured metadata, with dots replaced by underscores: `tram_seq_epoch`, `tram_seq_number`, `tram_seq_count`, `tram_seq_burned`. LogQL cannot compare neighboring numbers, so it counts: the missing numbers per epoch are its highest number minus its lowest plus 1, minus the distinct numbers that arrived:
+
+```logql
+(
+    max_over_time({service_name="audit"} | unwrap tram_seq_number [1h] offset 10m) by (tram_seq_epoch)
+  - min_over_time({service_name="audit"} | unwrap tram_seq_number [1h] offset 10m) by (tram_seq_epoch)
+  + 1
+)
+- count by (tram_seq_epoch) (
+    sum by (tram_seq_epoch, tram_seq_number) (count_over_time({service_name="audit"} [1h] offset 10m))
+  )
+> 0
+```
+
+Numbers with fewer records than their `tram_seq_count`:
+
+```logql
+sum by (tram_seq_epoch, tram_seq_number) (
+  count_over_time({service_name="audit"} | tram_seq_burned != "true" [1h] offset 10m)
+)
+< max_over_time({service_name="audit"} | tram_seq_burned != "true" | unwrap tram_seq_count [1h] offset 10m)
+    by (tram_seq_epoch, tram_seq_number)
+```
+
+Logs that arrived more than once, by a `log_id` attribute of your own:
+
+```logql
+sum by (log_id) (
+  count_over_time({service_name="audit"} | tram_seq_burned != "true" [1h] offset 10m)
+) > 1
+```
+
+The first two queries hold a series per epoch and number while they run, so they hit Loki's `max_query_series` (500 by default) quickly: narrow them to a tenant, or a shorter range. Unlike the SQL query, they say how many numbers an epoch misses, not which; the incomplete query counts every record, so a record that arrives twice hides a missing one.
+
+### Limits
+
+- **Sequences that never arrive:** a check, and the queries above, see gaps only within the epochs that reach them. When all events of a key go missing, e.g. a tenant routed to a destination no line reads, there is no gap to see. Compare the numbers the sequence stage assigned with those the checks counted; below 1, numbers never reached a check:
+
+    ```promql
+    sum(increase(tram_stage_sequence_check_numbers_total[1h]))
+      / sum(increase(tram_stage_sequence_numbers_total[1h]))
+    ```
+
+- **The end of an epoch:** a gap shows only once a higher number arrives. Numbers lost at the very end of an epoch, e.g. before an instance stopped, are never reported. Burned numbers are, through their markers.
+- **Restarts:** every restart of the ingest line starts a new epoch per key, and a restart of the check makes the next numbers of running epochs `before_start`.
+- **Only logs get burn markers.** Metrics and traces can be numbered and checked, but their burned numbers count as `lost`.
+
+---
+
 ## 🌐 API Endpoints
 
 The TRAM service provides the following HTTP endpoints:
@@ -611,6 +789,8 @@ Give every line one source that owns it and change it only there:
 ## 📊 Metrics
 
 `GET /metrics` on the HTTP API serves TRAM's metrics in the Prometheus format, for Prometheus or any other scraper. By default the source and the sinks of every line are measured, whatever their type, and the stages are not; see [Choosing the metrics of a line](#choosing-the-metrics-of-a-line):
+
+To check that every event arrived, number the events and check the numbers at the destination; [Checking Delivery End to End](#checking-delivery-end-to-end) shows how, with these metrics and without them.
 
 | Metric | Type | Labels | Description |
 |--------|------|--------|-------------|
