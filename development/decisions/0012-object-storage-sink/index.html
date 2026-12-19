@@ -3735,7 +3735,7 @@
 <li><strong>Date:</strong> 2026-11-22, updated 2026-12-04</li>
 </ul>
 <h2 id="context">Context<a class="headerlink" href="#context" title="Permanent link">&para;</a></h2>
-<p>Data should be archived in object storage, e.g. for long retention or analysis. Most providers speak the S3 API (AWS, STACKIT, MinIO, Ceph, R2); the format of the objects is a choice of its own (OTLP protobuf or JSON, Parquet, plain log bodies).</p>
+<p>Data should be archived in object storage, e.g. for long retention or analysis. Most providers speak the S3 API (AWS, MinIO, Ceph, R2); the format of the objects is a choice of its own (OTLP protobuf or JSON, Parquet, plain log bodies).</p>
 <h2 id="decision">Decision<a class="headerlink" href="#decision" title="Permanent link">&para;</a></h2>
 <ul>
 <li>A sink <code>type: object_storage</code>, with the storage API as its driver (<a href="../0004-components-as-concept-and-driver/">0004</a>): <code>s3</code> first, then <code>file</code> for local directories and tests; others only on demand. The driver interface stays small: check a key, put an object with its content type and encoding, close. A size limit joins it once the sink splits or rejects oversized objects</li>
