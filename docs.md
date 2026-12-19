@@ -1,6 +1,6 @@
 # TRAM Documentation
 
-The long-form documentation of TRAM in a single file: quick start, API, concepts, CLI, sending data, containers, configuration and security. The [documentation website](https://gotram.dev) is generated from it, and the [README](README.md) has the short overview.
+The long-form documentation of TRAM in a single file: quick start, concepts, building and testing lines, sending data, API, security, containers, configuration, metrics and the CLI. The [documentation website](https://gotram.dev) is generated from it, and the [README](README.md) has the short overview.
 
 ## 🚀 Quick Start
 
@@ -64,141 +64,6 @@ tram tap my-line
 ```
 
 More examples are under [Example API Usage](#example-api-usage).
-
-## 🌐 API Endpoints
-
-The TRAM service provides the following HTTP endpoints:
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/v1/lines` | List all lines, ordered by name |
-| PUT | `/v1/lines/{name}` | Create or update a line |
-| GET | `/v1/lines/{name}` | Get a line configuration |
-| DELETE | `/v1/lines/{name}` | Delete a line |
-| GET | `/metrics` | Metrics of TRAM in the Prometheus format, see [Metrics](#metrics) |
-
-The line name is taken from the URL; a `name` in the request body is replaced by it.
-
-### Admin API
-
-The admin API is the API of the `tram` CLI: everything the line API serves, without `/metrics`, and what looks into the running TRAM, like taps. It hands out the data of the lines, so it has an endpoint of its own, `--admin-endpoint` (default `localhost:50052`; empty disables it), which serves gRPC and HTTP on the same port. On `localhost`, only the host itself or `kubectl port-forward` reaches it, which on Kubernetes needs the `pods/portforward` permission; open it to more on the network level only where everyone who reaches it may read the data. The line API stays the one for automation, e.g. CI applying lines, and for Prometheus.
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| | `/v1/lines...` | The endpoints of the line API above |
-| GET | `/v1/lines/{name}/tap` | Line the events of a running line, one JSON object per line, see [Tapping a Line](#tapping-a-line) |
-
-## 📡 Example API Usage
-
-### Create a Line with Stages
-
-This example adds a `noop` stage between the source and sinks:
-
-```bash
-curl -X PUT http://localhost:8080/v1/lines/processing-line \
-  -H "Content-Type: application/json" \
-  -d '{
-    "line": {
-      "name": "processing-line",
-      "source": {
-        "name": "events-source",
-        "type": "generator",
-        "spec": {
-          "interval": "1s"
-        }
-      },
-      "stages": [
-        {
-          "name": "passthrough",
-          "type": "noop",
-          "from": "events-source"
-        }
-      ],
-      "sinks": [
-        {
-          "name": "console",
-          "type": "debug",
-          "from": "passthrough"
-        }
-      ]
-    }
-  }'
-```
-
-### Get Line Configuration
-
-```bash
-curl http://localhost:8080/v1/lines/my-line
-```
-
-### Delete a Line
-
-```bash
-curl -X DELETE http://localhost:8080/v1/lines/my-line
-```
-
----
-
-## 📊 Metrics
-
-`GET /metrics` on the HTTP API serves TRAM's metrics in the Prometheus format, for Prometheus or any other scraper. By default the source and the sinks of every line are measured, whatever their type, and the stages are not; see [Choosing the metrics of a line](#choosing-the-metrics-of-a-line):
-
-| Metric | Type | Labels | Description |
-|--------|------|--------|-------------|
-| `tram_node_records_total` | Counter | `line`, `node`, `kind`, `signal` | Records the node received: log records, metric data points and spans. `kind` is `source`, `stage` or `sink`, `signal` is `logs`, `metrics` or `traces` |
-| `tram_node_records_out_total` | Counter | `line`, `node`, `kind`, `signal` | Records a source or stage passed on: log records, metric data points and spans. With several children, each record counts once, not once per child. Sinks pass nothing on |
-| `tram_node_duration_seconds` | Histogram | `line`, `node`, `kind`, `outcome` | Time the node took to handle an event. `outcome` is `ok`, `rejected` (the event was refused for good, e.g. by a `validation` stage), `cancelled` (the caller gave up, e.g. an OTLP client that closed its connection) or `error`. An expired `delivery_timeout` counts as `error`, since then TRAM took too long |
-| `tram_source_request_size_bytes` | Histogram | `line`, `node`, `kind`, `encoding`, `body` | Size of the requests a source decoded events from, such as the OTLP source. `body` is `received` (as sent, e.g. gzip-compressed) or `decoded` (after undoing the content encoding), `encoding` is `gzip` or `identity`. Sources that consume messages, like the broker source, report nothing |
-
-The endpoint also serves the Go runtime (`go_*`) and process (`process_*`) metrics.
-
-For a source, the records are what it accepted and passed on, each counted once however many branches the line has, and the outcome is the result its client gets: an event a single branch fails fails for the client. Events a source refuses before passing them on, such as an OTLP request that cannot be decoded, are not counted.
-
-Events pass through a line synchronously, so the duration of a source or stage includes the stages and sinks below it, and for a `batch` stage the time an event waits for its batch to be flushed. The duration of a source is the time its client waits for TRAM. Only the duration of a sink is its own.
-
-So the time a line's stages take, including the wait of a `batch` stage, is the duration of its source minus that of its sinks, without measuring the stages themselves.
-
-A stage's input minus its output is what it dropped, so the share each stage drops, for lines that measure the records of their stages, is:
-
-```promql
-1 - sum by (line, node) (rate(tram_node_records_out_total{kind="stage"}[5m]))
-  / sum by (line, node) (rate(tram_node_records_total{kind="stage"}[5m]))
-```
-
-The average size of the requests a source received, compressed as sent and decoded, and the share of requests above 1 MB, half of a common 2 MB ingress limit:
-
-```promql
-sum by (line, body) (rate(tram_source_request_size_bytes_sum[5m]))
-  / sum by (line, body) (rate(tram_source_request_size_bytes_count[5m]))
-
-1 - sum by (line) (rate(tram_source_request_size_bytes_bucket{body="received",le="1.048576e+06"}[5m]))
-  / sum by (line) (rate(tram_source_request_size_bytes_count{body="received"}[5m]))
-```
-
-A stage that drops every record of a signal, such as a `filter` whose CEL expression for it is `"false"`, has no output series for that signal, so drop the `signal` label or use `or vector(0)` when comparing per signal.
-
-### Choosing the metrics of a line
-
-Every node is a series of its own per metric, so many lines with several stages each add up to many series. The optional `metrics` field of a line turns each metric on or off per kind of node; fields left out keep their defaults:
-
-| Field | Metrics | Defaults |
-|-------|---------|----------|
-| `records` | `tram_node_records_total` and `tram_node_records_out_total` | `source: true`, `stages: false`, `sinks: true` |
-| `duration` | `tram_node_duration_seconds` | `source: true`, `stages: false`, `sinks: true` |
-| `request_size` | `tram_source_request_size_bytes` | `true` |
-| `lookups` | the lookup counters of [`value_map`](COMPONENTS.md#value-map-stage) stages, per record | `false` |
-| `tables` | the table metrics of [`value_map`](COMPONENTS.md#value-map-stage) stages: size, staleness, connection, updates | `true` |
-
-To see what each stage of a line drops and how long it takes:
-
-```json
-"metrics": {
-  "records": {"stages": true},
-  "duration": {"stages": true}
-}
-```
-
-The field is part of the line in the API, in the files of the file sync and in the `Line` resource of the Kubernetes operator (`spec.metrics`). Changing it rewires the line's stages and sinks but keeps its source running. Series of a node that stops being measured stay at their last value until TRAM restarts.
 
 ---
 
@@ -271,13 +136,14 @@ flowchart LR
     tram --> broker_sink(["broker sink"])
     tram --> debug(["debug sink"])
 ```
+
 ---
 
 ## 🔧 Advanced Configuration
 
 ### Fan-out Pattern
 
-Route data from a single source to multiple sinks. Every sink receives every event:
+Route data from a single source to multiple sinks. Every sink receives every event. The `broker` sink connects to NATS when the line starts, so this example needs a NATS server with JetStream enabled, e.g. `docker run -d --name nats -p 4222:4222 nats:2.11 -js`; without it, the request fails with `failed to connect to NATS`:
 
 ```bash
 curl -X PUT http://localhost:8080/v1/lines/fanout-example \
@@ -315,7 +181,7 @@ curl -X PUT http://localhost:8080/v1/lines/fanout-example \
 EOF
 ```
 
-The `broker` sink with `driver: nats` needs a NATS server with JetStream enabled, e.g. `docker compose -f examples/nats/docker-compose.yaml up -d`, and a stream for its subjects, which TRAM does not create: `nats stream add telemetry --subjects 'logs.>' --defaults`.
+TRAM does not create the stream for the sink's subjects: `nats stream add telemetry --subjects 'logs.>' --defaults`.
 
 ### Chained Stages
 
@@ -490,6 +356,321 @@ Test cases are part of the line files of the API and file sync. The `Line` resou
 
 ---
 
+## 📥 Sending Data to TRAM
+
+TRAM receives data; it does not collect it. Clients push OTLP over HTTP or gRPC to an [OTLP Source](COMPONENTS.md#otlp-source), or TRAM reads from a broker or a buffer. There is no source that scrapes Prometheus endpoints or tails log files, so whatever cannot send OTLP itself needs an agent that collects its data and sends it on:
+
+```mermaid
+flowchart LR
+    sdk["App with an OpenTelemetry SDK"] -- "OTLP/HTTP or gRPC" --> tram(["TRAM<br/>OTLP source"])
+    scrape["App with /metrics"] -. scraped by .-> agent["Agent: OpenTelemetry Collector,<br/>Grafana Alloy or Fluent Bit"]
+    files["Log files of the node"] -. read by .-> agent
+    agent -- "OTLP/HTTP or gRPC" --> tram
+    producer["Producer"] -- "OTLP protobuf messages" --> broker[("NATS, Kafka or AMQP")]
+    broker --> tram2(["TRAM<br/>broker source"])
+```
+
+| Pattern | How | When |
+|---|---|---|
+| **SDK** | The application exports OTLP itself, e.g. with `OTEL_EXPORTER_OTLP_ENDPOINT=http://<tram>:4317` over gRPC, the default of most SDKs, or `http://<tram>:4318` with `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf` | Instrumented applications; no agent to run |
+| **Sidecar** | An agent in the application's pod scrapes or reads it and sends OTLP to TRAM | Per-application settings, or isolation between tenants; costs resources in every pod |
+| **Node agent** | An agent per node, e.g. a DaemonSet, reads the logs of all pods on the node and scrapes their metrics | The usual way for logs and scraped metrics on Kubernetes |
+| **Gateway** | A central agent scrapes many targets, or receives protocols TRAM does not speak, and forwards to TRAM | Few targets, or protocols other than OTLP |
+| **Broker** | Producers publish OTLP protobuf messages to NATS, Kafka or AMQP; a [Broker Source](COMPONENTS.md#broker-source) reads them | Decoupling senders from TRAM, or replaying data |
+
+Agents send **OTLP over gRPC** to the source's `grpc_port`, or **over HTTP**, protobuf or JSON, to its `http_port`; both may be gzip-compressed. With the OpenTelemetry Collector, that is the `otlp` exporter for gRPC or the `otlphttp` exporter for HTTP, e.g. for scraped metrics:
+
+```yaml
+receivers:
+  prometheus:
+    config:
+      scrape_configs:
+        - job_name: my-app
+          static_configs:
+            - targets: ["my-app:9090"]
+exporters:
+  otlp:
+    endpoint: tram:4317          # the source's grpc_port
+    tls:
+      insecure: true             # the OTLP source serves gRPC without TLS
+service:
+  pipelines:
+    metrics:
+      receivers: [prometheus]
+      exporters: [otlp]
+```
+
+TRAM answers `503`, or `Unavailable` over gRPC, when a delivery fails or takes too long, and agents and SDKs retry it; keep their retries and queues enabled, since TRAM's delivery is at-least-once only as far as the sender retries.
+
+### One Ingress per Tenant
+
+When tenants send their own data, a proxy in front of TRAM can name the tenant, so the client cannot choose it: e.g. an ingress per tenant at `<router-id>.example.com` sets the header `X-Tram-Router`, and the OTLP source copies it into a resource attribute with `header_attributes`. Every resource of a request then carries it, and a broker sink routes each record by it, also when a batch stage has merged the requests of several tenants:
+
+```mermaid
+flowchart LR
+    a(["Tenant A"]) -- "a.example.com" --> ia["Ingress, sets<br/>X-Tram-Router: a"]
+    b(["Tenant B"]) -- "b.example.com" --> ib["Ingress, sets<br/>X-Tram-Router: b"]
+    ia --> src
+    ib --> src
+    subgraph line["one line"]
+        src(["OTLP source<br/>header_attributes"]) --> batch[batch] --> sink(["broker sink<br/>router. + tram.router.id + .logs"])
+    end
+    sink --> ra[("router.a.logs")]
+    sink --> rb[("router.b.logs")]
+```
+
+The header decides the attribute: a value a client sends in the attribute itself is replaced or removed. See [the OTLP Source](COMPONENTS.md#otlp-source) for the rules, and `examples/config/otlp_tenant_routing.json` for a line that validates the router ID before the batch. Let only the proxy reach the source's port, and authenticate tenants there.
+
+---
+
+## 🌐 API Endpoints
+
+The TRAM service provides the following HTTP endpoints:
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/v1/lines` | List all lines, ordered by name |
+| PUT | `/v1/lines/{name}` | Create or update a line |
+| GET | `/v1/lines/{name}` | Get a line configuration |
+| DELETE | `/v1/lines/{name}` | Delete a line |
+| GET | `/metrics` | Metrics of TRAM in the Prometheus format, see [Metrics](#metrics) |
+
+The line name is taken from the URL; a `name` in the request body is replaced by it.
+
+### Admin API
+
+The admin API is the API of the `tram` CLI: everything the line API serves, without `/metrics`, and what looks into the running TRAM, like taps. It hands out the data of the lines, so it has an endpoint of its own, `--admin-endpoint` (default `localhost:50052`; empty disables it), which serves gRPC and HTTP on the same port. On `localhost`, only the host itself or `kubectl port-forward` reaches it, which on Kubernetes needs the `pods/portforward` permission; open it to more on the network level only where everyone who reaches it may read the data. The line API stays the one for automation, e.g. CI applying lines, and for Prometheus.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| | `/v1/lines...` | The endpoints of the line API above |
+| GET | `/v1/lines/{name}/tap` | Line the events of a running line, one JSON object per line, see [Tapping a Line](#tapping-a-line) |
+
+---
+
+## 📡 Example API Usage
+
+### Create a Line with Stages
+
+This example adds a `noop` stage between the source and sinks:
+
+```bash
+curl -X PUT http://localhost:8080/v1/lines/processing-line \
+  -H "Content-Type: application/json" \
+  -d '{
+    "line": {
+      "name": "processing-line",
+      "source": {
+        "name": "events-source",
+        "type": "generator",
+        "spec": {
+          "interval": "1s"
+        }
+      },
+      "stages": [
+        {
+          "name": "passthrough",
+          "type": "noop",
+          "from": "events-source"
+        }
+      ],
+      "sinks": [
+        {
+          "name": "console",
+          "type": "debug",
+          "from": "passthrough"
+        }
+      ]
+    }
+  }'
+```
+
+### Get Line Configuration
+
+```bash
+curl http://localhost:8080/v1/lines/my-line
+```
+
+### Delete a Line
+
+```bash
+curl -X DELETE http://localhost:8080/v1/lines/my-line
+```
+
+---
+
+## 🔒 Security
+
+TRAM has no authentication or authorization of its own. Whoever can create a line decides which ports TRAM opens and where it sends data, so treat access to every configuration source like access to the TRAM process:
+
+- **API**: the gRPC and HTTP APIs accept every request. They listen on `localhost` by default; if you bind them to other interfaces with `--grpc-endpoint` and `--http-endpoint`, restrict access, e.g. with a network policy or an authenticating proxy in front
+- **Admin API**: hands out the events of every line to whoever taps them, see [Admin API](#admin-api). It listens on `localhost:50052` by default, so on Kubernetes only those allowed to port-forward to the pod reach it. Do not bind it to other interfaces where people reach it who must not read the data; `--admin-endpoint=""` turns it off
+- **Profiling**: `--pprof-endpoint` serves the Go profiles under `/debug/pprof/` on their own endpoint, without authentication; it is off by default. Profiles reveal internals such as stack traces and command-line arguments, so bind it to `localhost` or a port that is not exposed, and reach it with `kubectl port-forward`. It also turns on mutex and block profiling, which costs a little on contended locks
+- **OTLP source**: listens on the configured port on all network interfaces, without TLS or authentication. Anyone who can reach the port can send data into the line. Restrict it on the network level, or terminate TLS and authenticate in a proxy in front of it
+- **Sinks**: an OTLP sink sends data to any URL in its spec, and `insecure: true` turns off certificate checks. Keep credentials in sink specs, e.g. in `headers` or NATS URLs, out of version control; the file sync writes new files readable only by their owner
+- **Kubernetes operator**: watches `Line` resources in all namespaces unless `--watch-namespace` is set, so everyone allowed to create a `Line` in a watched namespace can open ports on the TRAM pod and send data anywhere TRAM can reach. A `Line` can also refer to secrets and config maps in its namespace, which TRAM reads and passes to the line, so its author can send their values anywhere. Grant `create` on `lines.io.tram.core` only to users you would also trust with the TRAM deployment and with the secrets and config maps of that namespace. `spec.depotRefs` is no access control either: anyone who can create a `Line` in a Depot's namespace can run it on that Depot
+- **Web UI of the dispatcher**: with OIDC, the dispatcher impersonates the signed-in users, so its service account may act as any user and group; protect the dispatcher's pods and namespace accordingly, and serve the UI over HTTPS. `--ui-auth=none` lets whoever may port-forward to the dispatcher use the UI with the dispatcher's permissions plus those the chart adds for it; keep it to development clusters. See [the operator documentation](internal/adapters/k8scrd/README.md#the-web-ui)
+
+---
+
+## 🐳 Container Image
+
+Every release publishes a multi-architecture image (`linux/amd64`, `linux/arm64`) as `ghcr.io/go-tram/tram:<version>`, e.g. `0.0.19`, and as `latest`. It is signed with cosign and carries an SBOM; see [Verifying Releases](SECURITY.md#verifying-releases). It holds only the `tram` binary on a distroless base, runs as the non-root user `65532` and starts `tram server` with both APIs listening on all interfaces of the container:
+
+```bash
+docker run --rm -p 8080:8080 -p 50051:50051 -p 4317:4317 -p 4318:4318 ghcr.io/go-tram/tram:latest
+```
+
+Publish the ports the sources of your lines listen on as well, e.g. `4317` and `4318` for an OTLP source with gRPC and HTTP. Arguments replace the default command, so repeat the endpoints when adding flags, e.g. for file sync and buffers:
+
+```bash
+docker run --rm -p 8080:8080 -p 4318:4318 \
+  -v "$PWD/config:/config" -v tram-data:/data \
+  ghcr.io/go-tram/tram:latest \
+  server --http-endpoint=0.0.0.0:8080 --grpc-endpoint=0.0.0.0:50051 \
+  --enable-file-sync --config-dir /config --data-dir /data
+```
+
+### Shutdown
+
+On `SIGTERM` or `SIGINT`, TRAM stops taking changes to lines, waits for the changes in progress, and stops all lines in parallel. Each source stops accepting data and waits for the deliveries in progress; an OTLP source waits up to 5 seconds for its requests and then closes the connections that are left. Then the stages deliver what they still hold, e.g. a batch, and the sinks stop. TRAM waits up to 25 seconds for all of that and then exits.
+
+Give TRAM at least that long before it is killed: Kubernetes' default `terminationGracePeriodSeconds` of 30 seconds is enough, and so is `docker stop -t 30`; Docker's default of 10 seconds is not. A delivery that is cut off is not lost for clients that retry, since they got no answer, but it may reach some sinks twice.
+
+The directories have to be writable by the user `65532`. The image has no shell; debug from another container in the same network.
+
+---
+
+## ⚙️ Configuration Sources
+
+Besides the API, lines can be managed from files and, on Kubernetes, from `Line` resources through the [operator](internal/adapters/k8scrd/README.md). All of them change the same set of lines.
+
+### File Sync
+
+```bash
+./tram server --enable-file-sync --config-dir config
+```
+
+Every `<name>.json` file in the directory describes one line, in the same format as the API request body (`{"line": {...}}`); see `examples/config/` for examples. The file name, without `.json`, is the line name. The sync works in both directions:
+
+- Adding, changing or deleting a file creates, updates or deletes the line
+- Lines created or changed through the API or the Kubernetes operator are written to files (new files are readable only by the owner, mode `0600`), and deleted lines have their file removed
+- Lines without a file are deleted when the directory is synced
+- Up to 8 lines are created, updated or deleted at once, in no particular order, so a directory with many lines loads quickly even when their sinks take long to connect
+- A line that cannot be created or updated, e.g. because NATS is not reachable yet when TRAM starts, is tried again without its file changing: after 1 second, then with a delay that doubles up to 30 seconds, until every line is applied. Changing a file starts over with the shortest delay. A line that keeps failing is logged once a minute; one that is applied after failing is logged once more. A file that is invalid for good is tried again as well, so fix or remove it
+
+### Kubernetes Operator
+
+```bash
+kubectl apply -f manifests/crds/io.tram.core_lines.yaml
+./tram server --enable-k8s-operator
+```
+
+The operator watches `Line` resources (`io.tram.core/v1`) and runs each as a line named `<namespace>.<name>`. It uses the in-cluster configuration or the current kubeconfig context; `--kubeconfig` selects another file. By default every TRAM instance runs every `Line` resource in the cluster, including those that name depots. With `--watch-namespace` limits an instance to some namespaces, and `--depot` to the `Line` resources of one Depot. See [the operator documentation](internal/adapters/k8scrd/README.md) for details.
+
+Alternatively, `tram dispatch` runs `Depot` resources (`io.tram.core/v1alpha1`) as Deployments of TRAM instances, and a `Line` names the depots that run it in `spec.depotRefs`; see [Depots](internal/adapters/k8scrd/README.md#depots) and `examples/k8s/`. The Helm chart [`charts/tram`](charts/tram/), or the kustomization in [`manifests/`](manifests/), installs the dispatcher with the CRDs:
+
+```bash
+helm install tram oci://ghcr.io/go-tram/charts/tram --namespace tram-system --create-namespace
+# or
+kubectl apply --server-side -f https://github.com/go-tram/tram/releases/latest/download/tram.yaml
+```
+
+With `--ui-address`, the dispatcher also serves a [web UI](internal/adapters/k8scrd/README.md#the-web-ui) for Depots and Lines: their status, pods and events, editing them as resources with validation and diff, running test cases, and tapping. Users sign in with OIDC, and the UI acts as them through impersonation, so the cluster's RBAC decides what each user may do; the Helm chart turns it on with `ui.enabled`.
+
+Without `--version`, Helm installs the latest chart; every release publishes the chart and the manifests with its version, e.g. `--version 0.0.19` or `releases/download/v0.0.19/tram.yaml`. From the repository, `charts/tram` and `kubectl apply --server-side -k manifests/` deploy the image `latest`.
+
+---
+
+### Conflicts Between Configuration Sources
+
+TRAM holds one set of lines, and the API, the file sync and the operator all write to it. A line of a `Line` resource belongs to the resource: the operator undoes any change to it from another source right away. Any other line belongs to no source, and whatever changed it last decides what runs, until a source writes it again. When each source writes decides how a change from another source lasts:
+
+| Source | Writes a line | Removes a line |
+|--------|-----------------|------------------|
+| API | On every request | On a `DELETE` request |
+| File sync | When a file in the directory changes, for every file that differs from its running line; while lines fail, again after each retry delay | Every running line without a file, when the directory is synced, whichever source created it |
+| Operator | When the `Line` resource's `spec`, a secret it refers to or a config map it selects changes, when the instance starts, and when another source changed or deleted the line of a resource | When the resource is deleted |
+
+The file sync writes changes of the API and the operator back to the files, so a line changed elsewhere keeps its file. The operator does not write back to resources. That means:
+
+- **API change, file change, deleted file or API `DELETE` of a line of a `Line` resource:** the operator applies the resource again right away, and with file sync, its file follows. The change has an effect only for that moment, e.g. it may restart the line's source
+- **API change to a line with a file:** written to the file, so it survives a restart. A change to the file afterwards wins over it
+- **Changes of the same line at the same moment:** applied one after the other, in no defined order; the last one wins, and for a line of a resource the operator applies the resource afterwards
+
+A line belongs to a resource on an instance if the instance runs the resource: its namespace is watched (`--watch-namespace`) and, with `--depot`, its `spec.depotRefs` name the depot. Lines under a name like `<namespace>.<name>` without such a resource, e.g. in a namespace the instance does not watch, are left alone.
+
+Give every line one source that owns it and change it only there:
+
+- With the operator, change lines only through `Line` resources, and use the API and the files to read them
+- Use file sync together with the operator only to keep a copy of the lines on disk
+- The operator names its lines `<namespace>.<name>`; do not create lines with the name of a resource through the API or a file, or the operator replaces them
+
+---
+
+## 📊 Metrics
+
+`GET /metrics` on the HTTP API serves TRAM's metrics in the Prometheus format, for Prometheus or any other scraper. By default the source and the sinks of every line are measured, whatever their type, and the stages are not; see [Choosing the metrics of a line](#choosing-the-metrics-of-a-line):
+
+| Metric | Type | Labels | Description |
+|--------|------|--------|-------------|
+| `tram_node_records_total` | Counter | `line`, `node`, `kind`, `signal` | Records the node received: log records, metric data points and spans. `kind` is `source`, `stage` or `sink`, `signal` is `logs`, `metrics` or `traces` |
+| `tram_node_records_out_total` | Counter | `line`, `node`, `kind`, `signal` | Records a source or stage passed on: log records, metric data points and spans. With several children, each record counts once, not once per child. Sinks pass nothing on |
+| `tram_node_duration_seconds` | Histogram | `line`, `node`, `kind`, `outcome` | Time the node took to handle an event. `outcome` is `ok`, `rejected` (the event was refused for good, e.g. by a `validation` stage), `cancelled` (the caller gave up, e.g. an OTLP client that closed its connection) or `error`. An expired `delivery_timeout` counts as `error`, since then TRAM took too long |
+| `tram_source_request_size_bytes` | Histogram | `line`, `node`, `kind`, `encoding`, `body` | Size of the requests a source decoded events from, such as the OTLP source. `body` is `received` (as sent, e.g. gzip-compressed) or `decoded` (after undoing the content encoding), `encoding` is `gzip` or `identity`. Sources that consume messages, like the broker source, report nothing |
+
+The endpoint also serves the Go runtime (`go_*`) and process (`process_*`) metrics.
+
+For a source, the records are what it accepted and passed on, each counted once however many branches the line has, and the outcome is the result its client gets: an event a single branch fails fails for the client. Events a source refuses before passing them on, such as an OTLP request that cannot be decoded, are not counted.
+
+Events pass through a line synchronously, so the duration of a source or stage includes the stages and sinks below it, and for a `batch` stage the time an event waits for its batch to be flushed. The duration of a source is the time its client waits for TRAM. Only the duration of a sink is its own.
+
+So the time a line's stages take, including the wait of a `batch` stage, is the duration of its source minus that of its sinks, without measuring the stages themselves.
+
+A stage's input minus its output is what it dropped, so the share each stage drops, for lines that measure the records of their stages, is:
+
+```promql
+1 - sum by (line, node) (rate(tram_node_records_out_total{kind="stage"}[5m]))
+  / sum by (line, node) (rate(tram_node_records_total{kind="stage"}[5m]))
+```
+
+The average size of the requests a source received, compressed as sent and decoded, and the share of requests above 1 MB, half of a common 2 MB ingress limit:
+
+```promql
+sum by (line, body) (rate(tram_source_request_size_bytes_sum[5m]))
+  / sum by (line, body) (rate(tram_source_request_size_bytes_count[5m]))
+
+1 - sum by (line) (rate(tram_source_request_size_bytes_bucket{body="received",le="1.048576e+06"}[5m]))
+  / sum by (line) (rate(tram_source_request_size_bytes_count{body="received"}[5m]))
+```
+
+A stage that drops every record of a signal, such as a `filter` whose CEL expression for it is `"false"`, has no output series for that signal, so drop the `signal` label or use `or vector(0)` when comparing per signal.
+
+### Choosing the metrics of a line
+
+Every node is a series of its own per metric, so many lines with several stages each add up to many series. The optional `metrics` field of a line turns each metric on or off per kind of node; fields left out keep their defaults:
+
+| Field | Metrics | Defaults |
+|-------|---------|----------|
+| `records` | `tram_node_records_total` and `tram_node_records_out_total` | `source: true`, `stages: false`, `sinks: true` |
+| `duration` | `tram_node_duration_seconds` | `source: true`, `stages: false`, `sinks: true` |
+| `request_size` | `tram_source_request_size_bytes` | `true` |
+| `lookups` | the lookup counters of [`value_map`](COMPONENTS.md#value-map-stage) stages, per record | `false` |
+| `tables` | the table metrics of [`value_map`](COMPONENTS.md#value-map-stage) stages: size, staleness, connection, updates | `true` |
+
+To see what each stage of a line drops and how long it takes:
+
+```json
+"metrics": {
+  "records": {"stages": true},
+  "duration": {"stages": true}
+}
+```
+
+The field is part of the line in the API, in the files of the file sync and in the `Line` resource of the Kubernetes operator (`spec.metrics`). Changing it rewires the line's stages and sinks but keeps its source running. Series of a node that stops being measured stay at their last value until TRAM restarts.
+
+---
+
 ## 💻 The tram CLI
 
 The `tram` binary is the server and its command-line interface. The commands that talk to a server use its [admin API](#admin-api); the others work on local files:
@@ -636,173 +817,3 @@ Every command exits with `0` on success and `1` otherwise, with the reason on st
 | `tram line apply`, `delete` | a line could not be applied or deleted; the others still are |
 | `tram line diff` | applying a line would fail; differences alone exit with `0` |
 | `tram tap` | the tap ends on its own: the line is deleted, the component removed or the server stops. Ctrl-C and `--limit` end it with `0` |
-
----
-
-## 📥 Sending Data to TRAM
-
-TRAM receives data; it does not collect it. Clients push OTLP over HTTP or gRPC to an [OTLP Source](COMPONENTS.md#otlp-source), or TRAM reads from a broker or a buffer. There is no source that scrapes Prometheus endpoints or tails log files, so whatever cannot send OTLP itself needs an agent that collects its data and sends it on:
-
-```mermaid
-flowchart LR
-    sdk["App with an OpenTelemetry SDK"] -- "OTLP/HTTP or gRPC" --> tram(["TRAM<br/>OTLP source"])
-    scrape["App with /metrics"] -. scraped by .-> agent["Agent: OpenTelemetry Collector,<br/>Grafana Alloy or Fluent Bit"]
-    files["Log files of the node"] -. read by .-> agent
-    agent -- "OTLP/HTTP or gRPC" --> tram
-    producer["Producer"] -- "OTLP protobuf messages" --> broker[("NATS, Kafka or AMQP")]
-    broker --> tram2(["TRAM<br/>broker source"])
-```
-
-| Pattern | How | When |
-|---|---|---|
-| **SDK** | The application exports OTLP itself, e.g. with `OTEL_EXPORTER_OTLP_ENDPOINT=http://<tram>:4317` over gRPC, the default of most SDKs, or `http://<tram>:4318` with `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf` | Instrumented applications; no agent to run |
-| **Sidecar** | An agent in the application's pod scrapes or reads it and sends OTLP to TRAM | Per-application settings, or isolation between tenants; costs resources in every pod |
-| **Node agent** | An agent per node, e.g. a DaemonSet, reads the logs of all pods on the node and scrapes their metrics | The usual way for logs and scraped metrics on Kubernetes |
-| **Gateway** | A central agent scrapes many targets, or receives protocols TRAM does not speak, and forwards to TRAM | Few targets, or protocols other than OTLP |
-| **Broker** | Producers publish OTLP protobuf messages to NATS, Kafka or AMQP; a [Broker Source](COMPONENTS.md#broker-source) reads them | Decoupling senders from TRAM, or replaying data |
-
-Agents send **OTLP over gRPC** to the source's `grpc_port`, or **over HTTP**, protobuf or JSON, to its `http_port`; both may be gzip-compressed. With the OpenTelemetry Collector, that is the `otlp` exporter for gRPC or the `otlphttp` exporter for HTTP, e.g. for scraped metrics:
-
-```yaml
-receivers:
-  prometheus:
-    config:
-      scrape_configs:
-        - job_name: my-app
-          static_configs:
-            - targets: ["my-app:9090"]
-exporters:
-  otlp:
-    endpoint: tram:4317          # the source's grpc_port
-    tls:
-      insecure: true             # the OTLP source serves gRPC without TLS
-service:
-  pipelines:
-    metrics:
-      receivers: [prometheus]
-      exporters: [otlp]
-```
-
-TRAM answers `503`, or `Unavailable` over gRPC, when a delivery fails or takes too long, and agents and SDKs retry it; keep their retries and queues enabled, since TRAM's delivery is at-least-once only as far as the sender retries.
-
-### One Ingress per Tenant
-
-When tenants send their own data, a proxy in front of TRAM can name the tenant, so the client cannot choose it: e.g. an ingress per tenant at `<router-id>.example.com` sets the header `X-Tram-Router`, and the OTLP source copies it into a resource attribute with `header_attributes`. Every resource of a request then carries it, and a broker sink routes each record by it, also when a batch stage has merged the requests of several tenants:
-
-```mermaid
-flowchart LR
-    a(["Tenant A"]) -- "a.example.com" --> ia["Ingress, sets<br/>X-Tram-Router: a"]
-    b(["Tenant B"]) -- "b.example.com" --> ib["Ingress, sets<br/>X-Tram-Router: b"]
-    ia --> src
-    ib --> src
-    subgraph line["one line"]
-        src(["OTLP source<br/>header_attributes"]) --> batch[batch] --> sink(["broker sink<br/>router. + tram.router.id + .logs"])
-    end
-    sink --> ra[("router.a.logs")]
-    sink --> rb[("router.b.logs")]
-```
-
-The header decides the attribute: a value a client sends in the attribute itself is replaced or removed. See [the OTLP Source](COMPONENTS.md#otlp-source) for the rules, and `examples/config/otlp_tenant_routing.json` for a line that validates the router ID before the batch. Let only the proxy reach the source's port, and authenticate tenants there.
-
-## 🐳 Container Image
-
-Every release publishes a multi-architecture image (`linux/amd64`, `linux/arm64`) as `ghcr.io/go-tram/tram:<version>`, e.g. `0.0.19`, and as `latest`. It is signed with cosign and carries an SBOM; see [Verifying Releases](SECURITY.md#verifying-releases). It holds only the `tram` binary on a distroless base, runs as the non-root user `65532` and starts `tram server` with both APIs listening on all interfaces of the container:
-
-```bash
-docker run --rm -p 8080:8080 -p 50051:50051 -p 4317:4317 -p 4318:4318 ghcr.io/go-tram/tram:latest
-```
-
-Publish the ports the sources of your lines listen on as well, e.g. `4317` and `4318` for an OTLP source with gRPC and HTTP. Arguments replace the default command, so repeat the endpoints when adding flags, e.g. for file sync and buffers:
-
-```bash
-docker run --rm -p 8080:8080 -p 4318:4318 \
-  -v "$PWD/config:/config" -v tram-data:/data \
-  ghcr.io/go-tram/tram:latest \
-  server --http-endpoint=0.0.0.0:8080 --grpc-endpoint=0.0.0.0:50051 \
-  --enable-file-sync --config-dir /config --data-dir /data
-```
-
-### Shutdown
-
-On `SIGTERM` or `SIGINT`, TRAM stops taking changes to lines, waits for the changes in progress, and stops all lines in parallel. Each source stops accepting data and waits for the deliveries in progress; an OTLP source waits up to 5 seconds for its requests and then closes the connections that are left. Then the stages deliver what they still hold, e.g. a batch, and the sinks stop. TRAM waits up to 25 seconds for all of that and then exits.
-
-Give TRAM at least that long before it is killed: Kubernetes' default `terminationGracePeriodSeconds` of 30 seconds is enough, and so is `docker stop -t 30`; Docker's default of 10 seconds is not. A delivery that is cut off is not lost for clients that retry, since they got no answer, but it may reach some sinks twice.
-
-The directories have to be writable by the user `65532`. The image has no shell; debug from another container in the same network.
-
-## ⚙️ Configuration Sources
-
-Besides the API, lines can be managed from files and, on Kubernetes, from `Line` resources through the [operator](internal/adapters/k8scrd/README.md). All of them change the same set of lines.
-
-### File Sync
-
-```bash
-./tram server --enable-file-sync --config-dir config
-```
-
-Every `<name>.json` file in the directory describes one line, in the same format as the API request body (`{"line": {...}}`); see `examples/config/` for examples. The file name, without `.json`, is the line name. The sync works in both directions:
-
-- Adding, changing or deleting a file creates, updates or deletes the line
-- Lines created or changed through the API or the Kubernetes operator are written to files (new files are readable only by the owner, mode `0600`), and deleted lines have their file removed
-- Lines without a file are deleted when the directory is synced
-- Up to 8 lines are created, updated or deleted at once, in no particular order, so a directory with many lines loads quickly even when their sinks take long to connect
-- A line that cannot be created or updated, e.g. because NATS is not reachable yet when TRAM starts, is tried again without its file changing: after 1 second, then with a delay that doubles up to 30 seconds, until every line is applied. Changing a file starts over with the shortest delay. A line that keeps failing is logged once a minute; one that is applied after failing is logged once more. A file that is invalid for good is tried again as well, so fix or remove it
-
-### Kubernetes Operator
-
-```bash
-kubectl apply -f manifests/crds/io.tram.core_lines.yaml
-./tram server --enable-k8s-operator
-```
-
-The operator watches `Line` resources (`io.tram.core/v1`) and runs each as a line named `<namespace>.<name>`. It uses the in-cluster configuration or the current kubeconfig context; `--kubeconfig` selects another file. By default every TRAM instance runs every `Line` resource in the cluster, including those that name depots. With `--watch-namespace` limits an instance to some namespaces, and `--depot` to the `Line` resources of one Depot. See [the operator documentation](internal/adapters/k8scrd/README.md) for details.
-
-Alternatively, `tram dispatch` runs `Depot` resources (`io.tram.core/v1alpha1`) as Deployments of TRAM instances, and a `Line` names the depots that run it in `spec.depotRefs`; see [Depots](internal/adapters/k8scrd/README.md#depots) and `examples/k8s/`. The Helm chart [`charts/tram`](charts/tram/), or the kustomization in [`manifests/`](manifests/), installs the dispatcher with the CRDs:
-
-```bash
-helm install tram oci://ghcr.io/go-tram/charts/tram --namespace tram-system --create-namespace
-# or
-kubectl apply --server-side -f https://github.com/go-tram/tram/releases/latest/download/tram.yaml
-```
-
-With `--ui-address`, the dispatcher also serves a [web UI](internal/adapters/k8scrd/README.md#the-web-ui) for Depots and Lines: their status, pods and events, editing them as resources with validation and diff, running test cases, and tapping. Users sign in with OIDC, and the UI acts as them through impersonation, so the cluster's RBAC decides what each user may do; the Helm chart turns it on with `ui.enabled`.
-
-Without `--version`, Helm installs the latest chart; every release publishes the chart and the manifests with its version, e.g. `--version 0.0.19` or `releases/download/v0.0.19/tram.yaml`. From the repository, `charts/tram` and `kubectl apply --server-side -k manifests/` deploy the image `latest`.
-
----
-
-### Conflicts Between Configuration Sources
-
-TRAM holds one set of lines, and the API, the file sync and the operator all write to it. A line of a `Line` resource belongs to the resource: the operator undoes any change to it from another source right away. Any other line belongs to no source, and whatever changed it last decides what runs, until a source writes it again. When each source writes decides how a change from another source lasts:
-
-| Source | Writes a line | Removes a line |
-|--------|-----------------|------------------|
-| API | On every request | On a `DELETE` request |
-| File sync | When a file in the directory changes, for every file that differs from its running line; while lines fail, again after each retry delay | Every running line without a file, when the directory is synced, whichever source created it |
-| Operator | When the `Line` resource's `spec`, a secret it refers to or a config map it selects changes, when the instance starts, and when another source changed or deleted the line of a resource | When the resource is deleted |
-
-The file sync writes changes of the API and the operator back to the files, so a line changed elsewhere keeps its file. The operator does not write back to resources. That means:
-
-- **API change, file change, deleted file or API `DELETE` of a line of a `Line` resource:** the operator applies the resource again right away, and with file sync, its file follows. The change has an effect only for that moment, e.g. it may restart the line's source
-- **API change to a line with a file:** written to the file, so it survives a restart. A change to the file afterwards wins over it
-- **Changes of the same line at the same moment:** applied one after the other, in no defined order; the last one wins, and for a line of a resource the operator applies the resource afterwards
-
-A line belongs to a resource on an instance if the instance runs the resource: its namespace is watched (`--watch-namespace`) and, with `--depot`, its `spec.depotRefs` name the depot. Lines under a name like `<namespace>.<name>` without such a resource, e.g. in a namespace the instance does not watch, are left alone.
-
-Give every line one source that owns it and change it only there:
-
-- With the operator, change lines only through `Line` resources, and use the API and the files to read them
-- Use file sync together with the operator only to keep a copy of the lines on disk
-- The operator names its lines `<namespace>.<name>`; do not create lines with the name of a resource through the API or a file, or the operator replaces them
-
-## 🔒 Security
-
-TRAM has no authentication or authorization of its own. Whoever can create a line decides which ports TRAM opens and where it sends data, so treat access to every configuration source like access to the TRAM process:
-
-- **API**: the gRPC and HTTP APIs accept every request. They listen on `localhost` by default; if you bind them to other interfaces with `--grpc-endpoint` and `--http-endpoint`, restrict access, e.g. with a network policy or an authenticating proxy in front
-- **Admin API**: hands out the events of every line to whoever taps them, see [Admin API](#admin-api). It listens on `localhost:50052` by default, so on Kubernetes only those allowed to port-forward to the pod reach it. Do not bind it to other interfaces where people reach it who must not read the data; `--admin-endpoint=""` turns it off
-- **Profiling**: `--pprof-endpoint` serves the Go profiles under `/debug/pprof/` on their own endpoint, without authentication; it is off by default. Profiles reveal internals such as stack traces and command-line arguments, so bind it to `localhost` or a port that is not exposed, and reach it with `kubectl port-forward`. It also turns on mutex and block profiling, which costs a little on contended locks
-- **OTLP source**: listens on the configured port on all network interfaces, without TLS or authentication. Anyone who can reach the port can send data into the line. Restrict it on the network level, or terminate TLS and authenticate in a proxy in front of it
-- **Sinks**: an OTLP sink sends data to any URL in its spec, and `insecure: true` turns off certificate checks. Keep credentials in sink specs, e.g. in `headers` or NATS URLs, out of version control; the file sync writes new files readable only by their owner
-- **Kubernetes operator**: watches `Line` resources in all namespaces unless `--watch-namespace` is set, so everyone allowed to create a `Line` in a watched namespace can open ports on the TRAM pod and send data anywhere TRAM can reach. A `Line` can also refer to secrets and config maps in its namespace, which TRAM reads and passes to the line, so its author can send their values anywhere. Grant `create` on `lines.io.tram.core` only to users you would also trust with the TRAM deployment and with the secrets and config maps of that namespace. `spec.depotRefs` is no access control either: anyone who can create a `Line` in a Depot's namespace can run it on that Depot
-- **Web UI of the dispatcher**: with OIDC, the dispatcher impersonates the signed-in users, so its service account may act as any user and group; protect the dispatcher's pods and namespace accordingly, and serve the UI over HTTPS. `--ui-auth=none` lets whoever may port-forward to the dispatcher use the UI with the dispatcher's permissions plus those the chart adds for it; keep it to development clusters. See [the operator documentation](internal/adapters/k8scrd/README.md#the-web-ui)
