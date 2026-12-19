@@ -87,9 +87,13 @@ The filter, validation and transform stages and the routing expressions of the O
 |----------|---------|---------|
 | `attr(attributes, 'key')` | the value of the attribute as what it is: a string, bool, int, double or bytes; arrays and key-value lists as their OTLP `AnyValue`; `null` if it is missing | `attr(record.attributes, 'http.status_code') >= 500` |
 | `attributes.get_attr('key')` | the string value of the attribute; `""` if it is missing or no string | `'logs.' + resource.attributes.get_attr('service.name')` |
+| `is_uuid(value)` | `true` if the string is a UUID in lowercase hex with hyphens, e.g. `0b5e1d2c-3f4a-4b6c-8d9e-0a1b2c3d4e5f`; uppercase, braces or a missing hyphen are `false` | `is_uuid(record.attributes.get_attr('tenant.id'))` |
+| `is_identifier(value)` | `true` if the string is at least one character of ASCII letters, digits, `_` and `-`; dots, whitespace and wildcards are `false` | `is_identifier(resource.attributes.get_attr('service.name'))` |
 | [string functions](https://github.com/cel-expr/cel-go/blob/master/ext/README.md#strings) | e.g. `lowerAscii`, `upperAscii`, `split`, `replace`, `substring`, `trim`, `indexOf` | `attr(resource.attributes, 'env').lowerAscii() == 'prod'` |
 
 `attr` is the general one: it keeps the type and tells a missing attribute (`null`) from an empty one. `get_attr` suits routing expressions, which build a string anyway.
+
+`is_uuid` and `is_identifier` check a value before it is used, e.g. in a NATS subject, an object key or a URL, where a dot, whitespace or wildcard would change the meaning. They take a string: with `get_attr`, a missing attribute is `""` and so `false`; with `attr`, a missing attribute is `null`, and the expression fails, which rejects the event. They do the same as `matches` with an anchored pattern, e.g. `'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'`, without a regular expression, so they are shorter and cannot be left unanchored by mistake.
 
 **Variables** depend on what an expression looks at:
 
@@ -965,7 +969,7 @@ Signal types without an expression are passed on unfiltered. Use `"false"` to re
 | `metrics` | `resource`, `scope`, `metric` (Metric), `datapoint` (the data point; its type depends on the metric type) |
 | `traces` | `resource`, `scope`, `span` (Span) |
 
-`resource` and `scope` are empty messages when the payload has none, so their fields can be accessed without checks. Field names follow the OTLP protobuf definitions, e.g. `record.severity_text`, `span.name`, `datapoint.attributes`. The functions are [those of every CEL expression](#-cel-expressions), e.g. `attr(record.attributes, 'customer') == 'acme'`.
+`resource` and `scope` are empty messages when the payload has none, so their fields can be accessed without checks. Field names follow the OTLP protobuf definitions, e.g. `record.severity_text`, `span.name`, `datapoint.attributes`. The functions are [those of every CEL expression](#-cel-expressions), e.g. `attr(record.attributes, 'customer') == 'acme'`, or `is_uuid(record.attributes.get_attr('tenant.id'))` to keep only records of tenants with a valid ID.
 
 **Example:** split logs by customer into two branches:
 
@@ -1322,7 +1326,7 @@ flowchart LR
 
 Within a signal, the resource statements run first, then the scope statements, then the entry statements, each group in the order of the list. Keys go in single or double quotes.
 
-**Target paths are no CEL:** `set`, `delete`, `rename` and `truncate` name the attribute a statement changes with one of the three paths above; CEL has no assignment, so the target cannot be an expression. Only `value` and `when` are CEL, with the [functions every CEL expression has](#-cel-expressions), e.g. `attr`, `get_attr`, `split` and `lowerAscii`. `attr` returns `null` for a missing attribute.
+**Target paths are no CEL:** `set`, `delete`, `rename` and `truncate` name the attribute a statement changes with one of the three paths above; CEL has no assignment, so the target cannot be an expression. Only `value` and `when` are CEL, with the [functions every CEL expression has](#-cel-expressions), e.g. `attr`, `get_attr`, `split` and `lowerAscii`. `attr` returns `null` for a missing attribute. `is_uuid` and `is_identifier` suit `when`, e.g. to delete a `tenant.id` that no later routing should trust: `{"delete": "attributes['tenant.id']", "when": "!is_uuid(record.attributes.get_attr('tenant.id'))"}`.
 
 **Example:** derive the environment from the namespace, drop a secret, follow the semantic conventions and keep notes short:
 
@@ -1464,16 +1468,29 @@ Reject trace deliveries that contain a span without a valid trace ID:
 }
 ```
 
-Reject log deliveries that contain a record whose `tenant.id` is not a lowercase UUID. `matches` takes an RE2 regular expression and finds it anywhere in the value, so anchor it with `^` and `$`. Checking a value that a [Broker Sink](#broker-sink) puts into its NATS subjects keeps out dots, whitespace and wildcards, which would make the subject invalid or change its meaning:
+Reject log deliveries that contain a record whose `tenant.id` is not a lowercase UUID, with [`is_uuid`](#-cel-expressions). Checking a value that a [Broker Sink](#broker-sink) puts into its NATS subjects keeps out dots, whitespace and wildcards, which would make the subject invalid or change its meaning:
 ```json
 {
   "driver": "cel",
   "on_mismatch": "reject",
   "cel": {
-    "logs": "logs.resource_logs.all(r, r.scope_logs.all(s, s.log_records.all(record, record.attributes.exists(a, a.key == 'tenant.id' && a.value.string_value.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')))))"
+    "logs": "logs.resource_logs.all(r, r.scope_logs.all(s, s.log_records.all(record, record.attributes.exists(a, a.key == 'tenant.id' && is_uuid(a.value.string_value)))))"
   }
 }
 ```
+
+Reject log deliveries whose resources have no `service.name` that is safe as a token of a subject, with [`is_identifier`](#-cel-expressions):
+```json
+{
+  "driver": "cel",
+  "on_mismatch": "reject",
+  "cel": {
+    "logs": "logs.resource_logs.all(r, r.resource.attributes.exists(a, a.key == 'service.name' && is_identifier(a.value.string_value)))"
+  }
+}
+```
+
+For a format of your own, `matches` takes an RE2 regular expression. It finds the pattern anywhere in the value, so anchor it with `^` and `$`, e.g. `a.value.string_value.matches('^team-[0-9]+$')`.
 
 ??? note "Behavior"
 

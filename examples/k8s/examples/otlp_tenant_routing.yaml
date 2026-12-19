@@ -30,9 +30,9 @@ spec:
         driver: cel
         on_mismatch: reject
         cel:
-          logs: "logs.resource_logs.all(r, r.resource.attributes.exists(a, a.key == 'tram.tenant.id' && a.value.string_value.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')))"
-          metrics: "metrics.resource_metrics.all(r, r.resource.attributes.exists(a, a.key == 'tram.tenant.id' && a.value.string_value.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')))"
-          traces: "traces.resource_spans.all(r, r.resource.attributes.exists(a, a.key == 'tram.tenant.id' && a.value.string_value.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')))"
+          logs: "logs.resource_logs.all(r, r.resource.attributes.exists(a, a.key == 'tram.tenant.id' && is_uuid(a.value.string_value)))"
+          metrics: "metrics.resource_metrics.all(r, r.resource.attributes.exists(a, a.key == 'tram.tenant.id' && is_uuid(a.value.string_value)))"
+          traces: "traces.resource_spans.all(r, r.resource.attributes.exists(a, a.key == 'tram.tenant.id' && is_uuid(a.value.string_value)))"
     - type: batch
       name: batch
       from: require_tenant
