@@ -12,6 +12,7 @@ const (
 	DefaultNumberAttr = "tram.seq.number"
 	DefaultCountAttr  = "tram.seq.count"
 	DefaultBurnedAttr = "tram.seq.burned"
+	DefaultLastAttr   = "tram.seq.last"
 )
 
 // Spec is the spec of a sequence stage.
@@ -41,6 +42,16 @@ type Spec struct {
 	BurnMarkers bool `json:"burn_markers,omitempty"`
 	// Attribute that marks a burn marker, set to true.
 	BurnedAttr string `json:"burned_attr,omitempty" default:"tram.seq.burned"`
+	// Send a close marker when an epoch ends: when the stage stops, or
+	// `idle_ttl` or `max_keys` forgets a counter. Per log key, one log record
+	// with the attributes, resource and scope of the first record of its
+	// epoch, the epoch and `last_attr`, but no body, number or count. A
+	// sequence check then expects every number up to the last, so numbers
+	// lost at the end of an epoch count as lost. Only logs get markers; needs
+	// `key.logs`.
+	CloseMarkers bool `json:"close_markers,omitempty"`
+	// Attribute of a close marker that holds the last number of its epoch.
+	LastAttr string `json:"last_attr,omitempty" default:"tram.seq.last"`
 	// Most keys counted at once; beyond it the key idle the longest is
 	// forgotten and starts a new epoch with its next event. 0 means no limit.
 	MaxKeys int `json:"max_keys,omitempty" validate:"min=0" default:"0"`

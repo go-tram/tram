@@ -139,6 +139,7 @@ nav = [
           { "0027: Claim Check in the Broker Source and Sink" = "development/decisions/0027-claim-check-in-the-broker-source-and-sink.md" },
           { "0028: Claims Are CloudEvents" = "development/decisions/0028-claims-are-cloudevents.md" },
           { "0029: Sequence Numbers per Key and Epoch" = "development/decisions/0029-sequence-numbers-per-key-and-epoch.md" },
+          { "0030: Close Markers End an Epoch" = "development/decisions/0030-close-markers-end-an-epoch.md" },
       ] },
   ] },
 ]

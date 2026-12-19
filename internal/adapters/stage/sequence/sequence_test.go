@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"slices"
 	"sync"
 	"testing"
@@ -446,6 +447,234 @@ func TestEverySeriesStartsAtZero(t *testing.T) {
 	}, series(t, reader), "a series that first appears with its first count loses it to increase()")
 }
 
+// closed returns the epoch and last number of a close marker, and whether it
+// is one.
+func closed(attrs []*commonpb.KeyValue) (string, int64, bool) {
+	var epoch string
+	var last int64
+	var ok bool
+	for _, kv := range attrs {
+		switch kv.GetKey() {
+		case sequence.DefaultEpochAttr:
+			epoch = kv.GetValue().GetStringValue()
+		case sequence.DefaultLastAttr:
+			last, ok = kv.GetValue().GetIntValue(), true
+		case sequence.DefaultNumberAttr, sequence.DefaultCountAttr, sequence.DefaultBurnedAttr:
+			return "", 0, false
+		}
+	}
+	return epoch, last, ok
+}
+
+// closeOutcomes returns the close markers counted per outcome.
+func closeOutcomes(t *testing.T, reader sdkmetric.Reader) map[string]int64 {
+	t.Helper()
+	var rm metricdata.ResourceMetrics
+	require.NoError(t, reader.Collect(t.Context(), &rm))
+	out := map[string]int64{}
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			if m.Name != "tram.stage.sequence.close_markers" {
+				continue
+			}
+			for _, dp := range m.Data.(metricdata.Sum[int64]).DataPoints {
+				outcome, _ := dp.Attributes.Value("outcome")
+				out[outcome.AsString()] += dp.Value
+			}
+		}
+	}
+	return out
+}
+
+func TestCloseMarkersEndEveryEpochWhenTheStageStops(t *testing.T) {
+	t.Parallel()
+	reader := sdkmetric.NewManualReader()
+	s, out := newStage(t, map[string]any{"key": map[string]any{"logs": tenantKey}, "close_markers": true},
+		withReader(reader))
+
+	first := logs("a", "b", "")
+	first.Logs.ResourceLogs[0].Resource = &resourcepb.Resource{Attributes: []*commonpb.KeyValue{str("service", "s")}}
+	records(first)[0].Attributes = append(records(first)[0].Attributes, str("route", "r-1"))
+	require.NoError(t, s.Notify(t.Context(), first))
+	epochA := numbersOf(records(out.last())[0].GetAttributes()).epoch
+	epochB := numbersOf(records(out.last())[1].GetAttributes()).epoch
+	require.NoError(t, s.Notify(t.Context(), logs("a")))
+	require.NoError(t, s.Notify(t.Context(), logs("a")))
+	assert.Len(t, out.received(), 3, "no marker while the epochs run")
+
+	before := time.Now()
+	require.NoError(t, s.Stop())
+	require.Len(t, out.received(), 4)
+	got := out.last()
+	require.Len(t, got.Logs.GetResourceLogs(), 1, "markers of one resource share it")
+	assert.Same(t, first.Logs.GetResourceLogs()[0].GetResource(), got.Logs.GetResourceLogs()[0].GetResource())
+	markers := records(got)
+	require.Len(t, markers, 2, "one marker per epoch")
+	want := map[string]int64{epochA: 3, epochB: 1}
+	var markerA *logspb.LogRecord
+	for _, m := range markers {
+		epoch, last, ok := closed(m.GetAttributes())
+		if epoch == epochA {
+			markerA = m
+		}
+		require.True(t, ok, "a close marker has the last number, but no number, count or burned attribute")
+		assert.Equal(t, want[epoch], last, "the last number of the epoch")
+		delete(want, epoch)
+		assert.Nil(t, m.GetBody())
+		assert.GreaterOrEqual(t, m.GetTimeUnixNano(), uint64(before.UnixNano()), "the time it is sent")
+	}
+	assert.Empty(t, want)
+	assert.NotEqual(t, markers[0].GetTimeUnixNano(), markers[1].GetTimeUnixNano(),
+		"backends like Loki keep one of several records with the same time and body")
+	require.NotNil(t, markerA)
+	attrs := markerA.GetAttributes()
+	assert.Equal(t, []string{"tenant", "route"}, []string{attrs[0].GetKey(), attrs[1].GetKey()},
+		"the attributes of the epoch's first record")
+	assert.NotNil(t, records(first)[0].GetBody(), "the input is not changed")
+	assert.Equal(t, map[string]int64{"sent": 2, "failed": 0, "dropped": 0}, closeOutcomes(t, reader))
+
+	require.NoError(t, s.Stop())
+	assert.Len(t, out.received(), 4, "a second stop sends nothing")
+}
+
+func TestCloseMarkersEndTheEpochsOfForgottenCounters(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		spec map[string]any
+		wait time.Duration
+	}{
+		"idle":     {spec: map[string]any{"idle_ttl": "1m"}, wait: 2 * time.Minute},
+		"max keys": {spec: map[string]any{"max_keys": 1}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			now := time.Now()
+			spec := map[string]any{"key": map[string]any{"logs": tenantKey}, "close_markers": true}
+			maps.Copy(spec, tc.spec)
+			s, out := newStage(t, spec, func(o *options) { o.now = func() time.Time { return now } })
+
+			require.NoError(t, s.Notify(t.Context(), logs("a")))
+			require.NoError(t, s.Notify(t.Context(), logs("a")))
+			epoch := numbersOf(records(out.last())[0].GetAttributes()).epoch
+			now = now.Add(tc.wait)
+			require.NoError(t, s.Notify(t.Context(), logs("b")))
+
+			require.Eventually(t, func() bool { return len(out.received()) == 4 }, 5*time.Second, 10*time.Millisecond)
+			var markers []*logspb.LogRecord
+			for _, e := range out.received() {
+				for _, r := range records(e) {
+					if _, _, ok := closed(r.GetAttributes()); ok {
+						markers = append(markers, r)
+					}
+				}
+			}
+			require.Len(t, markers, 1, "only a's epoch ended")
+			gotEpoch, last, _ := closed(markers[0].GetAttributes())
+			assert.Equal(t, epoch, gotEpoch)
+			assert.Equal(t, int64(2), last)
+		})
+	}
+}
+
+// gate blocks every event until it is opened, and records them.
+type gate struct {
+	collector
+
+	entered chan struct{}
+	open    chan struct{}
+	once    sync.Once
+}
+
+func (g *gate) Notify(ctx context.Context, event *domain.Event) error {
+	g.once.Do(func() { close(g.entered) })
+	<-g.open
+	return g.collector.Notify(ctx, event)
+}
+
+func TestAStopWaitsForTheEventsInFlightBeforeClosing(t *testing.T) {
+	t.Parallel()
+	s, err := sequence.New(domain.StageSpec{Name: "seq", Type: sequence.Type, From: "in", Spec: map[string]any{
+		"key": map[string]any{"logs": tenantKey}, "close_markers": true,
+	}}, validator.New(validator.WithRequiredStructEnabled()), slog.New(slog.DiscardHandler),
+		noop.NewMeterProvider(), "line")
+	require.NoError(t, err)
+	out := &gate{entered: make(chan struct{}), open: make(chan struct{})}
+	require.NoError(t, s.Subscribe(out))
+
+	go func() { _ = s.Notify(context.Background(), logs("a")) }()
+	<-out.entered
+	stopped := make(chan struct{})
+	go func() {
+		_ = s.Stop()
+		close(stopped)
+	}()
+	select {
+	case <-stopped:
+		t.Fatal("the stop did not wait for the event in flight")
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(out.open)
+	<-stopped
+
+	got := out.received()
+	require.Len(t, got, 2)
+	assert.Equal(t, int64(1), numbersOf(records(got[0])[0].GetAttributes()).number)
+	_, last, ok := closed(records(got[1])[0].GetAttributes())
+	assert.True(t, ok, "the close marker follows the event")
+	assert.Equal(t, int64(1), last)
+}
+
+func TestQueuedBurnMarkersGoOutBeforeTheCloseMarkers(t *testing.T) {
+	t.Parallel()
+	s, out := newStage(t, map[string]any{
+		"key": map[string]any{"logs": tenantKey}, "burn_markers": true, "close_markers": true,
+	})
+	out.fail, out.failures = context.Canceled, 1
+	require.Error(t, s.Notify(t.Context(), logs("a")))
+	require.NoError(t, s.Stop())
+
+	got := out.received()
+	require.Len(t, got, 2)
+	assert.True(t, burned(records(got[0])[0].GetAttributes()), "the burn marker of number 1")
+	_, last, ok := closed(records(got[1])[0].GetAttributes())
+	assert.True(t, ok)
+	assert.Equal(t, int64(1), last)
+}
+
+func TestFailingCloseMarkersAreCounted(t *testing.T) {
+	t.Parallel()
+	reader := sdkmetric.NewManualReader()
+	s, out := newStage(t, map[string]any{"key": map[string]any{"logs": tenantKey}, "close_markers": true},
+		withReader(reader))
+	s.SetMarkerBackoff(time.Millisecond)
+	require.NoError(t, s.Notify(t.Context(), logs("a", "b")))
+	out.fail = errors.New("sink down")
+	require.NoError(t, s.Stop())
+	assert.Equal(t, map[string]int64{"sent": 0, "failed": 2, "dropped": 0}, closeOutcomes(t, reader))
+	out.mu.Lock()
+	defer out.mu.Unlock()
+	assert.Equal(t, 1+3, out.calls, "the event, then three attempts")
+}
+
+func TestNoCloseMarkersWithoutTheOption(t *testing.T) {
+	t.Parallel()
+	s, out := newStage(t, map[string]any{"key": map[string]any{"logs": tenantKey}, "burn_markers": true})
+	require.NoError(t, s.Notify(t.Context(), logs("a")))
+	require.NoError(t, s.Stop())
+	assert.Len(t, out.received(), 1)
+}
+
+func TestANumberedRecordIsNoCloseMarker(t *testing.T) {
+	t.Parallel()
+	s, out := newStage(t, map[string]any{"key": map[string]any{"logs": tenantKey}})
+	in := logs("a")
+	records(in)[0].Attributes = append(records(in)[0].Attributes, integer(sequence.DefaultLastAttr, 7))
+	require.NoError(t, s.Notify(t.Context(), in))
+	for _, kv := range records(out.last())[0].GetAttributes() {
+		assert.NotEqual(t, sequence.DefaultLastAttr, kv.GetKey(), "an earlier last attribute is removed")
+	}
+}
+
 func TestInvalidSpecs(t *testing.T) {
 	t.Parallel()
 	for name, spec := range map[string]map[string]any{
@@ -460,6 +689,10 @@ func TestInvalidSpecs(t *testing.T) {
 		"markers, no logs": {
 			"key": map[string]any{"metrics": "datapoint.attributes.get_attr('tenant')"}, "burn_markers": true,
 		},
+		"close markers, no logs": {
+			"key": map[string]any{"metrics": "datapoint.attributes.get_attr('tenant')"}, "close_markers": true,
+		},
+		"same as last": {"key": map[string]any{"logs": tenantKey}, "last_attr": sequence.DefaultBurnedAttr},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

@@ -1095,6 +1095,8 @@ The counter of a key starts at 1 in an epoch of its own: when the key is seen fi
 | `idle_ttl` | string | No | `0s` | How long the counter of a key is kept without events, as a Go duration; the next event of the key starts a new epoch. `0s` keeps every counter as long as the stage runs |
 | `burn_markers` | bool | No | - | Send a burn marker when an event fails after it was numbered: per log key of the event, one log record with the attributes of the key's first record, its epoch and number and `burned_attr`, but no body and no count. A sequence check, or any consumer, then counts the number as burned instead of lost. Only logs get markers, as a marker data point or span would change the data of receivers that do not know it; needs `key.logs` |
 | `burned_attr` | string | No | `tram.seq.burned` | Attribute that marks a burn marker, set to true |
+| `close_markers` | bool | No | - | Send a close marker when an epoch ends: when the stage stops, or `idle_ttl` or `max_keys` forgets a counter. Per log key, one log record with the attributes, resource and scope of the first record of its epoch, the epoch and `last_attr`, but no body, number or count. A sequence check then expects every number up to the last, so numbers lost at the end of an epoch count as lost. Only logs get markers; needs `key.logs` |
+| `last_attr` | string | No | `tram.seq.last` | Attribute of a close marker that holds the last number of its epoch |
 | `max_keys` | int | No | `0` | Most keys counted at once; beyond it the key idle the longest is forgotten and starts a new epoch with its next event. 0 means no limit |
 
 **Fields of `key`:**
@@ -1129,8 +1131,9 @@ Put into the key everything that later splits the records of a key over differen
 | `tram_stage_sequence_evictions_total` | Counter | `line`, `node`, `op` | Counters forgotten, `op` is `idle` or `max_keys`; their keys continue in a new epoch |
 | `tram_stage_sequence_keys` | Gauge | `line`, `node` | Keys the stage counts |
 | `tram_stage_sequence_burn_markers_total` | Counter | `line`, `node`, `outcome` | With `burn_markers`: markers `sent`, `failed` after three attempts, or `dropped` because more than 1024 were waiting or the stage stopped |
+| `tram_stage_sequence_close_markers_total` | Counter | `line`, `node`, `outcome` | With `close_markers`: markers, one per epoch, `sent`, `failed` after three attempts, or `dropped` because more than 1024 events of markers were waiting or the stage stopped |
 
-The counters of every keyed signal, both eviction reasons and, with `burn_markers`, every marker outcome start at 0 when the stage starts, so `increase()` and `rate()` count the first burned number too.
+The counters of every keyed signal, both eviction reasons and, with `burn_markers` or `close_markers`, every marker outcome start at 0 when the stage starts, so `increase()` and `rate()` count the first burned number too.
 
 ??? note "Behavior"
 
@@ -1140,8 +1143,11 @@ The counters of every keyed signal, both eviction reasons and, with `burn_marker
     - Markers are sent from the background, up to three times, after the failed event has returned its error. A marker that cannot be sent is dropped and its numbers stay gaps: a loss is never taken for a burn, but a burn may still show as a loss. Only logs get markers: a marker data point or span would change metric values and traces for a receiver that does not know it. If the event reached one of several sinks after all, the receiver behind it sees the number twice, once as data and once as marker
     - A client that sends an event again before the stage, e.g. after a timeout, produces new numbers: the copy is a new event to the stage and no duplicate
     - Numbers count per instance and key. With several instances of a line, a key has several epochs at once, one per instance; the order of events across instances is not defined
-    - Numbers are not kept across restarts: a restarted instance starts every key in a new epoch. Events lost right before a restart, at the end of an epoch, cannot be detected, since nothing follows them in their epoch
-    - With `idle_ttl: 0s` (the default) a counter is kept as long as the stage runs, also for keys with an event a day; memory grows with the number of distinct keys, a few dozen bytes each. Set `max_keys` when the keys come from untrusted data
+    - Numbers are not kept across restarts: a restarted instance starts every key in a new epoch. Events lost at the end of an epoch, right before a restart or before a key goes quiet, cannot be detected from the numbers alone, since nothing follows them in their epoch
+    - With `close_markers: true` the stage sends a **close marker** when an epoch ends: when the stage stops, as its line stops or its stages are replaced, and when `idle_ttl` or `max_keys` forgets a counter. Per log key, it is one log record with the resource, scope and attributes of the first record of the epoch, so routing and validation further down treat it like the key's data, and with the epoch and `last_attr`, the last number of the epoch, but without body, number and count. Its time is the time it is sent, a nanosecond apart from the other markers sent with it, since backends like Loki keep only one of several records with the same time and body. The [Sequence Check Stage](#sequence-check-stage) then expects every number up to the last, so numbers lost at the end of an epoch, or every number of an epoch, count as lost; other consumers should leave records with `last_attr` out of their data
+    - When the stage stops, it waits up to ten seconds for the events it is still passing on, sends the burn markers still queued, once each, and then the close markers of all epochs in one event, while the nodes after it still run; batch stages and sinks split it as they split data. Close markers of forgotten counters are sent from the background like burn markers. A hard stop, e.g. a killed process, sends no close markers: the ends of its epochs stay unchecked
+    - With `idle_ttl: 0s` an epoch ends only when the stage stops, so the end of a quiet key is checked only then; set `idle_ttl` to have quiet keys checked to their end sooner. The stage keeps a copy of the attributes, resource and scope of a record per key for its close marker
+    - With `idle_ttl: 0s` (the default) a counter is kept as long as the stage runs, also for keys with an event a day; memory grows with the number of distinct keys, a few dozen bytes each, with `close_markers` plus the attributes of one record. Set `max_keys` when the keys come from untrusted data
     - Every keyed record gets attributes of its own, so the stage passes on a copy of the event, with shallow copies of the keyed records; an existing attribute of the same name is replaced. Unkeyed records and signals without a key expression are passed on as they are
     - A key expression that fails rejects the event
     - The stage holds no events back and does not count toward the [Hold Times](#hold-times)
@@ -1174,6 +1180,7 @@ Checks the numbers the [Sequence Stage](#sequence-stage) wrote, per epoch, and c
 | `number_attr` | string | No | `tram.seq.number` | Attribute holding the number of the event for the record's key |
 | `count_attr` | string | No | `tram.seq.count` | Attribute holding how many records of the key the numbered event held |
 | `burned_attr` | string | No | `tram.seq.burned` | Attribute that marks a burn marker of the sequence stage: it settles its number as burned instead of lost |
+| `last_attr` | string | No | `tram.seq.last` | Attribute of a close marker of the sequence stage that holds the last number of its epoch: every number up to it is expected |
 | `gap_timeout` | string | No | `5m` | How long a missing number, or a number with records missing, may still arrive before it counts as lost or incomplete, as a Go duration |
 | `idle_ttl` | string | No | `0s` | How long an epoch is tracked without events, as a Go duration. `0s` tracks every epoch as long as the stage runs; a forgotten epoch starts anew with its next number, so a gap across the pause goes unseen |
 | `key` | object | No | - | Optional CEL expressions per signal returning the key of a record, e.g. its tenant, to name it in the log when its numbers are lost. The epoch alone identifies the sequence; the key is only for people |
@@ -1217,10 +1224,11 @@ spec:
 |--------|------|--------|-------------|
 | `tram_stage_sequence_check_numbers_total` | Counter | `line`, `node`, `outcome` | Numbers checked, by outcome |
 | `tram_stage_sequence_check_unsequenced_total` | Counter | `line`, `node`, `signal` | Records without an epoch or number, which the stage cannot check |
+| `tram_stage_sequence_check_closes_total` | Counter | `line`, `node`, `outcome` | Close markers of the sequence stage: `checked` when they ended an epoch the stage tracks or saw begin, `unchecked` when the epoch began before the stage started and none of its numbers arrived |
 | `tram_stage_sequence_check_epochs` | Gauge | `line`, `node` | Epochs the stage tracks |
 | `tram_stage_sequence_check_waiting` | Gauge | `line`, `node` | Numbers missing, or with records missing, within `gap_timeout` |
 
-Every outcome and signal starts at 0 when the stage starts, so `increase()` and `rate()` count the first lost number of a line too.
+Every outcome, close outcome and signal starts at 0 when the stage starts, so `increase()` and `rate()` count the first lost number of a line too.
 
 A query for lost events of the last hour, per line:
 
@@ -1231,7 +1239,8 @@ sum by (line) (increase(tram_stage_sequence_check_numbers_total{outcome=~"lost|i
 ??? note "Behavior"
 
     - The stage has to see every event of an epoch. Every instance of a Depot runs all its Lines, and instances that share a broker consumer each receive a part of the messages: with three instances, each check sees about every third number and reports the rest as lost. Run the check where one instance sees everything, e.g. in the Line that receives the destination's data, behind lines that scale freely; or partition the events by `tram.seq.epoch` (a broker sink's `partition` expression) and give every partition a check line of its own, which then checks the path up to that sink rather than the delivery
-    - An epoch is checked from the first number the stage sees of it: after the check starts or restarts amid a sequence, the numbers before are `before_start`, not lost
+    - An epoch is a UUIDv7, so its time tells when the sequence stage created it. If that is more than a minute after the check started, and with an `idle_ttl` also within the last `idle_ttl`, so the check cannot have forgotten it, the check saw the epoch begin and checks it from 1: a lost first number is lost. Otherwise, e.g. after the check starts or restarts amid a sequence, the epoch is checked from the first number the stage sees of it, and the numbers before are `before_start`, not lost. The minute covers clocks that differ between instances
+    - A close marker of the sequence stage (`close_markers`) ends an epoch: the numbers after the highest seen, up to `last_attr`, are missing and count as lost after `gap_timeout`. Of an epoch the check saw begin but none of whose numbers arrived, all numbers count as lost; of one that began before the check started, or that the check may have forgotten, the marker is `unchecked`. A close marker that arrives again changes nothing. With an `idle_ttl` on both stages, give the check the longer one: the sequence stage sends the close marker of a quiet key its `idle_ttl` after the key's last event, and an epoch the check forgot by then cannot be checked to its end
     - Records of a number may arrive in several events, e.g. after a sink split an event; the stage adds them up against `tram.seq.count`, and more records than counted are a duplicate
     - Numbers of events that failed after the sequence stage are `burned` when the sequence stage sends `burn_markers`, and arrive as markers in the destination too. Without markers, or when a marker could not be delivered (`tram_stage_sequence_burn_markers_total` with `outcome` `failed` or `dropped`), they are reported as lost; compare with `tram_stage_sequence_burned_total` of the sequence stage
     - With `idle_ttl: 0s` (the default) every epoch is tracked as long as the stage runs; every restart of the sequence stage adds an epoch per key. A forgotten epoch counts what it still waited for as lost and starts anew with its next number

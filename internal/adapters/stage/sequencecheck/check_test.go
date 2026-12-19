@@ -13,6 +13,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/stretchr/testify/assert"
@@ -119,8 +120,9 @@ func newHarness(t *testing.T, spec map[string]any) *harness {
 	h := &harness{
 		reader: sdkmetric.NewManualReader(),
 		logs:   &bytes.Buffer{},
-		now:    time.Unix(1000, 0),
-		out:    &collector{},
+		// After epochA began: the check did not see it begin.
+		now: time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC),
+		out: &collector{},
 	}
 	c, err := sequencecheck.NewWithClock(
 		domain.StageSpec{Name: "check", Type: sequencecheck.Type, From: "in", Spec: spec},
@@ -205,6 +207,8 @@ func TestEverySeriesStartsAtZero(t *testing.T) {
 	for _, signal := range []string{"logs", "metrics", "traces"} {
 		want["tram.stage.sequence_check.unsequenced/"+signal] = 0
 	}
+	want["tram.stage.sequence_check.closes/checked"] = 0
+	want["tram.stage.sequence_check.closes/unchecked"] = 0
 	assert.Equal(t, want, got, "a series that first appears with its first count loses it to increase()")
 }
 
@@ -455,11 +459,170 @@ func (d *dropNth) Notify(ctx context.Context, e *domain.Event) error {
 	return d.next.Notify(ctx, e)
 }
 
+// closeMarker is the close marker of epoch: its last number, no number.
+func closeMarker(epoch string, last int64) *domain.Event {
+	return &domain.Event{Logs: &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{
+		ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{{Attributes: []*commonpb.KeyValue{
+			str("tenant", "t-1"),
+			str(sequence.DefaultEpochAttr, epoch),
+			integer(sequence.DefaultLastAttr, last),
+		}}}}},
+	}}}}
+}
+
+// epochAt returns a UUIDv7 epoch created at t.
+func epochAt(t time.Time) string {
+	u := uuid.NewV7()
+	ms := t.UnixMilli()
+	for i := range 6 {
+		u[i] = byte(ms >> (8 * (5 - i)))
+	}
+	return u.String()
+}
+
+// closes returns the close markers counted per outcome.
+func (h *harness) closes(t *testing.T) map[string]int64 {
+	t.Helper()
+	var rm metricdata.ResourceMetrics
+	require.NoError(t, h.reader.Collect(t.Context(), &rm))
+	out := map[string]int64{}
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			if m.Name != "tram.stage.sequence_check.closes" {
+				continue
+			}
+			for _, dp := range m.Data.(metricdata.Sum[int64]).DataPoints {
+				outcome, _ := dp.Attributes.Value("outcome")
+				out[outcome.AsString()] += dp.Value
+			}
+		}
+	}
+	return out
+}
+
+func TestACloseMarkerExpectsEveryNumberUpToTheLast(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, map[string]any{"gap_timeout": "1m", "key": map[string]any{
+		"logs": "record.attributes.get_attr('tenant')",
+	}})
+	h.send(t, one(1), one(2), closeMarker(epochA, 4))
+	assert.Equal(t, map[string]int64{"ok": 2}, h.outcomes(t), "3 and 4 may still arrive")
+	h.now = h.now.Add(2 * time.Minute)
+	h.check.Sweep(t.Context())
+	assert.Equal(t, map[string]int64{"ok": 2, "lost": 2}, h.outcomes(t))
+	assert.Contains(t, h.logs.String(), "from=3 to=4 numbers=2 key=t-1")
+	assert.Equal(t, map[string]int64{"checked": 1, "unchecked": 0}, h.closes(t))
+	assert.Equal(t, 3, h.out.count(), "close markers are passed on like events")
+}
+
+func TestNumbersUpToTheLastSettleTheirGap(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, map[string]any{"gap_timeout": "1m"})
+	h.send(t, one(1), closeMarker(epochA, 3), one(3), one(2))
+	h.now = h.now.Add(2 * time.Minute)
+	h.check.Sweep(t.Context())
+	assert.Equal(t, map[string]int64{"ok": 1, "reordered": 2}, h.outcomes(t))
+}
+
+func TestACloseMarkerAgainChangesNothing(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, map[string]any{"gap_timeout": "1m"})
+	h.send(t, one(1), one(2), closeMarker(epochA, 2), closeMarker(epochA, 2), closeMarker(epochA, 1))
+	h.now = h.now.Add(2 * time.Minute)
+	h.check.Sweep(t.Context())
+	assert.Equal(t, map[string]int64{"ok": 2}, h.outcomes(t))
+	assert.Equal(t, map[string]int64{"checked": 3, "unchecked": 0}, h.closes(t))
+}
+
+func TestAnEpochTheCheckSawBeginIsCheckedFromOne(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, map[string]any{"gap_timeout": "1m"})
+	epoch := epochAt(h.now.Add(2 * time.Minute))
+	h.send(t, event(rec{epoch, 3, 1}), event(rec{epoch, 4, 1}))
+	h.now = h.now.Add(4 * time.Minute)
+	h.check.Sweep(t.Context())
+	assert.Equal(t, map[string]int64{"ok": 2, "lost": 2}, h.outcomes(t), "1 and 2 are lost, not before the start")
+}
+
+func TestAnEpochThatBeganAroundTheStartIsCheckedFromTheFirstNumberSeen(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, map[string]any{"gap_timeout": "1m"})
+	epoch := epochAt(h.now.Add(30 * time.Second))
+	h.send(t, event(rec{epoch, 3, 1}), event(rec{epoch, 1, 1}))
+	h.now = h.now.Add(4 * time.Minute)
+	h.check.Sweep(t.Context())
+	assert.Equal(t, map[string]int64{"ok": 1, "before_start": 1}, h.outcomes(t), "within the clock margin")
+}
+
+func TestACloseMarkerOfAnEpochWithoutNumbers(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, map[string]any{"gap_timeout": "1m"})
+	h.send(t, closeMarker(epochAt(h.now.Add(2*time.Minute)), 5), closeMarker(epochA, 7))
+	h.now = h.now.Add(4 * time.Minute)
+	h.check.Sweep(t.Context())
+	assert.Equal(t, map[string]int64{"lost": 5}, h.outcomes(t),
+		"every number of the epoch the check saw begin; nothing of the one that began before")
+	assert.Equal(t, map[string]int64{"checked": 1, "unchecked": 1}, h.closes(t))
+}
+
+func TestAForgottenEpochIsNotCheckedFromOneAgain(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t, map[string]any{"gap_timeout": "1m", "idle_ttl": "10m"})
+	epoch := epochAt(h.now.Add(2 * time.Minute))
+	h.now = h.now.Add(3 * time.Minute)
+	h.send(t, event(rec{epoch, 1, 1}), event(rec{epoch, 2, 1}))
+	h.now = h.now.Add(20 * time.Minute)
+	h.check.Sweep(t.Context())
+	h.send(t, event(rec{epoch, 3, 1}), closeMarker(epoch, 4))
+	h.now = h.now.Add(2 * time.Minute)
+	h.check.Sweep(t.Context())
+	assert.Equal(t, map[string]int64{"ok": 3, "lost": 1}, h.outcomes(t),
+		"after the epoch was forgotten, its numbers are checked from the next one, not from 1")
+
+	h.send(t, closeMarker(epochAt(h.now.Add(-30*time.Minute)), 5))
+	assert.Equal(t, map[string]int64{"checked": 1, "unchecked": 1}, h.closes(t),
+		"an epoch older than the idle TTL may have been forgotten")
+}
+
+// TestFindsTheLossAtTheEndOfAnEpoch runs both stages in a row: the last
+// event of a key is dropped, and the close marker sent when the sequence
+// stage stops reveals it.
+func TestFindsTheLossAtTheEndOfAnEpoch(t *testing.T) {
+	t.Parallel()
+	v := validator.New(validator.WithRequiredStructEnabled())
+	seq, err := sequence.New(domain.StageSpec{Name: "seq", Type: sequence.Type, From: "in", Spec: map[string]any{
+		"key": map[string]any{"logs": "record.attributes.get_attr('tenant')"}, "close_markers": true,
+	}}, v, slog.New(slog.DiscardHandler), noop.NewMeterProvider(), "line")
+	require.NoError(t, err)
+	h := newHarness(t, map[string]any{"gap_timeout": "1m"})
+	h.now = time.Now()
+
+	dropper := &dropNth{next: h.check, drop: 5}
+	require.NoError(t, seq.Subscribe(dropper))
+	for range 5 {
+		in := &domain.Event{Logs: &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{
+			ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{
+				{Attributes: []*commonpb.KeyValue{str("tenant", "a")}},
+			}}},
+		}}}}
+		require.NoError(t, seq.Notify(t.Context(), in))
+	}
+	h.now = h.now.Add(2 * time.Minute)
+	h.check.Sweep(t.Context())
+	assert.Equal(t, map[string]int64{"ok": 4}, h.outcomes(t), "without its end, the loss is not seen")
+
+	require.NoError(t, seq.Stop())
+	h.now = h.now.Add(2 * time.Minute)
+	h.check.Sweep(t.Context())
+	assert.Equal(t, map[string]int64{"ok": 4, "lost": 1}, h.outcomes(t))
+}
+
 func TestInvalidSpecs(t *testing.T) {
 	t.Parallel()
 	for name, spec := range map[string]map[string]any{
 		"same attributes": {"count_attr": sequence.DefaultNumberAttr},
 		"same as burned":  {"burned_attr": sequence.DefaultEpochAttr},
+		"same as last":    {"last_attr": sequence.DefaultCountAttr},
 		"zero timeout":    {"gap_timeout": "0s"},
 		"invalid timeout": {"gap_timeout": "soon"},
 		"negative ttl":    {"idle_ttl": "-1s"},

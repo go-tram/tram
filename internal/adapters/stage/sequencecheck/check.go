@@ -9,11 +9,13 @@
 // unchanged and records what it saw only once the event was passed on, so a
 // redelivery after a failed sink is no duplicate.
 //
-// An epoch is checked from the first number the stage sees of it. A number
-// missing for longer than the gap timeout counts as lost and is logged with
-// its epoch and, if a key expression is set, its key. The stage has to see
-// every event of an epoch: several instances of a line each see a part and
-// report the rest as lost.
+// An epoch is checked from its first number if the stage saw it begin, by the
+// time of its UUIDv7, else from the first number the stage sees of it. A
+// close marker of the sequence stage ends an epoch: every number up to its
+// last is expected. A number missing for longer than the gap timeout counts
+// as lost and is logged with its epoch and, if a key expression is set, its
+// key. The stage has to see every event of an epoch: several instances of a
+// line each see a part and report the rest as lost.
 package sequencecheck
 
 import (
@@ -54,7 +56,7 @@ type Check struct {
 	*base.Stage[Spec]
 
 	epochAttr, numberAttr, countAttr string
-	burnedAttr                       string
+	burnedAttr, lastAttr             string
 	programs                         celentry.Programs
 	keyLogs, keyMetrics, keyTraces   bool
 
@@ -106,6 +108,7 @@ func newCheck(
 		numberAttr: cmp.Or(spec.NumberAttr, sequence.DefaultNumberAttr),
 		countAttr:  cmp.Or(spec.CountAttr, sequence.DefaultCountAttr),
 		burnedAttr: cmp.Or(spec.BurnedAttr, sequence.DefaultBurnedAttr),
+		lastAttr:   cmp.Or(spec.LastAttr, sequence.DefaultLastAttr),
 		keyLogs:    spec.Key.Logs != "",
 		keyMetrics: spec.Key.Metrics != "",
 		keyTraces:  spec.Key.Traces != "",
@@ -113,8 +116,9 @@ func newCheck(
 		now:        now,
 		stop:       make(chan struct{}),
 	}
-	if !distinct(c.epochAttr, c.numberAttr, c.countAttr, c.burnedAttr) {
-		return nil, fmt.Errorf("%w: epoch_attr, number_attr, count_attr and burned_attr must differ", ErrInvalidSpec)
+	if !distinct(c.epochAttr, c.numberAttr, c.countAttr, c.burnedAttr, c.lastAttr) {
+		return nil, fmt.Errorf("%w: epoch_attr, number_attr, count_attr, burned_attr and last_attr must differ",
+			ErrInvalidSpec)
 	}
 	gapTimeout := defaultGapTimeout
 	if spec.GapTimeout != "" {
@@ -131,7 +135,7 @@ func newCheck(
 	}); err != nil {
 		return nil, fmt.Errorf("%w: key: %w", ErrInvalidSpec, err)
 	}
-	c.tracker = newTracker(gapTimeout, idleTTL)
+	c.tracker = newTracker(gapTimeout, idleTTL, now())
 	c.metrics = newStageMetrics(provider.Meter(meterName), line, stage.Name, c.tracker.stats)
 	return c, nil
 }
@@ -157,6 +161,12 @@ func (c *Check) Notify(ctx context.Context, event *domain.Event) error {
 	}
 	if len(seen.arrivals) > 0 {
 		counts, gaps := c.tracker.observe(c.now(), seen.list())
+		c.report(ctx, counts, gaps)
+	}
+	if len(seen.closes) > 0 {
+		counts, gaps, checked := c.tracker.close(c.now(), seen.closings())
+		c.metrics.add(ctx, c.metrics.closes, checked, c.metrics.withCloseOutcome(closeChecked))
+		c.metrics.add(ctx, c.metrics.closes, len(seen.closes)-checked, c.metrics.withCloseOutcome(closeUnchecked))
 		c.report(ctx, counts, gaps)
 	}
 	return nil

@@ -28,6 +28,7 @@ type stageMetrics struct {
 	unkeyed   metric.Int64Counter
 	evictions metric.Int64Counter
 	markers   metric.Int64Counter
+	closes    metric.Int64Counter
 	line      string
 	node      string
 	reg       metric.Registration
@@ -38,7 +39,7 @@ func newStageMetrics(
 	line, node string,
 	signals []domain.Signal,
 	keys func() int,
-	burnMarkers bool,
+	burnMarkers, closeMarkers bool,
 ) *stageMetrics {
 	m := &stageMetrics{line: line, node: node}
 	m.numbers, _ = meter.Int64Counter(metrics.Name("stage", Type, "numbers"),
@@ -58,6 +59,12 @@ func newStageMetrics(
 			metric.WithUnit("{event}"),
 			metric.WithDescription("Burn markers by outcome: sent, failed after retries, or dropped "+
 				"because the queue was full or the stage stopped"))
+	}
+	if closeMarkers {
+		m.closes, _ = meter.Int64Counter(metrics.Name("stage", Type, "close_markers"),
+			metric.WithUnit("{epoch}"),
+			metric.WithDescription("Close markers by outcome, one per epoch: sent, failed after retries, or "+
+				"dropped because the queue was full or the stage stopped"))
 	}
 	m.zero(signals)
 	gauge, err := meter.Int64ObservableGauge(metrics.Name("stage", Type, "keys"),
@@ -90,16 +97,22 @@ func (m *stageMetrics) zero(signals []domain.Signal) {
 			m.evictions.Add(ctx, 0, m.with(metrics.LabelOp, reason))
 		}
 	}
-	if m.markers != nil {
-		for _, outcome := range markerOutcomes() {
-			m.markers.Add(ctx, 0, m.with(metrics.LabelOutcome, outcome))
+	for _, counter := range []metric.Int64Counter{m.markers, m.closes} {
+		if counter != nil {
+			for _, outcome := range markerOutcomes() {
+				counter.Add(ctx, 0, m.with(metrics.LabelOutcome, outcome))
+			}
 		}
 	}
 }
 
-// marker counts a burn marker with its outcome.
-func (m *stageMetrics) marker(outcome string) {
-	m.add(context.Background(), m.markers, 1, m.with(metrics.LabelOutcome, outcome))
+// marker counts n markers of kind with their outcome.
+func (m *stageMetrics) marker(kind markerKind, outcome string, n int) {
+	counter := m.markers
+	if kind == closeKind {
+		counter = m.closes
+	}
+	m.add(context.Background(), counter, n, m.with(metrics.LabelOutcome, outcome))
 }
 
 func (m *stageMetrics) withSignal(signal domain.Signal) metric.AddOption {

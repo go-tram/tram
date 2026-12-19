@@ -25,6 +25,17 @@ type counter struct {
 	next  int64
 	used  time.Time
 	elem  *list.Element
+	// template is what the close marker of the epoch copies; nil without
+	// close markers and for other signals than logs.
+	template *logTemplate
+}
+
+// ended is an epoch that ended: its last number and the record its close
+// marker copies.
+type ended struct {
+	epoch    string
+	last     int64
+	template *logTemplate
 }
 
 // assignment is the number one event receives for a key.
@@ -45,8 +56,9 @@ type counters struct {
 
 	now      func() time.Time
 	newEpoch func() string
-	// evicted is called with the reason and the number of counters forgotten.
-	evicted func(reason string, n int)
+	// evicted is called, under the lock, with the reason and the epochs of
+	// the counters forgotten.
+	evicted func(reason string, gone []ended)
 }
 
 func newCounters(
@@ -54,7 +66,7 @@ func newCounters(
 	maxKeys int,
 	now func() time.Time,
 	newEpoch func() string,
-	evicted func(string, int),
+	evicted func(string, []ended),
 ) *counters {
 	return &counters{
 		byKey:    map[string]*counter{},
@@ -107,17 +119,17 @@ func (c *counters) forgetIdle(now time.Time) {
 	if c.idleTTL <= 0 {
 		return
 	}
-	n := 0
+	var gone []ended
 	for e := c.recent.Back(); e != nil; e = c.recent.Back() {
 		ctr, ok := e.Value.(*counter)
 		if !ok || now.Sub(ctr.used) <= c.idleTTL {
 			break
 		}
 		c.remove(ctr)
-		n++
+		gone = append(gone, ctr.ended())
 	}
-	if n > 0 {
-		c.evicted(evictIdle, n)
+	if len(gone) > 0 {
+		c.evicted(evictIdle, gone)
 	}
 }
 
@@ -125,21 +137,48 @@ func (c *counters) forgetBeyondMax() {
 	if c.maxKeys <= 0 {
 		return
 	}
-	n := 0
+	var gone []ended
 	for len(c.byKey) > c.maxKeys {
 		ctr, ok := c.recent.Back().Value.(*counter)
 		if !ok {
 			break
 		}
 		c.remove(ctr)
-		n++
+		gone = append(gone, ctr.ended())
 	}
-	if n > 0 {
-		c.evicted(evictMaxKeys, n)
+	if len(gone) > 0 {
+		c.evicted(evictMaxKeys, gone)
 	}
 }
 
 func (c *counters) remove(ctr *counter) {
 	c.recent.Remove(ctr.elem)
 	delete(c.byKey, ctr.key)
+}
+
+func (ctr *counter) ended() ended {
+	return ended{epoch: ctr.epoch, last: ctr.next - 1, template: ctr.template}
+}
+
+// remember sets the template of the counter of key, if it is still in epoch
+// and has none.
+func (c *counters) remember(key, epoch string, template *logTemplate) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if ctr, ok := c.byKey[key]; ok && ctr.epoch == epoch && ctr.template == nil {
+		ctr.template = template
+	}
+}
+
+// all returns the epochs of every counter, as if they ended now.
+func (c *counters) all() []ended {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := make([]ended, 0, len(c.byKey))
+	for e := c.recent.Back(); e != nil; e = e.Prev() {
+		if ctr, ok := e.Value.(*counter); ok {
+			out = append(out, ctr.ended())
+		}
+	}
+	return out
 }

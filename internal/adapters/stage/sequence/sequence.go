@@ -21,6 +21,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"sync"
+	"sync/atomic"
 	"time"
 	"uuid"
 
@@ -45,12 +47,19 @@ type Sequence struct {
 	programs                         celentry.Programs
 	keyLogs, keyMetrics, keyTraces   bool
 	epochAttr, numberAttr, countAttr string
-	burnedAttr                       string
+	burnedAttr, lastAttr             string
 	counters                         *counters
-	// markers sends burn markers; nil without burn_markers.
+	// markers sends burn and close markers; nil without either.
 	markers *markerSender
-	metrics *stageMetrics
-	logger  *slog.Logger
+	// burning and closing tell whether the stage sends burn and close
+	// markers.
+	burning, closing bool
+	metrics          *stageMetrics
+	logger           *slog.Logger
+	now              func() time.Time
+	// inflight counts the events being passed on, which a stop waits for.
+	inflight atomic.Int64
+	stopOnce sync.Once
 }
 
 // New creates the sequence stage of the line named line, with its metrics
@@ -87,13 +96,21 @@ func newSequence(
 		numberAttr: cmp.Or(spec.NumberAttr, DefaultNumberAttr),
 		countAttr:  cmp.Or(spec.CountAttr, DefaultCountAttr),
 		burnedAttr: cmp.Or(spec.BurnedAttr, DefaultBurnedAttr),
+		lastAttr:   cmp.Or(spec.LastAttr, DefaultLastAttr),
+		burning:    spec.BurnMarkers,
+		closing:    spec.CloseMarkers,
 		logger:     logger.With(slog.String("stage", stage.Name)),
+		now:        now,
 	}
-	if !distinct(s.epochAttr, s.numberAttr, s.countAttr, s.burnedAttr) {
-		return nil, fmt.Errorf("%w: epoch_attr, number_attr, count_attr and burned_attr must differ", ErrInvalidSpec)
+	if !distinct(s.epochAttr, s.numberAttr, s.countAttr, s.burnedAttr, s.lastAttr) {
+		return nil, fmt.Errorf("%w: epoch_attr, number_attr, count_attr, burned_attr and last_attr must differ",
+			ErrInvalidSpec)
 	}
 	if spec.BurnMarkers && !s.keyLogs {
 		return nil, fmt.Errorf("%w: burn_markers needs key.logs, only logs get markers", ErrInvalidSpec)
+	}
+	if spec.CloseMarkers && !s.keyLogs {
+		return nil, fmt.Errorf("%w: close_markers needs key.logs, only logs get markers", ErrInvalidSpec)
 	}
 	idleTTL, err := time.ParseDuration(cmp.Or(spec.IdleTTL, "0s"))
 	if err != nil || idleTTL < 0 {
@@ -107,11 +124,10 @@ func newSequence(
 	}
 
 	// The counters report evictions only from assign, once the metrics exist.
-	s.counters = newCounters(idleTTL, spec.MaxKeys, now, func() string { return uuid.NewV7().String() },
-		func(reason string, n int) { s.metrics.evicted(reason, n) })
+	s.counters = newCounters(idleTTL, spec.MaxKeys, now, func() string { return uuid.NewV7().String() }, s.evicted)
 	s.metrics = newStageMetrics(provider.Meter(meterName), line, stage.Name, s.keyedSignals(), s.counters.len,
-		spec.BurnMarkers)
-	if spec.BurnMarkers {
+		spec.BurnMarkers, spec.CloseMarkers)
+	if spec.BurnMarkers || spec.CloseMarkers {
 		s.markers = newMarkerSender()
 		go s.sendMarkers()
 	}
@@ -121,6 +137,8 @@ func newSequence(
 // Notify passes on a copy of the event whose keyed records carry their
 // numbers. It does not modify the event; it is shared with sibling branches.
 func (s *Sequence) Notify(ctx context.Context, event *domain.Event) error {
+	s.inflight.Add(1)
+	defer s.inflight.Add(-1)
 	var logs, metrics, traces *keyed
 	var err error
 	if s.keyLogs && event.Logs != nil {
@@ -142,6 +160,9 @@ func (s *Sequence) Notify(ctx context.Context, event *domain.Event) error {
 	out := *event
 	if logs.assign(ctx, s) {
 		out.Logs = s.numberLogs(event.Logs, logs)
+		if s.closing {
+			s.rememberTemplates(event.Logs, logs)
+		}
 	}
 	if metrics.assign(ctx, s) {
 		out.Metrics = s.numberMetrics(event.Metrics, metrics)
@@ -161,11 +182,11 @@ func (s *Sequence) Notify(ctx context.Context, event *domain.Event) error {
 // burn_markers, queues the markers of its log numbers.
 func (s *Sequence) failed(ctx context.Context, err error, event *domain.Event, logs, metrics, traces *keyed) {
 	s.burn(ctx, err, []*keyed{logs, metrics, traces})
-	if s.markers == nil {
+	if !s.burning {
 		return
 	}
 	if markers := s.burnMarkers(event.Logs, logs); markers != nil {
-		s.queueMarkers(markers)
+		s.queueMarkers(queued{event: markers, kind: burnKind, n: 1})
 	}
 }
 
@@ -184,8 +205,20 @@ func (s *Sequence) keyedSignals() []domain.Signal {
 	return signals
 }
 
+// Stop waits for the events still passed on, sends the queued markers and,
+// with close_markers, the close markers of every epoch; the stage's children
+// are stopped after it.
 func (s *Sequence) Stop() error {
-	s.stopMarkers()
+	s.stopOnce.Do(func() {
+		if s.markers == nil {
+			return
+		}
+		s.awaitInflight(time.Now().Add(stopWait))
+		s.stopMarkers()
+		if s.closing {
+			s.closeAll()
+		}
+	})
 	s.metrics.stop()
 	return s.Stage.Stop()
 }
@@ -206,7 +239,7 @@ func (s *Sequence) attributes(own, kvs []*commonpb.KeyValue) []*commonpb.KeyValu
 	out := make([]*commonpb.KeyValue, 0, len(own)+len(kvs))
 	for _, kv := range own {
 		switch kv.GetKey() {
-		case s.epochAttr, s.numberAttr, s.countAttr, s.burnedAttr:
+		case s.epochAttr, s.numberAttr, s.countAttr, s.burnedAttr, s.lastAttr:
 		default:
 			out = append(out, kv)
 		}

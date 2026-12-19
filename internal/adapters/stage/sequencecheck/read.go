@@ -26,10 +26,17 @@ type seen struct {
 	arrivals    map[numberKey]*arrival
 	order       []numberKey
 	unsequenced map[domain.Signal]int
+	// closes holds the close markers per epoch, with the highest last
+	// number.
+	closes     map[string]*closing
+	closeOrder []string
 }
 
 func newSeen() *seen {
-	return &seen{arrivals: map[numberKey]*arrival{}, unsequenced: make(map[domain.Signal]int)}
+	return &seen{
+		arrivals: map[numberKey]*arrival{}, unsequenced: make(map[domain.Signal]int),
+		closes: map[string]*closing{},
+	}
 }
 
 // add counts a record; key returns its key, asked only for the first record
@@ -37,6 +44,16 @@ func newSeen() *seen {
 func (s *seen) add(signal domain.Signal, n numbered, ok bool, key func() string) {
 	if !ok {
 		s.unsequenced[signal]++
+		return
+	}
+	if !n.hasNumber {
+		c, found := s.closes[n.epoch]
+		if !found {
+			c = &closing{epoch: n.epoch, key: key()}
+			s.closes[n.epoch] = c
+			s.closeOrder = append(s.closeOrder, n.epoch)
+		}
+		c.last = max(c.last, n.last)
 		return
 	}
 	k := numberKey{epoch: n.epoch, number: n.number}
@@ -59,33 +76,47 @@ func (s *seen) list() []arrival {
 	return out
 }
 
+func (s *seen) closings() []closing {
+	out := make([]closing, len(s.closeOrder))
+	for i, epoch := range s.closeOrder {
+		out[i] = *s.closes[epoch]
+	}
+	return out
+}
+
 // numbered is what the sequence stage wrote on a record.
 type numbered struct {
-	epoch  string
-	number int64
-	count  int
+	epoch     string
+	number    int64
+	hasNumber bool
+	count     int
 	// burned marks a burn marker.
 	burned bool
+	// last is the last number of the epoch, of a close marker.
+	last    int64
+	hasLast bool
 }
 
 // numbers reads the stage's attributes from attrs; ok is false without an
-// epoch or a number.
+// epoch, or without a number unless the record is a close marker.
 func (c *Check) numbers(attrs []*commonpb.KeyValue) (numbered, bool) {
 	var n numbered
-	var hasEpoch, hasNumber bool
+	var hasEpoch bool
 	for _, kv := range attrs {
 		switch kv.GetKey() {
 		case c.epochAttr:
 			n.epoch, hasEpoch = kv.GetValue().GetStringValue(), true
 		case c.numberAttr:
-			n.number, hasNumber = kv.GetValue().GetIntValue(), true
+			n.number, n.hasNumber = kv.GetValue().GetIntValue(), true
 		case c.countAttr:
 			n.count = int(kv.GetValue().GetIntValue())
 		case c.burnedAttr:
 			n.burned = kv.GetValue().GetBoolValue()
+		case c.lastAttr:
+			n.last, n.hasLast = kv.GetValue().GetIntValue(), true
 		}
 	}
-	return n, hasEpoch && hasNumber && n.epoch != ""
+	return n, hasEpoch && n.epoch != "" && (n.hasNumber || n.hasLast)
 }
 
 func (c *Check) readLogs(s *seen, data *logspb.LogsData) {

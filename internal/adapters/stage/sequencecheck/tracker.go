@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sync"
 	"time"
+	"uuid"
 )
 
 // Outcomes of a number, the values of the outcome label.
@@ -50,6 +51,10 @@ const (
 	// late arrivals; beyond it they are forgotten and a late arrival counts
 	// as a duplicate.
 	maxLostKept = 10_000
+	// clockMargin is how much later than the check's start an epoch has to
+	// begin, by its UUIDv7, to count as seen from its first number: clocks of
+	// instances differ.
+	clockMargin = time.Minute
 )
 
 // arrival is one numbered event of an epoch as the check saw it: the records
@@ -62,6 +67,14 @@ type arrival struct {
 	count   int
 	// burned marks the burn marker of the number.
 	burned bool
+}
+
+// closing is a close marker of an epoch: every number up to last was
+// assigned.
+type closing struct {
+	epoch string
+	key   string
+	last  int64
 }
 
 // gap is a range of numbers of an epoch with the same outcome, to be logged.
@@ -103,15 +116,19 @@ type tracker struct {
 	waiting    map[*epochState]struct{}
 	gapTimeout time.Duration
 	idleTTL    time.Duration
+	// start is when the check started; an epoch that began after it was
+	// seen from its first number.
+	start time.Time
 }
 
-func newTracker(gapTimeout, idleTTL time.Duration) *tracker {
+func newTracker(gapTimeout, idleTTL time.Duration, start time.Time) *tracker {
 	return &tracker{
 		epochs:     map[string]*epochState{},
 		recent:     list.New(),
 		waiting:    map[*epochState]struct{}{},
 		gapTimeout: gapTimeout,
 		idleTTL:    idleTTL,
+		start:      start,
 	}
 }
 
@@ -151,16 +168,16 @@ func (t *tracker) observe(now time.Time, arrivals []arrival) (map[string]int, []
 	return counts, gaps
 }
 
-// epoch returns the state of a's epoch, created with a's number as its first.
+// epoch returns the state of a's epoch. A new one starts at 1 if the check
+// saw it begin, else at a's number.
 func (t *tracker) epoch(a arrival, now time.Time) *epochState {
 	e, ok := t.epochs[a.epoch]
 	if !ok {
-		e = &epochState{
-			id: a.epoch, first: a.number, next: a.number,
-			missing: map[int64]time.Time{}, partial: map[int64]*part{}, lost: map[int64]struct{}{},
+		first := a.number
+		if t.seenFromStart(a.epoch, now) {
+			first = 1
 		}
-		e.elem = t.recent.PushFront(e)
-		t.epochs[a.epoch] = e
+		e = t.newEpoch(a.epoch, first)
 	} else {
 		t.recent.MoveToFront(e.elem)
 	}
@@ -169,6 +186,78 @@ func (t *tracker) epoch(a arrival, now time.Time) *epochState {
 	}
 	e.used = now
 	return e
+}
+
+func (t *tracker) newEpoch(id string, first int64) *epochState {
+	e := &epochState{
+		id: id, first: first, next: first,
+		missing: map[int64]time.Time{}, partial: map[int64]*part{}, lost: map[int64]struct{}{},
+	}
+	e.elem = t.recent.PushFront(e)
+	t.epochs[id] = e
+	return e
+}
+
+// seenFromStart reports whether the check, not knowing epoch, saw none of
+// its numbers yet: epoch is a UUIDv7 created later than the check started
+// and, with an idle TTL, too recently to be an epoch the check forgot. An
+// epoch is forgotten an idle TTL after its last number, which comes after its
+// creation; the clock margin covers a creating clock that runs ahead.
+func (t *tracker) seenFromStart(epoch string, now time.Time) bool {
+	u, err := uuid.Parse(epoch)
+	const version, bits = 7, 8
+	if err != nil || u[6]>>4 != version {
+		return false
+	}
+	var ms int64
+	for _, b := range u[:6] {
+		ms = ms<<bits | int64(b)
+	}
+	created := time.UnixMilli(ms)
+	if t.idleTTL > 0 && !created.After(now.Add(-t.idleTTL).Add(clockMargin)) {
+		return false
+	}
+	return created.After(t.start.Add(clockMargin))
+}
+
+// close takes the close markers of one event: every number of an epoch up to
+// its last that has not arrived is missing. It returns the numbers counted
+// lost at once and how many markers ended an epoch the check tracks; the
+// marker of an epoch the check did not see begin, and of which it saw no
+// number, is not checked.
+func (t *tracker) close(now time.Time, closings []closing) (map[string]int, []gap, int) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	counts := map[string]int{}
+	var gaps []gap
+	checked := 0
+	for _, c := range closings {
+		e, ok := t.epochs[c.epoch]
+		switch {
+		case ok:
+			t.recent.MoveToFront(e.elem)
+		case t.seenFromStart(c.epoch, now):
+			e = t.newEpoch(c.epoch, 1)
+		default:
+			continue
+		}
+		checked++
+		if e.key == "" {
+			e.key = c.key
+		}
+		e.used = now
+		if c.last < e.next {
+			continue
+		}
+		if g, lost := e.markMissing(c.last+1, now); lost {
+			counts[outcomeLost] += int(g.to - g.from + 1)
+			gaps = append(gaps, g)
+		}
+		e.next = c.last + 1
+		t.waiting[e] = struct{}{}
+	}
+	return counts, gaps, checked
 }
 
 // markMissing marks the numbers between the highest seen and n missing. Of a

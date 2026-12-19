@@ -19,8 +19,8 @@ import (
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 )
 
-// Sending of burn markers. A marker that cannot be sent is dropped: its
-// numbers stay gaps, so a loss is never taken for a burn.
+// Sending of burn and close markers. A burn marker that cannot be sent is
+// dropped: its numbers stay gaps, so a loss is never taken for a burn.
 const (
 	// markerQueue bounds the markers waiting to be sent.
 	markerQueue = 1024
@@ -42,10 +42,27 @@ const (
 
 func markerOutcomes() []string { return []string{markerSent, markerFailed, markerDropped} }
 
-// markerSender sends burn markers from a goroutine of its own, so a failed
-// event does not wait for them.
+// markerKind tells burn markers from close markers, for the metrics and the
+// log.
+type markerKind int
+
+const (
+	burnKind markerKind = iota
+	closeKind
+)
+
+// queued is an event of markers waiting to be sent: n markers of kind, for
+// close markers one per epoch, for burn markers one per event.
+type queued struct {
+	event *domain.Event
+	kind  markerKind
+	n     int
+}
+
+// markerSender sends markers from a goroutine of its own, so a failed event,
+// or one that ends an epoch, does not wait for them.
 type markerSender struct {
-	queue    chan *domain.Event
+	queue    chan queued
 	stop     chan struct{}
 	done     chan struct{}
 	stopOnce sync.Once
@@ -54,7 +71,7 @@ type markerSender struct {
 
 func newMarkerSender() *markerSender {
 	return &markerSender{
-		queue:   make(chan *domain.Event, markerQueue),
+		queue:   make(chan queued, markerQueue),
 		stop:    make(chan struct{}),
 		done:    make(chan struct{}),
 		backoff: markerBackoff,
@@ -115,62 +132,92 @@ func (s *Sequence) markerRecord(r *logspb.LogRecord, a assignment) *logspb.LogRe
 
 // queueMarkers queues markers for sending, or drops them if the queue is
 // full.
-func (s *Sequence) queueMarkers(markers *domain.Event) {
+func (s *Sequence) queueMarkers(q queued) {
 	select {
-	case s.markers.queue <- markers:
+	case s.markers.queue <- q:
 	default:
-		s.metrics.marker(markerDropped)
+		s.metrics.marker(q.kind, markerDropped, q.n)
 	}
 }
 
-// sendMarkers sends the queued markers until the stage stops, then drops
-// the rest.
+// sendMarkers sends the queued markers until the stage stops, then the rest,
+// once each, until stopWait passed; what is left then is dropped.
 func (s *Sequence) sendMarkers() {
 	defer close(s.markers.done)
 	for {
 		select {
 		case <-s.markers.stop:
-			for {
-				select {
-				case <-s.markers.queue:
-					s.metrics.marker(markerDropped)
-				default:
-					return
-				}
+			s.drainMarkers(time.Now().Add(stopWait))
+			return
+		default:
+		}
+		select {
+		case <-s.markers.stop:
+		case q := <-s.markers.queue:
+			s.sendMarker(q)
+		}
+	}
+}
+
+// drainMarkers sends every queued marker once, until deadline, and drops the
+// rest.
+func (s *Sequence) drainMarkers(deadline time.Time) {
+	for {
+		select {
+		case q := <-s.markers.queue:
+			if !time.Now().Before(deadline) {
+				s.metrics.marker(q.kind, markerDropped, q.n)
+				continue
 			}
-		case markers := <-s.markers.queue:
-			s.sendMarker(markers)
+			ctx, cancel := context.WithDeadline(context.Background(), deadline)
+			err := s.NotifySubscribers(ctx, q.event)
+			cancel()
+			s.sent(q, err)
+		default:
+			return
 		}
 	}
 }
 
 // sendMarker passes markers on, again after a failure, unless it was
 // rejected: retrying cannot change that.
-func (s *Sequence) sendMarker(markers *domain.Event) {
+func (s *Sequence) sendMarker(q queued) {
 	backoff := s.markers.backoff
 	var err error
 	for attempt := range markerAttempts {
 		if attempt > 0 {
 			select {
 			case <-s.markers.stop:
-				s.metrics.marker(markerDropped)
+				// Sent once more while the stage stops, if there is room.
+				s.queueMarkers(q)
 				return
 			case <-time.After(backoff):
 			}
 			backoff *= 2
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), markerTimeout)
-		err = s.NotifySubscribers(ctx, markers)
+		err = s.NotifySubscribers(ctx, q.event)
 		cancel()
-		if err == nil {
-			s.metrics.marker(markerSent)
-			return
-		}
-		if errors.Is(err, domain.ErrEventRejected) {
+		if err == nil || errors.Is(err, domain.ErrEventRejected) {
 			break
 		}
 	}
-	s.metrics.marker(markerFailed)
+	s.sent(q, err)
+}
+
+// sent counts markers with the outcome of their last attempt and logs a
+// failure.
+func (s *Sequence) sent(q queued, err error) {
+	if err == nil {
+		s.metrics.marker(q.kind, markerSent, q.n)
+		return
+	}
+	s.metrics.marker(q.kind, markerFailed, q.n)
+	if q.kind == closeKind {
+		s.logger.Warn("Close markers failed, the ends of their epochs stay unchecked",
+			slog.Int("epochs", q.n), slog.Any("error", err))
+		return
+	}
 	s.logger.Warn("Burn marker failed, its numbers stay gaps", slog.Any("error", err))
 }
 
