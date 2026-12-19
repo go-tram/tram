@@ -1814,7 +1814,7 @@ Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; 
 
 ### Object Storage Sink
 
-Writes OTLP signal groups as objects to the storage chosen by `driver` (driver options under `s3:`). The `s3` driver writes to an existing bucket in AWS S3 or S3-compatible storage such as MinIO, SeaweedFS, Ceph or STACKIT. Each configured signal uses a CEL expression to resolve a key prefix per log record, metric data point or span. Entries from one event with the same signal and prefix become one object. Signals without an expression are skipped.
+Writes OTLP signal groups as objects to the storage chosen by `driver` (driver options under `s3:`). The `s3` driver writes to an existing bucket in AWS S3 or S3-compatible storage such as MinIO, SeaweedFS or Ceph. Each configured signal uses a CEL expression to resolve a key prefix per log record, metric data point or span. Entries from one event with the same signal and prefix become one object. Signals without an expression are skipped.
 
 **Type:** `object_storage`
 
