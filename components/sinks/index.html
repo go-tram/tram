@@ -17,7 +17,7 @@
       
       
       
-        <link rel="prev" href="../stages/sequence-check/">
+        <link rel="prev" href="../stages/value-map/">
       
       
         <link rel="next" href="./broker/">
@@ -1262,14 +1262,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../stages/validation/" class="md-nav__link">
+      <a href="../stages/sequence/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Validation
+  Sequence
 
     
   </span>
@@ -1289,14 +1289,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../stages/value-map/" class="md-nav__link">
+      <a href="../stages/sequence-check/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Value Map
+  Sequence Check
 
     
   </span>
@@ -1343,14 +1343,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../stages/sequence/" class="md-nav__link">
+      <a href="../stages/validation/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Sequence
+  Validation
 
     
   </span>
@@ -1370,14 +1370,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../stages/sequence-check/" class="md-nav__link">
+      <a href="../stages/value-map/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Sequence Check
+  Value Map
 
     
   </span>
@@ -3607,16 +3607,16 @@
 <td>Writes events to the log (stderr) for debugging and development</td>
 </tr>
 <tr>
-<td><a href="otlp/"><code>otlp</code></a></td>
-<td>Sends OTLP-encoded events via HTTP to an OpenTelemetry endpoint</td>
+<td><a href="no-op/"><code>noop</code></a></td>
+<td>Drops every event, e.g. to measure a line without a destination</td>
 </tr>
 <tr>
 <td><a href="object-storage/"><code>object_storage</code></a></td>
 <td>Stores OTLP signal groups as objects through a driver (S3 and S3-compatible storage)</td>
 </tr>
 <tr>
-<td><a href="no-op/"><code>noop</code></a></td>
-<td>Drops every event, e.g. to measure a line without a destination</td>
+<td><a href="otlp/"><code>otlp</code></a></td>
+<td>Sends OTLP-encoded events via HTTP to an OpenTelemetry endpoint</td>
 </tr>
 </tbody>
 </table>
@@ -3657,7 +3657,7 @@
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../stages/sequence-check/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Sequence Check">
+          <a href="../stages/value-map/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Value Map">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -3667,7 +3667,7 @@
                 Previous
               </span>
               <div class="md-ellipsis">
-                Sequence Check
+                Value Map
               </div>
             </div>
           </a>

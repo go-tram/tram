@@ -1262,14 +1262,14 @@
   
   
     <li class="md-nav__item">
-      <a href="./stages/validation/" class="md-nav__link">
+      <a href="./stages/sequence/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Validation
+  Sequence
 
     
   </span>
@@ -1289,14 +1289,14 @@
   
   
     <li class="md-nav__item">
-      <a href="./stages/value-map/" class="md-nav__link">
+      <a href="./stages/sequence-check/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Value Map
+  Sequence Check
 
     
   </span>
@@ -1343,14 +1343,14 @@
   
   
     <li class="md-nav__item">
-      <a href="./stages/sequence/" class="md-nav__link">
+      <a href="./stages/validation/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Sequence
+  Validation
 
     
   </span>
@@ -1370,14 +1370,14 @@
   
   
     <li class="md-nav__item">
-      <a href="./stages/sequence-check/" class="md-nav__link">
+      <a href="./stages/value-map/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Sequence Check
+  Value Map
 
     
   </span>
@@ -3660,15 +3660,6 @@
 </thead>
 <tbody>
 <tr>
-<td><a href="sources/otlp/"><code>otlp</code></a></td>
-<td>source</td>
-<td>–</td>
-<td>all</td>
-<td>–</td>
-<td>–</td>
-<td>✓</td>
-</tr>
-<tr>
 <td><a href="sources/broker/"><code>broker</code></a></td>
 <td>source</td>
 <td><code>nats</code>, <code>kafka</code>, <code>amqp</code></td>
@@ -3696,13 +3687,49 @@
 <td>–</td>
 </tr>
 <tr>
-<td><a href="stages/validation/"><code>validation</code></a></td>
-<td>stage</td>
-<td><code>cel</code></td>
-<td>per signal</td>
+<td><a href="sources/otlp/"><code>otlp</code></a></td>
+<td>source</td>
+<td>–</td>
+<td>all</td>
 <td>–</td>
 <td>–</td>
 <td>✓</td>
+</tr>
+<tr>
+<td><a href="stages/batch/"><code>batch</code></a></td>
+<td>stage</td>
+<td>–</td>
+<td>all</td>
+<td>up to <code>timeout</code></td>
+<td>–</td>
+<td>✓</td>
+</tr>
+<tr>
+<td><a href="stages/decryption/"><code>decryption</code></a></td>
+<td>stage</td>
+<td><code>local</code>, <code>stackit-kms</code></td>
+<td>all</td>
+<td>–</td>
+<td>–</td>
+<td>✓ <code>local</code></td>
+</tr>
+<tr>
+<td><a href="stages/delay/"><code>delay</code></a></td>
+<td>stage</td>
+<td>–</td>
+<td>all</td>
+<td>for <code>delay</code></td>
+<td>–</td>
+<td>–</td>
+</tr>
+<tr>
+<td><a href="stages/encryption/"><code>encryption</code></a></td>
+<td>stage</td>
+<td><code>local</code>, <code>stackit-kms</code></td>
+<td>per signal (<code>fields</code>)</td>
+<td>–</td>
+<td>–</td>
+<td>✓ <code>local</code></td>
 </tr>
 <tr>
 <td><a href="stages/filter/"><code>filter</code></a></td>
@@ -3714,18 +3741,9 @@
 <td>✓</td>
 </tr>
 <tr>
-<td><a href="stages/transform/"><code>transform</code></a></td>
+<td><a href="stages/no-op/"><code>noop</code></a></td>
 <td>stage</td>
-<td><code>cel</code></td>
-<td>per signal</td>
 <td>–</td>
-<td>–</td>
-<td>✓</td>
-</tr>
-<tr>
-<td><a href="stages/value-map/"><code>value_map</code></a></td>
-<td>stage</td>
-<td><code>static</code>, <code>nats_kv</code></td>
 <td>all</td>
 <td>–</td>
 <td>–</td>
@@ -3750,54 +3768,27 @@
 <td>✓</td>
 </tr>
 <tr>
-<td><a href="stages/encryption/"><code>encryption</code></a></td>
+<td><a href="stages/transform/"><code>transform</code></a></td>
 <td>stage</td>
-<td><code>local</code>, <code>stackit-kms</code></td>
-<td>per signal (<code>fields</code>)</td>
-<td>–</td>
-<td>–</td>
-<td>✓ <code>local</code></td>
-</tr>
-<tr>
-<td><a href="stages/decryption/"><code>decryption</code></a></td>
-<td>stage</td>
-<td><code>local</code>, <code>stackit-kms</code></td>
-<td>all</td>
-<td>–</td>
-<td>–</td>
-<td>✓ <code>local</code></td>
-</tr>
-<tr>
-<td><a href="stages/batch/"><code>batch</code></a></td>
-<td>stage</td>
-<td>–</td>
-<td>all</td>
-<td>up to <code>timeout</code></td>
-<td>–</td>
-<td>✓</td>
-</tr>
-<tr>
-<td><a href="stages/delay/"><code>delay</code></a></td>
-<td>stage</td>
-<td>–</td>
-<td>all</td>
-<td>for <code>delay</code></td>
-<td>–</td>
-<td>–</td>
-</tr>
-<tr>
-<td><a href="stages/no-op/"><code>noop</code></a></td>
-<td>stage</td>
-<td>–</td>
-<td>all</td>
+<td><code>cel</code></td>
+<td>per signal</td>
 <td>–</td>
 <td>–</td>
 <td>✓</td>
 </tr>
 <tr>
-<td><a href="sinks/otlp/"><code>otlp</code></a></td>
-<td>sink</td>
+<td><a href="stages/validation/"><code>validation</code></a></td>
+<td>stage</td>
+<td><code>cel</code></td>
+<td>per signal</td>
 <td>–</td>
+<td>–</td>
+<td>✓</td>
+</tr>
+<tr>
+<td><a href="stages/value-map/"><code>value_map</code></a></td>
+<td>stage</td>
+<td><code>static</code>, <code>nats_kv</code></td>
 <td>all</td>
 <td>–</td>
 <td>–</td>
@@ -3829,6 +3820,33 @@
 <td>–</td>
 <td>–</td>
 <td>–</td>
+</tr>
+<tr>
+<td><a href="sinks/no-op/"><code>noop</code></a></td>
+<td>sink</td>
+<td>–</td>
+<td>all</td>
+<td>–</td>
+<td>–</td>
+<td>–</td>
+</tr>
+<tr>
+<td><a href="sinks/object-storage/"><code>object_storage</code></a></td>
+<td>sink</td>
+<td><code>s3</code></td>
+<td>per signal (<code>object_key</code>)</td>
+<td>–</td>
+<td>–</td>
+<td>–</td>
+</tr>
+<tr>
+<td><a href="sinks/otlp/"><code>otlp</code></a></td>
+<td>sink</td>
+<td>–</td>
+<td>all</td>
+<td>–</td>
+<td>–</td>
+<td>✓</td>
 </tr>
 </tbody>
 </table>
