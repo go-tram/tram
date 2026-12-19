@@ -2750,6 +2750,8 @@
       
         
       
+        
+      
     
     
     
@@ -3584,6 +3586,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0030-close-markers-end-an-epoch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0030: Close Markers End an Epoch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3765,6 +3794,20 @@
 <td>Attribute that marks a burn marker, set to true</td>
 </tr>
 <tr>
+<td><code>close_markers</code></td>
+<td>bool</td>
+<td>No</td>
+<td>-</td>
+<td>Send a close marker when an epoch ends: when the stage stops, or <code>idle_ttl</code> or <code>max_keys</code> forgets a counter. Per log key, one log record with the attributes, resource and scope of the first record of its epoch, the epoch and <code>last_attr</code>, but no body, number or count. A sequence check then expects every number up to the last, so numbers lost at the end of an epoch count as lost. Only logs get markers; needs <code>key.logs</code></td>
+</tr>
+<tr>
+<td><code>last_attr</code></td>
+<td>string</td>
+<td>No</td>
+<td><code>tram.seq.last</code></td>
+<td>Attribute of a close marker that holds the last number of its epoch</td>
+</tr>
+<tr>
 <td><code>max_keys</code></td>
 <td>int</td>
 <td>No</td>
@@ -3866,9 +3909,15 @@
 <td><code>line</code>, <code>node</code>, <code>outcome</code></td>
 <td>With <code>burn_markers</code>: markers <code>sent</code>, <code>failed</code> after three attempts, or <code>dropped</code> because more than 1024 were waiting or the stage stopped</td>
 </tr>
+<tr>
+<td><code>tram_stage_sequence_close_markers_total</code></td>
+<td>Counter</td>
+<td><code>line</code>, <code>node</code>, <code>outcome</code></td>
+<td>With <code>close_markers</code>: markers, one per epoch, <code>sent</code>, <code>failed</code> after three attempts, or <code>dropped</code> because more than 1024 events of markers were waiting or the stage stopped</td>
+</tr>
 </tbody>
 </table>
-<p>The counters of every keyed signal, both eviction reasons and, with <code>burn_markers</code>, every marker outcome start at 0 when the stage starts, so <code>increase()</code> and <code>rate()</code> count the first burned number too.</p>
+<p>The counters of every keyed signal, both eviction reasons and, with <code>burn_markers</code> or <code>close_markers</code>, every marker outcome start at 0 when the stage starts, so <code>increase()</code> and <code>rate()</code> count the first burned number too.</p>
 <details class="note">
 <summary>Behavior</summary>
 <ul>
@@ -3878,8 +3927,11 @@
 <li>Markers are sent from the background, up to three times, after the failed event has returned its error. A marker that cannot be sent is dropped and its numbers stay gaps: a loss is never taken for a burn, but a burn may still show as a loss. Only logs get markers: a marker data point or span would change metric values and traces for a receiver that does not know it. If the event reached one of several sinks after all, the receiver behind it sees the number twice, once as data and once as marker</li>
 <li>A client that sends an event again before the stage, e.g. after a timeout, produces new numbers: the copy is a new event to the stage and no duplicate</li>
 <li>Numbers count per instance and key. With several instances of a line, a key has several epochs at once, one per instance; the order of events across instances is not defined</li>
-<li>Numbers are not kept across restarts: a restarted instance starts every key in a new epoch. Events lost right before a restart, at the end of an epoch, cannot be detected, since nothing follows them in their epoch</li>
-<li>With <code>idle_ttl: 0s</code> (the default) a counter is kept as long as the stage runs, also for keys with an event a day; memory grows with the number of distinct keys, a few dozen bytes each. Set <code>max_keys</code> when the keys come from untrusted data</li>
+<li>Numbers are not kept across restarts: a restarted instance starts every key in a new epoch. Events lost at the end of an epoch, right before a restart or before a key goes quiet, cannot be detected from the numbers alone, since nothing follows them in their epoch</li>
+<li>With <code>close_markers: true</code> the stage sends a <strong>close marker</strong> when an epoch ends: when the stage stops, as its line stops or its stages are replaced, and when <code>idle_ttl</code> or <code>max_keys</code> forgets a counter. Per log key, it is one log record with the resource, scope and attributes of the first record of the epoch, so routing and validation further down treat it like the key's data, and with the epoch and <code>last_attr</code>, the last number of the epoch, but without body, number and count. Its time is the time it is sent, a nanosecond apart from the other markers sent with it, since backends like Loki keep only one of several records with the same time and body. The <a href="../sequence-check/">Sequence Check Stage</a> then expects every number up to the last, so numbers lost at the end of an epoch, or every number of an epoch, count as lost; other consumers should leave records with <code>last_attr</code> out of their data</li>
+<li>When the stage stops, it waits up to ten seconds for the events it is still passing on, sends the burn markers still queued, once each, and then the close markers of all epochs in one event, while the nodes after it still run; batch stages and sinks split it as they split data. Close markers of forgotten counters are sent from the background like burn markers. A hard stop, e.g. a killed process, sends no close markers: the ends of its epochs stay unchecked</li>
+<li>With <code>idle_ttl: 0s</code> an epoch ends only when the stage stops, so the end of a quiet key is checked only then; set <code>idle_ttl</code> to have quiet keys checked to their end sooner. The stage keeps a copy of the attributes, resource and scope of a record per key for its close marker</li>
+<li>With <code>idle_ttl: 0s</code> (the default) a counter is kept as long as the stage runs, also for keys with an event a day; memory grows with the number of distinct keys, a few dozen bytes each, with <code>close_markers</code> plus the attributes of one record. Set <code>max_keys</code> when the keys come from untrusted data</li>
 <li>Every keyed record gets attributes of its own, so the stage passes on a copy of the event, with shallow copies of the keyed records; an existing attribute of the same name is replaced. Unkeyed records and signals without a key expression are passed on as they are</li>
 <li>A key expression that fails rejects the event</li>
 <li>The stage holds no events back and does not count toward the <a href="../../../guide/lines/#hold-times">Hold Times</a></li>

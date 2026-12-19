@@ -202,6 +202,9 @@
         <loc>https://gotram.dev/development/decisions/0029-sequence-numbers-per-key-and-epoch/</loc>
       </url>
       <url>
+        <loc>https://gotram.dev/development/decisions/0030-close-markers-end-an-epoch/</loc>
+      </url>
+      <url>
         <loc>https://gotram.dev/development/releases/</loc>
       </url>
       <url>

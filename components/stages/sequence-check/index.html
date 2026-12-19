@@ -2750,6 +2750,8 @@
       
         
       
+        
+      
     
     
     
@@ -3584,6 +3586,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0030-close-markers-end-an-epoch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0030: Close Markers End an Epoch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3715,6 +3744,13 @@
 <td>No</td>
 <td><code>tram.seq.burned</code></td>
 <td>Attribute that marks a burn marker of the sequence stage: it settles its number as burned instead of lost</td>
+</tr>
+<tr>
+<td><code>last_attr</code></td>
+<td>string</td>
+<td>No</td>
+<td><code>tram.seq.last</code></td>
+<td>Attribute of a close marker of the sequence stage that holds the last number of its epoch: every number up to it is expected</td>
 </tr>
 <tr>
 <td><code>gap_timeout</code></td>
@@ -3851,6 +3887,12 @@
 <td>Records without an epoch or number, which the stage cannot check</td>
 </tr>
 <tr>
+<td><code>tram_stage_sequence_check_closes_total</code></td>
+<td>Counter</td>
+<td><code>line</code>, <code>node</code>, <code>outcome</code></td>
+<td>Close markers of the sequence stage: <code>checked</code> when they ended an epoch the stage tracks or saw begin, <code>unchecked</code> when the epoch began before the stage started and none of its numbers arrived</td>
+</tr>
+<tr>
 <td><code>tram_stage_sequence_check_epochs</code></td>
 <td>Gauge</td>
 <td><code>line</code>, <code>node</code></td>
@@ -3864,7 +3906,7 @@
 </tr>
 </tbody>
 </table>
-<p>Every outcome and signal starts at 0 when the stage starts, so <code>increase()</code> and <code>rate()</code> count the first lost number of a line too.</p>
+<p>Every outcome, close outcome and signal starts at 0 when the stage starts, so <code>increase()</code> and <code>rate()</code> count the first lost number of a line too.</p>
 <p>A query for lost events of the last hour, per line:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">line</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">increase</span><span class="o">(</span><span class="nv">tram_stage_sequence_check_numbers_total</span><span class="p">{</span><span class="nl">outcome</span><span class="o">=~</span><span class="p">"</span><span class="s">lost|incomplete</span><span class="p">"}[</span><span class="s">1h</span><span class="p">]</span><span class="o">))</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
@@ -3872,7 +3914,8 @@
 <summary>Behavior</summary>
 <ul>
 <li>The stage has to see every event of an epoch. Every instance of a Depot runs all its Lines, and instances that share a broker consumer each receive a part of the messages: with three instances, each check sees about every third number and reports the rest as lost. Run the check where one instance sees everything, e.g. in the Line that receives the destination's data, behind lines that scale freely; or partition the events by <code>tram.seq.epoch</code> (a broker sink's <code>partition</code> expression) and give every partition a check line of its own, which then checks the path up to that sink rather than the delivery</li>
-<li>An epoch is checked from the first number the stage sees of it: after the check starts or restarts amid a sequence, the numbers before are <code>before_start</code>, not lost</li>
+<li>An epoch is a UUIDv7, so its time tells when the sequence stage created it. If that is more than a minute after the check started, and with an <code>idle_ttl</code> also within the last <code>idle_ttl</code>, so the check cannot have forgotten it, the check saw the epoch begin and checks it from 1: a lost first number is lost. Otherwise, e.g. after the check starts or restarts amid a sequence, the epoch is checked from the first number the stage sees of it, and the numbers before are <code>before_start</code>, not lost. The minute covers clocks that differ between instances</li>
+<li>A close marker of the sequence stage (<code>close_markers</code>) ends an epoch: the numbers after the highest seen, up to <code>last_attr</code>, are missing and count as lost after <code>gap_timeout</code>. Of an epoch the check saw begin but none of whose numbers arrived, all numbers count as lost; of one that began before the check started, or that the check may have forgotten, the marker is <code>unchecked</code>. A close marker that arrives again changes nothing. With an <code>idle_ttl</code> on both stages, give the check the longer one: the sequence stage sends the close marker of a quiet key its <code>idle_ttl</code> after the key's last event, and an epoch the check forgot by then cannot be checked to its end</li>
 <li>Records of a number may arrive in several events, e.g. after a sink split an event; the stage adds them up against <code>tram.seq.count</code>, and more records than counted are a duplicate</li>
 <li>Numbers of events that failed after the sequence stage are <code>burned</code> when the sequence stage sends <code>burn_markers</code>, and arrive as markers in the destination too. Without markers, or when a marker could not be delivered (<code>tram_stage_sequence_burn_markers_total</code> with <code>outcome</code> <code>failed</code> or <code>dropped</code>), they are reported as lost; compare with <code>tram_stage_sequence_burned_total</code> of the sequence stage</li>
 <li>With <code>idle_ttl: 0s</code> (the default) every epoch is tracked as long as the stage runs; every restart of the sequence stage adds an epoch per key. A forgotten epoch counts what it still waited for as lost and starts anew with its next number</li>
