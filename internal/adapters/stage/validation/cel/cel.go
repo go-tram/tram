@@ -29,13 +29,16 @@ const Name = "cel"
 // A signal without an expression matches.
 type Spec struct {
 	// CEL expression evaluated once for all logs of an event. Must return a
-	// boolean. Without it, all logs match.
+	// boolean; an expression of another type fails when the Line is loaded.
+	// Without it, all logs match.
 	Logs string `json:"logs,omitempty"`
 	// CEL expression evaluated once for all metrics of an event. Must return a
-	// boolean. Without it, all metrics match.
+	// boolean; an expression of another type fails when the Line is loaded.
+	// Without it, all metrics match.
 	Metrics string `json:"metrics,omitempty"`
 	// CEL expression evaluated once for all traces of an event. Must return a
-	// boolean. Without it, all traces match.
+	// boolean; an expression of another type fails when the Line is loaded.
+	// Without it, all traces match.
 	Traces string `json:"traces,omitempty"`
 }
 
