@@ -33,7 +33,7 @@ flowchart LR
 
 <div class="grid cards" markdown>
 
-- :material-file-tree:{ .lg .middle } **Tree-Based Pipelines**
+- :material-file-tree:{ .lg .middle } **Tree-Based Lines**
 
     ---
 
@@ -61,7 +61,7 @@ flowchart LR
 
     ---
 
-    Logs, metrics and traces flow through the pipelines as OpenTelemetry Protocol data.
+    Logs, metrics and traces flow through the lines as OpenTelemetry Protocol data.
 
 - :material-chart-line:{ .lg .middle } **Observable**
 
@@ -89,7 +89,7 @@ go build -o tram ./cmd/tram
 The HTTP API then listens on `localhost:8080`. Create a first line that logs a generated event every 5 seconds:
 
 ```bash
-curl -X PUT http://localhost:8080/v1/streams/my-pipeline \
+curl -X PUT http://localhost:8080/v1/lines/my-line \
   -H "Content-Type: application/json" \
   -d '{
     "line": {
@@ -121,7 +121,7 @@ curl -X PUT http://localhost:8080/v1/streams/my-pipeline \
 
 - :material-speedometer: **[Benchmarks](operations/benchmarks.md)**
 
-    What pipelines cost, and how to size deployments
+    What lines cost, and how to size deployments
 
 - :material-transit-connection-variant: **[Sending Data to TRAM](guide/sending-data.md)**
 

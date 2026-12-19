@@ -33,11 +33,11 @@ By default the HTTP API listens on `localhost:8080`, the gRPC API on `localhost:
 Create a line whose `generator` source emits an event every 5 seconds and whose `debug` sink logs it to stdout:
 
 ```bash
-curl -X PUT http://localhost:8080/v1/streams/my-pipeline \
+curl -X PUT http://localhost:8080/v1/lines/my-line \
   -H "Content-Type: application/json" \
   -d '{
     "line": {
-      "name": "my-pipeline",
+      "name": "my-line",
       "source": {
         "name": "event-generator",
         "type": "generator",
@@ -59,8 +59,8 @@ curl -X PUT http://localhost:8080/v1/streams/my-pipeline \
 Or with the [CLI](#the-tram-cli), from the line as a file, and watch its events pass:
 
 ```bash
-tram line apply -f my-pipeline.json   # the "line" object above
-tram tap my-pipeline
+tram line apply -f my-line.json   # the "line" object above
+tram tap my-line
 ```
 
 More examples are under [Example API Usage](#example-api-usage).
@@ -90,16 +90,16 @@ The admin API is the API of the `tram` CLI: everything the line API serves, with
 
 ## 📡 Example API Usage
 
-### Create a Pipeline with Stages
+### Create a Line with Stages
 
 This example adds a `noop` stage between the source and sinks:
 
 ```bash
-curl -X PUT http://localhost:8080/v1/streams/processing-pipeline \
+curl -X PUT http://localhost:8080/v1/lines/processing-line \
   -H "Content-Type: application/json" \
   -d '{
     "line": {
-      "name": "processing-pipeline",
+      "name": "processing-line",
       "source": {
         "name": "events-source",
         "type": "generator",
@@ -128,13 +128,13 @@ curl -X PUT http://localhost:8080/v1/streams/processing-pipeline \
 ### Get Line Configuration
 
 ```bash
-curl http://localhost:8080/v1/streams/my-pipeline
+curl http://localhost:8080/v1/lines/my-line
 ```
 
 ### Delete a Line
 
 ```bash
-curl -X DELETE http://localhost:8080/v1/streams/my-pipeline
+curl -X DELETE http://localhost:8080/v1/lines/my-line
 ```
 
 ---
@@ -204,11 +204,11 @@ The field is part of the line in the API, in the files of the file sync and in t
 
 ## 🏗️ Core Concepts
 
-### Pipeline Structure
+### Line Structure
 
 Lines follow a **tree structure** with these rules:
 
-1. Each pipeline has **exactly one source** (root)
+1. Each line has **exactly one source** (root)
 2. **Stages** can be connected to the source or other stages
 3. **Sinks** must be connected to either the source or a stage
 4. **All leaves must be sinks** (no dangling stages)
@@ -280,7 +280,7 @@ flowchart LR
 Route data from a single source to multiple sinks. Every sink receives every event:
 
 ```bash
-curl -X PUT http://localhost:8080/v1/streams/fanout-example \
+curl -X PUT http://localhost:8080/v1/lines/fanout-example \
   -H "Content-Type: application/json" \
   --data-binary @- <<'EOF'
 {
@@ -322,11 +322,11 @@ The `broker` sink with `driver: nats` needs a NATS server with JetStream enabled
 Process data through multiple stages before reaching sinks:
 
 ```bash
-curl -X PUT http://localhost:8080/v1/streams/chained-pipeline \
+curl -X PUT http://localhost:8080/v1/lines/chained-line \
   -H "Content-Type: application/json" \
   -d '{
     "line": {
-      "name": "chained-pipeline",
+      "name": "chained-line",
       "source": {
         "name": "source",
         "type": "generator",
@@ -622,7 +622,7 @@ tram tap my-line --fields 'record.body,resource.attributes["service.name"]'  # c
 Over HTTP, the admin API streams the same events, one JSON object per line:
 
 ```bash
-curl -N 'http://localhost:50052/v1/streams/my-stream/tap?component=loki&rate=5'
+curl -N 'http://localhost:50052/v1/lines/my-line/tap?component=loki&rate=5'
 ```
 
 ### Exit Codes

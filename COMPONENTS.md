@@ -106,7 +106,7 @@ The filter, validation and transform stages and the routing expressions of the O
 
 ## 📡 Sources
 
-Sources are the entry points of a pipeline that produce or receive data events.
+Sources are the entry points of a line that produce or receive data events.
 
 ### Available Sources
 
@@ -114,7 +114,7 @@ Sources are the entry points of a pipeline that produce or receive data events.
 |------|-------------|
 | [`broker`](#broker-source) | Receives OTLP data from a message broker through a driver (NATS JetStream, Kafka, AMQP 1.0) |
 | [`buffer`](#buffer-source) | Reads a queue on the instance's disk that a Buffer Sink writes, through a driver (SQLite), and delivers it with retries; see [Buffers](#buffers) |
-| [`generator`](#generator-source) | Emits empty events at a fixed interval, for testing pipelines |
+| [`generator`](#generator-source) | Emits empty events at a fixed interval, for testing lines |
 | [`otlp`](#otlp-source) | Receives OpenTelemetry Protocol (OTLP) data over HTTP and gRPC, optionally with request headers as resource attributes |
 
 ### Generator Source
@@ -221,7 +221,7 @@ The header decides the attribute alone: a value the client put into the attribut
     - Each request becomes one event and is passed on as a whole
     - A request in which a key appears twice in the same key-value list is refused with `422`: the attributes of a resource, scope, log record, span, span event, span link, data point or exemplar, a metric's metadata, and key-value lists nested in values or log bodies. OTLP requires unique keys; with a key twice, a stage could check one value while a sink routes by the other. The same key in different lists, e.g. on the resource and on a record, is allowed
     - A rejection is answered with `422` wherever it comes from, including a sink whose destination refuses the data permanently, e.g. an [OTLP Sink](#otlp-sink) whose destination answers `401`, `403` or `404` because of its own configuration. The client then drops data it did not cause to be refused
-    - The default `delivery_timeout` is below the 10s that OpenTelemetry SDK exporters wait by default, so they get the `503` before they give up. `batch` and `delay` stages have to leave time for it, see [Hold Times](#hold-times). Raise it for pipelines that take longer, e.g. with a `delay` stage or slow sinks, and for clients that wait longer, like the OpenTelemetry Collector (30s by default). A batch that is already being sent when the timeout expires is still awaited, since it holds data of other requests too
+    - The default `delivery_timeout` is below the 10s that OpenTelemetry SDK exporters wait by default, so they get the `503` before they give up. `batch` and `delay` stages have to leave time for it, see [Hold Times](#hold-times). Raise it for lines that take longer, e.g. with a `delay` stage or slow sinks, and for clients that wait longer, like the OpenTelemetry Collector (30s by default). A batch that is already being sent when the timeout expires is still awaited, since it holds data of other requests too
     - A request may take up to 1 minute to send, which leaves time for large bodies on slow connections
     - The ports are opened when the line is created, so a port that is already in use fails the line creation. An update that keeps the source keeps its ports open
     - Over gRPC, it serves the OTLP `LogsService`, `MetricsService` and `TraceService`, without TLS. Messages may be compressed with gzip or zstd; `max_request_bytes` applies to the decompressed message
@@ -1590,7 +1590,7 @@ sum by (line) (increase(tram_stage_sequence_check_numbers_total{outcome=~"lost|i
     - The stage has to see every event of an epoch. Every instance of a Depot runs all its Lines, and instances that share a broker consumer each receive a part of the messages: with three instances, each check sees about every third number and reports the rest as lost. Run the check where one instance sees everything, e.g. in the Line that receives the destination's data, behind lines that scale freely; or partition the events by `tram.seq.epoch` (a broker sink's `partition` expression) and give every partition a check line of its own, which then checks the path up to that sink rather than the delivery
     - An epoch is checked from the first number the stage sees of it: after the check starts or restarts amid a sequence, the numbers before are `before_start`, not lost
     - Records of a number may arrive in several events, e.g. after a sink split an event; the stage adds them up against `tram.seq.count`, and more records than counted are a duplicate
-    - Numbers of events that failed after the sequence stage are reported as lost; compare with `tram_stage_sequence_burned_total` of the sequence stage
+    - Numbers of events that failed after the sequence stage are `burned` when the sequence stage sends `burn_markers`, and arrive as markers in the destination too. Without markers, or when a marker could not be delivered (`tram_stage_sequence_burn_markers_total` with `outcome` `failed` or `dropped`), they are reported as lost; compare with `tram_stage_sequence_burned_total` of the sequence stage
     - With `idle_ttl: 0s` (the default) every epoch is tracked as long as the stage runs; every restart of the sequence stage adds an epoch per key. A forgotten epoch counts what it still waited for as lost and starts anew with its next number
     - The stage holds no events back and does not count toward the [Hold Times](#hold-times)
 
@@ -1611,7 +1611,7 @@ Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `0cc7e2b`, 2026-12-18; 
 
 ## 📤 Sinks
 
-Sinks are the terminal points of a pipeline that consume or export data.
+Sinks are the terminal points of a line that consume or export data.
 
 ### Available Sinks
 
@@ -2278,7 +2278,7 @@ spec:
 
 - **Component Type vs Name:** The `type` field in configuration refers to the component implementation type (e.g., `generator`, `validation`), while the `name` field is a user-defined identifier for the component instance within a line.
 - **Connections:** The `from` field in stages and sinks specifies which component they receive data from.
-- **Tree Structure:** Pipelines form a tree with the source as root, stages as intermediate nodes, and sinks as leaves.
+- **Tree Structure:** Lines form a tree with the source as root, stages as intermediate nodes, and sinks as leaves.
 - **Delivery Guarantee:** Delivery is at-least-once, and TRAM does not deduplicate. A sink can receive the same data again, e.g. when a client retries after a `503` although some sinks had already accepted the data, when a broker message is redelivered after one branch of its line failed, or when a publish succeeded but its acknowledgement was lost. Deduplicate at the destination where duplicates matter.
 
 ### Buffers
@@ -2302,7 +2302,7 @@ flowchart LR
     otlpsink --> backend([destination])
 ```
 
-This is a write-ahead log for a pipeline: the writing line answers its clients as soon as an event is on disk, and the reading line delivers it later, retrying while the destination is down:
+This is a write-ahead log for a line: the writing line answers its clients as soon as an event is on disk, and the reading line delivers it later, retrying while the destination is down:
 
 ```mermaid
 sequenceDiagram
