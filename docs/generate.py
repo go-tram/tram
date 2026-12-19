@@ -372,11 +372,34 @@ def nav_pages(entries):
     return pages
 
 
+def unsorted_components(entries):
+    """The component groups of a Zensical nav whose components are not in
+    alphabetical order, e.g. a new stage appended at the end."""
+    out = []
+    for entry in entries:
+        for title, value in (entry.items() if isinstance(entry, dict) else []):
+            if not isinstance(value, list):
+                continue
+            pages = {next(iter(e)): next(iter(e.values())) for e in value if isinstance(e, dict)}
+            components = [
+                name for name, page in pages.items()
+                if isinstance(page, str) and page.startswith("components/") and page.count("/") == 2
+            ]
+            if components != sorted(components, key=str.lower):
+                out.append(title)
+            out += unsorted_components(value)
+    return out
+
+
 def check_nav():
     """Fails when a generated page is missing from the navigation, e.g. the
-    page of a new component."""
+    page of a new component, or when the components of a group are not
+    sorted alphabetically."""
     with open(DOCS / "zensical.toml", "rb") as f:
         nav = tomllib.load(f)["project"]["nav"]
+    unsorted = unsorted_components(nav)
+    if unsorted:
+        raise SystemExit(f"components not sorted alphabetically in docs/zensical.toml: {', '.join(unsorted)}")
     missing = sorted(set(TITLES) - nav_pages(nav))
     if missing:
         raise SystemExit(f"not in the nav of docs/zensical.toml: {', '.join(missing)}")

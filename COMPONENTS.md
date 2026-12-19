@@ -18,25 +18,27 @@ flowchart LR
 
 | Component | Kind | Drivers | Signals | Holds events back | State on disk | Performance |
 |-----------|------|---------|---------|-------------------|---------------|-------------|
-| [`otlp`](#otlp-source) | source | – | all | – | – | ✓ |
 | [`broker`](#broker-source) | source | `nats`, `kafka`, `amqp` | one per source (`signal`) | – | – | ✓ |
 | [`buffer`](#buffer-source) | source | `sqlite` | all | – | reads the queue | ✓ |
 | [`generator`](#generator-source) | source | – | empty events | – | – | – |
-| [`validation`](#validation-stage) | stage | `cel` | per signal | – | – | ✓ |
+| [`otlp`](#otlp-source) | source | – | all | – | – | ✓ |
+| [`batch`](#batch-stage) | stage | – | all | up to `timeout` | – | ✓ |
+| [`decryption`](#decryption-stage) | stage | `local`, `stackit-kms` | all | – | – | ✓ `local` |
+| [`delay`](#delay-stage) | stage | – | all | for `delay` | – | – |
+| [`encryption`](#encryption-stage) | stage | `local`, `stackit-kms` | per signal (`fields`) | – | – | ✓ `local` |
 | [`filter`](#filter-stage) | stage | `cel` | per signal | – | – | ✓ |
-| [`transform`](#transform-stage) | stage | `cel` | per signal | – | – | ✓ |
-| [`value_map`](#value-map-stage) | stage | `static`, `nats_kv` | all | – | – | ✓ |
+| [`noop`](#no-op-stage) | stage | – | all | – | – | ✓ |
 | [`sequence`](#sequence-stage) | stage | – | per signal (`key`) | – | – | ✓ |
 | [`sequence_check`](#sequence-check-stage) | stage | – | all | – | – | ✓ |
-| [`encryption`](#encryption-stage) | stage | `local`, `stackit-kms` | per signal (`fields`) | – | – | ✓ `local` |
-| [`decryption`](#decryption-stage) | stage | `local`, `stackit-kms` | all | – | – | ✓ `local` |
-| [`batch`](#batch-stage) | stage | – | all | up to `timeout` | – | ✓ |
-| [`delay`](#delay-stage) | stage | – | all | for `delay` | – | – |
-| [`noop`](#no-op-stage) | stage | – | all | – | – | ✓ |
-| [`otlp`](#otlp-sink) | sink | – | all | – | – | ✓ |
+| [`transform`](#transform-stage) | stage | `cel` | per signal | – | – | ✓ |
+| [`validation`](#validation-stage) | stage | `cel` | per signal | – | – | ✓ |
+| [`value_map`](#value-map-stage) | stage | `static`, `nats_kv` | all | – | – | ✓ |
 | [`broker`](#broker-sink) | sink | `nats`, `kafka`, `amqp` | per signal (`destination`) | – | – | ✓ |
 | [`buffer`](#buffer-sink) | sink | `sqlite` | all | – | writes the queue | ✓ |
 | [`debug`](#debug-sink) | sink | – | all | – | – | – |
+| [`noop`](#no-op-sink) | sink | – | all | – | – | – |
+| [`object_storage`](#object-storage-sink) | sink | `s3` | per signal (`object_key`) | – | – | – |
+| [`otlp`](#otlp-sink) | sink | – | all | – | – | ✓ |
 
 - **Holds events back:** the caller waits while the stage holds an event, which counts toward the [Hold Times](#hold-times) a line may add up.
 - **State on disk:** everything else works in memory; only a buffer keeps events on the instance's disk, between two lines. See [Buffers](#buffers).
@@ -116,135 +118,6 @@ Sources are the entry points of a line that produce or receive data events.
 | [`buffer`](#buffer-source) | Reads a queue on the instance's disk that a Buffer Sink writes, through a driver (SQLite), and delivers it with retries; see [Buffers](#buffers) |
 | [`generator`](#generator-source) | Emits empty events at a fixed interval, for testing lines |
 | [`otlp`](#otlp-source) | Receives OpenTelemetry Protocol (OTLP) data over HTTP and gRPC, optionally with request headers as resource attributes |
-
-### Generator Source
-
-Emits an empty event at a fixed interval, for testing how a line is wired. Stages that count or inspect records, like `batch` or `filter`, ignore the events.
-
-**Type:** `generator`
-
-<!-- reference: source/generator -->
-**Configuration:**
-
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `interval` | string | Yes | - | Time interval between events (e.g., `"5s"`, `"1m"`) |
-<!-- /reference -->
-
-**Example:**
-
-```json
-{
-  "name": "event-generator",
-  "type": "generator",
-  "spec": {
-    "interval": "5s"
-  }
-}
-```
-
-### OTLP Source
-
-Receives OpenTelemetry Protocol data over HTTP (OTLP/HTTP), over gRPC (OTLP/gRPC), or both. Set `http_port`, `grpc_port` or both; a line that uses both gets the data of either protocol.
-
-**Type:** `otlp`
-
-<!-- reference: source/otlp -->
-**Configuration:**
-
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `http_port` | int | One of `http_port`, `grpc_port` | - | Port for OTLP/HTTP, on all network interfaces; usually `4318` |
-| `grpc_port` | int | One of `grpc_port`, `http_port` | - | Port for OTLP/gRPC, on all network interfaces; usually `4317`. Must differ from `http_port` |
-| `delivery_timeout` | string | No | `8s` | Maximum time to pass a request on to the stages and sinks, as a Go duration. A request that takes longer is cancelled and answered with `503`, which clients retry |
-| `retry_after` | string | No | `5s` | How long clients should wait before retrying a `503`, as a Go duration. Sent as the `Retry-After` header in whole seconds, rounded up |
-| `header_attributes` | map of string | No | - | Request headers to copy into resource attributes, as header name → attribute key, e.g. `{"X-Tram-Router": "tram.router.id"}`. Over gRPC, the metadata of the same name. See below |
-| `max_request_bytes` | int | No | `20971520 (20 MiB)` | Largest request accepted, in bytes, from 1024 to 1073741824 (1 GiB). Applies to the body as sent and after decompression; larger requests are refused with `413` (`ResourceExhausted` over gRPC) before they are decoded. See below |
-<!-- /reference -->
-
-**Example:**
-
-```json
-{
-  "name": "otlp-receiver",
-  "type": "otlp",
-  "spec": {
-    "http_port": 4318,
-    "grpc_port": 4317
-  }
-}
-```
-
-**Header attributes:** a proxy in front of TRAM, e.g. one ingress per tenant, can tell TRAM something about a request that the client must not choose, such as the tenant or the router its data belongs to, by setting a header. `header_attributes` makes that part of the data: the source sets the attribute on every resource of the request, where stages and sinks read it, e.g. a broker sink's destination `'router.' + resource.attributes.get_attr('tram.router.id') + '.logs'`, and where it survives a broker between lines, since broker messages carry no headers.
-
-```json
-{
-  "name": "customer-in",
-  "type": "otlp",
-  "spec": {
-    "http_port": 4318,
-    "grpc_port": 4317,
-    "header_attributes": { "X-Tram-Router": "tram.router.id" }
-  }
-}
-```
-
-The header decides the attribute alone: a value the client put into the attribute itself is replaced, and removed when the header is missing or empty. A header with several values is refused (`422`, `InvalidArgument` over gRPC), since it is unclear which one the proxy meant, e.g. when it appended its value to a header the client sent instead of replacing it. The header is only as trustworthy as the way to TRAM: let only the proxy reach the source's port, e.g. with a network policy, and have it replace the header rather than add to it.
-
-**Request size:** `max_request_bytes` keeps requests below what the line can pass on. A [Broker Sink](#broker-sink) rejects an event with a message larger than the broker accepts (NATS: `max_payload`, 1 MB by default), but only after it has sent the event's other messages (with `oversize: split`, it splits such a message instead, see Oversize under the Broker Sink), and a [Buffer Sink](#buffer-sink) rejects an event larger than its `max_bytes`. Refusing such requests at the source answers the client with `413` before anything is decoded or sent, so nothing is delivered in part. The limit counts the request's encoding, protobuf or JSON; JSON is larger than the protobuf a sink sends, so without a [Batch Stage](#batch-stage) in between, every message a sink builds from the request stays below it. A batch stage merges requests, so keep its `max_bytes` below the limit downstream as well:
-
-```json
-{
-  "name": "otlp-receiver",
-  "type": "otlp",
-  "spec": {
-    "http_port": 4318,
-    "max_request_bytes": 1000000
-  }
-}
-```
-
-**Responses** (OTLP/HTTP status, OTLP/gRPC code):
-
-| HTTP | gRPC | When |
-|------|------|------|
-| `200` | `OK` | Empty response message in the request's encoding, once all sinks have accepted the data |
-| `422` | `InvalidArgument` | Body cannot be read or parsed, contains a duplicate key, or holds data rejected by a stage or sink (e.g. `validation` with `on_mismatch: reject`) |
-| `413` | `ResourceExhausted` | Body larger than `max_request_bytes` (20 MiB by default), also after decompression |
-| `415` | - | Other content types or encodings |
-| `503` | `Unavailable` | Passing the data on failed or took longer than `delivery_timeout`; sent with a `Retry-After` header over HTTP and a `RetryInfo` detail over gRPC, both from `retry_after`. The only status OTLP clients retry — the only answer the request itself did not cause |
-
-??? note "Behavior"
-
-    - Accepts `POST` requests on `/v1/logs`, `/v1/metrics` and `/v1/traces` with a protobuf (`application/x-protobuf`) or JSON (`application/json`) body. Requests without a content type are read as protobuf
-    - Bodies may be compressed with `Content-Encoding: gzip` or `zstd`, see [Compression](#compression)
-    - Each request becomes one event and is passed on as a whole
-    - A request in which a key appears twice in the same key-value list is refused with `422`: the attributes of a resource, scope, log record, span, span event, span link, data point or exemplar, a metric's metadata, and key-value lists nested in values or log bodies. OTLP requires unique keys; with a key twice, a stage could check one value while a sink routes by the other. The same key in different lists, e.g. on the resource and on a record, is allowed
-    - A rejection is answered with `422` wherever it comes from, including a sink whose destination refuses the data permanently, e.g. an [OTLP Sink](#otlp-sink) whose destination answers `401`, `403` or `404` because of its own configuration. The client then drops data it did not cause to be refused
-    - The default `delivery_timeout` is below the 10s that OpenTelemetry SDK exporters wait by default, so they get the `503` before they give up. `batch` and `delay` stages have to leave time for it, see [Hold Times](#hold-times). Raise it for lines that take longer, e.g. with a `delay` stage or slow sinks, and for clients that wait longer, like the OpenTelemetry Collector (30s by default). A batch that is already being sent when the timeout expires is still awaited, since it holds data of other requests too
-    - A request may take up to 1 minute to send, which leaves time for large bodies on slow connections
-    - The ports are opened when the line is created, so a port that is already in use fails the line creation. An update that keeps the source keeps its ports open
-    - Over gRPC, it serves the OTLP `LogsService`, `MetricsService` and `TraceService`, without TLS. Messages may be compressed with gzip or zstd; `max_request_bytes` applies to the decompressed message
-    - Partial success is not used: a request is accepted or refused as a whole, over both protocols
-    - Header names in `header_attributes` are matched regardless of case. Two headers may not set the same attribute
-
-#### Performance
-
-Each request costs a fixed amount on top of its records, so small requests are expensive per record: let senders batch, e.g. with the batch processor of an OpenTelemetry SDK or Collector, rather than sending every record on its own. The gRPC rows include the client's encoding, measured in the same process, so they are not directly comparable with the HTTP rows, which start from an encoded body.
-
-<!-- BEGIN benchreport:component:otlp-source -->
-| Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
-|---|---|---|---|---|---|
-| OTLP source: decoding a request | 1.57 µs | 2.00 µs | 34.3 | 636 k | ±5% |
-| OTLP source over gRPC: request with the client's encoding | 2.54 µs | 2.94 µs | 34.4 | 394 k | ±1% |
-
-| Component | Per event | CPU per event | Allocs per event | Spread |
-|---|---|---|---|---|
-| OTLP source: request with one record | 6.80 µs | 10.21 µs | 87 | ±8% |
-| OTLP source over gRPC: request with one record | 31.83 µs | 42.20 µs | 235 | ±2% |
-
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
-<!-- END benchreport:component:otlp-source -->
 
 ### Broker Source
 
@@ -395,8 +268,6 @@ Workers process messages in parallel; more `workers` lower the cost per record u
 Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:broker-source -->
 
----
-
 ### Buffer Source
 
 Reads the queue a [Buffer Sink](#buffer-sink) of the same instance writes and delivers its events to the stages and sinks of its line. A delivery that fails is retried with exponential backoff until the queue's `max_age`; see [Buffers](#buffers) for how the two lines work together. Payloads the sink [compressed](#compression) are decompressed first.
@@ -459,6 +330,135 @@ Every delivered event is removed from the queue, which writes to disk too, so si
 Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:buffer-source -->
 
+### Generator Source
+
+Emits an empty event at a fixed interval, for testing how a line is wired. Stages that count or inspect records, like `batch` or `filter`, ignore the events.
+
+**Type:** `generator`
+
+<!-- reference: source/generator -->
+**Configuration:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `interval` | string | Yes | - | Time interval between events (e.g., `"5s"`, `"1m"`) |
+<!-- /reference -->
+
+**Example:**
+
+```json
+{
+  "name": "event-generator",
+  "type": "generator",
+  "spec": {
+    "interval": "5s"
+  }
+}
+```
+
+### OTLP Source
+
+Receives OpenTelemetry Protocol data over HTTP (OTLP/HTTP), over gRPC (OTLP/gRPC), or both. Set `http_port`, `grpc_port` or both; a line that uses both gets the data of either protocol.
+
+**Type:** `otlp`
+
+<!-- reference: source/otlp -->
+**Configuration:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `http_port` | int | One of `http_port`, `grpc_port` | - | Port for OTLP/HTTP, on all network interfaces; usually `4318` |
+| `grpc_port` | int | One of `grpc_port`, `http_port` | - | Port for OTLP/gRPC, on all network interfaces; usually `4317`. Must differ from `http_port` |
+| `delivery_timeout` | string | No | `8s` | Maximum time to pass a request on to the stages and sinks, as a Go duration. A request that takes longer is cancelled and answered with `503`, which clients retry |
+| `retry_after` | string | No | `5s` | How long clients should wait before retrying a `503`, as a Go duration. Sent as the `Retry-After` header in whole seconds, rounded up |
+| `header_attributes` | map of string | No | - | Request headers to copy into resource attributes, as header name → attribute key, e.g. `{"X-Tram-Router": "tram.router.id"}`. Over gRPC, the metadata of the same name. See below |
+| `max_request_bytes` | int | No | `20971520 (20 MiB)` | Largest request accepted, in bytes, from 1024 to 1073741824 (1 GiB). Applies to the body as sent and after decompression; larger requests are refused with `413` (`ResourceExhausted` over gRPC) before they are decoded. See below |
+<!-- /reference -->
+
+**Example:**
+
+```json
+{
+  "name": "otlp-receiver",
+  "type": "otlp",
+  "spec": {
+    "http_port": 4318,
+    "grpc_port": 4317
+  }
+}
+```
+
+**Header attributes:** a proxy in front of TRAM, e.g. one ingress per tenant, can tell TRAM something about a request that the client must not choose, such as the tenant or the router its data belongs to, by setting a header. `header_attributes` makes that part of the data: the source sets the attribute on every resource of the request, where stages and sinks read it, e.g. a broker sink's destination `'router.' + resource.attributes.get_attr('tram.router.id') + '.logs'`, and where it survives a broker between lines, since broker messages carry no headers.
+
+```json
+{
+  "name": "customer-in",
+  "type": "otlp",
+  "spec": {
+    "http_port": 4318,
+    "grpc_port": 4317,
+    "header_attributes": { "X-Tram-Router": "tram.router.id" }
+  }
+}
+```
+
+The header decides the attribute alone: a value the client put into the attribute itself is replaced, and removed when the header is missing or empty. A header with several values is refused (`422`, `InvalidArgument` over gRPC), since it is unclear which one the proxy meant, e.g. when it appended its value to a header the client sent instead of replacing it. The header is only as trustworthy as the way to TRAM: let only the proxy reach the source's port, e.g. with a network policy, and have it replace the header rather than add to it.
+
+**Request size:** `max_request_bytes` keeps requests below what the line can pass on. A [Broker Sink](#broker-sink) rejects an event with a message larger than the broker accepts (NATS: `max_payload`, 1 MB by default), but only after it has sent the event's other messages (with `oversize: split`, it splits such a message instead, see Oversize under the Broker Sink), and a [Buffer Sink](#buffer-sink) rejects an event larger than its `max_bytes`. Refusing such requests at the source answers the client with `413` before anything is decoded or sent, so nothing is delivered in part. The limit counts the request's encoding, protobuf or JSON; JSON is larger than the protobuf a sink sends, so without a [Batch Stage](#batch-stage) in between, every message a sink builds from the request stays below it. A batch stage merges requests, so keep its `max_bytes` below the limit downstream as well:
+
+```json
+{
+  "name": "otlp-receiver",
+  "type": "otlp",
+  "spec": {
+    "http_port": 4318,
+    "max_request_bytes": 1000000
+  }
+}
+```
+
+**Responses** (OTLP/HTTP status, OTLP/gRPC code):
+
+| HTTP | gRPC | When |
+|------|------|------|
+| `200` | `OK` | Empty response message in the request's encoding, once all sinks have accepted the data |
+| `422` | `InvalidArgument` | Body cannot be read or parsed, contains a duplicate key, or holds data rejected by a stage or sink (e.g. `validation` with `on_mismatch: reject`) |
+| `413` | `ResourceExhausted` | Body larger than `max_request_bytes` (20 MiB by default), also after decompression |
+| `415` | - | Other content types or encodings |
+| `503` | `Unavailable` | Passing the data on failed or took longer than `delivery_timeout`; sent with a `Retry-After` header over HTTP and a `RetryInfo` detail over gRPC, both from `retry_after`. The only status OTLP clients retry — the only answer the request itself did not cause |
+
+??? note "Behavior"
+
+    - Accepts `POST` requests on `/v1/logs`, `/v1/metrics` and `/v1/traces` with a protobuf (`application/x-protobuf`) or JSON (`application/json`) body. Requests without a content type are read as protobuf
+    - Bodies may be compressed with `Content-Encoding: gzip` or `zstd`, see [Compression](#compression)
+    - Each request becomes one event and is passed on as a whole
+    - A request in which a key appears twice in the same key-value list is refused with `422`: the attributes of a resource, scope, log record, span, span event, span link, data point or exemplar, a metric's metadata, and key-value lists nested in values or log bodies. OTLP requires unique keys; with a key twice, a stage could check one value while a sink routes by the other. The same key in different lists, e.g. on the resource and on a record, is allowed
+    - A rejection is answered with `422` wherever it comes from, including a sink whose destination refuses the data permanently, e.g. an [OTLP Sink](#otlp-sink) whose destination answers `401`, `403` or `404` because of its own configuration. The client then drops data it did not cause to be refused
+    - The default `delivery_timeout` is below the 10s that OpenTelemetry SDK exporters wait by default, so they get the `503` before they give up. `batch` and `delay` stages have to leave time for it, see [Hold Times](#hold-times). Raise it for lines that take longer, e.g. with a `delay` stage or slow sinks, and for clients that wait longer, like the OpenTelemetry Collector (30s by default). A batch that is already being sent when the timeout expires is still awaited, since it holds data of other requests too
+    - A request may take up to 1 minute to send, which leaves time for large bodies on slow connections
+    - The ports are opened when the line is created, so a port that is already in use fails the line creation. An update that keeps the source keeps its ports open
+    - Over gRPC, it serves the OTLP `LogsService`, `MetricsService` and `TraceService`, without TLS. Messages may be compressed with gzip or zstd; `max_request_bytes` applies to the decompressed message
+    - Partial success is not used: a request is accepted or refused as a whole, over both protocols
+    - Header names in `header_attributes` are matched regardless of case. Two headers may not set the same attribute
+
+#### Performance
+
+Each request costs a fixed amount on top of its records, so small requests are expensive per record: let senders batch, e.g. with the batch processor of an OpenTelemetry SDK or Collector, rather than sending every record on its own. The gRPC rows include the client's encoding, measured in the same process, so they are not directly comparable with the HTTP rows, which start from an encoded body.
+
+<!-- BEGIN benchreport:component:otlp-source -->
+| Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
+|---|---|---|---|---|---|
+| OTLP source: decoding a request | 1.57 µs | 2.00 µs | 34.3 | 636 k | ±5% |
+| OTLP source over gRPC: request with the client's encoding | 2.54 µs | 2.94 µs | 34.4 | 394 k | ±1% |
+
+| Component | Per event | CPU per event | Allocs per event | Spread |
+|---|---|---|---|---|
+| OTLP source: request with one record | 6.80 µs | 10.21 µs | 87 | ±8% |
+| OTLP source over gRPC: request with one record | 31.83 µs | 42.20 µs | 235 | ±2% |
+
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+<!-- END benchreport:component:otlp-source -->
+
 ## 🔧 Stages
 
 Stages process, transform, or filter data between sources and sinks.
@@ -478,211 +478,6 @@ Stages process, transform, or filter data between sources and sinks.
 | [`transform`](#transform-stage) | Sets, deletes, renames and truncates attributes with the statements of its driver, e.g. CEL |
 | [`validation`](#validation-stage) | Accepts, drops or rejects whole events by the rules of its driver, e.g. CEL |
 | [`value_map`](#value-map-stage) | Copies an attribute value to another attribute by looking it up in a table |
-
-### Filter Stage
-
-Keeps only the records that match the rules of the driver chosen by `driver`, decided per log record, metric data point and span. The driver's options are under the driver's name, e.g. `cel:`. To accept or reject whole events instead, use the [Validation Stage](#validation-stage).
-
-**Type:** `filter`
-
-<!-- reference: stage/filter -->
-**Configuration:**
-
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `driver` | string | Yes | - | The technology of the rules: `cel` (Common Expression Language) |
-| `cel` | object | With `driver: cel` | - | Options of the `cel` driver, see below |
-
-**Options of the `cel` driver:**
-
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `logs` | string | One of `logs`, `metrics`, `traces` | - | CEL expression evaluated per log record. Must return a boolean |
-| `metrics` | string | One of `metrics`, `logs`, `traces` | - | CEL expression evaluated per metric data point. Must return a boolean |
-| `traces` | string | One of `traces`, `logs`, `metrics` | - | CEL expression evaluated per span. Must return a boolean |
-<!-- /reference -->
-
-Signal types without an expression are passed on unfiltered. Use `"false"` to remove a signal type completely.
-
-**CEL Expression Context:**
-
-| Expression | Variables |
-|------------|-----------|
-| `logs` | `resource` (Resource), `scope` (InstrumentationScope), `record` (LogRecord) |
-| `metrics` | `resource`, `scope`, `metric` (Metric), `datapoint` (the data point; its type depends on the metric type) |
-| `traces` | `resource`, `scope`, `span` (Span) |
-
-`resource` and `scope` are empty messages when the payload has none, so their fields can be accessed without checks. Field names follow the OTLP protobuf definitions, e.g. `record.severity_text`, `span.name`, `datapoint.attributes`. The functions are [those of every CEL expression](#-cel-expressions), e.g. `attr(record.attributes, 'customer') == 'acme'`.
-
-**Example:** split logs by customer into two branches:
-
-```json
-"stages": [
-  {
-    "name": "customer-a",
-    "type": "filter",
-    "from": "otlp-in",
-    "spec": {
-      "driver": "cel",
-      "cel": {
-        "logs": "record.attributes.exists(a, a.key == 'customer' && a.value.string_value == 'A')"
-      }
-    }
-  },
-  {
-    "name": "other-customers",
-    "type": "filter",
-    "from": "otlp-in",
-    "spec": {
-      "driver": "cel",
-      "cel": {
-        "logs": "!record.attributes.exists(a, a.key == 'customer' && a.value.string_value == 'A')"
-      }
-    }
-  }
-]
-```
-
-**Additional Examples** (the `cel` options):
-
-Keep only ERROR logs:
-```json
-{ "logs": "record.severity_text == 'ERROR'" }
-```
-
-Keep only the data points of one metric:
-```json
-{ "metrics": "metric.name == 'http.server.request.duration'" }
-```
-
-Keep only spans of one service:
-```json
-{ "traces": "resource.attributes.exists(a, a.key == 'service.name' && a.value.string_value == 'checkout')" }
-```
-
-??? note "Behavior"
-
-    - Kept records are passed on in their original resource and scope; nothing is copied, and containers without remaining records are removed. If no record is kept, nothing is passed on
-    - When splitting into branches, write the last branch as the negation of the others, so every record ends up in exactly one branch
-    - A rule that fails for a record, e.g. a CEL expression accessing a missing list index, rejects the whole event. The OTLP source answers with HTTP 422, the Broker Source rejects the message instead of redelivering it
-    - Place a batch stage before the filters to merge many small requests first; each branch then receives one filtered batch
-
-#### Performance
-
-The expression runs once per log record, data point or span. Put filters early in a line, so the stages and sinks below handle only what is kept.
-
-<!-- BEGIN benchreport:component:filter -->
-| Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
-|---|---|---|---|---|---|
-| filter (CEL), keeping half of the records | 1.05 µs | 1.23 µs | 12.1 | 956 k | ±2% |
-| filter (CEL), keeping all records | 447.8 ns | 552.3 ns | 5.0 | 2.23 M | ±3% |
-
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
-<!-- END benchreport:component:filter -->
-
-### Validation Stage
-
-Checks each incoming event as a whole — one OTLP request, one broker message, or one batch — against the rules of the driver chosen by `driver`, and passes it on, drops it, or rejects it. The driver's options are under the driver's name, e.g. `cel:`. To keep only matching records, use the [Filter Stage](#filter-stage).
-
-**Type:** `validation`
-
-<!-- reference: stage/validation -->
-**Configuration:**
-
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `driver` | string | Yes | - | The technology of the rules: `cel` (Common Expression Language) |
-| `on_mismatch` | string | Yes | - | Action when a signal does not match its rule: `"drop"` or `"reject"` |
-| `cel` | object | With `driver: cel` | - | Options of the `cel` driver, see below |
-
-**Options of the `cel` driver:**
-
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `logs` | string | No | - | CEL expression evaluated once for all logs of an event. Must return a boolean; an expression of another type fails when the Line is loaded. Without it, all logs match |
-| `metrics` | string | No | - | CEL expression evaluated once for all metrics of an event. Must return a boolean; an expression of another type fails when the Line is loaded. Without it, all metrics match |
-| `traces` | string | No | - | CEL expression evaluated once for all traces of an event. Must return a boolean; an expression of another type fails when the Line is loaded. Without it, all traces match |
-<!-- /reference -->
-
-**CEL Expression Context:**
-- Each expression receives the complete payload of its signal type: `logs` (LogsData), `metrics` (MetricsData), or `traces` (TracesData), and has the [functions of every CEL expression](#-cel-expressions)
-- An event can contain several signal types, e.g. after a batch stage. Each type present is checked with its own expression
-- Use the full protobuf structure, e.g. `logs.resource_logs.all(...)`, and write the expression as a condition that every accepted delivery has to fulfil
-
-**On Mismatch Behavior:**
-- `drop` - Removes all data of the signal type that did not match. Other signal types of the event are still passed on; if nothing is left, nothing is passed on
-- `reject` - Rejects the whole event with an error. The OTLP source answers with HTTP 422, the Broker Source rejects the message instead of redelivering it
-
-**Example:** reject log deliveries in which a resource has no `service.name`:
-
-```json
-{
-  "name": "require-service-name",
-  "type": "validation",
-  "from": "source",
-  "spec": {
-    "driver": "cel",
-    "on_mismatch": "reject",
-    "cel": {
-      "logs": "logs.resource_logs.all(r, r.resource.attributes.exists(a, a.key == 'service.name'))"
-    }
-  }
-}
-```
-
-**Additional Examples:**
-
-Drop metric deliveries that contain a metric without a name:
-```json
-{
-  "driver": "cel",
-  "on_mismatch": "drop",
-  "cel": {
-    "metrics": "metrics.resource_metrics.all(r, r.scope_metrics.all(s, s.metrics.all(m, m.name != '')))"
-  }
-}
-```
-
-Reject trace deliveries that contain a span without a valid trace ID:
-```json
-{
-  "driver": "cel",
-  "on_mismatch": "reject",
-  "cel": {
-    "traces": "traces.resource_spans.all(r, r.scope_spans.all(s, s.spans.all(span, size(span.trace_id) == 16)))"
-  }
-}
-```
-
-Reject log deliveries that contain a record whose `tenant.id` is not a lowercase UUID. `matches` takes an RE2 regular expression and finds it anywhere in the value, so anchor it with `^` and `$`. Checking a value that a [Broker Sink](#broker-sink) puts into its NATS subjects keeps out dots, whitespace and wildcards, which would make the subject invalid or change its meaning:
-```json
-{
-  "driver": "cel",
-  "on_mismatch": "reject",
-  "cel": {
-    "logs": "logs.resource_logs.all(r, r.scope_logs.all(s, s.log_records.all(record, record.attributes.exists(a, a.key == 'tenant.id' && a.value.string_value.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')))))"
-  }
-}
-```
-
-??? note "Behavior"
-
-    - The decision applies to the whole event. An expression like `log_records.exists(record, record.severity_text == 'ERROR')` passes on a delivery with one ERROR and many INFO records in full, including the INFO records
-    - A rule that fails for an event, e.g. a CEL expression accessing a missing list index, rejects the whole event regardless of `on_mismatch`. The OTLP source answers with HTTP 422, the Broker Source rejects the message instead of redelivering it
-    - Place validation stages with `on_mismatch: reject` before a batch stage, so one invalid delivery does not reject the deliveries batched with it
-
-#### Performance
-
-An expression that only looks at resources is far cheaper than one that walks every record, since there are far fewer resources than records; prefer resource-level rules where they suffice.
-
-<!-- BEGIN benchreport:component:validation -->
-| Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
-|---|---|---|---|---|---|
-| validation (CEL), record-level expression | 455.6 ns | 569.2 ns | 5.1 | 2.19 M | ±4% |
-| validation (CEL), resource-level expression | 10.4 ns | 12.3 ns | 0.1 | 95.85 M | ±24% ⚠️ |
-
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
-<!-- END benchreport:component:validation -->
 
 ### Batch Stage
 
@@ -740,6 +535,137 @@ Batching costs little per record and lowers the fixed costs per event of everyth
 
 Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:batch -->
+
+### Decryption Stage
+
+Reverses the [Encryption Stage](#encryption-stage): decrypts the `target` attribute of every log record, span and data point, removes it and puts the fields it held back where they were, with their types. Which fields those are is part of what is encrypted, so the stage lists none. Entries without the target pass through unchanged, so the stage is idempotent and can sit in a branch that also receives plaintext. The `driver` and key have to match the key that encrypted the entries, no matter which line or producer encrypted them: `local` (the raw AES-256 key, in a Kubernetes `Line` resource via `secretKeyRef`) or `stackit-kms` (the STACKIT KMS key that wrapped the data key, which the stage unwraps).
+
+**Type:** `decryption`
+
+<!-- reference: stage/decryption -->
+**Configuration:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `driver` | string | Yes | - | Key source: `local` or `stackit-kms`; its options go under a key of the same name |
+| `target` | string | No | `tram.encrypted` | Attribute that holds the encrypted fields as a JWE; has to match the `target` of the encryption stage. Which fields it holds is part of what is encrypted, so they need not be listed here |
+| `local` | object | With `driver: local` | - | Options of the `local` driver, see below |
+| `stackit-kms` | object | With `driver: stackit-kms` | - | Options of the `stackit-kms` driver, see below |
+
+**Options of the `local` driver:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `key` | string | No | - | Base64-encoded 32-byte key; exactly one of `key`, `key_env`, `key_file` |
+| `key_env` | string | No | - | Environment variable holding the base64-encoded key |
+| `key_file` | string | No | - | File holding the base64-encoded key |
+
+**Options of the `stackit-kms` driver:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `project_id` | string | Yes | - | STACKIT project UUID |
+| `region` | string | Yes | - | Region of the key ring, e.g. `eu01` |
+| `keyring_id` | string | Yes | - | Key ring UUID |
+| `key_id` | string | Yes | - | Key UUID |
+| `key_version` | int | Yes | - | Version of the key that wraps the data keys |
+| `endpoint` | string | No | `https://kms.api.<region>.stackit.cloud` | KMS API base URL |
+| `token` | string | No | `SDK default auth` | Bearer token of a STACKIT service account |
+<!-- /reference -->
+
+**Example:**
+
+```json
+{
+  "name": "decrypt",
+  "type": "decryption",
+  "from": "otlp",
+  "spec": {
+    "driver": "local",
+    "local": { "key": "<base64-encoded 32-byte key>" },
+    "target": "encrypted.data"
+  }
+}
+```
+
+In a Kubernetes `Line` resource, the key can come from a secret instead of the spec:
+
+```yaml
+spec:
+  stages:
+    - name: decrypt
+      type: decryption
+      from: otlp
+      spec:
+        driver: local
+        local:
+          key:
+            secretKeyRef: { name: tram-encryption-key, key: key }
+        target: encrypted.data
+```
+
+With the `stackit-kms` driver, the stage unwraps the data key of each entry via the KMS (once per data key) and decrypts locally. Point it at the KMS key that encrypted the entries — they may well come from a different line:
+
+```json
+{
+  "name": "decrypt",
+  "type": "decryption",
+  "from": "otlp",
+  "spec": {
+    "driver": "stackit-kms",
+    "stackit-kms": {
+      "project_id": "<project UUID>",
+      "region": "eu01",
+      "keyring_id": "<key ring UUID>",
+      "key_id": "<key UUID>",
+      "key_version": 1,
+      "token": "<STACKIT service account token>"
+    }
+  }
+}
+```
+
+In a Kubernetes `Line` resource, the token can come from a secret instead of the spec:
+
+```yaml
+spec:
+  stages:
+    - name: decrypt
+      type: decryption
+      from: otlp
+      spec:
+        driver: stackit-kms
+        stackit-kms:
+          project_id: <project UUID>
+          region: eu01
+          keyring_id: <key ring UUID>
+          key_id: <key UUID>
+          key_version: 1
+          token:
+            secretKeyRef: { name: stackit-kms-token, key: token }
+```
+
+??? note "Behavior"
+
+    - After decryption the entry has its fields back and no target, so downstream stages and sinks see the entry as it was before the encryption stage and routing on decrypted attributes works. Restored attributes follow the entry's other attributes, so their order may differ
+    - An entry whose `kid` or `alg` differs from the driver's key (e.g. after `key` or `key_version` changed; the stage's own data keys rotate without that), whose JWE was altered or moved to another attribute or signal, or whose target is no JWE at all, rejects the event (the OTLP source answers with 422)
+    - A restored field never overwrites: an entry that has one of the bundled fields again, e.g. added on the way, rejects the event
+    - Every data key is unwrapped once and kept in memory (up to 1024), so entries of the same data key do not unwrap it again; with `stackit-kms`, that is one KMS `decrypt` call per data key, e.g. one per hour and encrypting instance, and again after a restart
+    - The stage never modifies the incoming event; it forwards a copy, so sibling branches see the ciphertext
+    - The stage holds no events back and does not count toward the [Hold Times](#hold-times)
+
+#### Performance
+
+Decrypting an entry costs one decryption plus reading its fields back; every field in the bundle adds work, so encrypt only what needs it.
+
+<!-- BEGIN benchreport:component:decryption -->
+| Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
+|---|---|---|---|---|---|
+| decryption, body only | 644.2 ns | 972.7 ns | 12.0 | 1.55 M | ±3% |
+| decryption, body and attributes | 2.23 µs | 3.13 µs | 57.0 | 448 k | ±3% |
+
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+<!-- END benchreport:component:decryption -->
 
 ### Delay Stage
 
@@ -1006,136 +932,106 @@ Encrypting several fields of an entry costs one encryption; every field adds the
 Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:encryption -->
 
-### Decryption Stage
+### Filter Stage
 
-Reverses the [Encryption Stage](#encryption-stage): decrypts the `target` attribute of every log record, span and data point, removes it and puts the fields it held back where they were, with their types. Which fields those are is part of what is encrypted, so the stage lists none. Entries without the target pass through unchanged, so the stage is idempotent and can sit in a branch that also receives plaintext. The `driver` and key have to match the key that encrypted the entries, no matter which line or producer encrypted them: `local` (the raw AES-256 key, in a Kubernetes `Line` resource via `secretKeyRef`) or `stackit-kms` (the STACKIT KMS key that wrapped the data key, which the stage unwraps).
+Keeps only the records that match the rules of the driver chosen by `driver`, decided per log record, metric data point and span. The driver's options are under the driver's name, e.g. `cel:`. To accept or reject whole events instead, use the [Validation Stage](#validation-stage).
 
-**Type:** `decryption`
+**Type:** `filter`
 
-<!-- reference: stage/decryption -->
+<!-- reference: stage/filter -->
 **Configuration:**
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `driver` | string | Yes | - | Key source: `local` or `stackit-kms`; its options go under a key of the same name |
-| `target` | string | No | `tram.encrypted` | Attribute that holds the encrypted fields as a JWE; has to match the `target` of the encryption stage. Which fields it holds is part of what is encrypted, so they need not be listed here |
-| `local` | object | With `driver: local` | - | Options of the `local` driver, see below |
-| `stackit-kms` | object | With `driver: stackit-kms` | - | Options of the `stackit-kms` driver, see below |
+| `driver` | string | Yes | - | The technology of the rules: `cel` (Common Expression Language) |
+| `cel` | object | With `driver: cel` | - | Options of the `cel` driver, see below |
 
-**Options of the `local` driver:**
+**Options of the `cel` driver:**
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `key` | string | No | - | Base64-encoded 32-byte key; exactly one of `key`, `key_env`, `key_file` |
-| `key_env` | string | No | - | Environment variable holding the base64-encoded key |
-| `key_file` | string | No | - | File holding the base64-encoded key |
-
-**Options of the `stackit-kms` driver:**
-
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `project_id` | string | Yes | - | STACKIT project UUID |
-| `region` | string | Yes | - | Region of the key ring, e.g. `eu01` |
-| `keyring_id` | string | Yes | - | Key ring UUID |
-| `key_id` | string | Yes | - | Key UUID |
-| `key_version` | int | Yes | - | Version of the key that wraps the data keys |
-| `endpoint` | string | No | `https://kms.api.<region>.stackit.cloud` | KMS API base URL |
-| `token` | string | No | `SDK default auth` | Bearer token of a STACKIT service account |
+| `logs` | string | One of `logs`, `metrics`, `traces` | - | CEL expression evaluated per log record. Must return a boolean |
+| `metrics` | string | One of `metrics`, `logs`, `traces` | - | CEL expression evaluated per metric data point. Must return a boolean |
+| `traces` | string | One of `traces`, `logs`, `metrics` | - | CEL expression evaluated per span. Must return a boolean |
 <!-- /reference -->
 
-**Example:**
+Signal types without an expression are passed on unfiltered. Use `"false"` to remove a signal type completely.
+
+**CEL Expression Context:**
+
+| Expression | Variables |
+|------------|-----------|
+| `logs` | `resource` (Resource), `scope` (InstrumentationScope), `record` (LogRecord) |
+| `metrics` | `resource`, `scope`, `metric` (Metric), `datapoint` (the data point; its type depends on the metric type) |
+| `traces` | `resource`, `scope`, `span` (Span) |
+
+`resource` and `scope` are empty messages when the payload has none, so their fields can be accessed without checks. Field names follow the OTLP protobuf definitions, e.g. `record.severity_text`, `span.name`, `datapoint.attributes`. The functions are [those of every CEL expression](#-cel-expressions), e.g. `attr(record.attributes, 'customer') == 'acme'`.
+
+**Example:** split logs by customer into two branches:
 
 ```json
-{
-  "name": "decrypt",
-  "type": "decryption",
-  "from": "otlp",
-  "spec": {
-    "driver": "local",
-    "local": { "key": "<base64-encoded 32-byte key>" },
-    "target": "encrypted.data"
-  }
-}
-```
-
-In a Kubernetes `Line` resource, the key can come from a secret instead of the spec:
-
-```yaml
-spec:
-  stages:
-    - name: decrypt
-      type: decryption
-      from: otlp
-      spec:
-        driver: local
-        local:
-          key:
-            secretKeyRef: { name: tram-encryption-key, key: key }
-        target: encrypted.data
-```
-
-With the `stackit-kms` driver, the stage unwraps the data key of each entry via the KMS (once per data key) and decrypts locally. Point it at the KMS key that encrypted the entries — they may well come from a different line:
-
-```json
-{
-  "name": "decrypt",
-  "type": "decryption",
-  "from": "otlp",
-  "spec": {
-    "driver": "stackit-kms",
-    "stackit-kms": {
-      "project_id": "<project UUID>",
-      "region": "eu01",
-      "keyring_id": "<key ring UUID>",
-      "key_id": "<key UUID>",
-      "key_version": 1,
-      "token": "<STACKIT service account token>"
+"stages": [
+  {
+    "name": "customer-a",
+    "type": "filter",
+    "from": "otlp-in",
+    "spec": {
+      "driver": "cel",
+      "cel": {
+        "logs": "record.attributes.exists(a, a.key == 'customer' && a.value.string_value == 'A')"
+      }
+    }
+  },
+  {
+    "name": "other-customers",
+    "type": "filter",
+    "from": "otlp-in",
+    "spec": {
+      "driver": "cel",
+      "cel": {
+        "logs": "!record.attributes.exists(a, a.key == 'customer' && a.value.string_value == 'A')"
+      }
     }
   }
-}
+]
 ```
 
-In a Kubernetes `Line` resource, the token can come from a secret instead of the spec:
+**Additional Examples** (the `cel` options):
 
-```yaml
-spec:
-  stages:
-    - name: decrypt
-      type: decryption
-      from: otlp
-      spec:
-        driver: stackit-kms
-        stackit-kms:
-          project_id: <project UUID>
-          region: eu01
-          keyring_id: <key ring UUID>
-          key_id: <key UUID>
-          key_version: 1
-          token:
-            secretKeyRef: { name: stackit-kms-token, key: token }
+Keep only ERROR logs:
+```json
+{ "logs": "record.severity_text == 'ERROR'" }
+```
+
+Keep only the data points of one metric:
+```json
+{ "metrics": "metric.name == 'http.server.request.duration'" }
+```
+
+Keep only spans of one service:
+```json
+{ "traces": "resource.attributes.exists(a, a.key == 'service.name' && a.value.string_value == 'checkout')" }
 ```
 
 ??? note "Behavior"
 
-    - After decryption the entry has its fields back and no target, so downstream stages and sinks see the entry as it was before the encryption stage and routing on decrypted attributes works. Restored attributes follow the entry's other attributes, so their order may differ
-    - An entry whose `kid` or `alg` differs from the driver's key (e.g. after `key` or `key_version` changed; the stage's own data keys rotate without that), whose JWE was altered or moved to another attribute or signal, or whose target is no JWE at all, rejects the event (the OTLP source answers with 422)
-    - A restored field never overwrites: an entry that has one of the bundled fields again, e.g. added on the way, rejects the event
-    - Every data key is unwrapped once and kept in memory (up to 1024), so entries of the same data key do not unwrap it again; with `stackit-kms`, that is one KMS `decrypt` call per data key, e.g. one per hour and encrypting instance, and again after a restart
-    - The stage never modifies the incoming event; it forwards a copy, so sibling branches see the ciphertext
-    - The stage holds no events back and does not count toward the [Hold Times](#hold-times)
+    - Kept records are passed on in their original resource and scope; nothing is copied, and containers without remaining records are removed. If no record is kept, nothing is passed on
+    - When splitting into branches, write the last branch as the negation of the others, so every record ends up in exactly one branch
+    - A rule that fails for a record, e.g. a CEL expression accessing a missing list index, rejects the whole event. The OTLP source answers with HTTP 422, the Broker Source rejects the message instead of redelivering it
+    - Place a batch stage before the filters to merge many small requests first; each branch then receives one filtered batch
 
 #### Performance
 
-Decrypting an entry costs one decryption plus reading its fields back; every field in the bundle adds work, so encrypt only what needs it.
+The expression runs once per log record, data point or span. Put filters early in a line, so the stages and sinks below handle only what is kept.
 
-<!-- BEGIN benchreport:component:decryption -->
+<!-- BEGIN benchreport:component:filter -->
 | Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
 |---|---|---|---|---|---|
-| decryption, body only | 644.2 ns | 972.7 ns | 12.0 | 1.55 M | ±3% |
-| decryption, body and attributes | 2.23 µs | 3.13 µs | 57.0 | 448 k | ±3% |
+| filter (CEL), keeping half of the records | 1.05 µs | 1.23 µs | 12.1 | 956 k | ±2% |
+| filter (CEL), keeping all records | 447.8 ns | 552.3 ns | 5.0 | 2.23 M | ±3% |
 
 Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
-<!-- END benchreport:component:decryption -->
+<!-- END benchreport:component:filter -->
 
 ### No-op Stage
 
@@ -1172,259 +1068,6 @@ The baseline cost of a stage: what passing an event through one more stage costs
 
 Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:noop -->
-
-### Value Map Stage
-
-Looks up a source attribute in a table for every record and sets a target attribute to the mapped value, or to `default` on a miss (missing attribute or no table entry). A source value maps to a list of values, and the record is passed on **once per value**, each copy with one of them: a tenant with four interested routers becomes four records, one per router. Nothing is filtered, dropped or held back. It maps values by data, a table; to compute attributes from others by logic, use the [Transform Stage](#transform-stage), e.g. after this stage on its result.
-
-The table comes from the driver `driver` names:
-
-- **`static`**: the table is part of the spec, embedded in `table` or read from the JSON file `table_ref`. In a Kubernetes `Line` resource, `table` can come from config maps selected by label; with `merge: union`, a key in several config maps maps to all their values, so a table can keep one config map per link (see [Config Maps](internal/adapters/k8scrd/README.md#config-maps))
-- **`nats_kv`**: the table is a NATS JetStream key-value bucket with one key per pair of values, `<prefix>.<source value>.<target value>`. Adding or removing a value is putting or deleting one key, e.g. `nats kv put routing links.tenant-a.router-1 ""`; the KV value is ignored
-
-**Type:** `value_map`
-
-<!-- reference: stage/value_map -->
-**Configuration:**
-
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `driver` | string | Yes | - | Where the table is kept: `static` (in the spec or a file) or `nats_kv` (a NATS JetStream key-value bucket) |
-| `source_attr` | string | Yes | - | Attribute whose value is looked up |
-| `target_attr` | string | Yes | - | Attribute set to the result of the lookup. An existing attribute of that name is replaced. A record whose source value maps to several values is passed on once per value, each copy with one of them |
-| `default` | string | Yes | - | Value set when the source attribute is missing or its value has no table entry |
-| `level` | string | No | `record` | Level the source attribute is read from: `record` (the record's own attributes) or `resource` (the attributes of the record's resource) |
-| `ready_timeout` | string | No | `1m` | How long the stage waits for the first complete copy of its table before the line's source starts, and an event before it fails. A table kept outside the spec, like `nats_kv`, is loaded when the line starts |
-| `nats_kv` | object | With `driver: nats_kv` | - | Options of the `nats_kv` driver, see below |
-| `static` | object | With `driver: static` | - | Options of the `static` driver, see below |
-
-**Options of the `nats_kv` driver:**
-
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `url` | string | Yes | - | URL of the NATS server, e.g. `nats://nats:4222` |
-| `bucket` | string | Yes | - | Key-value bucket that holds the table. TRAM only reads it; create it and write the keys outside TRAM |
-| `prefix` | string | No | - | Keys of the table are `<prefix>.<source value>.<target value>`; without a prefix, `<source value>.<target value>`. The source value ends at the first dot after the prefix, so target values may contain dots, source values may not. Keys of another form are skipped. The KV value of a key is ignored |
-| `resync` | string | No | `10m` | Interval of complete reloads of the bucket, a safety net for changes the watcher missed; every reconnect reloads as well |
-
-**Options of the `static` driver:**
-
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `table` | map of []string | One of `table`, `table_ref` | - | Embedded lookup table: a source value maps to a target value or a list of target values, e.g. `{"tenant-a": ["router-1", "router-2"]}`; a single string is a list of one. In a Kubernetes `Line` resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps |
-| `table_ref` | string | One of `table_ref`, `table` | - | Path to a JSON file that holds the lookup table as an object of the same form as `table`. Read once when the stage is created; an unreadable file or invalid JSON is rejected. Exactly one of `table` and `table_ref` has to be set |
-<!-- /reference -->
-
-The target attribute is always set on the record itself, whatever `level` the source attribute is read from. A source value that is not a string cannot have a table entry and receives the default value.
-
-**Example:** translate a `team` attribute into a `team.id` attribute; `team-0` has two:
-
-```json
-{
-  "name": "team-ids",
-  "type": "value_map",
-  "from": "otlp-in",
-  "spec": {
-    "source_attr": "team",
-    "target_attr": "team.id",
-    "default": "unassigned",
-    "driver": "static",
-    "static": {
-      "table": {
-        "team-0": ["cart", "checkout"],
-        "team-1": "search"
-      }
-    }
-  }
-}
-```
-
-**Example:** route tenants to routers from a NATS KV bucket, one key per link:
-
-```yaml
-type: value_map
-spec:
-  source_attr: example.tenant.id
-  target_attr: example.router.id
-  default: unknown
-  driver: nats_kv
-  nats_kv:
-    url: nats://nats:4222
-    bucket: routing
-    prefix: links          # keys: links.<tenant>.<router>
-```
-
-**Metrics:** besides the node metrics of its line, the stage records metrics of its own, with the `line` and the `node` of the stage as labels. The line's [`metrics`](docs.md#choosing-the-metrics-of-a-line) turns them on and off: `lookups` (off by default) for the counters per record, `tables` (on by default) for the state of the table:
-
-| Metric | Type | Labels | Description |
-|--------|------|--------|-------------|
-| `tram_stage_value_map_mapped_total` | Counter | `line`, `node`, `signal` | `lookups`: records whose source value the table maps, which received the mapped values |
-| `tram_stage_value_map_lookup_missing_attr_total` | Counter | `line`, `node`, `signal` | `lookups`: records without the source attribute, which received the default value |
-| `tram_stage_value_map_lookup_no_entry_total` | Counter | `line`, `node`, `signal` | `lookups`: records whose source value has no table entry, which received the default value |
-| `tram_stage_value_map_values_total` | Counter | `line`, `node`, `signal` | `lookups`: records the stage passed on, one per value of a mapped record; against `mapped` it shows the fan-out |
-| `tram_stage_value_map_table_keys` | Gauge | `line`, `node` | `tables`: keys of the local copy of the table |
-| `tram_stage_value_map_table_values` | Gauge | `line`, `node` | `tables`: values of all keys of the local copy |
-| `tram_stage_value_map_table_staleness_seconds` | Gauge | `line`, `node` | `tables`: time since the copy was last known to be complete and current; grows while `nats_kv` cannot reach NATS |
-| `tram_stage_value_map_table_connected` | Gauge | `line`, `node` | `tables`: 1 while the table is connected to where it is kept, always 1 for `static` |
-| `tram_stage_value_map_table_updates_total` | Counter | `line`, `node`, `op` | `tables`: updates applied to the copy, `op` is `put` and `delete` per value, `resync` per complete load |
-
-The node metrics framework counts records and durations only, not lookup outcomes, which is why the stage adds its own metrics, created from the meter provider its factory passes. They are labeled like the node metrics, so every line and stage has a series of its own.
-
-??? note "Behavior"
-
-    - A lookup miss is a defined state, not an error: the record is still passed on, with the target attribute set to `default`
-    - A source value that maps to several values is passed on once per value, in the order of the table (`static`) or sorted (`nats_kv`), duplicates removed; an empty list is a miss. Everything after the stage sees the copies as records of their own: a second `value_map` keyed by the result, filters and the destination expressions of the sinks work per copy, so one tenant can go to a shared and a dedicated router at once. A metric's data points are copied, the metric stays one
-    - The copies cost memory and CPU per value, and the sinks send each of them. The copies are one event: if one of them fails at its sink, the event fails for its source, and a source that retries, such as the broker source, delivers it again, so the destinations of the other copies receive theirs again as well (at least once)
-    - With fan-out, `tram_node_records_out_total` of the stage counts every copy, so it can exceed `tram_node_records_total`; the share a stage drops does not apply to it
-    - Every record is annotated, so the stage always passes on a copy of the event: the containers it annotates (records of each signal) are rebuilt, resources, scopes and metric metadata are shared
-    - Lookups read a copy of the table in memory, never over the network. `static` tables are fixed while the line runs; to change one, update the line with a changed spec, through the API, the config sync or a `Line` resource, or change the config maps a `Line` resource selects its table from; an update with just a changed spec replaces the stage without touching the source
-    - `nats_kv` loads the bucket when the line starts and then applies every change as NATS reports it, deletions included. It loads the whole bucket again every `resync` and after every reconnect. While NATS cannot be reached, the stage keeps mapping with the last copy; `tram_stage_value_map_table_staleness_seconds` shows for how long. Do not let links expire through the bucket's `max_age`: NATS reports expiry only with subject delete markers (NATS 2.11 and later); delete them instead
-    - The line's source runs only once the table is loaded, at most `ready_timeout`; then the run fails and is retried like a failed source. An event that reaches a stage whose table is not loaded yet, e.g. after the stage was replaced while the source kept running, waits for it as well and fails after `ready_timeout`, so the source can retry it
-    - The stage holds no events back and does not count toward the [Hold Times](#hold-times)
-
-#### Performance
-
-Mapping a resource attribute runs once per resource instead of once per record, so it is cheaper where the source attribute lives on the resource.
-
-<!-- BEGIN benchreport:component:value-map -->
-| Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
-|---|---|---|---|---|---|
-| value_map, mapping a record attribute | 157.4 ns | 371.1 ns | 5.0 | 6.35 M | ±3% |
-| value_map, mapping a resource attribute | 153.6 ns | 364.0 ns | 5.0 | 6.51 M | ±1% |
-
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
-<!-- END benchreport:component:value-map -->
-
-### Transform Stage
-
-Changes the attributes of log records, metric data points and spans, and of their scopes and resources, with the statements of the driver chosen by `driver`. The driver's options are under the driver's name, e.g. `cel:`. Use it to derive attributes from others, rename keys to a convention, cut long values, or remove attributes nobody should store. To look values up in a table, use the [Value Map Stage](#value-map-stage) instead; to encrypt or hash values, the [Encryption Stage](#encryption-stage).
-
-**Type:** `transform`
-
-<!-- reference: stage/transform -->
-**Configuration:**
-
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `driver` | string | Yes | - | The language of the statements: `cel` (Common Expression Language) |
-| `on_error` | string | No | `skip` | What happens when a statement fails on a resource, scope or entry: `skip` the statement and keep the entry, `drop` the entry (or the resource or scope with its entries), or `reject` the event (`422` for OTLP clients) |
-| `cel` | object | With `driver: cel` | - | Options of the `cel` driver, see below |
-
-**Options of the `cel` driver:**
-
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `logs` | []statement | No | - | Statements for logs |
-| `metrics` | []statement | No | - | Statements for metrics, applied to their data points |
-| `traces` | []statement | No | - | Statements for traces |
-
-**Fields of each of `logs`, `metrics` and `traces`:**
-
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `set` | string | No | - | Sets the attribute at this path to `value`: a string, bool, int, double or bytes. Replaces an existing value |
-| `delete` | string | No | - | Removes the attribute at this path; a missing one is no error |
-| `rename` | string | No | - | Moves the value of the attribute at this path to the key `to` in the same attributes, replacing a value there; a missing attribute is no error |
-| `truncate` | string | No | - | Shortens the string value of the attribute at this path to `length` characters; other types stay as they are |
-| `value` | string | No | - | CEL expression whose result `set` sets |
-| `to` | string | No | - | Key that `rename` moves the value to, in the same attributes |
-| `length` | int | No | - | Number of characters `truncate` keeps, at least 1 |
-| `when` | string | No | - | Boolean CEL expression; the statement only runs where it returns `true` |
-<!-- /reference -->
-
-**Statements:** each has exactly one operation, `set`, `delete`, `rename` or `truncate`, which names the target path, its arguments and an optional `when`; their fields are above.
-
-**Target paths and when statements run:** the path decides how often a statement runs, so a statement on the resource runs once per resource, not once per record that shares it:
-
-| Path | Runs once per | CEL variables |
-|------|---------------|---------------|
-| `resource.attributes['key']` | resource | `resource` |
-| `scope.attributes['key']` | scope | `resource`, `scope` |
-| `attributes['key']` | log record, metric data point or span | `resource`, `scope`, and `record` (logs), `metric` and `datapoint` (metrics) or `span` (traces) |
-
-```mermaid
-flowchart LR
-    event(["event, copied"]) --> resource["resource statements<br/>once per resource"]
-    resource --> scope["scope statements<br/>once per scope"]
-    scope --> entry["entry statements<br/>once per record, data point or span"]
-    entry --> next(["next stage or sink"])
-    resource -. "failed statement" .-> onerror{"on_error"}
-    scope -.-> onerror
-    entry -.-> onerror
-    onerror -- skip --> continue["next statement"]
-    onerror -- drop --> dropped["entry, scope or resource removed"]
-    onerror -- reject --> rejected["event rejected, 422"]
-```
-
-Within a signal, the resource statements run first, then the scope statements, then the entry statements, each group in the order of the list. Keys go in single or double quotes.
-
-**Target paths are no CEL:** `set`, `delete`, `rename` and `truncate` name the attribute a statement changes with one of the three paths above; CEL has no assignment, so the target cannot be an expression. Only `value` and `when` are CEL, with the [functions every CEL expression has](#-cel-expressions), e.g. `attr`, `get_attr`, `split` and `lowerAscii`. `attr` returns `null` for a missing attribute.
-
-**Example:** derive the environment from the namespace, drop a secret, follow the semantic conventions and keep notes short:
-
-```json
-{
-  "name": "normalize",
-  "type": "transform",
-  "from": "otlp-in",
-  "spec": {
-    "driver": "cel",
-    "cel": {
-      "logs": [
-        {
-          "set": "resource.attributes['deployment.environment']",
-          "value": "attr(resource.attributes, 'k8s.namespace.name').split('-')[1]"
-        },
-        { "delete": "attributes['password']" },
-        { "rename": "attributes['user']", "to": "user.name" },
-        { "truncate": "attributes['note']", "length": 256 },
-        {
-          "set": "attributes['level']",
-          "value": "record.severity_text.lowerAscii()",
-          "when": "record.severity_text != ''"
-        }
-      ],
-      "metrics": [
-        { "rename": "attributes['http.method']", "to": "http.request.method" }
-      ]
-    }
-  }
-}
-```
-
-`examples/tests/otlp_with_transform.json` holds this line with test cases; run them with `tram test`.
-
-**Metrics:** besides the node metrics of its line, the stage counts the statements that failed, with the `line`, the `node` of the stage and the `signal` as labels:
-
-| Metric | Type | Labels | Description |
-|--------|------|--------|-------------|
-| `tram_stage_transform_failed_total` | Counter | `line`, `node`, `signal` | Statements that failed on a resource, scope or entry, whatever `on_error` then did |
-
-The node metrics framework counts records and durations only, not failed statements, which is why the stage adds its own counter, created from the meter provider its factory passes. It is labeled like the node metrics, so every line and stage has a series of its own. The first failure in a minute is also logged as a warning with its error.
-
-??? note "Behavior"
-
-    - The stage changes a copy of the signals it has statements for; the event it receives is shared with sibling branches and stays as it is. Signals without statements are passed on as they are
-    - A statement fails when an expression fails, e.g. on a missing attribute (`null` has no `split`), or returns a value that is no string, bool, int, double or bytes. With `on_error: skip`, use `when` or `attr(...) != null` to run a statement only where it applies, so the failed metric shows real problems
-    - A resource or scope that an event does not have is created for statements that set something on it, and left out again otherwise
-    - With `drop`, scopes and resources that lose all their entries are removed, and an event that loses all of them is not passed on
-    - The statements are compiled when the line is created or updated, so an invalid statement fails the request, also as a [dry run](docs.md#dry-run), naming the statement and its signal
-    - Each entry statement costs a CEL evaluation per log record, data point or span; resource and scope statements run once per resource and scope and cost little; prefer resource statements where the value is the same for all entries of a resource
-    - The stage holds no events back and does not count toward the [Hold Times](#hold-times)
-
-#### Performance
-
-Entry statements are evaluated once per log record, data point or span, and every additional one adds its evaluation, while scope and resource statements are evaluated once per scope and resource. The rows are measured on the shapes of the [Value Map Stage](#value-map-stage) benchmark, so the two stages compare.
-
-<!-- BEGIN benchreport:component:transform -->
-| Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
-|---|---|---|---|---|---|
-| transform (CEL), one entry statement | 823.9 ns | 1.27 µs | 13.1 | 1.21 M | ±7% |
-| transform (CEL), four entry statements of a normalization | 1.04 µs | 1.63 µs | 18.1 | 963 k | ±4% |
-| transform (CEL), one resource statement | 106.9 ns | 267.5 ns | 3.2 | 9.35 M | ±3% |
-
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
-<!-- END benchreport:component:transform -->
 
 ### Sequence Stage
 
@@ -1607,6 +1250,363 @@ Measured behind the sequence stage, so every number is new; the cost of the chec
 Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `0cc7e2b`, 2026-12-18; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:sequence-check -->
 
+### Transform Stage
+
+Changes the attributes of log records, metric data points and spans, and of their scopes and resources, with the statements of the driver chosen by `driver`. The driver's options are under the driver's name, e.g. `cel:`. Use it to derive attributes from others, rename keys to a convention, cut long values, or remove attributes nobody should store. To look values up in a table, use the [Value Map Stage](#value-map-stage) instead; to encrypt or hash values, the [Encryption Stage](#encryption-stage).
+
+**Type:** `transform`
+
+<!-- reference: stage/transform -->
+**Configuration:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `driver` | string | Yes | - | The language of the statements: `cel` (Common Expression Language) |
+| `on_error` | string | No | `skip` | What happens when a statement fails on a resource, scope or entry: `skip` the statement and keep the entry, `drop` the entry (or the resource or scope with its entries), or `reject` the event (`422` for OTLP clients) |
+| `cel` | object | With `driver: cel` | - | Options of the `cel` driver, see below |
+
+**Options of the `cel` driver:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `logs` | []statement | No | - | Statements for logs |
+| `metrics` | []statement | No | - | Statements for metrics, applied to their data points |
+| `traces` | []statement | No | - | Statements for traces |
+
+**Fields of each of `logs`, `metrics` and `traces`:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `set` | string | No | - | Sets the attribute at this path to `value`: a string, bool, int, double or bytes. Replaces an existing value |
+| `delete` | string | No | - | Removes the attribute at this path; a missing one is no error |
+| `rename` | string | No | - | Moves the value of the attribute at this path to the key `to` in the same attributes, replacing a value there; a missing attribute is no error |
+| `truncate` | string | No | - | Shortens the string value of the attribute at this path to `length` characters; other types stay as they are |
+| `value` | string | No | - | CEL expression whose result `set` sets |
+| `to` | string | No | - | Key that `rename` moves the value to, in the same attributes |
+| `length` | int | No | - | Number of characters `truncate` keeps, at least 1 |
+| `when` | string | No | - | Boolean CEL expression; the statement only runs where it returns `true` |
+<!-- /reference -->
+
+**Statements:** each has exactly one operation, `set`, `delete`, `rename` or `truncate`, which names the target path, its arguments and an optional `when`; their fields are above.
+
+**Target paths and when statements run:** the path decides how often a statement runs, so a statement on the resource runs once per resource, not once per record that shares it:
+
+| Path | Runs once per | CEL variables |
+|------|---------------|---------------|
+| `resource.attributes['key']` | resource | `resource` |
+| `scope.attributes['key']` | scope | `resource`, `scope` |
+| `attributes['key']` | log record, metric data point or span | `resource`, `scope`, and `record` (logs), `metric` and `datapoint` (metrics) or `span` (traces) |
+
+```mermaid
+flowchart LR
+    event(["event, copied"]) --> resource["resource statements<br/>once per resource"]
+    resource --> scope["scope statements<br/>once per scope"]
+    scope --> entry["entry statements<br/>once per record, data point or span"]
+    entry --> next(["next stage or sink"])
+    resource -. "failed statement" .-> onerror{"on_error"}
+    scope -.-> onerror
+    entry -.-> onerror
+    onerror -- skip --> continue["next statement"]
+    onerror -- drop --> dropped["entry, scope or resource removed"]
+    onerror -- reject --> rejected["event rejected, 422"]
+```
+
+Within a signal, the resource statements run first, then the scope statements, then the entry statements, each group in the order of the list. Keys go in single or double quotes.
+
+**Target paths are no CEL:** `set`, `delete`, `rename` and `truncate` name the attribute a statement changes with one of the three paths above; CEL has no assignment, so the target cannot be an expression. Only `value` and `when` are CEL, with the [functions every CEL expression has](#-cel-expressions), e.g. `attr`, `get_attr`, `split` and `lowerAscii`. `attr` returns `null` for a missing attribute.
+
+**Example:** derive the environment from the namespace, drop a secret, follow the semantic conventions and keep notes short:
+
+```json
+{
+  "name": "normalize",
+  "type": "transform",
+  "from": "otlp-in",
+  "spec": {
+    "driver": "cel",
+    "cel": {
+      "logs": [
+        {
+          "set": "resource.attributes['deployment.environment']",
+          "value": "attr(resource.attributes, 'k8s.namespace.name').split('-')[1]"
+        },
+        { "delete": "attributes['password']" },
+        { "rename": "attributes['user']", "to": "user.name" },
+        { "truncate": "attributes['note']", "length": 256 },
+        {
+          "set": "attributes['level']",
+          "value": "record.severity_text.lowerAscii()",
+          "when": "record.severity_text != ''"
+        }
+      ],
+      "metrics": [
+        { "rename": "attributes['http.method']", "to": "http.request.method" }
+      ]
+    }
+  }
+}
+```
+
+`examples/tests/otlp_with_transform.json` holds this line with test cases; run them with `tram test`.
+
+**Metrics:** besides the node metrics of its line, the stage counts the statements that failed, with the `line`, the `node` of the stage and the `signal` as labels:
+
+| Metric | Type | Labels | Description |
+|--------|------|--------|-------------|
+| `tram_stage_transform_failed_total` | Counter | `line`, `node`, `signal` | Statements that failed on a resource, scope or entry, whatever `on_error` then did |
+
+The node metrics framework counts records and durations only, not failed statements, which is why the stage adds its own counter, created from the meter provider its factory passes. It is labeled like the node metrics, so every line and stage has a series of its own. The first failure in a minute is also logged as a warning with its error.
+
+??? note "Behavior"
+
+    - The stage changes a copy of the signals it has statements for; the event it receives is shared with sibling branches and stays as it is. Signals without statements are passed on as they are
+    - A statement fails when an expression fails, e.g. on a missing attribute (`null` has no `split`), or returns a value that is no string, bool, int, double or bytes. With `on_error: skip`, use `when` or `attr(...) != null` to run a statement only where it applies, so the failed metric shows real problems
+    - A resource or scope that an event does not have is created for statements that set something on it, and left out again otherwise
+    - With `drop`, scopes and resources that lose all their entries are removed, and an event that loses all of them is not passed on
+    - The statements are compiled when the line is created or updated, so an invalid statement fails the request, also as a [dry run](docs.md#dry-run), naming the statement and its signal
+    - Each entry statement costs a CEL evaluation per log record, data point or span; resource and scope statements run once per resource and scope and cost little; prefer resource statements where the value is the same for all entries of a resource
+    - The stage holds no events back and does not count toward the [Hold Times](#hold-times)
+
+#### Performance
+
+Entry statements are evaluated once per log record, data point or span, and every additional one adds its evaluation, while scope and resource statements are evaluated once per scope and resource. The rows are measured on the shapes of the [Value Map Stage](#value-map-stage) benchmark, so the two stages compare.
+
+<!-- BEGIN benchreport:component:transform -->
+| Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
+|---|---|---|---|---|---|
+| transform (CEL), one entry statement | 823.9 ns | 1.27 µs | 13.1 | 1.21 M | ±7% |
+| transform (CEL), four entry statements of a normalization | 1.04 µs | 1.63 µs | 18.1 | 963 k | ±4% |
+| transform (CEL), one resource statement | 106.9 ns | 267.5 ns | 3.2 | 9.35 M | ±3% |
+
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+<!-- END benchreport:component:transform -->
+
+### Validation Stage
+
+Checks each incoming event as a whole — one OTLP request, one broker message, or one batch — against the rules of the driver chosen by `driver`, and passes it on, drops it, or rejects it. The driver's options are under the driver's name, e.g. `cel:`. To keep only matching records, use the [Filter Stage](#filter-stage).
+
+**Type:** `validation`
+
+<!-- reference: stage/validation -->
+**Configuration:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `driver` | string | Yes | - | The technology of the rules: `cel` (Common Expression Language) |
+| `on_mismatch` | string | Yes | - | Action when a signal does not match its rule: `"drop"` or `"reject"` |
+| `cel` | object | With `driver: cel` | - | Options of the `cel` driver, see below |
+
+**Options of the `cel` driver:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `logs` | string | No | - | CEL expression evaluated once for all logs of an event. Must return a boolean; an expression of another type fails when the Line is loaded. Without it, all logs match |
+| `metrics` | string | No | - | CEL expression evaluated once for all metrics of an event. Must return a boolean; an expression of another type fails when the Line is loaded. Without it, all metrics match |
+| `traces` | string | No | - | CEL expression evaluated once for all traces of an event. Must return a boolean; an expression of another type fails when the Line is loaded. Without it, all traces match |
+<!-- /reference -->
+
+**CEL Expression Context:**
+- Each expression receives the complete payload of its signal type: `logs` (LogsData), `metrics` (MetricsData), or `traces` (TracesData), and has the [functions of every CEL expression](#-cel-expressions)
+- An event can contain several signal types, e.g. after a batch stage. Each type present is checked with its own expression
+- Use the full protobuf structure, e.g. `logs.resource_logs.all(...)`, and write the expression as a condition that every accepted delivery has to fulfil
+
+**On Mismatch Behavior:**
+- `drop` - Removes all data of the signal type that did not match. Other signal types of the event are still passed on; if nothing is left, nothing is passed on
+- `reject` - Rejects the whole event with an error. The OTLP source answers with HTTP 422, the Broker Source rejects the message instead of redelivering it
+
+**Example:** reject log deliveries in which a resource has no `service.name`:
+
+```json
+{
+  "name": "require-service-name",
+  "type": "validation",
+  "from": "source",
+  "spec": {
+    "driver": "cel",
+    "on_mismatch": "reject",
+    "cel": {
+      "logs": "logs.resource_logs.all(r, r.resource.attributes.exists(a, a.key == 'service.name'))"
+    }
+  }
+}
+```
+
+**Additional Examples:**
+
+Drop metric deliveries that contain a metric without a name:
+```json
+{
+  "driver": "cel",
+  "on_mismatch": "drop",
+  "cel": {
+    "metrics": "metrics.resource_metrics.all(r, r.scope_metrics.all(s, s.metrics.all(m, m.name != '')))"
+  }
+}
+```
+
+Reject trace deliveries that contain a span without a valid trace ID:
+```json
+{
+  "driver": "cel",
+  "on_mismatch": "reject",
+  "cel": {
+    "traces": "traces.resource_spans.all(r, r.scope_spans.all(s, s.spans.all(span, size(span.trace_id) == 16)))"
+  }
+}
+```
+
+Reject log deliveries that contain a record whose `tenant.id` is not a lowercase UUID. `matches` takes an RE2 regular expression and finds it anywhere in the value, so anchor it with `^` and `$`. Checking a value that a [Broker Sink](#broker-sink) puts into its NATS subjects keeps out dots, whitespace and wildcards, which would make the subject invalid or change its meaning:
+```json
+{
+  "driver": "cel",
+  "on_mismatch": "reject",
+  "cel": {
+    "logs": "logs.resource_logs.all(r, r.scope_logs.all(s, s.log_records.all(record, record.attributes.exists(a, a.key == 'tenant.id' && a.value.string_value.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')))))"
+  }
+}
+```
+
+??? note "Behavior"
+
+    - The decision applies to the whole event. An expression like `log_records.exists(record, record.severity_text == 'ERROR')` passes on a delivery with one ERROR and many INFO records in full, including the INFO records
+    - A rule that fails for an event, e.g. a CEL expression accessing a missing list index, rejects the whole event regardless of `on_mismatch`. The OTLP source answers with HTTP 422, the Broker Source rejects the message instead of redelivering it
+    - Place validation stages with `on_mismatch: reject` before a batch stage, so one invalid delivery does not reject the deliveries batched with it
+
+#### Performance
+
+An expression that only looks at resources is far cheaper than one that walks every record, since there are far fewer resources than records; prefer resource-level rules where they suffice.
+
+<!-- BEGIN benchreport:component:validation -->
+| Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
+|---|---|---|---|---|---|
+| validation (CEL), record-level expression | 455.6 ns | 569.2 ns | 5.1 | 2.19 M | ±4% |
+| validation (CEL), resource-level expression | 10.4 ns | 12.3 ns | 0.1 | 95.85 M | ±24% ⚠️ |
+
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+<!-- END benchreport:component:validation -->
+
+### Value Map Stage
+
+Looks up a source attribute in a table for every record and sets a target attribute to the mapped value, or to `default` on a miss (missing attribute or no table entry). A source value maps to a list of values, and the record is passed on **once per value**, each copy with one of them: a tenant with four interested routers becomes four records, one per router. Nothing is filtered, dropped or held back. It maps values by data, a table; to compute attributes from others by logic, use the [Transform Stage](#transform-stage), e.g. after this stage on its result.
+
+The table comes from the driver `driver` names:
+
+- **`static`**: the table is part of the spec, embedded in `table` or read from the JSON file `table_ref`. In a Kubernetes `Line` resource, `table` can come from config maps selected by label; with `merge: union`, a key in several config maps maps to all their values, so a table can keep one config map per link (see [Config Maps](internal/adapters/k8scrd/README.md#config-maps))
+- **`nats_kv`**: the table is a NATS JetStream key-value bucket with one key per pair of values, `<prefix>.<source value>.<target value>`. Adding or removing a value is putting or deleting one key, e.g. `nats kv put routing links.tenant-a.router-1 ""`; the KV value is ignored
+
+**Type:** `value_map`
+
+<!-- reference: stage/value_map -->
+**Configuration:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `driver` | string | Yes | - | Where the table is kept: `static` (in the spec or a file) or `nats_kv` (a NATS JetStream key-value bucket) |
+| `source_attr` | string | Yes | - | Attribute whose value is looked up |
+| `target_attr` | string | Yes | - | Attribute set to the result of the lookup. An existing attribute of that name is replaced. A record whose source value maps to several values is passed on once per value, each copy with one of them |
+| `default` | string | Yes | - | Value set when the source attribute is missing or its value has no table entry |
+| `level` | string | No | `record` | Level the source attribute is read from: `record` (the record's own attributes) or `resource` (the attributes of the record's resource) |
+| `ready_timeout` | string | No | `1m` | How long the stage waits for the first complete copy of its table before the line's source starts, and an event before it fails. A table kept outside the spec, like `nats_kv`, is loaded when the line starts |
+| `nats_kv` | object | With `driver: nats_kv` | - | Options of the `nats_kv` driver, see below |
+| `static` | object | With `driver: static` | - | Options of the `static` driver, see below |
+
+**Options of the `nats_kv` driver:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `url` | string | Yes | - | URL of the NATS server, e.g. `nats://nats:4222` |
+| `bucket` | string | Yes | - | Key-value bucket that holds the table. TRAM only reads it; create it and write the keys outside TRAM |
+| `prefix` | string | No | - | Keys of the table are `<prefix>.<source value>.<target value>`; without a prefix, `<source value>.<target value>`. The source value ends at the first dot after the prefix, so target values may contain dots, source values may not. Keys of another form are skipped. The KV value of a key is ignored |
+| `resync` | string | No | `10m` | Interval of complete reloads of the bucket, a safety net for changes the watcher missed; every reconnect reloads as well |
+
+**Options of the `static` driver:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `table` | map of []string | One of `table`, `table_ref` | - | Embedded lookup table: a source value maps to a target value or a list of target values, e.g. `{"tenant-a": ["router-1", "router-2"]}`; a single string is a list of one. In a Kubernetes `Line` resource, the table can come from config maps selected by label, which keeps large tables out of the resource; see Config Maps |
+| `table_ref` | string | One of `table_ref`, `table` | - | Path to a JSON file that holds the lookup table as an object of the same form as `table`. Read once when the stage is created; an unreadable file or invalid JSON is rejected. Exactly one of `table` and `table_ref` has to be set |
+<!-- /reference -->
+
+The target attribute is always set on the record itself, whatever `level` the source attribute is read from. A source value that is not a string cannot have a table entry and receives the default value.
+
+**Example:** translate a `team` attribute into a `team.id` attribute; `team-0` has two:
+
+```json
+{
+  "name": "team-ids",
+  "type": "value_map",
+  "from": "otlp-in",
+  "spec": {
+    "source_attr": "team",
+    "target_attr": "team.id",
+    "default": "unassigned",
+    "driver": "static",
+    "static": {
+      "table": {
+        "team-0": ["cart", "checkout"],
+        "team-1": "search"
+      }
+    }
+  }
+}
+```
+
+**Example:** route tenants to routers from a NATS KV bucket, one key per link:
+
+```yaml
+type: value_map
+spec:
+  source_attr: example.tenant.id
+  target_attr: example.router.id
+  default: unknown
+  driver: nats_kv
+  nats_kv:
+    url: nats://nats:4222
+    bucket: routing
+    prefix: links          # keys: links.<tenant>.<router>
+```
+
+**Metrics:** besides the node metrics of its line, the stage records metrics of its own, with the `line` and the `node` of the stage as labels. The line's [`metrics`](docs.md#choosing-the-metrics-of-a-line) turns them on and off: `lookups` (off by default) for the counters per record, `tables` (on by default) for the state of the table:
+
+| Metric | Type | Labels | Description |
+|--------|------|--------|-------------|
+| `tram_stage_value_map_mapped_total` | Counter | `line`, `node`, `signal` | `lookups`: records whose source value the table maps, which received the mapped values |
+| `tram_stage_value_map_lookup_missing_attr_total` | Counter | `line`, `node`, `signal` | `lookups`: records without the source attribute, which received the default value |
+| `tram_stage_value_map_lookup_no_entry_total` | Counter | `line`, `node`, `signal` | `lookups`: records whose source value has no table entry, which received the default value |
+| `tram_stage_value_map_values_total` | Counter | `line`, `node`, `signal` | `lookups`: records the stage passed on, one per value of a mapped record; against `mapped` it shows the fan-out |
+| `tram_stage_value_map_table_keys` | Gauge | `line`, `node` | `tables`: keys of the local copy of the table |
+| `tram_stage_value_map_table_values` | Gauge | `line`, `node` | `tables`: values of all keys of the local copy |
+| `tram_stage_value_map_table_staleness_seconds` | Gauge | `line`, `node` | `tables`: time since the copy was last known to be complete and current; grows while `nats_kv` cannot reach NATS |
+| `tram_stage_value_map_table_connected` | Gauge | `line`, `node` | `tables`: 1 while the table is connected to where it is kept, always 1 for `static` |
+| `tram_stage_value_map_table_updates_total` | Counter | `line`, `node`, `op` | `tables`: updates applied to the copy, `op` is `put` and `delete` per value, `resync` per complete load |
+
+The node metrics framework counts records and durations only, not lookup outcomes, which is why the stage adds its own metrics, created from the meter provider its factory passes. They are labeled like the node metrics, so every line and stage has a series of its own.
+
+??? note "Behavior"
+
+    - A lookup miss is a defined state, not an error: the record is still passed on, with the target attribute set to `default`
+    - A source value that maps to several values is passed on once per value, in the order of the table (`static`) or sorted (`nats_kv`), duplicates removed; an empty list is a miss. Everything after the stage sees the copies as records of their own: a second `value_map` keyed by the result, filters and the destination expressions of the sinks work per copy, so one tenant can go to a shared and a dedicated router at once. A metric's data points are copied, the metric stays one
+    - The copies cost memory and CPU per value, and the sinks send each of them. The copies are one event: if one of them fails at its sink, the event fails for its source, and a source that retries, such as the broker source, delivers it again, so the destinations of the other copies receive theirs again as well (at least once)
+    - With fan-out, `tram_node_records_out_total` of the stage counts every copy, so it can exceed `tram_node_records_total`; the share a stage drops does not apply to it
+    - Every record is annotated, so the stage always passes on a copy of the event: the containers it annotates (records of each signal) are rebuilt, resources, scopes and metric metadata are shared
+    - Lookups read a copy of the table in memory, never over the network. `static` tables are fixed while the line runs; to change one, update the line with a changed spec, through the API, the config sync or a `Line` resource, or change the config maps a `Line` resource selects its table from; an update with just a changed spec replaces the stage without touching the source
+    - `nats_kv` loads the bucket when the line starts and then applies every change as NATS reports it, deletions included. It loads the whole bucket again every `resync` and after every reconnect. While NATS cannot be reached, the stage keeps mapping with the last copy; `tram_stage_value_map_table_staleness_seconds` shows for how long. Do not let links expire through the bucket's `max_age`: NATS reports expiry only with subject delete markers (NATS 2.11 and later); delete them instead
+    - The line's source runs only once the table is loaded, at most `ready_timeout`; then the run fails and is retried like a failed source. An event that reaches a stage whose table is not loaded yet, e.g. after the stage was replaced while the source kept running, waits for it as well and fails after `ready_timeout`, so the source can retry it
+    - The stage holds no events back and does not count toward the [Hold Times](#hold-times)
+
+#### Performance
+
+Mapping a resource attribute runs once per resource instead of once per record, so it is cheaper where the source attribute lives on the resource.
+
+<!-- BEGIN benchreport:component:value-map -->
+| Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
+|---|---|---|---|---|---|
+| value_map, mapping a record attribute | 157.4 ns | 371.1 ns | 5.0 | 6.35 M | ±3% |
+| value_map, mapping a resource attribute | 153.6 ns | 364.0 ns | 5.0 | 6.51 M | ±1% |
+
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+<!-- END benchreport:component:value-map -->
+
 ---
 
 ## 📤 Sinks
@@ -1620,275 +1620,9 @@ Sinks are the terminal points of a line that consume or export data.
 | [`broker`](#broker-sink) | Sends OTLP data to a message broker through a driver (NATS JetStream, Kafka, AMQP 1.0), with the destination of each record computed by CEL |
 | [`buffer`](#buffer-sink) | Stores OTLP data durably in a queue on the instance's disk through a driver (SQLite), for a Buffer Source to deliver; see [Buffers](#buffers) |
 | [`debug`](#debug-sink) | Writes events to the log (stderr) for debugging and development |
-| [`otlp`](#otlp-sink) | Sends OTLP-encoded events via HTTP to an OpenTelemetry endpoint |
-| [`object_storage`](#object-storage-sink) | Stores OTLP signal groups as objects through a driver (S3 and S3-compatible storage) |
 | [`noop`](#no-op-sink) | Drops every event, e.g. to measure a line without a destination |
-
-### Debug Sink
-
-Writes every event to the log on stderr as a `Debug event` record with the attributes `path` (the path through the line, e.g. `in -> filter -> out`), `records` (number of log records, data points and spans) and `event` (the full OTLP data). For development, testing and debugging.
-
-**Type:** `debug`
-
-<!-- reference: sink/debug -->
-It takes no `spec`.
-<!-- /reference -->
-
-**Example:**
-
-```json
-{
-  "name": "console-output",
-  "type": "debug",
-  "from": "source"
-}
-```
-
-### No-op Sink
-
-Drops every event and reports success. For trying out how a line is wired, or for measuring the source and stages without a destination.
-
-**Type:** `noop`
-
-<!-- reference: sink/noop -->
-It takes no `spec`.
-<!-- /reference -->
-
-**Example:**
-
-```json
-{
-  "name": "discard",
-  "type": "noop",
-  "from": "source"
-}
-```
-
-### OTLP Sink
-
-Sends OpenTelemetry Protocol data via HTTP to an OTLP-compatible endpoint. Sends logs to `/v1/logs`, metrics to `/v1/metrics`, and traces to `/v1/traces` with a protobuf-encoded body. With [`compression`](#compression), the body is compressed and the request's `Content-Encoding` names the method, also over a header of that name in `headers`. Use `gzip` for receivers other than TRAM and the OpenTelemetry Collector.
-
-**Type:** `otlp`
-
-<!-- reference: sink/otlp -->
-**Configuration:**
-
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `url` | string | One of `url`, `url_expression` | - | OTLP HTTP endpoint URL (e.g., `"http://localhost:4318"`) |
-| `url_expression` | object | No | - | Sends each entry to the URL a CEL expression returns, see Routing by URL |
-| `headers` | map of string | No | - | HTTP headers to send with each request |
-| `timeout` | string | No | `10s` | HTTP request timeout as a Go duration (e.g., `"5s"`, `"30s"`) |
-| `insecure` | bool | No | `false` | Allow connections to servers with invalid TLS certificates |
-| `oversize` | string | No | `reject` | What the sink does with a request larger than the limit: `reject` the event, or `split` its entries over requests that fit, see Oversize. With `split`, a `413` answer splits the request too |
-| `max_payload_bytes` | int | No | - | Largest request body the sink sends, in bytes, e.g. the receiver's `max_request_bytes`. Without it, only a `413` answer tells the limit |
-| `compression` | string | No | `none` | Compresses every request body: `none`, `gzip` or `zstd`, sent as its `Content-Encoding`, see Compression. `max_payload_bytes` counts the compressed size |
-
-**Fields of `url_expression`:**
-
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `logs` | string | One of `logs`, `metrics`, `traces` | - | CEL expression returning the URL of a log record |
-| `metrics` | string | One of `metrics`, `logs`, `traces` | - | CEL expression returning the URL of a metric data point |
-| `traces` | string | One of `traces`, `logs`, `metrics` | - | CEL expression returning the URL of a span |
-<!-- /reference -->
-
-**Example:**
-
-```json
-{
-  "name": "otlp-sink",
-  "type": "otlp",
-  "from": "source",
-  "spec": {
-    "url": "http://telemetry-collector:4318"
-  }
-}
-```
-
-**Example with authentication and custom timeout:**
-
-```json
-{
-  "name": "secure-otlp-sink",
-  "type": "otlp",
-  "from": "filter-stage",
-  "spec": {
-    "url": "https://telemetry-collector:4318",
-    "timeout": "30s",
-    "headers": {
-      "Authorization": "Bearer your-api-key-here"
-    }
-  }
-}
-```
-
-**Example with invalid certificate acceptance (for testing):**
-
-```json
-{
-  "name": "dev-otlp-sink",
-  "type": "otlp",
-  "from": "source",
-  "spec": {
-    "url": "https://localhost:4318",
-    "insecure": true
-  }
-}
-```
-
-??? note "Behavior"
-
-    - Each signal type of an event is sent as a separate HTTP request to its endpoint. An event can hold several signal types, e.g. after a batch stage; if one request fails, the source retries the whole event, so the others may be sent twice
-    - Uses protobuf encoding (`application/x-protobuf` content type) as required by OTLP/HTTP
-    - The sink handles URL construction properly, so both `"http://host:4318"` and `"http://host:4318/"` work correctly
-    - Non-2xx answers fail the delivery. Client errors that refuse the data itself (4xx except 408 and 429) reject the event, so the OTLP source answers with 422 and the Broker Source rejects the message. Other errors, including 408, 429 and 5xx, can be retried by the source: the OTLP source answers with 503, the Broker Source has the message redelivered
-    - Proxy settings are taken from the `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` environment variables
-    - Connection pooling is used for better performance with multiple requests
-    - Timeout applies to the entire request lifecycle, including connection establishment and reading the response
-    - The requests of an event are sent at the same time, at most 16 at once. If one fails in a way that may go away, e.g. with 503, the event fails retriably even if another destination rejected its data, so the source retries all of it. Only if every failed request was rejected is the event rejected
-
-#### Routing by URL
-
-With `url_expression`, the sink sends each log record, metric data point and span to the URL its expression returns, e.g. to a tenant's own endpoint. It groups the entries by URL and sends one request per URL and signal type.
-
-Its fields are above, under `url_expression`.
-
-- The expressions have the same variables and [functions](#-cel-expressions) as the destination expressions of the [Broker Sink](#broker-sink), e.g. `record`, `resource` and `datapoint`. Metrics are split per data point the same way
-- A URL is the base URL like `url`; the sink appends `/v1/logs`, `/v1/metrics` or `/v1/traces`. It must be `http` or `https` and have a host. An expression that fails, does not return a string, or returns another URL rejects the event. `get_attr` returns `""` for a missing attribute, which is not a valid URL
-- Signals without an expression are sent to `url`. Without `url`, they are not sent
-- `headers`, `timeout` and `insecure` apply to every destination
-- The data decides where it is sent. Make sure only trusted values can reach the expression, e.g. by deriving the URL from a tenant ID that a `validation` stage checks, rather than taking a URL from an attribute
-
-**Example with an endpoint per tenant:**
-
-```json
-{
-  "name": "tenant-otlp",
-  "type": "otlp",
-  "from": "validator",
-  "spec": {
-    "url_expression": {
-      "logs": "'https://' + record.attributes.get_attr('tenant.id') + '.otlp.example.com'"
-    }
-  }
-}
-```
-
-#### Oversize
-
-A request larger than the receiver accepts is refused with `413`, and the same request would be refused again. By default (`oversize: reject`), the sink rejects the event. With `oversize: split`, it splits the event's entries (log records, spans or data points) over requests that fit, each with copies of the resource and scope of its entries, in their order:
-
-- **`max_payload_bytes`** set: a body larger than it is split before it is sent. Set it to what the receiver accepts, e.g. the `max_request_bytes` of a TRAM [OTLP Source](#otlp-source). Without `split`, a larger body rejects the event without sending it
-- **A `413` answer** splits the request in halves, which are sent one after another and split again as needed, also without `max_payload_bytes`. That costs the refused request, so set `max_payload_bytes` if the limit is known
-- **A single entry** larger than the limit, or refused on its own, rejects the event
-- **Delivery stays at least once:** if a part fails after others were taken, the event fails and its retry sends those again
-
-```json
-{
-  "name": "to-collector",
-  "type": "otlp",
-  "spec": {
-    "url": "http://collector:4318",
-    "oversize": "split",
-    "max_payload_bytes": 4194304
-  }
-}
-```
-
-#### Performance
-
-Every request waits for the destination's answer, which dominates small events; put a batch stage before the sink, so fewer, larger requests are sent. The numbers measure TRAM's side, against a local server that does no work.
-
-<!-- BEGIN benchreport:component:otlp-sink -->
-| Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
-|---|---|---|---|---|---|
-| OTLP sink: encode and send over loopback | 1.01 µs | 1.18 µs | 0.1 | 988 k | ±8% |
-
-| Component | Per event | CPU per event | Allocs per event | Spread |
-|---|---|---|---|---|
-| OTLP sink: one record (waits for the answer) | 31.37 µs | 47.66 µs | 92 | ±8% |
-
-Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
-<!-- END benchreport:component:otlp-sink -->
-
-### Object Storage Sink
-
-Writes OTLP signal groups as objects to the storage chosen by `driver` (driver options under `s3:`). The `s3` driver writes to an existing bucket in AWS S3 or S3-compatible storage such as MinIO, SeaweedFS or Ceph. Each configured signal uses a CEL expression to resolve a key prefix per log record, metric data point or span. Entries from one event with the same signal and prefix become one object. Signals without an expression are skipped.
-
-**Type:** `object_storage`
-
-<!-- reference: sink/object_storage -->
-**Configuration:**
-
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `driver` | string | Yes | - | The storage API: `s3` (AWS and S3-compatible stores) |
-| `object_key` | object | Yes | - | CEL key prefix expression for each signal to upload |
-| `filename_extension` | string | No | `pb` | Extension appended to generated object names |
-| `filename_append_uuid` | bool | No | `true` | Append a UUIDv7 before the extension so every upload gets its own key and keys with the same prefix sort by creation time. Without it, a later upload to the same key overwrites the object |
-| `timeout` | string | No | `5s` | Timeout for each object upload as a Go duration. Use 0s for no timeout |
-| `compression` | string | No | `none` | Compresses every object: `none`, `gzip` or `zstd`. Adds `.gz` or `.zst` to the name and sets the object's content encoding |
-| `s3` | object | With `driver: s3` | - | Options of the `s3` driver, see below |
-
-**Fields of `object_key`:**
-
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `logs` | string | One of `logs`, `metrics`, `traces` | - | CEL expression returning the key prefix of a log record |
-| `metrics` | string | One of `metrics`, `logs`, `traces` | - | CEL expression returning the key prefix of a metric data point |
-| `traces` | string | One of `traces`, `logs`, `metrics` | - | CEL expression returning the key prefix of a span |
-
-**Options of the `s3` driver:**
-
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `endpoint` | string | Yes | - | HTTP or HTTPS object storage endpoint, including its scheme |
-| `bucket` | string | Yes | - | Existing destination bucket |
-| `region` | string | No | - | S3 region when the endpoint requires one |
-| `force_path_style` | bool | No | `false` | Use path-style addressing (/bucket/key) |
-| `credentials` | object | No | - | Static credentials. By default the driver reads AWS environment credentials |
-
-**Fields of `credentials`:**
-
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `access_key_id` | string | Yes | - | Access key for static credentials |
-| `secret_access_key` | string | Yes | - | Secret key for static credentials |
-| `session_token` | string | No | - | Session token for temporary static credentials |
-<!-- /reference -->
-
-**Example**
-
-```json
-{
-  "name": "s3-archive",
-  "type": "object_storage",
-  "from": "source",
-  "spec": {
-    "driver": "s3",
-    "s3": {
-      "endpoint": "https://s3.example.com",
-      "bucket": "telemetry",
-      "region": "eu-central-1",
-      "force_path_style": true
-    },
-    "object_key": {
-      "logs": "'logs/' + resource.attributes.get_attr('service.name') + '/' + timefmt('%Y/%m/%d') + '/'",
-      "metrics": "'metrics/' + timefmt('%Y/%m/%d') + '/'",
-      "traces": "'traces/' + timefmt('%Y/%m/%d') + '/'"
-    },
-    "filename_append_uuid": true,
-    "compression": "gzip"
-  }
-}
-```
-
-`timefmt(layout)` uses the UTC time captured once per event. `timefmt(timestamp, layout)` uses a CEL timestamp or an OTLP Unix-nanosecond field such as `record.time_unix_nano`. Both accept strftime directives such as `%Y/%m/%d`. With the configuration above, log keys look like `logs/checkout/2026/11/22/<uuid>.pb.gz`.
-
-The sink stores OTLP protobuf with content type `application/x-protobuf`. With [`compression`](#compression), `gzip` adds the `.gz` suffix and `zstd` the `.zst` suffix, and the object's content encoding names the method. The sink uploads the groups of an event concurrently, up to 16 at a time, and applies its timeout to each upload. By default every object name ends with a UUIDv7, so each upload gets its own key. If you set `filename_append_uuid` to `false`, a later upload to the same key overwrites the object, and different signals must use distinct prefixes. With UUIDs, retrying an event after a partial upload can create duplicates. With the `s3` driver, the sink rejects an event when a key starts with `/`, has an empty path segment or a `.` or `..` segment. Some S3-compatible stores such as MinIO refuse these keys. An attribute that `get_attr` does not find resolves to `""`, so a key like `"logs/" + resource.attributes.get_attr("service.name") + "/"` is rejected for records without `service.name`. The sink also rejects an event when the store refuses the object itself (`InvalidArgument`, `InvalidObjectName`, `KeyTooLongError`, `EntityTooLarge`, `XMinioInvalidObjectName`). Other upload errors are treated as temporary. If one upload of an event fails temporarily, the sink retries the whole event, even when the store rejected another of its objects.
-
-If `s3.credentials` is omitted, the driver reads `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and the optional `AWS_SESSION_TOKEN` from the environment. The Kubernetes example deploys SeaweedFS with a preconfigured bucket. [SeaweedFS example](examples/s3/README.md)
+| [`object_storage`](#object-storage-sink) | Stores OTLP signal groups as objects through a driver (S3 and S3-compatible storage) |
+| [`otlp`](#otlp-sink) | Sends OTLP-encoded events via HTTP to an OpenTelemetry endpoint |
 
 ### Broker Sink
 
@@ -2242,6 +1976,272 @@ Every commit is synced to disk, so one caller pays a sync per event; concurrent 
 
 Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
 <!-- END benchreport:component:buffer-sink -->
+
+### Debug Sink
+
+Writes every event to the log on stderr as a `Debug event` record with the attributes `path` (the path through the line, e.g. `in -> filter -> out`), `records` (number of log records, data points and spans) and `event` (the full OTLP data). For development, testing and debugging.
+
+**Type:** `debug`
+
+<!-- reference: sink/debug -->
+It takes no `spec`.
+<!-- /reference -->
+
+**Example:**
+
+```json
+{
+  "name": "console-output",
+  "type": "debug",
+  "from": "source"
+}
+```
+
+### No-op Sink
+
+Drops every event and reports success. For trying out how a line is wired, or for measuring the source and stages without a destination.
+
+**Type:** `noop`
+
+<!-- reference: sink/noop -->
+It takes no `spec`.
+<!-- /reference -->
+
+**Example:**
+
+```json
+{
+  "name": "discard",
+  "type": "noop",
+  "from": "source"
+}
+```
+
+### Object Storage Sink
+
+Writes OTLP signal groups as objects to the storage chosen by `driver` (driver options under `s3:`). The `s3` driver writes to an existing bucket in AWS S3 or S3-compatible storage such as MinIO, SeaweedFS or Ceph. Each configured signal uses a CEL expression to resolve a key prefix per log record, metric data point or span. Entries from one event with the same signal and prefix become one object. Signals without an expression are skipped.
+
+**Type:** `object_storage`
+
+<!-- reference: sink/object_storage -->
+**Configuration:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `driver` | string | Yes | - | The storage API: `s3` (AWS and S3-compatible stores) |
+| `object_key` | object | Yes | - | CEL key prefix expression for each signal to upload |
+| `filename_extension` | string | No | `pb` | Extension appended to generated object names |
+| `filename_append_uuid` | bool | No | `true` | Append a UUIDv7 before the extension so every upload gets its own key and keys with the same prefix sort by creation time. Without it, a later upload to the same key overwrites the object |
+| `timeout` | string | No | `5s` | Timeout for each object upload as a Go duration. Use 0s for no timeout |
+| `compression` | string | No | `none` | Compresses every object: `none`, `gzip` or `zstd`. Adds `.gz` or `.zst` to the name and sets the object's content encoding |
+| `s3` | object | With `driver: s3` | - | Options of the `s3` driver, see below |
+
+**Fields of `object_key`:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `logs` | string | One of `logs`, `metrics`, `traces` | - | CEL expression returning the key prefix of a log record |
+| `metrics` | string | One of `metrics`, `logs`, `traces` | - | CEL expression returning the key prefix of a metric data point |
+| `traces` | string | One of `traces`, `logs`, `metrics` | - | CEL expression returning the key prefix of a span |
+
+**Options of the `s3` driver:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `endpoint` | string | Yes | - | HTTP or HTTPS object storage endpoint, including its scheme |
+| `bucket` | string | Yes | - | Existing destination bucket |
+| `region` | string | No | - | S3 region when the endpoint requires one |
+| `force_path_style` | bool | No | `false` | Use path-style addressing (/bucket/key) |
+| `credentials` | object | No | - | Static credentials. By default the driver reads AWS environment credentials |
+
+**Fields of `credentials`:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `access_key_id` | string | Yes | - | Access key for static credentials |
+| `secret_access_key` | string | Yes | - | Secret key for static credentials |
+| `session_token` | string | No | - | Session token for temporary static credentials |
+<!-- /reference -->
+
+**Example**
+
+```json
+{
+  "name": "s3-archive",
+  "type": "object_storage",
+  "from": "source",
+  "spec": {
+    "driver": "s3",
+    "s3": {
+      "endpoint": "https://s3.example.com",
+      "bucket": "telemetry",
+      "region": "eu-central-1",
+      "force_path_style": true
+    },
+    "object_key": {
+      "logs": "'logs/' + resource.attributes.get_attr('service.name') + '/' + timefmt('%Y/%m/%d') + '/'",
+      "metrics": "'metrics/' + timefmt('%Y/%m/%d') + '/'",
+      "traces": "'traces/' + timefmt('%Y/%m/%d') + '/'"
+    },
+    "filename_append_uuid": true,
+    "compression": "gzip"
+  }
+}
+```
+
+`timefmt(layout)` uses the UTC time captured once per event. `timefmt(timestamp, layout)` uses a CEL timestamp or an OTLP Unix-nanosecond field such as `record.time_unix_nano`. Both accept strftime directives such as `%Y/%m/%d`. With the configuration above, log keys look like `logs/checkout/2026/11/22/<uuid>.pb.gz`.
+
+The sink stores OTLP protobuf with content type `application/x-protobuf`. With [`compression`](#compression), `gzip` adds the `.gz` suffix and `zstd` the `.zst` suffix, and the object's content encoding names the method. The sink uploads the groups of an event concurrently, up to 16 at a time, and applies its timeout to each upload. By default every object name ends with a UUIDv7, so each upload gets its own key. If you set `filename_append_uuid` to `false`, a later upload to the same key overwrites the object, and different signals must use distinct prefixes. With UUIDs, retrying an event after a partial upload can create duplicates. With the `s3` driver, the sink rejects an event when a key starts with `/`, has an empty path segment or a `.` or `..` segment. Some S3-compatible stores such as MinIO refuse these keys. An attribute that `get_attr` does not find resolves to `""`, so a key like `"logs/" + resource.attributes.get_attr("service.name") + "/"` is rejected for records without `service.name`. The sink also rejects an event when the store refuses the object itself (`InvalidArgument`, `InvalidObjectName`, `KeyTooLongError`, `EntityTooLarge`, `XMinioInvalidObjectName`). Other upload errors are treated as temporary. If one upload of an event fails temporarily, the sink retries the whole event, even when the store rejected another of its objects.
+
+If `s3.credentials` is omitted, the driver reads `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and the optional `AWS_SESSION_TOKEN` from the environment. The Kubernetes example deploys SeaweedFS with a preconfigured bucket. [SeaweedFS example](examples/s3/README.md)
+
+### OTLP Sink
+
+Sends OpenTelemetry Protocol data via HTTP to an OTLP-compatible endpoint. Sends logs to `/v1/logs`, metrics to `/v1/metrics`, and traces to `/v1/traces` with a protobuf-encoded body. With [`compression`](#compression), the body is compressed and the request's `Content-Encoding` names the method, also over a header of that name in `headers`. Use `gzip` for receivers other than TRAM and the OpenTelemetry Collector.
+
+**Type:** `otlp`
+
+<!-- reference: sink/otlp -->
+**Configuration:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `url` | string | One of `url`, `url_expression` | - | OTLP HTTP endpoint URL (e.g., `"http://localhost:4318"`) |
+| `url_expression` | object | No | - | Sends each entry to the URL a CEL expression returns, see Routing by URL |
+| `headers` | map of string | No | - | HTTP headers to send with each request |
+| `timeout` | string | No | `10s` | HTTP request timeout as a Go duration (e.g., `"5s"`, `"30s"`) |
+| `insecure` | bool | No | `false` | Allow connections to servers with invalid TLS certificates |
+| `oversize` | string | No | `reject` | What the sink does with a request larger than the limit: `reject` the event, or `split` its entries over requests that fit, see Oversize. With `split`, a `413` answer splits the request too |
+| `max_payload_bytes` | int | No | - | Largest request body the sink sends, in bytes, e.g. the receiver's `max_request_bytes`. Without it, only a `413` answer tells the limit |
+| `compression` | string | No | `none` | Compresses every request body: `none`, `gzip` or `zstd`, sent as its `Content-Encoding`, see Compression. `max_payload_bytes` counts the compressed size |
+
+**Fields of `url_expression`:**
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `logs` | string | One of `logs`, `metrics`, `traces` | - | CEL expression returning the URL of a log record |
+| `metrics` | string | One of `metrics`, `logs`, `traces` | - | CEL expression returning the URL of a metric data point |
+| `traces` | string | One of `traces`, `logs`, `metrics` | - | CEL expression returning the URL of a span |
+<!-- /reference -->
+
+**Example:**
+
+```json
+{
+  "name": "otlp-sink",
+  "type": "otlp",
+  "from": "source",
+  "spec": {
+    "url": "http://telemetry-collector:4318"
+  }
+}
+```
+
+**Example with authentication and custom timeout:**
+
+```json
+{
+  "name": "secure-otlp-sink",
+  "type": "otlp",
+  "from": "filter-stage",
+  "spec": {
+    "url": "https://telemetry-collector:4318",
+    "timeout": "30s",
+    "headers": {
+      "Authorization": "Bearer your-api-key-here"
+    }
+  }
+}
+```
+
+**Example with invalid certificate acceptance (for testing):**
+
+```json
+{
+  "name": "dev-otlp-sink",
+  "type": "otlp",
+  "from": "source",
+  "spec": {
+    "url": "https://localhost:4318",
+    "insecure": true
+  }
+}
+```
+
+??? note "Behavior"
+
+    - Each signal type of an event is sent as a separate HTTP request to its endpoint. An event can hold several signal types, e.g. after a batch stage; if one request fails, the source retries the whole event, so the others may be sent twice
+    - Uses protobuf encoding (`application/x-protobuf` content type) as required by OTLP/HTTP
+    - The sink handles URL construction properly, so both `"http://host:4318"` and `"http://host:4318/"` work correctly
+    - Non-2xx answers fail the delivery. Client errors that refuse the data itself (4xx except 408 and 429) reject the event, so the OTLP source answers with 422 and the Broker Source rejects the message. Other errors, including 408, 429 and 5xx, can be retried by the source: the OTLP source answers with 503, the Broker Source has the message redelivered
+    - Proxy settings are taken from the `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` environment variables
+    - Connection pooling is used for better performance with multiple requests
+    - Timeout applies to the entire request lifecycle, including connection establishment and reading the response
+    - The requests of an event are sent at the same time, at most 16 at once. If one fails in a way that may go away, e.g. with 503, the event fails retriably even if another destination rejected its data, so the source retries all of it. Only if every failed request was rejected is the event rejected
+
+#### Routing by URL
+
+With `url_expression`, the sink sends each log record, metric data point and span to the URL its expression returns, e.g. to a tenant's own endpoint. It groups the entries by URL and sends one request per URL and signal type.
+
+Its fields are above, under `url_expression`.
+
+- The expressions have the same variables and [functions](#-cel-expressions) as the destination expressions of the [Broker Sink](#broker-sink), e.g. `record`, `resource` and `datapoint`. Metrics are split per data point the same way
+- A URL is the base URL like `url`; the sink appends `/v1/logs`, `/v1/metrics` or `/v1/traces`. It must be `http` or `https` and have a host. An expression that fails, does not return a string, or returns another URL rejects the event. `get_attr` returns `""` for a missing attribute, which is not a valid URL
+- Signals without an expression are sent to `url`. Without `url`, they are not sent
+- `headers`, `timeout` and `insecure` apply to every destination
+- The data decides where it is sent. Make sure only trusted values can reach the expression, e.g. by deriving the URL from a tenant ID that a `validation` stage checks, rather than taking a URL from an attribute
+
+**Example with an endpoint per tenant:**
+
+```json
+{
+  "name": "tenant-otlp",
+  "type": "otlp",
+  "from": "validator",
+  "spec": {
+    "url_expression": {
+      "logs": "'https://' + record.attributes.get_attr('tenant.id') + '.otlp.example.com'"
+    }
+  }
+}
+```
+
+#### Oversize
+
+A request larger than the receiver accepts is refused with `413`, and the same request would be refused again. By default (`oversize: reject`), the sink rejects the event. With `oversize: split`, it splits the event's entries (log records, spans or data points) over requests that fit, each with copies of the resource and scope of its entries, in their order:
+
+- **`max_payload_bytes`** set: a body larger than it is split before it is sent. Set it to what the receiver accepts, e.g. the `max_request_bytes` of a TRAM [OTLP Source](#otlp-source). Without `split`, a larger body rejects the event without sending it
+- **A `413` answer** splits the request in halves, which are sent one after another and split again as needed, also without `max_payload_bytes`. That costs the refused request, so set `max_payload_bytes` if the limit is known
+- **A single entry** larger than the limit, or refused on its own, rejects the event
+- **Delivery stays at least once:** if a part fails after others were taken, the event fails and its retry sends those again
+
+```json
+{
+  "name": "to-collector",
+  "type": "otlp",
+  "spec": {
+    "url": "http://collector:4318",
+    "oversize": "split",
+    "max_payload_bytes": 4194304
+  }
+}
+```
+
+#### Performance
+
+Every request waits for the destination's answer, which dominates small events; put a batch stage before the sink, so fewer, larger requests are sent. The numbers measure TRAM's side, against a local server that does no work.
+
+<!-- BEGIN benchreport:component:otlp-sink -->
+| Component | Per record | CPU per record | Allocs per record | Records/s | Spread |
+|---|---|---|---|---|---|
+| OTLP sink: encode and send over loopback | 1.01 µs | 1.18 µs | 0.1 | 988 k | ±8% |
+
+| Component | Per event | CPU per event | Allocs per event | Spread |
+|---|---|---|---|---|
+| OTLP sink: one record (waits for the answer) | 31.37 µs | 47.66 µs | 92 | ±8% |
+
+Measured on 13th Gen Intel(R) Core(TM) i7-13700K, commit `2ff1331`, 2026-12-12; compare with other components under [Where the Time Goes](BENCHMARK.md#where-the-time-goes).
+<!-- END benchreport:component:otlp-sink -->
 
 ## 🗜️ Compression
 

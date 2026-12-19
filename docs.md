@@ -258,7 +258,7 @@ Until the source has answered, an event exists only in memory. If the process st
 |------|-------------|
 | **Sources** | `broker`, `buffer`, `generator`, `otlp` |
 | **Stages** | `batch`, `decryption`, `delay`, `encryption`, `filter`, `noop`, `sequence`, `sequence_check`, `transform`, `validation`, `value_map` |
-| **Sinks** | `broker`, `buffer`, `debug`, `otlp` |
+| **Sinks** | `broker`, `buffer`, `debug`, `noop`, `object_storage`, `otlp` |
 
 For detailed documentation on each component and its configuration, see [COMPONENTS.md](COMPONENTS.md).
 
