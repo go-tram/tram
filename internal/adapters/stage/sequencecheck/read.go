@@ -6,8 +6,6 @@
 package sequencecheck
 
 import (
-	"google.golang.org/protobuf/proto"
-
 	"github.com/go-tram/tram/internal/adapters/celentry"
 	"github.com/go-tram/tram/internal/core/domain"
 
@@ -129,51 +127,17 @@ func (c *Check) readMetrics(s *seen, data *metricspb.MetricsData) {
 	for _, rm := range data.GetResourceMetrics() {
 		for _, sm := range rm.GetScopeMetrics() {
 			for _, m := range sm.GetMetrics() {
-				for _, dp := range dataPoints(m) {
-					epoch, number, count, ok := c.numbers(dp.attrs)
+				for dp := range domain.DataPoints(m) {
+					epoch, number, count, ok := c.numbers(dp.GetAttributes())
 					s.add(domain.SignalMetrics, epoch, number, count, ok, func() string {
 						if keyOf == nil {
 							return ""
 						}
-						key, _ := keyOf(rm, sm, m, dp.msg)
+						key, _ := keyOf(rm, sm, m, dp)
 						return key
 					})
 				}
 			}
 		}
 	}
-}
-
-type dataPoint struct {
-	msg   proto.Message
-	attrs []*commonpb.KeyValue
-}
-
-// dataPoints returns the data points of m with their attributes, whatever
-// its type.
-func dataPoints(m *metricspb.Metric) []dataPoint {
-	var out []dataPoint
-	switch data := m.GetData().(type) {
-	case *metricspb.Metric_Gauge:
-		for _, dp := range data.Gauge.GetDataPoints() {
-			out = append(out, dataPoint{dp, dp.GetAttributes()})
-		}
-	case *metricspb.Metric_Sum:
-		for _, dp := range data.Sum.GetDataPoints() {
-			out = append(out, dataPoint{dp, dp.GetAttributes()})
-		}
-	case *metricspb.Metric_Histogram:
-		for _, dp := range data.Histogram.GetDataPoints() {
-			out = append(out, dataPoint{dp, dp.GetAttributes()})
-		}
-	case *metricspb.Metric_ExponentialHistogram:
-		for _, dp := range data.ExponentialHistogram.GetDataPoints() {
-			out = append(out, dataPoint{dp, dp.GetAttributes()})
-		}
-	case *metricspb.Metric_Summary:
-		for _, dp := range data.Summary.GetDataPoints() {
-			out = append(out, dataPoint{dp, dp.GetAttributes()})
-		}
-	}
-	return out
 }

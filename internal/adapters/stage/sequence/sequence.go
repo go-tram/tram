@@ -17,6 +17,7 @@
 package sequence
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -79,15 +80,15 @@ func newSequence(
 		keyLogs:    spec.Key.Logs != "",
 		keyMetrics: spec.Key.Metrics != "",
 		keyTraces:  spec.Key.Traces != "",
-		epochAttr:  valueOr(spec.EpochAttr, DefaultEpochAttr),
-		numberAttr: valueOr(spec.NumberAttr, DefaultNumberAttr),
-		countAttr:  valueOr(spec.CountAttr, DefaultCountAttr),
+		epochAttr:  cmp.Or(spec.EpochAttr, DefaultEpochAttr),
+		numberAttr: cmp.Or(spec.NumberAttr, DefaultNumberAttr),
+		countAttr:  cmp.Or(spec.CountAttr, DefaultCountAttr),
 		logger:     logger.With(slog.String("stage", stage.Name)),
 	}
 	if s.epochAttr == s.numberAttr || s.epochAttr == s.countAttr || s.numberAttr == s.countAttr {
 		return nil, fmt.Errorf("%w: epoch_attr, number_attr and count_attr must differ", ErrInvalidSpec)
 	}
-	idleTTL, err := time.ParseDuration(valueOr(spec.IdleTTL, "0s"))
+	idleTTL, err := time.ParseDuration(cmp.Or(spec.IdleTTL, "0s"))
 	if err != nil || idleTTL < 0 {
 		return nil, fmt.Errorf("%w: idle_ttl %q", ErrInvalidSpec, spec.IdleTTL)
 	}
@@ -213,11 +214,4 @@ func (s *Sequence) burn(ctx context.Context, err error, all []*keyed) {
 
 func reject(err error) error {
 	return fmt.Errorf("%w: key: %w", domain.ErrEventRejected, err)
-}
-
-func valueOr(value, fallback string) string {
-	if value == "" {
-		return fallback
-	}
-	return value
 }
