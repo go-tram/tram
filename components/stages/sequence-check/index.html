@@ -3679,6 +3679,13 @@
 <td>Attribute holding how many records of the key the numbered event held</td>
 </tr>
 <tr>
+<td><code>burned_attr</code></td>
+<td>string</td>
+<td>No</td>
+<td><code>tram.seq.burned</code></td>
+<td>Attribute that marks a burn marker of the sequence stage: it settles its number as burned instead of lost</td>
+</tr>
+<tr>
 <td><code>gap_timeout</code></td>
 <td>string</td>
 <td>No</td>
@@ -3765,7 +3772,7 @@
 </tr>
 <tr>
 <td><code>duplicate</code></td>
-<td>The number, or records of it, arrived again</td>
+<td>The number, or records of it, arrived again; also a burn marker for a number that arrived, or the other way round</td>
 </tr>
 <tr>
 <td><code>lost</code></td>
@@ -3773,11 +3780,15 @@
 </tr>
 <tr>
 <td><code>late</code></td>
-<td>Arrived after it was counted lost</td>
+<td>Arrived, or its burn marker arrived, after it was counted lost</td>
 </tr>
 <tr>
 <td><code>incomplete</code></td>
 <td>Records of the number were still missing after <code>gap_timeout</code>, e.g. a part of a split event</td>
+</tr>
+<tr>
+<td><code>burned</code></td>
+<td>A burn marker of the <a href="../sequence/">Sequence Stage</a> arrived: the event failed after it was numbered and was never accepted, so the number is no loss</td>
 </tr>
 <tr>
 <td><code>before_start</code></td>

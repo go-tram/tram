@@ -3720,6 +3720,20 @@
 <td>How long the counter of a key is kept without events, as a Go duration; the next event of the key starts a new epoch. <code>0s</code> keeps every counter as long as the stage runs</td>
 </tr>
 <tr>
+<td><code>burn_markers</code></td>
+<td>bool</td>
+<td>No</td>
+<td>-</td>
+<td>Send a burn marker when an event fails after it was numbered: per log key of the event, one log record with the attributes of the key's first record, its epoch and number and <code>burned_attr</code>, but no body and no count. A sequence check, or any consumer, then counts the number as burned instead of lost. Only logs get markers, as a marker data point or span would change the data of receivers that do not know it; needs <code>key.logs</code></td>
+</tr>
+<tr>
+<td><code>burned_attr</code></td>
+<td>string</td>
+<td>No</td>
+<td><code>tram.seq.burned</code></td>
+<td>Attribute that marks a burn marker, set to true</td>
+</tr>
+<tr>
 <td><code>max_keys</code></td>
 <td>int</td>
 <td>No</td>
@@ -3815,14 +3829,22 @@
 <td><code>line</code>, <code>node</code></td>
 <td>Keys the stage counts</td>
 </tr>
+<tr>
+<td><code>tram_stage_sequence_burn_markers_total</code></td>
+<td>Counter</td>
+<td><code>line</code>, <code>node</code>, <code>outcome</code></td>
+<td>With <code>burn_markers</code>: markers <code>sent</code>, <code>failed</code> after three attempts, or <code>dropped</code> because more than 1024 were waiting or the stage stopped</td>
+</tr>
 </tbody>
 </table>
-<p>The counters of every keyed signal and both eviction reasons start at 0 when the stage starts, so <code>increase()</code> and <code>rate()</code> count the first burned number too.</p>
+<p>The counters of every keyed signal, both eviction reasons and, with <code>burn_markers</code>, every marker outcome start at 0 when the stage starts, so <code>increase()</code> and <code>rate()</code> count the first burned number too.</p>
 <details class="note">
 <summary>Behavior</summary>
 <ul>
 <li>Put the stage as early as possible, right after the source: everything after it that loses, duplicates or reorders events becomes visible, including NATS or Solace redeliveries between lines, since a redelivered event keeps its numbers</li>
 <li>An event that fails after the stage keeps its numbers burned: the source's client or broker sends it again, and it receives new numbers. The stage logs such numbers with a sample of key, epoch and number and counts them in <code>tram_stage_sequence_burned_total</code>, so the gaps a check reports can be told apart from losses</li>
+<li>With <code>burn_markers: true</code> the stage also sends a <strong>burn marker</strong> for such an event, so a consumer further down can tell burned numbers from lost ones without access to the stage's metrics or logs, e.g. a customer checking that it received every audit log. Per log key of the event, the marker is one log record with the resource, scope, attributes and metadata of the key's first record, so routing and validation further down treat it like the event, and with the epoch, the number and <code>burned_attr: true</code>, but without body and count. The <a href="../sequence-check/">Sequence Check Stage</a> counts its number as <code>burned</code> instead of <code>lost</code>; other consumers should leave records with <code>burned_attr</code> out of their data</li>
+<li>Markers are sent from the background, up to three times, after the failed event has returned its error. A marker that cannot be sent is dropped and its numbers stay gaps: a loss is never taken for a burn, but a burn may still show as a loss. Only logs get markers: a marker data point or span would change metric values and traces for a receiver that does not know it. If the event reached one of several sinks after all, the receiver behind it sees the number twice, once as data and once as marker</li>
 <li>A client that sends an event again before the stage, e.g. after a timeout, produces new numbers: the copy is a new event to the stage and no duplicate</li>
 <li>Numbers count per instance and key. With several instances of a line, a key has several epochs at once, one per instance; the order of events across instances is not defined</li>
 <li>Numbers are not kept across restarts: a restarted instance starts every key in a new epoch. Events lost right before a restart, at the end of an epoch, cannot be detected, since nothing follows them in their epoch</li>
