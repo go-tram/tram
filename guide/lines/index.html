@@ -3940,7 +3940,7 @@
     tram --&gt; broker_sink(["broker sink"])
     tram --&gt; debug(["debug sink"])</code></pre>
 <h2 id="fan-out-pattern">Fan-out Pattern<a class="headerlink" href="#fan-out-pattern" title="Permanent link">&para;</a></h2>
-<p>Route data from a single source to multiple sinks. Every sink receives every event:</p>
+<p>Route data from a single source to multiple sinks. Every sink receives every event. The <code>broker</code> sink connects to NATS when the line starts, so this example needs a NATS server with JetStream enabled, e.g. <code>docker run -d --name nats -p 4222:4222 nats:2.11 -js</code>; without it, the request fails with <code>failed to connect to NATS</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>PUT<span class="w"> </span>http://localhost:8080/v1/lines/fanout-example<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>--data-binary<span class="w"> </span>@-<span class="w"> </span><span class="s">&lt;&lt;'EOF'</span>
@@ -3975,7 +3975,7 @@
 <a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a><span class="s">}</span>
 <a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a><span class="s">EOF</span>
 </code></pre></div>
-<p>The <code>broker</code> sink with <code>driver: nats</code> needs a NATS server with JetStream enabled, e.g. <code>docker compose -f examples/nats/docker-compose.yaml up -d</code>, and a stream for its subjects, which TRAM does not create: <code>nats stream add telemetry --subjects 'logs.&gt;' --defaults</code>.</p>
+<p>TRAM does not create the stream for the sink's subjects: <code>nats stream add telemetry --subjects 'logs.&gt;' --defaults</code>.</p>
 <h2 id="chained-stages">Chained Stages<a class="headerlink" href="#chained-stages" title="Permanent link">&para;</a></h2>
 <p>Process data through multiple stages before reaching sinks:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>-X<span class="w"> </span>PUT<span class="w"> </span>http://localhost:8080/v1/lines/chained-line<span class="w"> </span><span class="se">\</span>
