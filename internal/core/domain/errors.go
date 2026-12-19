@@ -5,7 +5,10 @@
 
 package domain
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
 var (
 	ErrStageDuplicate       = errors.New("stage name used twice")
@@ -39,3 +42,14 @@ var (
 	ErrComponentNotFound    = errors.New("component not found")
 	ErrInvalidTapOptions    = errors.New("tap options are invalid")
 )
+
+// Reject marks err as the reason an event is rejected: retrying it cannot
+// succeed, so it is dropped instead of retried. err must not be nil.
+func Reject(err error) error {
+	return fmt.Errorf("%w: %w", ErrEventRejected, err)
+}
+
+// Rejectf is Reject with an error formatted like [fmt.Errorf].
+func Rejectf(format string, args ...any) error {
+	return Reject(fmt.Errorf(format, args...))
+}

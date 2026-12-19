@@ -213,5 +213,5 @@ func (s *Sequence) burn(ctx context.Context, err error, all []*keyed) {
 }
 
 func reject(err error) error {
-	return fmt.Errorf("%w: key: %w", domain.ErrEventRejected, err)
+	return domain.Rejectf("key: %w", err)
 }

@@ -263,7 +263,7 @@ func appendRequests[K any, D any](
 	parts, err := partition(key(program, urlOf()))
 	if err != nil {
 		// The same data resolves the same way again.
-		return nil, fmt.Errorf("%w: could not resolve URL: %w", domain.ErrEventRejected, err)
+		return nil, domain.Rejectf("could not resolve URL: %w", err)
 	}
 	for _, part := range parts {
 		if requests, err = appendRequest(requests, part.Key, event(part.Data)); err != nil {
@@ -294,18 +294,16 @@ func (o *OTLP) appendRequest(requests []request, url string, event *domain.Event
 		return append(requests, request{url: url, signal: signal, data: data, event: event}), nil
 	}
 	if o.Spec().Oversize != domain.OversizeSplit {
-		return nil, fmt.Errorf("%w: %s request of %d bytes is larger than max_payload_bytes %d",
-			domain.ErrEventRejected, signal, len(data), limit)
-	}
-	first, second, ok := domain.HalveEvent(event)
-	if !ok {
-		return nil, fmt.Errorf(
-			"%w: %w: %d bytes, limit %d",
-			domain.ErrEventRejected,
-			domain.ErrEntryTooLarge,
+		return nil, domain.Rejectf(
+			"%s request of %d bytes is larger than max_payload_bytes %d",
+			signal,
 			len(data),
 			limit,
 		)
+	}
+	first, second, ok := domain.HalveEvent(event)
+	if !ok {
+		return nil, domain.Rejectf("%w: %d bytes, limit %d", domain.ErrEntryTooLarge, len(data), limit)
 	}
 	if requests, err = o.appendRequest(requests, url, first); err != nil {
 		return nil, err
@@ -453,12 +451,12 @@ func (o *OTLP) post(ctx context.Context, r request) error {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBodyBytes))
 		err = fmt.Errorf("OTLP server %s returned status %d: %s", req.URL.Redacted(), resp.StatusCode, string(body))
 		if resp.StatusCode == http.StatusRequestEntityTooLarge {
-			return fmt.Errorf("%w: %w: %w", domain.ErrEventRejected, errPayloadTooLarge, err)
+			return domain.Rejectf("%w: %w", errPayloadTooLarge, err)
 		}
 		if permanent(resp.StatusCode) {
 			// The same data gets the same answer again, so it is rejected
 			// instead of retried, e.g. by a broker source having it redelivered.
-			return fmt.Errorf("%w: %w", domain.ErrEventRejected, err)
+			return domain.Reject(err)
 		}
 		return err
 	}

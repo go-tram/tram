@@ -135,11 +135,11 @@ func (s *Sink) Notify(ctx context.Context, event *domain.Event) error {
 	objects, err := s.partition(event, celentry.WithCapturedAt(time.Now()))
 	if err != nil {
 		s.logger.WarnContext(ctx, "Could not resolve object key, rejecting event", slog.Any("error", err))
-		return fmt.Errorf("%w: could not resolve object key: %w", domain.ErrEventRejected, err)
+		return domain.Rejectf("could not resolve object key: %w", err)
 	}
 	// Check and encode every group before uploading any of them.
 	if err = s.prepareObjects(objects); err != nil {
-		return fmt.Errorf("%w: %w", domain.ErrEventRejected, err)
+		return domain.Reject(err)
 	}
 	return s.uploadAll(ctx, objects)
 }
@@ -162,7 +162,7 @@ func (s *Sink) uploadAll(ctx context.Context, objects []object) error {
 			if errors.Is(err, contract.ErrRejected) {
 				rejected = append(
 					rejected,
-					fmt.Errorf("%w: upload %s object: %w", domain.ErrEventRejected, object.signal, err),
+					domain.Rejectf("upload %s object: %w", object.signal, err),
 				)
 			} else {
 				transient = append(transient, fmt.Errorf("upload %s object: %w", object.signal, err))

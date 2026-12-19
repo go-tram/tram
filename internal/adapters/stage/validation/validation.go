@@ -12,7 +12,6 @@ package validation
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 
 	"github.com/go-playground/validator/v10"
@@ -132,7 +131,7 @@ func (v *Validation) Notify(ctx context.Context, event *domain.Event) error {
 // always rejects the event, since the same event fails the same way again.
 func (v *Validation) check(match bool, err error) (bool, error) {
 	if err != nil {
-		return false, fmt.Errorf("%w: %w", domain.ErrEventRejected, err)
+		return false, domain.Reject(err)
 	}
 	if match {
 		return true, nil
@@ -140,5 +139,5 @@ func (v *Validation) check(match bool, err error) (bool, error) {
 	if v.Spec().OnMismatch == OnMismatchDrop {
 		return false, nil
 	}
-	return false, fmt.Errorf("%w: %w", domain.ErrEventRejected, ErrMismatch)
+	return false, domain.Reject(ErrMismatch)
 }

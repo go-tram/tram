@@ -79,17 +79,17 @@ func (s *Decryption) Notify(ctx context.Context, event *domain.Event) error {
 	var err error
 	if event.Logs != nil {
 		if out.Logs, err = sealed.Logs(event.Logs, s.open(ctx, sealed.SignalLogs)); err != nil {
-			return fmt.Errorf("%w: %w", domain.ErrEventRejected, err)
+			return domain.Reject(err)
 		}
 	}
 	if event.Metrics != nil {
 		if out.Metrics, err = sealed.Metrics(event.Metrics, s.open(ctx, sealed.SignalMetrics)); err != nil {
-			return fmt.Errorf("%w: %w", domain.ErrEventRejected, err)
+			return domain.Reject(err)
 		}
 	}
 	if event.Traces != nil {
 		if out.Traces, err = sealed.Traces(event.Traces, s.open(ctx, sealed.SignalTraces)); err != nil {
-			return fmt.Errorf("%w: %w", domain.ErrEventRejected, err)
+			return domain.Reject(err)
 		}
 	}
 	return s.NotifySubscribers(ctx, &out)

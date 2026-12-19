@@ -151,7 +151,7 @@ func newSink(
 func (s *Sink) Notify(ctx context.Context, event *domain.Event) error {
 	payloads, err := event.MarshalOTLPPayloads()
 	if err != nil {
-		return fmt.Errorf("%w: %w", domain.ErrEventRejected, err)
+		return domain.Reject(err)
 	}
 
 	acks := make([]contract.Ack, 0, len(payloads))
@@ -185,7 +185,7 @@ func (s *Sink) Notify(ctx context.Context, event *domain.Event) error {
 		return nil
 	case errors.Is(err, contract.ErrMessageTooLarge):
 		s.logger.WarnContext(ctx, "Message too large for the buffer, rejecting event", slog.Any("error", err))
-		return fmt.Errorf("%w: %w", domain.ErrEventRejected, err)
+		return domain.Reject(err)
 	case errors.Is(err, buffer.ErrFull):
 		return fmt.Errorf("buffer queue %s is full: %w", s.queue, err)
 	default:

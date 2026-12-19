@@ -14,7 +14,6 @@ package transform
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"sync/atomic"
 	"time"
@@ -179,7 +178,7 @@ func (t *Transform) Notify(ctx context.Context, event *domain.Event) error {
 	t.recordFailures(ctx, run)
 
 	if run.rejected != nil {
-		return fmt.Errorf("%w: %w", domain.ErrEventRejected, run.rejected.err)
+		return domain.Reject(run.rejected.err)
 	}
 	if out.RecordCount() == 0 && event.RecordCount() > 0 {
 		return nil

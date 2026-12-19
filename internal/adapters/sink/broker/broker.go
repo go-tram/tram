@@ -185,19 +185,19 @@ func (s *Sink) Notify(ctx context.Context, event *domain.Event) error {
 		// again, so the event is rejected instead of retried. It must not
 		// count as delivered either, which would lose it silently.
 		s.logger.WarnContext(ctx, "Could not resolve destination, rejecting event", slog.Any("error", err))
-		return fmt.Errorf("%w: could not resolve destination: %w", domain.ErrEventRejected, err)
+		return domain.Rejectf("could not resolve destination: %w", err)
 	}
 	if err = s.send(ctx, messages); err != nil {
 		if errors.Is(err, objectstorage.ErrRejected) {
 			// The store refuses the same object on every try.
 			s.logger.WarnContext(ctx, "Claim check store rejected an object, rejecting event", slog.Any("error", err))
-			return fmt.Errorf("%w: %w", domain.ErrEventRejected, err)
+			return domain.Reject(err)
 		}
 		if errors.Is(err, contract.ErrMessageTooLarge) {
 			// The same message is too large on every try, so retrying would
 			// never end.
 			s.logger.WarnContext(ctx, "Message too large for the broker, rejecting event", slog.Any("error", err))
-			return fmt.Errorf("%w: %w", domain.ErrEventRejected, err)
+			return domain.Reject(err)
 		}
 		return fmt.Errorf("failed to send event: %w", err)
 	}

@@ -112,17 +112,17 @@ func (s *Encryption) Notify(ctx context.Context, event *domain.Event) error {
 	var err error
 	if event.Logs != nil && !s.logs.fields.Empty() {
 		if out.Logs, err = sealed.Logs(event.Logs, s.seal(s.logs)); err != nil {
-			return fmt.Errorf("%w: %w", domain.ErrEventRejected, err)
+			return domain.Reject(err)
 		}
 	}
 	if event.Metrics != nil && !s.metrics.fields.Empty() {
 		if out.Metrics, err = sealed.Metrics(event.Metrics, s.seal(s.metrics)); err != nil {
-			return fmt.Errorf("%w: %w", domain.ErrEventRejected, err)
+			return domain.Reject(err)
 		}
 	}
 	if event.Traces != nil && !s.traces.fields.Empty() {
 		if out.Traces, err = sealed.Traces(event.Traces, s.seal(s.traces)); err != nil {
-			return fmt.Errorf("%w: %w", domain.ErrEventRejected, err)
+			return domain.Reject(err)
 		}
 	}
 	return s.NotifySubscribers(ctx, &out)

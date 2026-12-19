@@ -54,15 +54,18 @@ func (r *Reader) Resolve(ctx context.Context, body []byte) ([]byte, error) {
 		return body, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", domain.ErrEventRejected, err)
+		return nil, domain.Reject(err)
 	}
 	if location := r.store.Location(); claim.Location != location {
-		return nil, fmt.Errorf("%w: %w: the object is in %s, the claim check reads from %s",
-			domain.ErrEventRejected, ErrInvalid, claim.Location, location)
+		return nil, domain.Rejectf(
+			"%w: the object is in %s, the claim check reads from %s",
+			ErrInvalid,
+			claim.Location,
+			location,
+		)
 	}
 	if claim.Size > MaxObjectBytes {
-		return nil, fmt.Errorf("%w: %w: %d bytes, limit %d",
-			domain.ErrEventRejected, ErrInvalid, claim.Size, MaxObjectBytes)
+		return nil, domain.Rejectf("%w: %d bytes, limit %d", ErrInvalid, claim.Size, MaxObjectBytes)
 	}
 	data, err := r.fetch(ctx, claim)
 	if err != nil {
@@ -79,7 +82,7 @@ func (r *Reader) fetch(ctx context.Context, claim Claim) ([]byte, error) {
 	}
 	object, err := r.store.Get(ctx, claim.Key)
 	if errors.Is(err, objectstorage.ErrNotFound) {
-		return nil, fmt.Errorf("%w: %w: %w", domain.ErrEventRejected, ErrMissing, err)
+		return nil, domain.Rejectf("%w: %w", ErrMissing, err)
 	}
 	if err != nil {
 		return nil, err
@@ -96,13 +99,11 @@ func (r *Reader) fetch(ctx context.Context, claim Claim) ([]byte, error) {
 	}
 	data := buf.Bytes()
 	if int64(len(data)) != claim.Size {
-		return nil, fmt.Errorf("%w: %w: size differs from the claim's %d bytes",
-			domain.ErrEventRejected, ErrCorrupt, claim.Size)
+		return nil, domain.Rejectf("%w: size differs from the claim's %d bytes", ErrCorrupt, claim.Size)
 	}
 	sum := sha256.Sum256(data)
 	if hex.EncodeToString(sum[:]) != claim.SHA256 {
-		return nil, fmt.Errorf("%w: %w: checksum differs from the claim's",
-			domain.ErrEventRejected, ErrCorrupt)
+		return nil, domain.Rejectf("%w: checksum differs from the claim's", ErrCorrupt)
 	}
 	return data, nil
 }

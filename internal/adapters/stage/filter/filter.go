@@ -12,7 +12,6 @@ package filter
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 
 	"github.com/go-playground/validator/v10"
@@ -112,5 +111,5 @@ func (f *Filter) Notify(ctx context.Context, event *domain.Event) error {
 // reject turns an error of a predicate into a rejection: the same event fails
 // the same way again, so it must not be retried.
 func reject(err error) error {
-	return fmt.Errorf("%w: %w", domain.ErrEventRejected, err)
+	return domain.Reject(err)
 }
