@@ -256,7 +256,11 @@ func (s *Sink) upload(ctx context.Context, object object) error {
 	}
 	contentEncoding := ""
 	if method := s.Spec().Compression; compression.Known(method) {
-		data, err := compressObject(method, object.data)
+		compress, err := compression.StorageCompressor(method)
+		if err != nil {
+			return fmt.Errorf("compress object: %w", err)
+		}
+		data, err := compress(object.data)
 		if err != nil {
 			return fmt.Errorf("compress object: %w", err)
 		}

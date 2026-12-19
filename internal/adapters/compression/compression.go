@@ -54,11 +54,25 @@ var (
 // their fastest level: OTLP data compresses well already there, and the CPU
 // is spent on every message.
 func Compressor(method string) (func([]byte) ([]byte, error), error) {
+	if method == Gzip {
+		return fastGzip.compress, nil
+	}
+	return compressor(method)
+}
+
+// StorageCompressor is Compressor, except that gzip uses its default level:
+// stored objects are kept, so their size counts more than the CPU spent once.
+func StorageCompressor(method string) (func([]byte) ([]byte, error), error) {
+	if method == Gzip {
+		return defaultGzip.compress, nil
+	}
+	return compressor(method)
+}
+
+func compressor(method string) (func([]byte) ([]byte, error), error) {
 	switch method {
 	case "", None:
 		return identity, nil
-	case Gzip:
-		return gzipBytes, nil
 	case Zstd:
 		return zstdBytes, nil
 	default:
@@ -132,7 +146,8 @@ var (
 		d, _ := zstd.NewReader(nil, zstd.WithDecoderConcurrency(0), zstd.WithDecoderMaxMemory(MaxDecompressedBytes))
 		return d
 	})
-	gzipWriters sync.Pool
+	fastGzip    = &gzipPool{level: gzip.BestSpeed}
+	defaultGzip = &gzipPool{level: gzip.DefaultCompression}
 )
 
 // expectedRatio sizes the output buffer of zstd for OTLP data, which
@@ -145,20 +160,26 @@ func zstdBytes(data []byte) ([]byte, error) {
 	return encoder().EncodeAll(data, make([]byte, 0, len(data)/expectedRatio)), nil
 }
 
-func gzipBytes(data []byte) ([]byte, error) {
+// gzipPool pools the gzip writers of one level.
+type gzipPool struct {
+	level   int
+	writers sync.Pool
+}
+
+func (p *gzipPool) compress(data []byte) ([]byte, error) {
 	var buffer bytes.Buffer
-	writer, ok := gzipWriters.Get().(*gzip.Writer)
+	writer, ok := p.writers.Get().(*gzip.Writer)
 	if ok {
 		writer.Reset(&buffer)
 	} else {
-		// BestSpeed is a valid level, so NewWriterLevel cannot fail.
-		writer, _ = gzip.NewWriterLevel(&buffer, gzip.BestSpeed)
+		// The levels of the pools are valid, so NewWriterLevel cannot fail.
+		writer, _ = gzip.NewWriterLevel(&buffer, p.level)
 	}
 	_, writeErr := writer.Write(data)
 	closeErr := writer.Close()
 	// Detach the buffer so the pool does not retain the compressed body.
 	writer.Reset(io.Discard)
-	gzipWriters.Put(writer)
+	p.writers.Put(writer)
 	if err := errors.Join(writeErr, closeErr); err != nil {
 		return nil, err
 	}
