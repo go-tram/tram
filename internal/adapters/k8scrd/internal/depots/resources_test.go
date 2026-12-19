@@ -322,13 +322,13 @@ func TestGoMemLimitFollowsTheMemoryLimit(t *testing.T) {
 	assert.Equal(t, "966367641", gomemlimit(pod.Spec.Containers[0].Env))
 
 	e.Spec.Storage = &tramv1alpha1.StorageSpec{Size: resource.MustParse("1Gi")}
-	job, err := depots.DrainJobOf(e, "tram:default", 0, scheme)
+	job, err := depots.DrainJobOf(e, "tram:default", 0, "claim-uid", scheme)
 	require.NoError(t, err)
 	assert.Equal(t, "966367641", gomemlimit(job.Spec.Template.Spec.Containers[0].Env),
 		"the drain Job has the instances' limit by default")
 
 	e.Spec.Storage.DrainResources = &corev1.ResourceRequirements{Limits: memoryLimit("100Mi")}
-	job, err = depots.DrainJobOf(e, "tram:default", 0, scheme)
+	job, err = depots.DrainJobOf(e, "tram:default", 0, "claim-uid", scheme)
 	require.NoError(t, err)
 	assert.Equal(t, "94371840", gomemlimit(job.Spec.Template.Spec.Containers[0].Env))
 }

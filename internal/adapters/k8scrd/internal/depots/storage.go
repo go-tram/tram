@@ -7,6 +7,8 @@ package depots
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strconv"
@@ -52,6 +54,9 @@ const (
 	// kept for its logs is not mistaken for the Job of a later claim with the
 	// same name.
 	ClaimUIDAnnotation = "tram.io/claim-uid"
+	// drainNameBytes is how much of the hash names a drain Job: 16 hex
+	// characters, enough that two claims of a namespace do not collide.
+	drainNameBytes = 8
 
 	defaultDrainCPU    = "50m"
 	defaultDrainMemory = "128Mi"
@@ -516,12 +521,20 @@ func (r *DepotReconciler) createDrainJob(
 	ordinal int,
 	claim *corev1.PersistentVolumeClaim,
 ) error {
-	job, err := drainJobOf(depot, r.Image, ordinal, r.Scheme())
+	job, err := drainJobOf(depot, r.Image, ordinal, claim.UID, r.Scheme())
 	if err != nil {
 		return err
 	}
-	job.Annotations = map[string]string{ClaimUIDAnnotation: string(claim.UID)}
-	if err = r.Create(ctx, job); err != nil {
+	err = r.Create(ctx, job)
+	if apierrors.IsAlreadyExists(err) {
+		// An earlier pass created it and the cache has not seen it yet, or
+		// a deleted Job of the claim is still going; its events start the
+		// next pass either way.
+		logf.FromContext(ctx).Info("Drain Job exists already",
+			"depot", client.ObjectKeyFromObject(depot), "claim", claim.Name, "job", job.Name)
+		return nil
+	}
+	if err != nil {
 		return fmt.Errorf("create drain job: %w", err)
 	}
 	logf.FromContext(ctx).Info("Draining volume without an instance",
@@ -661,13 +674,9 @@ func claimDepot(_ context.Context, obj client.Object) []reconcile.Request {
 // drainJobOf is the Job that drains the volume of ordinal: `tram drain` with
 // the volume as data directory, run as the Depot's service account. Its pod
 // carries no DepotLabel, so the Service and the disruption budget leave it
-// alone. Job names are generated, since the Depot's name already fills the
-// length allowed for them.
+// alone. Its name is drainJobName of the claim.
 func drainJobOf(
-	depot *tramv1alpha1.Depot,
-	defaultImage string,
-	ordinal int,
-	scheme *runtime.Scheme,
+	depot *tramv1alpha1.Depot, defaultImage string, ordinal int, claim types.UID, scheme *runtime.Scheme,
 ) (*batchv1.Job, error) {
 	image := depot.Spec.Image
 	if image == "" {
@@ -703,9 +712,10 @@ func drainJobOf(
 	}
 
 	job := &batchv1.Job{
-		GenerateName: "tram-drain-",
-		Namespace:    depot.Namespace,
-		Labels:       labels,
+		Name:        drainJobName(depot, ordinal, claim),
+		Namespace:   depot.Namespace,
+		Labels:      labels,
+		Annotations: map[string]string{ClaimUIDAnnotation: string(claim)},
 		Spec: batchv1.JobSpec{
 			BackoffLimit: new(int32(drainBackoffLimit)),
 			// Kept after it finished, so its logs show what it delivered.
@@ -770,6 +780,16 @@ func drainJobOf(
 // root file system of the containers cannot hold.
 func tmpVolume() corev1.Volume {
 	return corev1.Volume{Name: tmpVolumeName, EmptyDir: &corev1.EmptyDirVolumeSource{}}
+}
+
+// drainJobName names the drain Job of a claim: the same for every pass, so
+// two passes that both miss the Job in a stale cache cannot start two Jobs
+// for one volume; the second Create fails with AlreadyExists. A hash, since
+// the Depot's name alone already fills the length allowed for Job names; a
+// claim of the same ordinal created anew has another UID and so another Job.
+func drainJobName(depot *tramv1alpha1.Depot, ordinal int, claim types.UID) string {
+	sum := sha256.Sum256([]byte(depot.Namespace + "/" + depot.Name + "/" + strconv.Itoa(ordinal) + "/" + string(claim)))
+	return "tram-drain-" + hex.EncodeToString(sum[:drainNameBytes])
 }
 
 // drainResourcesOf are spec.storage.drainResources, or small requests with

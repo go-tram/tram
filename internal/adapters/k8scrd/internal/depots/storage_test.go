@@ -6,13 +6,23 @@
 package depots_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/validation"
+	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
+	tramv1alpha1 "github.com/go-tram/tram/internal/adapters/k8scrd/api/v1alpha1"
 	"github.com/go-tram/tram/internal/adapters/k8scrd/internal/depots"
 )
 
@@ -118,4 +128,55 @@ func TestDrainStepFor(t *testing.T) {
 			assert.Equal(t, tc.want, depots.DrainStepFor(tc.gone, tc.job, tc.age, deadline))
 		})
 	}
+}
+
+func drainScheme(t *testing.T) *runtime.Scheme {
+	t.Helper()
+	scheme := runtime.NewScheme()
+	require.NoError(t, clientgoscheme.AddToScheme(scheme))
+	require.NoError(t, tramv1alpha1.AddToScheme(scheme))
+	return scheme
+}
+
+func storageDepot() *tramv1alpha1.Depot {
+	e := testDepot()
+	e.Spec.Storage = &tramv1alpha1.StorageSpec{Size: resource.MustParse("1Gi")}
+	return e
+}
+
+func TestDrainJobIsNamedAfterItsClaim(t *testing.T) {
+	t.Parallel()
+	scheme := drainScheme(t)
+	e := storageDepot()
+	e.Name = strings.Repeat("d", 51) // the longest name a Depot may have
+	name := func(ordinal int, claim string) string {
+		job, err := depots.DrainJobOf(e, "tram:default", ordinal, types.UID(claim), scheme)
+		require.NoError(t, err)
+		assert.Equal(t, claim, job.Annotations[depots.ClaimUIDAnnotation])
+		assert.Empty(t, job.GenerateName)
+		return job.Name
+	}
+
+	first := name(0, "claim-a")
+	assert.Equal(t, first, name(0, "claim-a"), "every pass names the Job of a claim alike")
+	assert.NotEqual(t, first, name(0, "claim-b"), "a claim created anew gets a Job of its own")
+	assert.NotEqual(t, first, name(1, "claim-a"))
+	assert.Empty(t, validation.IsDNS1123Label(first), "the name %q is a valid label, as the pods take it", first)
+}
+
+func TestDrainJobStartsOnceForTwoPasses(t *testing.T) {
+	t.Parallel()
+	e := storageDepot()
+	c := fake.NewClientBuilder().WithScheme(drainScheme(t)).WithObjects(e).Build()
+	r := &depots.DepotReconciler{Client: c, Image: "tram:default"}
+	claim := &corev1.PersistentVolumeClaim{}
+	claim.Namespace, claim.Name, claim.UID = e.Namespace, "buffers-0", "claim-uid"
+
+	// Two passes on a stale cache both see no Job and both create one.
+	require.NoError(t, depots.CreateDrainJob(t.Context(), r, e, 0, claim))
+	require.NoError(t, depots.CreateDrainJob(t.Context(), r, e, 0, claim), "AlreadyExists is no failure")
+
+	var jobs batchv1.JobList
+	require.NoError(t, c.List(t.Context(), &jobs, client.InNamespace(e.Namespace)))
+	assert.Len(t, jobs.Items, 1, "one volume, one drain Job")
 }
