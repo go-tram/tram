@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Package s3 is the object storage driver for the S3 API: AWS and
-// S3-compatible stores such as MinIO, SeaweedFS, Ceph or STACKIT, through the
+// S3-compatible stores such as MinIO, SeaweedFS or Ceph, through the
 // MinIO client.
 package s3
 

@@ -79,7 +79,7 @@ func TestParseFieldsRefuses(t *testing.T) {
 
 func TestCheckTarget(t *testing.T) {
 	t.Parallel()
-	require.NoError(t, sealed.CheckTarget("stackit.encrypted.data"))
+	require.NoError(t, sealed.CheckTarget("encrypted.data"))
 	for _, bad := range []string{"", " a", "a b", "a\n"} {
 		require.ErrorIs(t, sealed.CheckTarget(bad), sealed.ErrInvalidTarget, bad)
 	}
@@ -113,7 +113,7 @@ func b64url(t *testing.T, s string) []byte {
 
 func TestSealWritesJWECompactSerialization(t *testing.T) {
 	t.Parallel()
-	sealer, decrypter := newSealer(t, sealed.SignalLogs, "stackit.encrypted.data")
+	sealer, decrypter := newSealer(t, sealed.SignalLogs, "encrypted.data")
 	compact, err := sealer.Seal([]byte(`{"attributes":[]}`))
 	require.NoError(t, err)
 
@@ -123,7 +123,7 @@ func TestSealWritesJWECompactSerialization(t *testing.T) {
 	require.NoError(t, json.Unmarshal(b64url(t, parts[0]), &header))
 	assert.Equal(t, map[string]any{
 		"alg": "A256KW", "enc": "A256GCM", "kid": decrypter.KeyID(),
-		"tram.target": "stackit.encrypted.data", "tram.signal": "logs",
+		"tram.target": "encrypted.data", "tram.signal": "logs",
 	}, header)
 	assert.Len(t, b64url(t, parts[1]), 40, "the data key, wrapped with AES Key Wrap")
 	assert.Len(t, b64url(t, parts[2]), 12)

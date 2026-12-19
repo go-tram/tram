@@ -5,7 +5,7 @@
 
 ## Context
 
-Data should be archived in object storage, e.g. for long retention or analysis. Most providers speak the S3 API (AWS, STACKIT, MinIO, Ceph, R2); the format of the objects is a choice of its own (OTLP protobuf or JSON, Parquet, plain log bodies).
+Data should be archived in object storage, e.g. for long retention or analysis. Most providers speak the S3 API (AWS, MinIO, Ceph, R2); the format of the objects is a choice of its own (OTLP protobuf or JSON, Parquet, plain log bodies).
 
 ## Decision
 

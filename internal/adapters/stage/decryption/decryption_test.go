@@ -221,7 +221,7 @@ func TestRoundtripRestoresEverySignal(t *testing.T) {
 func TestCustomTarget(t *testing.T) {
 	t.Parallel()
 	enc := encSpec(map[string]any{"logs": []string{`attributes["user.email"]`}})
-	enc["target"] = "stackit.encrypted.data"
+	enc["target"] = "encrypted.data"
 	encrypted := encrypt(
 		t,
 		enc,
@@ -229,7 +229,7 @@ func TestCustomTarget(t *testing.T) {
 	)
 
 	dec := decSpec(key)
-	dec["target"] = "stackit.encrypted.data"
+	dec["target"] = "encrypted.data"
 	s, out := newDecryption(t, dec)
 	require.NoError(t, s.Notify(context.Background(), encrypted))
 	assert.Equal(t, "a@b.c", firstRecord(out.events[0]).GetAttributes()[0].GetValue().GetStringValue())

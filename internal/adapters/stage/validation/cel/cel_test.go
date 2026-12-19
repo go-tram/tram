@@ -430,13 +430,13 @@ func TestCELValidatorFormatFunctionsInLogAndMetricExpressions(t *testing.T) {
 		{
 			name:       "logs",
 			signal:     "logs",
-			expression: "logs.resource_logs.all(r, r.scope_logs.all(s, s.log_records.all(record, record.attributes.exists(a, a.key == 'stackit.log.type' && is_identifier(a.value.string_value)) && record.attributes.exists(a, a.key == 'stackit.resource.id' && is_uuid(a.value.string_value)))))",
+			expression: "logs.resource_logs.all(r, r.scope_logs.all(s, s.log_records.all(record, record.attributes.exists(a, a.key == 'log.type' && is_identifier(a.value.string_value)) && record.attributes.exists(a, a.key == 'tenant.id' && is_uuid(a.value.string_value)))))",
 			event:      validLogEvent(),
 		},
 		{
 			name:       "metrics",
 			signal:     "metrics",
-			expression: "metrics.resource_metrics.all(r, r.scope_metrics.all(s, s.metrics.all(m, m.gauge.data_points.all(dp, dp.attributes.exists(a, a.key == 'stackit.visibility' && is_identifier(a.value.string_value)) && dp.attributes.exists(a, a.key == 'stackit.resource.id' && is_uuid(a.value.string_value))))))",
+			expression: "metrics.resource_metrics.all(r, r.scope_metrics.all(s, s.metrics.all(m, m.gauge.data_points.all(dp, dp.attributes.exists(a, a.key == 'visibility' && is_identifier(a.value.string_value)) && dp.attributes.exists(a, a.key == 'tenant.id' && is_uuid(a.value.string_value))))))",
 			event:      validMetricEvent(),
 		},
 	}
@@ -453,8 +453,8 @@ func TestCELValidatorFormatFunctionsInLogAndMetricExpressions(t *testing.T) {
 
 func validLogEvent() domain.Event {
 	record := &logspb.LogRecord{Attributes: []*commonpb.KeyValue{
-		stringAttribute("stackit.log.type", "AUDIT"),
-		stringAttribute("stackit.resource.id", "01234567-89ab-cdef-0123-456789abcdef"),
+		stringAttribute("log.type", "AUDIT"),
+		stringAttribute("tenant.id", "01234567-89ab-cdef-0123-456789abcdef"),
 	}}
 	scope := &logspb.ScopeLogs{LogRecords: []*logspb.LogRecord{record}}
 	resource := &logspb.ResourceLogs{ScopeLogs: []*logspb.ScopeLogs{scope}}
@@ -463,8 +463,8 @@ func validLogEvent() domain.Event {
 
 func validMetricEvent() domain.Event {
 	point := &metricspb.NumberDataPoint{Attributes: []*commonpb.KeyValue{
-		stringAttribute("stackit.visibility", "PUBLIC_1"),
-		stringAttribute("stackit.resource.id", "01234567-89ab-cdef-0123-456789abcdef"),
+		stringAttribute("visibility", "PUBLIC_1"),
+		stringAttribute("tenant.id", "01234567-89ab-cdef-0123-456789abcdef"),
 	}}
 	metric := &metricspb.Metric{
 		Data: &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: []*metricspb.NumberDataPoint{point}}},

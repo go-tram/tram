@@ -305,9 +305,9 @@ Unlike the tables above, this is a manual end-to-end test of one topology, not g
 | | |
 |---|---|
 | Date | 2026-10-11 |
-| Cluster | STACKIT SKE, Kubernetes 1.35, nodes with 16 vCPUs |
+| Cluster | Managed Kubernetes 1.35, nodes with 16 vCPUs |
 | TRAM | operator mode, 553 lines on every replica, 1 replica, CPU request 1 core without limit, `GOMEMLIMIT=1600MiB` |
-| NATS | 2.15, one server with 4 cores, JetStream on block storage `premium-perf29` (60,000 IOPS) |
+| NATS | 2.15, one server with 4 cores, JetStream on network block storage (60,000 IOPS) |
 | Topology | OTLP → batch → NATS stream `telemetry`; 500 links, one per tenant, each a consumer filtering `telemetry` and publishing to the stream `router`; 50 routers delivering to OpenObserve; 2 consumers delivering audit logs and metrics. All batch stages 200 ms; both lines `retention: interest` |
 | Load | gzip OTLP requests of ~27 KB (~115 KB decoded), 5 records and 3 of 500 tenants each; 55% logs, 30% traces, 15% metrics; sent through the ingress (Traefik, TLS) by a generator in the same cluster |
 

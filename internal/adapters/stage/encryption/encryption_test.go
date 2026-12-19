@@ -131,13 +131,13 @@ func TestTakesListedFieldsIntoTheTarget(t *testing.T) {
 func TestTargetNameIsConfigurable(t *testing.T) {
 	t.Parallel()
 	spec := localSpec(`attributes["secret"]`)
-	spec["target"] = "stackit.encrypted.data"
+	spec["target"] = "encrypted.data"
 	s, out := newEncryption(t, spec)
 
 	require.NoError(t, s.Notify(context.Background(), logEvent(&logspb.LogRecord{
 		Attributes: []*commonpb.KeyValue{str("secret", "s")},
 	})))
-	assert.Equal(t, []string{"stackit.encrypted.data"}, keys(records(out.events[0])[0].GetAttributes()))
+	assert.Equal(t, []string{"encrypted.data"}, keys(records(out.events[0])[0].GetAttributes()))
 }
 
 func TestEveryEntryGetsATarget(t *testing.T) {
