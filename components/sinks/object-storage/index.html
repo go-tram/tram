@@ -3959,6 +3959,41 @@
 <p><code>timefmt(layout)</code> uses the UTC time captured once per event. <code>timefmt(timestamp, layout)</code> uses a CEL timestamp or an OTLP Unix-nanosecond field such as <code>record.time_unix_nano</code>. Both accept strftime directives such as <code>%Y/%m/%d</code>. With the configuration above, log keys look like <code>logs/checkout/2026/11/22/&lt;uuid&gt;.pb.gz</code>.</p>
 <p>The sink stores OTLP protobuf with content type <code>application/x-protobuf</code>. With <a href="../../#compression"><code>compression</code></a>, <code>gzip</code> adds the <code>.gz</code> suffix and <code>zstd</code> the <code>.zst</code> suffix, and the object's content encoding names the method. The sink uploads the groups of an event concurrently, up to 16 at a time, and applies its timeout to each upload. By default every object name ends with a UUIDv7, so each upload gets its own key. If you set <code>filename_append_uuid</code> to <code>false</code>, a later upload to the same key overwrites the object, and different signals must use distinct prefixes. With UUIDs, retrying an event after a partial upload can create duplicates. With the <code>s3</code> driver, the sink rejects an event when a key starts with <code>/</code>, has an empty path segment or a <code>.</code> or <code>..</code> segment. Some S3-compatible stores such as MinIO refuse these keys. An attribute that <code>get_attr</code> does not find resolves to <code>""</code>, so a key like <code>"logs/" + resource.attributes.get_attr("service.name") + "/"</code> is rejected for records without <code>service.name</code>. The sink also rejects an event when the store refuses the object itself (<code>InvalidArgument</code>, <code>InvalidObjectName</code>, <code>KeyTooLongError</code>, <code>EntityTooLarge</code>, <code>XMinioInvalidObjectName</code>). Other upload errors are treated as temporary. If one upload of an event fails temporarily, the sink retries the whole event, even when the store rejected another of its objects.</p>
 <p>If <code>s3.credentials</code> is omitted, the driver reads <code>AWS_ACCESS_KEY_ID</code>, <code>AWS_SECRET_ACCESS_KEY</code>, and the optional <code>AWS_SESSION_TOKEN</code> from the environment. The Kubernetes example deploys SeaweedFS with a preconfigured bucket. <a href="https://github.com/go-tram/tram/blob/main/examples/s3/README.md">SeaweedFS example</a></p>
+<p><strong>Metrics:</strong> besides the node metrics of its line, the sink measures its object storage, with the <code>line</code>, the <code>node</code> and the labels of the line's <a href="../../../operations/metrics/#labelling-the-metrics-of-a-line"><code>metrics.labels</code></a> as labels and <code>use</code> set to <code>object_storage</code>. They are off by default; the component's <a href="../../../operations/metrics/#choosing-the-metrics-of-a-component"><code>metrics</code></a> turns on <code>operations</code> for the counters, <code>durations</code> and <code>sizes</code> for the histograms, which add a series per bucket:</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Group</th>
+<th>Type</th>
+<th>Labels</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tram_sink_object_storage_puts_total</code></td>
+<td><code>operations</code></td>
+<td>Counter</td>
+<td><code>line</code>, <code>node</code>, <code>use</code>, <code>outcome</code></td>
+<td>Objects the sink stored; <code>outcome</code> is <code>ok</code>, <code>not_found</code>, <code>rejected</code>, <code>cancelled</code> (the caller gave up or <code>timeout</code> expired) or <code>error</code></td>
+</tr>
+<tr>
+<td><code>tram_sink_object_storage_put_duration_seconds</code></td>
+<td><code>durations</code></td>
+<td>Histogram</td>
+<td><code>line</code>, <code>node</code>, <code>use</code>, <code>outcome</code></td>
+<td>Time storing an object took</td>
+</tr>
+<tr>
+<td><code>tram_sink_object_storage_put_bytes</code></td>
+<td><code>sizes</code></td>
+<td>Histogram</td>
+<td><code>line</code>, <code>node</code>, <code>use</code>, <code>outcome</code></td>
+<td>Size of the objects stored, after compression</td>
+</tr>
+</tbody>
+</table>
 
 
 

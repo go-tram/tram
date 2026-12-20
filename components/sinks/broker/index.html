@@ -4469,6 +4469,68 @@
 <p><code>id</code> is the UUIDv7 in the object's name, <code>source</code> names the sink, and <code>type</code> ends with the signal. A Broker Source also accepts claims of other producers: it needs <code>dataref</code>, <code>datasize</code>, <code>datasha256</code>, any <code>id</code>, <code>source</code> and <code>type</code>, and, if set, <code>datacontenttype</code> <code>application/x-protobuf</code>. <code>dataref</code> must point to the source's own bucket. Claims of TRAM 0.13.0 (<code>{"tram.claim":…}</code>) are rejected; drain the broker before upgrading</p>
 </li>
 </ul>
+<p><strong>Metrics of the claim check:</strong> a Broker Sink and a Broker Source with <code>claim_check</code> measure their object storage, with the <code>line</code>, the <code>node</code> and the labels of the line's <a href="../../../operations/metrics/#labelling-the-metrics-of-a-line"><code>metrics.labels</code></a> as labels and <code>use</code> set to <code>claim_check</code>. They are off by default; the component's <a href="../../../operations/metrics/#choosing-the-metrics-of-a-component"><code>metrics</code></a> turns on <code>operations</code> for the counters, <code>durations</code> and <code>sizes</code> for the histograms, which add a series per bucket:</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Group</th>
+<th>Type</th>
+<th>Labels</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tram_sink_broker_claim_check_puts_total</code></td>
+<td><code>operations</code></td>
+<td>Counter</td>
+<td><code>line</code>, <code>node</code>, <code>use</code>, <code>outcome</code></td>
+<td>Bodies the sink stored; <code>outcome</code> is <code>ok</code>, <code>not_found</code>, <code>rejected</code>, <code>cancelled</code> (the caller gave up or <code>timeout</code> expired) or <code>error</code></td>
+</tr>
+<tr>
+<td><code>tram_sink_broker_claim_check_put_duration_seconds</code></td>
+<td><code>durations</code></td>
+<td>Histogram</td>
+<td><code>line</code>, <code>node</code>, <code>use</code>, <code>outcome</code></td>
+<td>Time storing a body took</td>
+</tr>
+<tr>
+<td><code>tram_sink_broker_claim_check_put_bytes</code></td>
+<td><code>sizes</code></td>
+<td>Histogram</td>
+<td><code>line</code>, <code>node</code>, <code>use</code>, <code>outcome</code></td>
+<td>Size of the bodies stored, after compression</td>
+</tr>
+<tr>
+<td><code>tram_source_broker_claim_check_gets_total</code></td>
+<td><code>operations</code></td>
+<td>Counter</td>
+<td><code>line</code>, <code>node</code>, <code>use</code>, <code>outcome</code></td>
+<td>Objects the source fetched for claims</td>
+</tr>
+<tr>
+<td><code>tram_source_broker_claim_check_get_duration_seconds</code></td>
+<td><code>durations</code></td>
+<td>Histogram</td>
+<td><code>line</code>, <code>node</code>, <code>use</code>, <code>outcome</code></td>
+<td>Time until the object's body started to arrive</td>
+</tr>
+<tr>
+<td><code>tram_source_broker_claim_check_get_bytes</code></td>
+<td><code>sizes</code></td>
+<td>Histogram</td>
+<td><code>line</code>, <code>node</code>, <code>use</code></td>
+<td>Bytes read from an object</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">sinks</span><span class="p">:</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">audit</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">broker</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="nt">metrics</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> operations</span><span class="p">:</span><span class="w"> </span><span class="nv">true</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="nt">spec</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="w"> </span><span class="nv">...</span><span class="w"> </span><span class="p p-Indicator">}</span>
+</code></pre></div>
 <h2 id="performance">Performance<a class="headerlink" href="#performance" title="Permanent link">&para;</a></h2>
 <p>Every message waits for the broker's acknowledgement, which dominates small events; put a batch stage before the sink, so fewer, larger messages are published. The drivers differ most there; in the benchmarks, a single Kafka publish waits much longer than one to NATS or AMQP, so with Kafka a batch stage or many concurrent callers matter even more. Up to about ten addresses per event change the cost per record little; with hundreds, e.g. when a line routes a batch to many tenants, messages get small and the cost per record grows several times, up to a message per record. Batch per address where possible, or route to fewer, coarser addresses first.</p>
 <!-- BEGIN benchreport:component:broker-sink -->

@@ -3907,7 +3907,7 @@
 <li>Lines that relied on the metrics of <code>sequence</code> or <code>transform</code> stages or on the table metrics of <code>value_map</code> stages need the groups set on those stages. A line that still sets <code>metrics.lookups</code> or <code>metrics.tables</code> is refused by the API; the file sync ignores the fields and the Kubernetes API server prunes them with a warning, so those lines run without the metrics until the fields move to the stage</li>
 <li>Changing a component's <code>metrics</code> changes only that component's spec, so only the parts of the line built from it are rewired</li>
 <li>The documentation separates the two: node metrics in the metrics guide, component metrics with each component, and one table of all groups</li>
-<li>A new component with metrics of its own declares its groups and is listed in the stage factory; object storage metrics of sinks and claim checks follow the same pattern when they come</li>
+<li>A new component with metrics of its own declares its groups and is listed in its factory. The object storage metrics follow the same pattern: the <code>object_storage</code> sink and the <code>broker</code> source and sink with <code>claim_check</code> have <code>operations</code>, <code>durations</code> and <code>sizes</code>, all off, as the histograms add a series per bucket</li>
 </ul>
 <h2 id="alternatives">Alternatives<a class="headerlink" href="#alternatives" title="Permanent link">&para;</a></h2>
 <ul>

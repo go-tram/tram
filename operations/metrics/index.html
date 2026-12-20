@@ -3994,6 +3994,42 @@
 </thead>
 <tbody>
 <tr>
+<td><a href="../../components/sinks/broker/#broker-claim-check"><code>broker</code></a> source and sink, with <code>claim_check</code></td>
+<td><code>operations</code></td>
+<td>object storage puts or gets by outcome</td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>durations</code></td>
+<td>time the puts or gets took</td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>sizes</code></td>
+<td>bytes put or read</td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td><a href="../../components/sinks/object-storage/"><code>object_storage</code></a> sink</td>
+<td><code>operations</code></td>
+<td>object storage puts by outcome</td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>durations</code></td>
+<td>time the puts took</td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>sizes</code></td>
+<td>bytes put</td>
+<td><code>false</code></td>
+</tr>
+<tr>
 <td><a href="../../components/stages/sequence/"><code>sequence</code></a></td>
 <td><code>numbers</code></td>
 <td>numbers given and burned, records left unnumbered</td>
@@ -4055,7 +4091,7 @@
 <ul>
 <li>at most 16 labels</li>
 <li>names are letters, digits and underscores, and do not start with a digit or <code>__</code></li>
-<li><code>line</code>, <code>node</code>, <code>kind</code>, <code>signal</code>, <code>outcome</code>, <code>encoding</code>, <code>body</code> and <code>op</code> are TRAM's own and cannot be set</li>
+<li><code>line</code>, <code>node</code>, <code>kind</code>, <code>signal</code>, <code>outcome</code>, <code>encoding</code>, <code>body</code>, <code>op</code> and <code>use</code> are TRAM's own and cannot be set</li>
 <li>values are at most 256 bytes</li>
 </ul>
 <p>A line with invalid labels is refused. Changing the labels rewires the line's stages and sinks but keeps its source running; the series with the old labels stay at their last value until TRAM restarts.</p>
