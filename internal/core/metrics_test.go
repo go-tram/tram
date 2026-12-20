@@ -80,9 +80,10 @@ func outcome(o string) attribute.KeyValue       { return attribute.String("outco
 
 func deliver(t *testing.T, reg *registry, event *domain.Event) error {
 	t.Helper()
-	subs := reg.sources[len(reg.sources)-1].subs
-	require.Len(t, subs, 1, "a source has a single subscriber, its fan-out")
-	return subs[0].Notify(t.Context(), event)
+	reg.mu.Lock()
+	source := reg.sources[len(reg.sources)-1]
+	reg.mu.Unlock()
+	return source.deliver(t.Context(), event)
 }
 
 func logs(records int) *domain.Event {

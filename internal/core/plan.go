@@ -60,7 +60,8 @@ func (c *Core) PlanLine(_ context.Context, spec, resolved domain.LineSpec) (*dom
 		return nil, errors.Join(domain.ErrLineBuildFailed, err)
 	}
 
-	plan.CreatedNodes, plan.StoppedNodes = planNodes(old, exists, resolved)
+	plan.CreatedNodes, plan.StoppedNodes = planNodes(old, exists, resolved,
+		plan.Action == domain.LinePlanActionHotSwap)
 	return plan, nil
 }
 
@@ -75,8 +76,9 @@ func (c *Core) validateWithSource(tree *domain.Tree, old *line) error {
 	if err = tree.Root().AddSource(source); err != nil {
 		return err
 	}
-	defer c.stopUnbuilt(tree, false)
-	if err = c.createReceivers(tree); err != nil {
+	kept := adoptUnchanged(old.tree, tree)
+	defer c.stopUnbuilt(tree, false, kept)
+	if err = c.createReceivers(tree, kept); err != nil {
 		return err
 	}
 	return checkHoldTimes(tree)
@@ -85,19 +87,24 @@ func (c *Core) validateWithSource(tree *domain.Tree, old *line) error {
 // validateAll builds the whole tree and stops it again. No line is
 // running, so the source's resources, e.g. its port, are free.
 func (c *Core) validateAll(tree *domain.Tree) error {
-	defer c.stopUnbuilt(tree, true)
+	defer c.stopUnbuilt(tree, true, nil)
 	if err := c.createAll(tree); err != nil {
 		return err
 	}
 	return checkHoldTimes(tree)
 }
 
-// planNodes lists the stages and sinks the upsert would create and stop.
-func planNodes(old *line, exists bool, resolved domain.LineSpec) ([]string, []string) {
-	created := nodeNames(resolved)
+// planNodes lists the stages and sinks the upsert would create and stop. A
+// hot swap keeps the unchanged ones running.
+func planNodes(old *line, exists bool, resolved domain.LineSpec, hotSwap bool) ([]string, []string) {
+	var kept map[string]bool
+	if hotSwap {
+		kept = unchangedNodes(old.tree.Spec, resolved)
+	}
+	created := slices.DeleteFunc(nodeNames(resolved), func(name string) bool { return kept[name] })
 	var stopped []string
 	if exists {
-		stopped = nodeNames(old.spec)
+		stopped = slices.DeleteFunc(nodeNames(old.spec), func(name string) bool { return kept[name] })
 	}
 	return created, stopped
 }

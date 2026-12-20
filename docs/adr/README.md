@@ -40,6 +40,7 @@ This directory records the decisions that shape TRAM, as Architecture Decision R
 | [0034](0034-component-metrics-are-chosen-per-component.md) | Component metrics are chosen per component | Accepted |
 | [0035](0035-markers-are-retried-until-sent.md) | Markers are retried until sent | Accepted |
 | [0036](0036-failed-markers-are-sent-in-batches.md) | Failed markers are sent in batches | Accepted |
+| [0037](0037-a-hot-swap-replaces-only-changed-nodes.md) | A hot swap replaces only changed nodes | Accepted |
 
 ## Writing a Record
 

@@ -13,7 +13,8 @@ const (
 	// happen.
 	LinePlanActionNoop LinePlanAction = "noop"
 	// LinePlanActionHotSwap means the source is unchanged and keeps running;
-	// its stages and sinks are replaced below it.
+	// the stages and sinks that changed are replaced below it, the others
+	// keep running with their state.
 	LinePlanActionHotSwap LinePlanAction = "hot_swap"
 	// LinePlanActionRebuild means the line is new, stopped, or its source
 	// changed: it is stopped and rebuilt completely.
@@ -29,8 +30,10 @@ type LinePlan struct {
 	// SourceReplaced is true when the action is a rebuild of an existing
 	// line with another source.
 	SourceReplaced bool
-	// CreatedNodes are the stages and sinks that would be created, by name.
+	// CreatedNodes are the stages and sinks that would be created, by name;
+	// on a hot swap, the new and changed ones.
 	CreatedNodes []string
-	// StoppedNodes are the stages and sinks that would be stopped, by name.
+	// StoppedNodes are the stages and sinks that would be stopped, by name;
+	// on a hot swap, the changed and removed ones.
 	StoppedNodes []string
 }

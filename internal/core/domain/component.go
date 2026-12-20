@@ -39,13 +39,16 @@ type Observer interface {
 	Stoppable
 
 	Subscribe(subscriber Subscriber) error
+	// SetSubscribers replaces the subscribers. It waits until the events
+	// being delivered to the old ones have returned, so a replaced
+	// subscriber gets no event once it returned.
+	SetSubscribers(subscribers []Subscriber)
 }
 
 type Source interface {
 	Observer
 
 	Run(ctx context.Context) error
-	SetSubscribers(subscribers []Subscriber)
 }
 
 type Stage interface {

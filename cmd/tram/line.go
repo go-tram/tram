@@ -262,7 +262,7 @@ func newLineApplyCmd(target *targetFlags) *cobra.Command {
 		Short: "Create or update lines from line files",
 		Long: `Create or update the lines of line files. Every file is planned first:
 an unchanged line is left alone, and the output says whether the line
-was created, had its stages and sinks replaced below its running source, or
+was created, had its changed stages and sinks replaced below its running source, or
 was rebuilt. --dry-run only shows the plan. A directory is read like the
 file sync reads it, its *.json files.`,
 		Example: `  tram line apply -f config/
@@ -325,7 +325,7 @@ func describePlan(plan *v1.LinePlan, exists bool) string {
 	case plan.GetAction() == v1.LinePlanAction_LINE_PLAN_ACTION_NOOP:
 		return "unchanged"
 	case plan.GetAction() == v1.LinePlanAction_LINE_PLAN_ACTION_HOT_SWAP:
-		what = "updated, stages and sinks replaced"
+		what = "updated, changed stages and sinks replaced"
 	case plan.GetSourceReplaced():
 		what = "rebuilt with a new source"
 	default:

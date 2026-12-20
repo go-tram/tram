@@ -7,6 +7,7 @@ package base
 
 import (
 	"context"
+	"slices"
 	"sync"
 
 	"github.com/go-playground/validator/v10"
@@ -59,6 +60,17 @@ func (s *Stage[T]) Subscribe(c domain.Subscriber) error {
 	return nil
 }
 
+// SetSubscribers replaces the subscribers once the events being delivered
+// to the old ones have returned.
+func (s *Stage[T]) SetSubscribers(subscribers []domain.Subscriber) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.subscribers = slices.Clone(subscribers)
+}
+
+// NotifySubscribers delivers the event to all subscribers. The read lock is
+// held until every subscriber has returned, so SetSubscribers can wait for
+// deliveries to the subscribers it replaces.
 func (s *Stage[T]) NotifySubscribers(ctx context.Context, event *domain.Event) error {
 	p := ctx.Value(domain.ContextKeyPath)
 	path, ok := p.(string)
@@ -69,12 +81,10 @@ func (s *Stage[T]) NotifySubscribers(ctx context.Context, event *domain.Event) e
 	ctx = context.WithValue(ctx, domain.ContextKeyPath, path)
 
 	s.mu.RLock()
-	subs := make([]domain.Subscriber, len(s.subscribers))
-	copy(subs, s.subscribers)
-	s.mu.RUnlock()
+	defer s.mu.RUnlock()
 
 	eg := errgroup.Group{}
-	for _, sub := range subs {
+	for _, sub := range s.subscribers {
 		eg.Go(func() error {
 			return sub.Notify(ctx, event)
 		})

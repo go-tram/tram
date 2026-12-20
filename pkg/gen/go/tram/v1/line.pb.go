@@ -31,8 +31,8 @@ const (
 	LinePlanAction_LINE_PLAN_ACTION_UNSPECIFIED LinePlanAction = 0
 	// The line is unchanged, nothing would happen.
 	LinePlanAction_LINE_PLAN_ACTION_NOOP LinePlanAction = 1
-	// The source is unchanged and keeps running; its stages and sinks are
-	// replaced below it ("hot swap").
+	// The source is unchanged and keeps running; the stages and sinks that
+	// changed are replaced below it, the others keep running ("hot swap").
 	LinePlanAction_LINE_PLAN_ACTION_HOT_SWAP LinePlanAction = 2
 	// The line is new, stopped, or its source changed: it is stopped and
 	// rebuilt completely.
@@ -554,9 +554,11 @@ type LinePlan struct {
 	// True when the source would be replaced, i.e. the action is REBUILD and
 	// the line already existed with another source.
 	SourceReplaced bool `protobuf:"varint,2,opt,name=source_replaced,json=sourceReplaced,proto3" json:"source_replaced,omitempty"`
-	// Stages and sinks that would be created, by name.
+	// Stages and sinks that would be created, by name; on a hot swap, the new
+	// and changed ones.
 	CreatedNodes []string `protobuf:"bytes,3,rep,name=created_nodes,json=createdNodes,proto3" json:"created_nodes,omitempty"`
-	// Stages and sinks that would be stopped, by name.
+	// Stages and sinks that would be stopped, by name; on a hot swap, the
+	// changed and removed ones.
 	StoppedNodes  []string `protobuf:"bytes,4,rep,name=stopped_nodes,json=stoppedNodes,proto3" json:"stopped_nodes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

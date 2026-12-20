@@ -268,14 +268,14 @@
           "items": {
             "type": "string"
           },
-          "description": "Stages and sinks that would be created, by name."
+          "description": "Stages and sinks that would be created, by name; on a hot swap, the new\nand changed ones."
         },
         "stoppedNodes": {
           "type": "array",
           "items": {
             "type": "string"
           },
-          "description": "Stages and sinks that would be stopped, by name."
+          "description": "Stages and sinks that would be stopped, by name; on a hot swap, the\nchanged and removed ones."
         }
       },
       "description": "The plan of an upsert, computed by a dry run. Node names are unique within\na line."
@@ -289,7 +289,7 @@
         "LINE_PLAN_ACTION_REBUILD"
       ],
       "default": "LINE_PLAN_ACTION_UNSPECIFIED",
-      "description": "What an upsert of a line would do, without applying it.\n\n - LINE_PLAN_ACTION_NOOP: The line is unchanged, nothing would happen.\n - LINE_PLAN_ACTION_HOT_SWAP: The source is unchanged and keeps running; its stages and sinks are\nreplaced below it (\"hot swap\").\n - LINE_PLAN_ACTION_REBUILD: The line is new, stopped, or its source changed: it is stopped and\nrebuilt completely."
+      "description": "What an upsert of a line would do, without applying it.\n\n - LINE_PLAN_ACTION_NOOP: The line is unchanged, nothing would happen.\n - LINE_PLAN_ACTION_HOT_SWAP: The source is unchanged and keeps running; the stages and sinks that\nchanged are replaced below it, the others keep running (\"hot swap\").\n - LINE_PLAN_ACTION_REBUILD: The line is new, stopped, or its source changed: it is stopped and\nrebuilt completely."
     },
     "v1ListLinesResponse": {
       "type": "object",

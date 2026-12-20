@@ -146,6 +146,7 @@ nav = [
           { "0034: Component Metrics Are Chosen per Component" = "development/decisions/0034-component-metrics-are-chosen-per-component.md" },
           { "0035: Markers Are Retried Until Sent" = "development/decisions/0035-markers-are-retried-until-sent.md" },
           { "0036: Failed Markers Are Sent in Batches" = "development/decisions/0036-failed-markers-are-sent-in-batches.md" },
+          { "0037: A Hot Swap Replaces Only Changed Nodes" = "development/decisions/0037-a-hot-swap-replaces-only-changed-nodes.md" },
       ] },
   ] },
 ]

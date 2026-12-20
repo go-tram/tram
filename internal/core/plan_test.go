@@ -51,6 +51,18 @@ func TestPlanLine(t *testing.T) {
 		assert.Equal(t, "old", got.Sinks[0].Name, "the dry run did not change the running line")
 	})
 
+	t.Run("hot swap keeps the unchanged nodes", func(t *testing.T) {
+		t.Parallel()
+
+		spec := lineSpec(1, sink("old", "fake"), sink("new", "fake"))
+		plan, err := c.PlanLine(t.Context(), spec, spec)
+		require.NoError(t, err)
+		assert.Equal(t, domain.LinePlanActionHotSwap, plan.Action)
+		assert.Equal(t, []string{"new"}, plan.CreatedNodes)
+		assert.Empty(t, plan.StoppedNodes, "old keeps running")
+		assert.Equal(t, 1, countOf(reg.createdNames(), "old"), "the dry run does not build the unchanged sink again")
+	})
+
 	t.Run("rebuild when the source changes", func(t *testing.T) {
 		t.Parallel()
 

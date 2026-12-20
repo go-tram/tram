@@ -10,6 +10,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -57,7 +59,7 @@ func (c *Core) buildLine(tree *domain.Tree) error {
 		err = c.wire(tree, true)
 	}
 	if err != nil {
-		c.stopUnbuilt(tree, true)
+		c.stopUnbuilt(tree, true, nil)
 	}
 	return err
 }
@@ -71,32 +73,24 @@ func (c *Core) createAll(tree *domain.Tree) error {
 	if err = tree.Root().AddSource(source); err != nil {
 		return invalidSpec(spec.Source.Name, err)
 	}
-	return c.createReceivers(tree)
+	return c.createReceivers(tree, nil)
 }
 
-func (c *Core) buildReceivers(tree *domain.Tree) error {
-	err := c.createReceivers(tree)
-	if err == nil {
-		err = checkHoldTimes(tree)
-	}
-	if err == nil {
-		err = c.wire(tree, false)
-	}
-	if err != nil {
-		c.stopUnbuilt(tree, false)
-	}
-	return err
-}
-
-func (c *Core) stopUnbuilt(tree *domain.Tree, includeSource bool) {
-	if err := stopNodes(tree, includeSource); err != nil {
+// stopUnbuilt stops the components created for tree, but not those in kept,
+// which it took over from a running line.
+func (c *Core) stopUnbuilt(tree *domain.Tree, includeSource bool, kept map[string]bool) {
+	if err := stopNodes(tree, includeSource, kept); err != nil {
 		c.logger.ErrorContext(c.ctx, "Could not stop components of unbuilt line",
 			slog.String("line", tree.Spec.Name), slog.Any("error", err))
 	}
 }
 
-func (c *Core) createReceivers(tree *domain.Tree) error {
+// createReceivers creates the stages and sinks of tree but those in kept.
+func (c *Core) createReceivers(tree *domain.Tree, kept map[string]bool) error {
 	for _, stageSpec := range tree.Spec.Stages {
+		if kept[stageSpec.Name] {
+			continue
+		}
 		stage, err := c.stageFactory.New(stageSpec, lineContext(tree.Spec))
 		if err != nil {
 			return invalidSpec(stageSpec.Name, err)
@@ -107,6 +101,9 @@ func (c *Core) createReceivers(tree *domain.Tree) error {
 	}
 
 	for _, sinkSpec := range tree.Spec.Sinks {
+		if kept[sinkSpec.Name] {
+			continue
+		}
 		sink, err := c.sinkFactory.New(sinkSpec, lineContext(tree.Spec))
 		if err != nil {
 			return invalidSpec(sinkSpec.Name, err)
@@ -194,8 +191,12 @@ func (c *Core) sourceSubscriber(tree *domain.Tree) (domain.Subscriber, error) {
 	return c.metrics.instrument(tree.Spec, root, f), nil
 }
 
-// replaceReceivers builds the stages and sinks of tree on the running source
-// of old and returns the line that replaces old.
+// replaceReceivers builds the stages and sinks of tree that changed on the
+// running source of old, takes over the instances of the unchanged ones with
+// their state, and returns the line that replaces old. Nothing is switched
+// until every new component was built; then the stages and the source get
+// their new subscribers, the lowest first, and only the replaced and removed
+// components of old are stopped.
 func (c *Core) replaceReceivers(old *line, tree *domain.Tree, spec domain.LineSpec) (*line, error) {
 	source, err := old.tree.Root().GetSource()
 	if err != nil {
@@ -204,22 +205,112 @@ func (c *Core) replaceReceivers(old *line, tree *domain.Tree, spec domain.LineSp
 	if err = tree.Root().AddSource(source); err != nil {
 		return nil, err
 	}
-	if err = c.buildReceivers(tree); err != nil {
-		return nil, err
+	kept := adoptUnchanged(old.tree, tree)
+	err = c.createReceivers(tree, kept)
+	if err == nil {
+		err = checkHoldTimes(tree)
 	}
-
-	subscriber, err := c.sourceSubscriber(tree)
+	var plan []rewiring
+	if err == nil {
+		plan, err = c.rewirings(tree)
+	}
 	if err != nil {
+		c.stopUnbuilt(tree, false, kept)
 		return nil, err
 	}
 
-	source.SetSubscribers([]domain.Subscriber{subscriber})
-	if err = stopNodes(old.tree, false); err != nil {
+	for _, r := range plan {
+		r.observer.SetSubscribers([]domain.Subscriber{r.subscriber})
+	}
+	if err = stopNodes(old.tree, false, kept); err != nil {
 		c.logger.ErrorContext(c.ctx, "Could not cleanly stop replaced components of line",
 			slog.String("line", tree.Spec.Name), slog.Any("error", err))
 	}
 
 	return &line{tree: tree, spec: spec, done: old.done}, nil
+}
+
+// unchangedNodes returns the names of the stages and sinks with the same
+// spec in old and updated. Components label their own metrics with the
+// Line's labels when they are created, so with those changed, none is
+// unchanged. The node metrics are recorded by the core around every node and
+// follow a change without replacing it.
+func unchangedNodes(old, updated domain.LineSpec) map[string]bool {
+	unchanged := map[string]bool{}
+	if !maps.Equal(old.Metrics.Labels, updated.Metrics.Labels) {
+		return unchanged
+	}
+	stages := map[string]domain.StageSpec{}
+	for _, stage := range old.Stages {
+		stages[stage.Name] = stage
+	}
+	for _, stage := range updated.Stages {
+		if before, ok := stages[stage.Name]; ok && before.Equal(stage) {
+			unchanged[stage.Name] = true
+		}
+	}
+	sinks := map[string]domain.SinkSpec{}
+	for _, sink := range old.Sinks {
+		sinks[sink.Name] = sink
+	}
+	for _, sink := range updated.Sinks {
+		if before, ok := sinks[sink.Name]; ok && before.Equal(sink) {
+			unchanged[sink.Name] = true
+		}
+	}
+	return unchanged
+}
+
+// adoptUnchanged puts the running instances of the unchanged stages and
+// sinks of old into tree and returns their names.
+func adoptUnchanged(old, tree *domain.Tree) map[string]bool {
+	kept := unchangedNodes(old.Spec, tree.Spec)
+	for name := range kept {
+		tree.GetNode(name).Processor = old.GetNode(name).Processor
+	}
+	return kept
+}
+
+// rewiring is the subscriber an observer of a swapped line sends to.
+type rewiring struct {
+	observer   domain.Observer
+	subscriber domain.Subscriber
+}
+
+// rewirings returns the subscriber of every stage of tree with children and
+// of its source, the lowest stages first: a stage is switched only once the
+// stages it sends to are.
+func (c *Core) rewirings(tree *domain.Tree) ([]rewiring, error) {
+	root := tree.Root()
+	var order []*domain.Node
+	queue := []*domain.Node{root}
+	for len(queue) > 0 {
+		node := queue[0]
+		queue = append(queue[1:], node.Children...)
+		if len(node.Children) > 0 {
+			order = append(order, node)
+		}
+	}
+	slices.Reverse(order)
+
+	out := make([]rewiring, 0, len(order))
+	for _, node := range order {
+		observer, err := node.GetObserver()
+		if err != nil {
+			return nil, err
+		}
+		var subscriber domain.Subscriber
+		if node == root {
+			subscriber, err = c.sourceSubscriber(tree)
+		} else {
+			subscriber, err = c.fanoutOf(tree, node)
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, rewiring{observer: observer, subscriber: subscriber})
+	}
+	return out, nil
 }
 
 // runLine runs the source of tree and returns its line, which the caller
@@ -363,7 +454,7 @@ func (c *Core) stopLine(s *line) error {
 		<-s.done
 	}
 
-	if err = stopNodes(s.tree, false); err != nil {
+	if err = stopNodes(s.tree, false, nil); err != nil {
 		errs = append(errs, err)
 	}
 
@@ -373,17 +464,18 @@ func (c *Core) stopLine(s *line) error {
 	return nil
 }
 
-// stopNodes stops every created stage and sink of tree, and the source if
-// includeSource is set. Nodes are stopped top-down, so a stage that still
-// holds events (like a batch) can flush them to children that are running.
-func stopNodes(tree *domain.Tree, includeSource bool) error {
+// stopNodes stops every created stage and sink of tree but those in skip,
+// and the source if includeSource is set. Nodes are stopped top-down, so a
+// stage that still holds events (like a batch) can flush them to children
+// that are running.
+func stopNodes(tree *domain.Tree, includeSource bool, skip map[string]bool) error {
 	var errs []error
 	queue := []*domain.Node{tree.Root()}
 	for len(queue) > 0 {
 		node := queue[0]
 		queue = append(queue[1:], node.Children...)
 
-		if node.Kind == domain.KindSource && !includeSource {
+		if (node.Kind == domain.KindSource && !includeSource) || skip[node.Name] {
 			continue
 		}
 		stoppable, ok := node.Processor.(domain.Stoppable)

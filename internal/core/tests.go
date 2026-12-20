@@ -65,14 +65,14 @@ func RunLineTests(
 		sinkFactory:  captureSinkFactory{captures: captures},
 		metrics:      m,
 	}
-	if err = c.createReceivers(tree); err == nil {
+	if err = c.createReceivers(tree, nil); err == nil {
 		err = c.wire(tree, true)
 	}
 	if err != nil {
-		return nil, errors.Join(err, stopNodes(tree, false))
+		return nil, errors.Join(err, stopNodes(tree, false, nil))
 	}
 	defer func() {
-		if stopErr := stopNodes(tree, false); stopErr != nil {
+		if stopErr := stopNodes(tree, false, nil); stopErr != nil {
 			logger.ErrorContext(ctx, "Could not stop test components", slog.Any("error", stopErr))
 		}
 	}()
