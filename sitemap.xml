@@ -220,6 +220,9 @@
         <loc>https://gotram.dev/development/decisions/0035-markers-are-retried-until-sent/</loc>
       </url>
       <url>
+        <loc>https://gotram.dev/development/decisions/0036-failed-markers-are-sent-in-batches/</loc>
+      </url>
+      <url>
         <loc>https://gotram.dev/development/releases/</loc>
       </url>
       <url>
