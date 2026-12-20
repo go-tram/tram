@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/go-playground/validator/v10"
+	"go.opentelemetry.io/otel"
 
 	contract "github.com/go-tram/tram/internal/adapters/broker"
 	"github.com/go-tram/tram/internal/adapters/broker/claimcheck"
@@ -29,6 +30,7 @@ import (
 	storagedrivers "github.com/go-tram/tram/internal/adapters/objectstorage/drivers"
 	"github.com/go-tram/tram/internal/adapters/source/base"
 	"github.com/go-tram/tram/internal/core/domain"
+	"github.com/go-tram/tram/internal/metrics"
 )
 
 const (
@@ -47,9 +49,14 @@ type Source struct {
 	objects objectstorage.Store
 }
 
-func New(source domain.SourceSpec, validator *validator.Validate, logger *slog.Logger) (*Source, error) {
+func New(
+	source domain.SourceSpec,
+	validator *validator.Validate,
+	logger *slog.Logger,
+	line domain.LineContext,
+) (*Source, error) {
 	return newSource(source, validator, logger,
-		drivers.NewSubscriberFactory(validator), storagedrivers.NewFactory(validator))
+		drivers.NewSubscriberFactory(validator), storagedrivers.NewFactory(validator), line)
 }
 
 // Check validates source like New, without connecting to the broker or the
@@ -61,7 +68,13 @@ func Check(source domain.SourceSpec, validator *validator.Validate) error {
 	}
 	if p.store != nil {
 		// A store is created from its options without contacting it.
-		_, objects, readerErr := newReader(p.base.Spec(), p.store)
+		_, objects, readerErr := newReader(
+			p.base.Spec(),
+			p.store,
+			metrics.Groups{},
+			domain.LineContext{},
+			p.base.Name(),
+		)
 		if readerErr != nil {
 			return readerErr
 		}
@@ -79,6 +92,7 @@ func newSource(
 	logger *slog.Logger,
 	driverFactory driver.Factory[contract.SubscriberDriver],
 	storeFactory driver.Factory[objectstorage.Driver],
+	line domain.LineContext,
 ) (*Source, error) {
 	p, err := parse(source, validator, driverFactory, storeFactory)
 	if err != nil {
@@ -88,7 +102,8 @@ func newSource(
 	var resolve func(context.Context, []byte) ([]byte, error)
 	if p.store != nil {
 		var reader *claimcheck.Reader
-		if reader, s.objects, err = newReader(p.base.Spec(), p.store); err != nil {
+		groups := objectstorage.NewGroups(otel.GetMeterProvider(), source.Metrics)
+		if reader, s.objects, err = newReader(p.base.Spec(), p.store, groups, line, p.base.Name()); err != nil {
 			return nil, err
 		}
 		resolve = reader.Resolve
@@ -147,7 +162,13 @@ func parse(
 	return parsed{base: b, driver: drv, opts: opts, store: store}, nil
 }
 
-func newReader(spec *Spec, store *claimcheck.Store) (*claimcheck.Reader, objectstorage.Store, error) {
+func newReader(
+	spec *Spec,
+	store *claimcheck.Store,
+	groups metrics.Groups,
+	line domain.LineContext,
+	nodeName string,
+) (*claimcheck.Reader, objectstorage.Store, error) {
 	timeout, err := claimcheck.ParseTimeout(spec.ClaimCheck.Timeout)
 	if err != nil {
 		return nil, nil, err
@@ -156,11 +177,19 @@ func newReader(spec *Spec, store *claimcheck.Store) (*claimcheck.Reader, objects
 	if err != nil {
 		return nil, nil, fmt.Errorf("%s: %w", claimcheck.Field, err)
 	}
-	reader, err := claimcheck.NewReader(objects, timeout)
+	objectReader, ok := objects.(objectstorage.Reader)
+	if !ok {
+		_ = objects.Close()
+		return nil, nil, errors.New("the claim check's object storage driver cannot read objects")
+	}
+	objectReader = objectstorage.WithReaderMetrics(objectReader, groups, line, nodeName,
+		objectstorage.ClaimCheckNames())
+	objects = objectReader
+	claimReader, err := claimcheck.NewReader(objects, timeout)
 	if err != nil {
 		return nil, nil, errors.Join(fmt.Errorf("%s: %w", claimcheck.Field, err), objects.Close())
 	}
-	return reader, objects, nil
+	return claimReader, objects, nil
 }
 
 // expandPartition replaces {partition} in the driver's options with the

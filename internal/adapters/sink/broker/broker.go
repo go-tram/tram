@@ -18,6 +18,7 @@ import (
 	"log/slog"
 
 	"github.com/go-playground/validator/v10"
+	"go.opentelemetry.io/otel"
 	"golang.org/x/sync/errgroup"
 
 	contract "github.com/go-tram/tram/internal/adapters/broker"
@@ -29,6 +30,7 @@ import (
 	storagedrivers "github.com/go-tram/tram/internal/adapters/objectstorage/drivers"
 	"github.com/go-tram/tram/internal/adapters/sink/base"
 	"github.com/go-tram/tram/internal/core/domain"
+	"github.com/go-tram/tram/internal/metrics"
 )
 
 const (
@@ -59,9 +61,14 @@ type Sink struct {
 	logger    *slog.Logger
 }
 
-func New(sink domain.SinkSpec, validator *validator.Validate, logger *slog.Logger) (*Sink, error) {
+func New(
+	sink domain.SinkSpec,
+	validator *validator.Validate,
+	logger *slog.Logger,
+	line domain.LineContext,
+) (*Sink, error) {
 	return newSink(sink, validator, logger,
-		drivers.NewPublisherFactory(validator), storagedrivers.NewFactory(validator))
+		drivers.NewPublisherFactory(validator), storagedrivers.NewFactory(validator), line)
 }
 
 // newSink is [New] with the drivers to resolve the spec's `driver` and the
@@ -73,6 +80,7 @@ func newSink(
 	logger *slog.Logger,
 	driverFactory driver.Factory[contract.PublisherDriver],
 	storeFactory driver.Factory[objectstorage.Driver],
+	line domain.LineContext,
 ) (*Sink, error) {
 	p, err := parse(sink, validator, driverFactory, storeFactory)
 	if err != nil {
@@ -83,7 +91,8 @@ func newSink(
 		return nil, err
 	}
 	if p.claims != nil {
-		if p.claims.writer, err = newWriter(p.base.Name(), p.base.Spec(), p.store); err != nil {
+		groups := objectstorage.NewGroups(otel.GetMeterProvider(), sink.Metrics)
+		if p.claims.writer, err = newWriter(p.base.Name(), p.base.Spec(), p.store, groups, line); err != nil {
 			return nil, err
 		}
 	}
@@ -113,7 +122,7 @@ func Check(sink domain.SinkSpec, validator *validator.Validate) error {
 	}
 	if p.claims != nil {
 		// A store is created from its options without contacting it.
-		writer, writerErr := newWriter(p.base.Name(), p.base.Spec(), p.store)
+		writer, writerErr := newWriter(p.base.Name(), p.base.Spec(), p.store, metrics.Groups{}, domain.LineContext{})
 		if writerErr != nil {
 			return writerErr
 		}
@@ -159,7 +168,13 @@ func parse(
 	return parsed{compiled: c, base: b, driver: drv, opts: opts, store: store}, nil
 }
 
-func newWriter(name string, spec *Spec, store *claimcheck.Store) (*claimcheck.Writer, error) {
+func newWriter(
+	name string,
+	spec *Spec,
+	store *claimcheck.Store,
+	groups metrics.Groups,
+	line domain.LineContext,
+) (*claimcheck.Writer, error) {
 	timeout, err := claimcheck.ParseTimeout(spec.ClaimCheck.Timeout)
 	if err != nil {
 		return nil, err
@@ -168,6 +183,7 @@ func newWriter(name string, spec *Spec, store *claimcheck.Store) (*claimcheck.Wr
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", claimcheck.Field, err)
 	}
+	objects = objectstorage.WithMetrics(objects, groups, line, name, objectstorage.ClaimCheckNames())
 	return claimcheck.NewWriter(objects, spec.Compression, timeout, claimSource(name)), nil
 }
 

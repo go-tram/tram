@@ -29,7 +29,7 @@ Groups at the start: `sequence` has `numbers`, `markers` and `keys`; `sequence_c
 - Lines that relied on the metrics of `sequence` or `transform` stages or on the table metrics of `value_map` stages need the groups set on those stages. A line that still sets `metrics.lookups` or `metrics.tables` is refused by the API; the file sync ignores the fields and the Kubernetes API server prunes them with a warning, so those lines run without the metrics until the fields move to the stage
 - Changing a component's `metrics` changes only that component's spec, so only the parts of the line built from it are rewired
 - The documentation separates the two: node metrics in the metrics guide, component metrics with each component, and one table of all groups
-- A new component with metrics of its own declares its groups and is listed in the stage factory; object storage metrics of sinks and claim checks follow the same pattern when they come
+- A new component with metrics of its own declares its groups and is listed in its factory. The object storage metrics follow the same pattern: the `object_storage` sink and the `broker` source and sink with `claim_check` have `operations`, `durations` and `sizes`, all off, as the histograms add a series per bucket
 
 ## Alternatives
 

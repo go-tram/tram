@@ -899,6 +899,12 @@ stages:
 
 | Component | Group | Metrics | Default |
 |-----------|-------|---------|---------|
+| [`broker`](COMPONENTS.md#broker-claim-check) source and sink, with `claim_check` | `operations` | object storage puts or gets by outcome | `false` |
+| | `durations` | time the puts or gets took | `false` |
+| | `sizes` | bytes put or read | `false` |
+| [`object_storage`](COMPONENTS.md#object-storage-sink) sink | `operations` | object storage puts by outcome | `false` |
+| | `durations` | time the puts took | `false` |
+| | `sizes` | bytes put | `false` |
 | [`sequence`](COMPONENTS.md#sequence-stage) | `numbers` | numbers given and burned, records left unnumbered | `false` |
 | | `markers` | burn and close markers by outcome | `false` |
 | | `keys` | keys counted, counters forgotten | `false` |
@@ -926,7 +932,7 @@ A line has one value per label, so labels add no series. The rules:
 
 - at most 16 labels
 - names are letters, digits and underscores, and do not start with a digit or `__`
-- `line`, `node`, `kind`, `signal`, `outcome`, `encoding`, `body` and `op` are TRAM's own and cannot be set
+- `line`, `node`, `kind`, `signal`, `outcome`, `encoding`, `body`, `op` and `use` are TRAM's own and cannot be set
 - values are at most 256 bytes
 
 A line with invalid labels is refused. Changing the labels rewires the line's stages and sinks but keeps its source running; the series with the old labels stay at their last value until TRAM restarts.

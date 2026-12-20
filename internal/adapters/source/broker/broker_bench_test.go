@@ -94,7 +94,7 @@ func consume(b *testing.B, js jetstream.JetStream, url, name string, workers, re
 		"signal":  "logs",
 		"workers": float64(workers),
 		"nats":    map[string]any{"url": url, "stream": name, "subject": subject},
-	}}, v, slog.New(slog.DiscardHandler))
+	}}, v, slog.New(slog.DiscardHandler), domain.LineContext{})
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -218,7 +218,7 @@ func publishWithSink(b *testing.B, driverSpec map[string]any, destination string
 	spec := map[string]any{"destination": map[string]any{"logs": fmt.Sprintf("'%s'", destination)}}
 	maps.Copy(spec, driverSpec)
 	sink, err := sinkbroker.New(domain.SinkSpec{Name: "publish", From: "in", Spec: spec},
-		validator.New(validator.WithRequiredStructEnabled()), slog.New(slog.DiscardHandler))
+		validator.New(validator.WithRequiredStructEnabled()), slog.New(slog.DiscardHandler), domain.LineContext{})
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -249,7 +249,7 @@ const publishConcurrency = 64
 func consumeWith(b *testing.B, spec map[string]any, records int) {
 	b.Helper()
 	src, err := broker.New(domain.SourceSpec{Name: "broker", Spec: spec},
-		validator.New(validator.WithRequiredStructEnabled()), slog.New(slog.DiscardHandler))
+		validator.New(validator.WithRequiredStructEnabled()), slog.New(slog.DiscardHandler), domain.LineContext{})
 	if err != nil {
 		b.Fatal(err)
 	}
