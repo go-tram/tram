@@ -28,8 +28,21 @@ func NewWithClock(
 	return newSequence(stage, validator, logger, provider, domain.LineContext{Name: line}, now)
 }
 
+// SetMarkerBatchBytes sets the most bytes of an event of markers sent
+// together after a failure, below the validated minimum. Call it before the
+// marker that fails is queued.
+func (s *Sequence) SetMarkerBatchBytes(n int) { s.markers.batchBytes = n }
+
+// SetMarkerQueueBytes sets the most bytes of markers waiting, below the
+// validated minimum. Call it from the goroutine that queues the markers.
+func (s *Sequence) SetMarkerQueueBytes(n int) { s.markers.queueBytes = n }
+
+// WaitingMarkerBytes returns the encoded size of the markers waiting.
+func (s *Sequence) WaitingMarkerBytes() int64 { return s.markers.bytes.Load() }
+
 // SetMarkerBackoff sets the wait between attempts to send a marker, and its
 // upper bound. Call it before the first marker is queued.
+
 func (s *Sequence) SetMarkerBackoff(d time.Duration) {
 	s.markers.backoff = d
 	s.markers.maxBackoff = d

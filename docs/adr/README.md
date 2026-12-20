@@ -39,6 +39,7 @@ This directory records the decisions that shape TRAM, as Architecture Decision R
 | [0033](0033-brokers-fail-fast-while-unreachable.md) | Brokers fail fast while unreachable | Accepted |
 | [0034](0034-component-metrics-are-chosen-per-component.md) | Component metrics are chosen per component | Accepted |
 | [0035](0035-markers-are-retried-until-sent.md) | Markers are retried until sent | Accepted |
+| [0036](0036-failed-markers-are-sent-in-batches.md) | Failed markers are sent in batches | Accepted |
 
 ## Writing a Record
 

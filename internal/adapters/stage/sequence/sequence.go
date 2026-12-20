@@ -128,7 +128,8 @@ func newSequence(
 	s.counters = newCounters(idleTTL, spec.MaxKeys, now, func() string { return uuid.NewV7().String() }, s.evicted)
 	var waiting func() int
 	if spec.BurnMarkers || spec.CloseMarkers {
-		s.markers = newMarkerSender(cmp.Or(spec.MarkerQueue, DefaultMarkerQueue))
+		s.markers = newMarkerSender(cmp.Or(spec.MarkerQueue, DefaultMarkerQueue), spec.MarkerQueueBytes,
+			cmp.Or(spec.MarkerBatchBytes, DefaultMarkerBatchBytes))
 		waiting = s.markers.waiting
 	}
 	s.metrics = newStageMetrics(metrics.NewGroups(provider, meterName, MetricGroups(), stage.Metrics),
