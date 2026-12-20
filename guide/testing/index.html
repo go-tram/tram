@@ -2784,6 +2784,8 @@
       
         
       
+        
+      
     
     
     
@@ -3807,6 +3809,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/decisions/0037-a-hot-swap-replaces-only-changed-nodes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0037: A Hot Swap Replaces Only Changed Nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3973,7 +4002,7 @@
 <a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">  </span><span class="p">}</span>
 <a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="p">}</span>
 </code></pre></div>
-<p><code>action</code> is <code>LINE_PLAN_ACTION_NOOP</code> (nothing would change), <code>LINE_PLAN_ACTION_HOT_SWAP</code> (the source keeps running and its stages and sinks are replaced below it) or <code>LINE_PLAN_ACTION_REBUILD</code> (the line is new, stopped, or its source changed: it would be stopped and created again). An invalid spec is rejected with <code>400</code> as usual; nothing is applied either way.</p>
+<p><code>action</code> is <code>LINE_PLAN_ACTION_NOOP</code> (nothing would change), <code>LINE_PLAN_ACTION_HOT_SWAP</code> (the source keeps running and the stages and sinks that changed are replaced below it; <code>createdNodes</code> and <code>stoppedNodes</code> name them, the others keep running) or <code>LINE_PLAN_ACTION_REBUILD</code> (the line is new, stopped, or its source changed: it would be stopped and created again). An invalid spec is rejected with <code>400</code> as usual; nothing is applied either way.</p>
 
 
 

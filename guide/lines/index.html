@@ -2878,6 +2878,8 @@
       
         
       
+        
+      
     
     
     
@@ -3901,6 +3903,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/decisions/0037-a-hot-swap-replaces-only-changed-nodes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0037: A Hot Swap Replaces Only Changed Nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -4287,7 +4316,11 @@
 </tr>
 <tr>
 <td>Stages, sinks or <code>metrics</code> only</td>
-<td>The new stages and sinks are created, events still in flight finish in the old ones, and the source switches over. The source keeps running, e.g. an OTLP source keeps its port open, and no event is lost</td>
+<td>Only the stages and sinks that changed are created again; the others keep running with their state, e.g. the epochs of a sequence stage, the events a batch holds or a broker's connection. Events still in flight finish in the old nodes, then the nodes above them switch over. The source keeps running, e.g. an OTLP source keeps its port open, and no event is lost</td>
+</tr>
+<tr>
+<td><code>metrics.labels</code></td>
+<td>Like above, but every stage and sink is created again, because components label their own metrics when they are created</td>
 </tr>
 <tr>
 <td>Source</td>
@@ -4295,6 +4328,7 @@
 </tr>
 </tbody>
 </table>
+<p>A changed node starts without the state of the old one: a changed sequence stage starts new epochs and ends the old ones with close markers, a changed sequence check forgets the numbers it waited for. While a node is switched over, its new events wait until the events it is sending have returned.</p>
 <p>If an update fails, e.g. because of an invalid component spec, the request returns an error and the previous version of the line keeps running. Delete and create a line to restart it completely.</p>
 <p>If the source of a line stops on its own, e.g. because the NATS stream of a broker source does not exist yet, TRAM restarts the line after a delay that grows from 1 second to 1 minute while it keeps failing. A <code>PUT</code> of the unchanged line restarts it right away.</p>
 <p>Check an update before applying it with a <a href="../testing/#dry-run">dry run</a>.</p>

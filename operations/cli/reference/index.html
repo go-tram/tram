@@ -2920,6 +2920,8 @@
       
         
       
+        
+      
     
     
     
@@ -3943,6 +3945,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0037-a-hot-swap-replaces-only-changed-nodes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0037: A Hot Swap Replaces Only Changed Nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -4323,7 +4352,7 @@ resource is its name, in the namespace of -n or the kubeconfig, or
 <p>Create or update lines from line files</p>
 <p>Create or update the lines of line files. Every file is planned first:
 an unchanged line is left alone, and the output says whether the line
-was created, had its stages and sinks replaced below its running source, or
+was created, had its changed stages and sinks replaced below its running source, or
 was rebuilt. --dry-run only shows the plan. A directory is read like the
 file sync reads it, its *.json files.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>tram line apply -f &lt;file or directory&gt;... [flags]

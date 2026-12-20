@@ -2718,6 +2718,8 @@
       
         
       
+        
+      
     
     
     
@@ -3741,6 +3743,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0037-a-hot-swap-replaces-only-changed-nodes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0037: A Hot Swap Replaces Only Changed Nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3814,7 +3843,7 @@
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>tram<span class="w"> </span>line<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>lines/
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>tram<span class="w"> </span>line<span class="w"> </span>delete<span class="w"> </span>my-line
 </code></pre></div>
-<p><code>apply</code> plans every line with a <a href="../../../guide/testing/#dry-run">dry run</a> first: an unchanged line is left alone, and the output says whether a line was <code>created</code>, <code>updated, stages and sinks replaced</code> below its running source, or <code>rebuilt</code>.</p>
+<p><code>apply</code> plans every line with a <a href="../../../guide/testing/#dry-run">dry run</a> first: an unchanged line is left alone, and the output says whether a line was <code>created</code>, <code>updated, changed stages and sinks replaced</code> below its running source, or <code>rebuilt</code>.</p>
 
 
 
