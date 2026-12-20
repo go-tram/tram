@@ -8,8 +8,10 @@ package core_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -46,6 +48,8 @@ type registry struct {
 	received map[string]int
 	// ready is what readying stages wait for.
 	ready chan struct{}
+	// late counts events a sink got after it was stopped.
+	late int
 }
 
 func (r *registry) receive(name string) {
@@ -106,16 +110,33 @@ type fakeSource struct {
 	crash    chan struct{}
 	// started is closed when Run starts, after the source was subscribed to.
 	started chan struct{}
-	subs    []domain.Subscriber
+	// mu is held while an event is delivered, like the real sources do, so
+	// SetSubscribers waits for the deliveries to the old subscribers.
+	mu   sync.RWMutex
+	subs []domain.Subscriber
 }
 
 func (s *fakeSource) Name() string { return s.name }
 func (s *fakeSource) Subscribe(sub domain.Subscriber) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.subs = append(s.subs, sub)
 	return nil
 }
 func (s *fakeSource) SetSubscribers(subs []domain.Subscriber) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.subs = subs
+}
+
+// deliver passes event to the source's single subscriber, its fan-out.
+func (s *fakeSource) deliver(ctx context.Context, event *domain.Event) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if len(s.subs) != 1 {
+		return fmt.Errorf("source has %d subscribers, want its fan-out only", len(s.subs))
+	}
+	return s.subs[0].Notify(ctx, event)
 }
 func (s *fakeSource) Run(ctx context.Context) error {
 	close(s.started)
@@ -137,11 +158,12 @@ func (s *fakeSource) Stop() error {
 }
 
 type fakeSink struct {
-	reg   *registry
-	name  string
-	from  string
-	err   error
-	block bool
+	reg     *registry
+	name    string
+	from    string
+	err     error
+	block   bool
+	stopped atomic.Bool
 }
 
 func (s *fakeSink) Name() string { return s.name }
@@ -151,12 +173,17 @@ func (s *fakeSink) Notify(ctx context.Context, _ *domain.Event) error {
 		<-ctx.Done()
 		return ctx.Err()
 	}
+	if s.stopped.Load() {
+		s.reg.mu.Lock()
+		s.reg.late++
+		s.reg.mu.Unlock()
+	}
 	if s.err == nil {
 		s.reg.receive(s.name)
 	}
 	return s.err
 }
-func (s *fakeSink) Stop() error { s.reg.stop(s.name); return nil }
+func (s *fakeSink) Stop() error { s.stopped.Store(true); s.reg.stop(s.name); return nil }
 
 type sourceFactory struct{ reg *registry }
 
@@ -202,6 +229,7 @@ type fakeStage struct {
 
 	forward bool
 	hold    time.Duration
+	mu      sync.RWMutex
 	subs    []domain.Subscriber
 }
 
@@ -209,6 +237,8 @@ func (s *fakeStage) Notify(ctx context.Context, event *domain.Event) error {
 	if !s.forward {
 		return s.fakeSink.Notify(ctx, event)
 	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	for _, sub := range s.subs {
 		if err := sub.Notify(ctx, event); err != nil {
 			return err
@@ -218,8 +248,16 @@ func (s *fakeStage) Notify(ctx context.Context, event *domain.Event) error {
 }
 
 func (s *fakeStage) Subscribe(sub domain.Subscriber) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.subs = append(s.subs, sub)
 	return nil
+}
+
+func (s *fakeStage) SetSubscribers(subs []domain.Subscriber) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.subs = subs
 }
 
 type stageFactory struct{ reg *registry }

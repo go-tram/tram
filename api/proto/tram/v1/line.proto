@@ -93,8 +93,8 @@ enum LinePlanAction {
   LINE_PLAN_ACTION_UNSPECIFIED = 0;
   // The line is unchanged, nothing would happen.
   LINE_PLAN_ACTION_NOOP = 1;
-  // The source is unchanged and keeps running; its stages and sinks are
-  // replaced below it ("hot swap").
+  // The source is unchanged and keeps running; the stages and sinks that
+  // changed are replaced below it, the others keep running ("hot swap").
   LINE_PLAN_ACTION_HOT_SWAP = 2;
   // The line is new, stopped, or its source changed: it is stopped and
   // rebuilt completely.
@@ -108,9 +108,11 @@ message LinePlan {
   // True when the source would be replaced, i.e. the action is REBUILD and
   // the line already existed with another source.
   bool source_replaced = 2;
-  // Stages and sinks that would be created, by name.
+  // Stages and sinks that would be created, by name; on a hot swap, the new
+  // and changed ones.
   repeated string created_nodes = 3;
-  // Stages and sinks that would be stopped, by name.
+  // Stages and sinks that would be stopped, by name; on a hot swap, the
+  // changed and removed ones.
   repeated string stopped_nodes = 4;
 }
 

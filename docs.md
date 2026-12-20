@@ -262,8 +262,11 @@ A `PUT` to an existing line changes as little as possible:
 | Change | Effect |
 |--------|--------|
 | None | Nothing happens; the running line is kept |
-| Stages, sinks or `metrics` only | The new stages and sinks are created, events still in flight finish in the old ones, and the source switches over. The source keeps running, e.g. an OTLP source keeps its port open, and no event is lost |
+| Stages, sinks or `metrics` only | Only the stages and sinks that changed are created again; the others keep running with their state, e.g. the epochs of a sequence stage, the events a batch holds or a broker's connection. Events still in flight finish in the old nodes, then the nodes above them switch over. The source keeps running, e.g. an OTLP source keeps its port open, and no event is lost |
+| `metrics.labels` | Like above, but every stage and sink is created again, because components label their own metrics when they are created |
 | Source | The line is stopped and created again. An OTLP source closes its port in between, so clients briefly cannot connect |
+
+A changed node starts without the state of the old one: a changed sequence stage starts new epochs and ends the old ones with close markers, a changed sequence check forgets the numbers it waited for. While a node is switched over, its new events wait until the events it is sending have returned.
 
 If an update fails, e.g. because of an invalid component spec, the request returns an error and the previous version of the line keeps running. Delete and create a line to restart it completely.
 
@@ -352,7 +355,7 @@ Test cases are part of the line files of the API and file sync. The `Line` resou
 }
 ```
 
-`action` is `LINE_PLAN_ACTION_NOOP` (nothing would change), `LINE_PLAN_ACTION_HOT_SWAP` (the source keeps running and its stages and sinks are replaced below it) or `LINE_PLAN_ACTION_REBUILD` (the line is new, stopped, or its source changed: it would be stopped and created again). An invalid spec is rejected with `400` as usual; nothing is applied either way.
+`action` is `LINE_PLAN_ACTION_NOOP` (nothing would change), `LINE_PLAN_ACTION_HOT_SWAP` (the source keeps running and the stages and sinks that changed are replaced below it; `createdNodes` and `stoppedNodes` name them, the others keep running) or `LINE_PLAN_ACTION_REBUILD` (the line is new, stopped, or its source changed: it would be stopped and created again). An invalid spec is rejected with `400` as usual; nothing is applied either way.
 
 ---
 
@@ -1028,7 +1031,7 @@ tram line apply -f lines/
 tram line delete my-line
 ```
 
-`apply` plans every line with a [dry run](#dry-run) first: an unchanged line is left alone, and the output says whether a line was `created`, `updated, stages and sinks replaced` below its running source, or `rebuilt`.
+`apply` plans every line with a [dry run](#dry-run) first: an unchanged line is left alone, and the output says whether a line was `created`, `updated, changed stages and sinks replaced` below its running source, or `rebuilt`.
 
 ### Checking Line Files
 

@@ -203,7 +203,7 @@ Create or update lines from line files
 
 Create or update the lines of line files. Every file is planned first:
 an unchanged line is left alone, and the output says whether the line
-was created, had its stages and sinks replaced below its running source, or
+was created, had its changed stages and sinks replaced below its running source, or
 was rebuilt. --dry-run only shows the plan. A directory is read like the
 file sync reads it, its *.json files.
 

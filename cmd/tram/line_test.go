@@ -81,10 +81,10 @@ func TestLineCommands(t *testing.T) {
 		strings.Replace(demoLine, `"type": "noop"`, `"type": "delay", "spec": {"delay": "1ms"}`, 1),
 	)
 	diff := line("diff", "-f", file)
-	assert.Contains(t, diff, "demo: would be updated, stages and sinks replaced")
+	assert.Contains(t, diff, "demo: would be updated, changed stages and sinks replaced")
 	assert.Contains(t, diff, `-        "type": "noop",`)
 	assert.Contains(t, diff, `+        "type": "delay",`)
-	assert.Equal(t, "demo: updated, stages and sinks replaced\n", line("apply", "-f", file))
+	assert.Equal(t, "demo: updated, changed stages and sinks replaced\n", line("apply", "-f", file))
 
 	assert.Equal(t, "deleted demo\n", line("delete", "demo"))
 	out, err := runCmd(t, "line", "delete", "demo", "--admin-endpoint", addr)
