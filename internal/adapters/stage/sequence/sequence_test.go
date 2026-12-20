@@ -369,6 +369,10 @@ func TestABurnMarkerFollowsAFailedEvent(t *testing.T) {
 
 	require.NoError(t, s.Notify(t.Context(), logs("a")))
 	assert.Equal(t, int64(2), numbersOf(records(out.last())[0].GetAttributes()).number)
+	// The sender counts the marker after it was passed on, so the count may
+	// trail the marker the collector received.
+	require.Eventually(t, func() bool { return markerOutcomes(t, reader)["sent"] == 1 },
+		5*time.Second, time.Millisecond)
 	assert.Equal(t, map[string]int64{"sent": 1, "failed": 0, "dropped": 0}, markerOutcomes(t, reader))
 }
 
