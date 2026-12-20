@@ -448,15 +448,20 @@ func TestMarkersQueueUpWhileTheirPathIsDown(t *testing.T) {
 	out.fail = errors.New("sink down")
 	out.mu.Unlock()
 
-	for range 4 {
+	// The first marker is taken from the queue and retried; only then do the
+	// others come, so the queue holds the next two and the fourth finds no
+	// room.
+	require.Error(t, s.Notify(t.Context(), logs("a")))
+	require.Eventually(t, func() bool {
+		out.mu.Lock()
+		defer out.mu.Unlock()
+		return out.calls >= 2
+	}, 5*time.Second, time.Millisecond, "the event and the marker's first attempt, out of the queue")
+	for range 3 {
 		require.Error(t, s.Notify(t.Context(), logs("a")))
 	}
-	// One is retried, two wait in the queue: the fourth found no room. The
-	// first may still be on its way from the queue to the sender, then the
-	// queue was full for the third already.
-	require.Eventually(t, func() bool { return gaugeValue(t, reader, "tram.stage.sequence.markers_queued") == 3 },
-		5*time.Second, time.Millisecond)
-	assert.GreaterOrEqual(t, markerOutcomes(t, reader)["dropped"], int64(1))
+	assert.Equal(t, int64(3), gaugeValue(t, reader, "tram.stage.sequence.markers_queued"))
+	assert.Equal(t, int64(1), markerOutcomes(t, reader)["dropped"])
 
 	out.mu.Lock()
 	out.fail = nil
