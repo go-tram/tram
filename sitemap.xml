@@ -211,6 +211,9 @@
         <loc>https://gotram.dev/development/decisions/0032-line-labels-and-bytes-in-metrics/</loc>
       </url>
       <url>
+        <loc>https://gotram.dev/development/decisions/0033-brokers-fail-fast-while-unreachable/</loc>
+      </url>
+      <url>
         <loc>https://gotram.dev/development/releases/</loc>
       </url>
       <url>

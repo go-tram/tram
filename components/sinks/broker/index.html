@@ -2800,6 +2800,8 @@
       
         
       
+        
+      
     
     
     
@@ -3715,6 +3717,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0033-brokers-fail-fast-while-unreachable/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0033: Brokers Fail Fast While Unreachable
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -4328,10 +4357,11 @@
 <li>A message larger than the broker accepts (NATS: the server's <code>max_payload</code>) rejects the event instead of failing on every retry. Messages of the event sent before it stay sent. Keep batches small enough that the largest message per address stays below the limit</li>
 <li>The sink encodes and sends the messages of an event one after another without waiting in between, and reports success once the broker has acknowledged every message. If one cannot be sent or is not acknowledged within 10 seconds, the event fails and the source retries it, so messages already stored are stored again</li>
 <li><strong>NATS:</strong> JetStream stores each message in the stream whose subjects cover its subject; a subject no stream covers fails the publish (<code>503</code> at the OTLP source). Set the streams up before the sink sends, e.g. with NACK or the <code>nats</code> CLI</li>
-<li><strong>NATS:</strong> each sink has its own connection. A lost connection is retried every 2 seconds, with up to 1 second of jitter, for as long as the sink runs. While disconnected, publishing fails at once instead of being buffered, so the OTLP source answers with <code>503</code> and clients retry until NATS is back</li>
+<li><strong>NATS:</strong> each sink has its own connection. A lost connection is retried every 2 seconds, with up to 1 second of jitter, for as long as the sink runs. While disconnected, publishing fails at once instead of being buffered, so the OTLP source answers with <code>503</code> and clients retry until NATS is back. A connection cut without either side noticing, as in a network partition, is found by NATS's pings; until then, publishes wait up to 10 seconds for their acknowledgement, at most <code>max_pending</code> at once</li>
 <li><strong>Kafka:</strong> addresses are topics, which may contain letters, digits, <code>.</code>, <code>_</code> and <code>-</code>, at most 249 characters. A topic that does not exist fails the send after a few metadata retries (<code>503</code> at the OTLP source); TRAM creates no topics. Messages have no key, so Kafka spreads them over the topic's partitions; with partitioning, put the partition into the topic name</li>
 <li><strong>Kafka:</strong> <code>max_pending</code> bounds the records buffered and in flight; a record not acknowledged within 10 seconds, retries included, fails the event</li>
-<li><strong>AMQP:</strong> addresses are in the broker's form; the sink refuses only empty addresses and whitespace and leaves the rest to the broker. By default each address gets its own sender link on one connection. With <code>anonymous_relay: true</code>, every message goes over a single anonymous sender link with the address in its <code>to</code> property (for dynamic topics on brokers that support the AMQP 1.0 ANONYMOUS-RELAY extension). Up to <code>max_pending</code> messages are sent at once, each waiting for the broker's disposition for up to 10 seconds. A lost connection is opened again on the next message, so the OTLP source answers <code>503</code> until the broker is back</li>
+<li><strong>AMQP:</strong> addresses are in the broker's form; the sink refuses only empty addresses and whitespace and leaves the rest to the broker. By default each address gets its own sender link on one connection. With <code>anonymous_relay: true</code>, every message goes over a single anonymous sender link with the address in its <code>to</code> property (for dynamic topics on brokers that support the AMQP 1.0 ANONYMOUS-RELAY extension). Up to <code>max_pending</code> messages are sent at once, each waiting for the broker's disposition for up to 10 seconds</li>
+<li><strong>AMQP:</strong> a connection is opened by one attempt at a time, which may take up to 10 seconds; a lost one is opened again on the next message, also when the broker settled no message for 10 seconds, as on a connection cut by a network partition. Once an attempt fails, every message fails at once until the next attempt, 1 second later at first and doubled after each further failure up to 30 seconds, so the OTLP source answers <code>503</code> in milliseconds and clients retry until the broker is back, instead of each event holding its memory for a connect timeout. After a lost connection, messages wait up to half a second for the attempt to open it again; while the Line starts, for as long as their deadline allows</li>
 </ul>
 </details>
 <h2 id="broker-partitioning">Broker Partitioning<a class="headerlink" href="#broker-partitioning" title="Permanent link">&para;</a></h2>
