@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { NText, NTooltip } from 'naive-ui'
 import LineFlow from '../flow/LineFlow.vue'
 import { errorText } from '../api'
@@ -8,7 +8,8 @@ import type { NodeCounts, NodeRates, Line } from '../types'
 
 // The graph of a running Line with the records per second of each
 // component. The dispatcher reads the counters from the pods of the Line's
-// Depots; the rates come from two readings, so they show from the second.
+// Depots; the rates come from two readings, so the second is taken a second
+// after the first, and the graph shows rates right after it opens.
 // The graph shows display, e.g. a draft with changes, and line's rates;
 // other attributes, such as editable and its events, go to the graph.
 // With statusFirst, the line about the metrics comes above the graph, with
@@ -27,9 +28,14 @@ const error = computed(() => (query.error.value ? errorText(query.error.value) :
 
 const rates = ref<Record<string, NodeRates>>({})
 let previous: { at: number; nodes: Record<string, NodeCounts> } | undefined
+// firstReadingDelay is how soon after the first reading the second is taken.
+const firstReadingDelay = 1000
+let early: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(early))
 watch(() => query.dataUpdatedAt.value, (at) => {
   const m = query.data.value
   if (!m) return
+  if (!previous) early = setTimeout(() => void query.refetch(), firstReadingDelay)
   if (previous) {
     const seconds = (at - previous.at) / 1000
     const next: Record<string, NodeRates> = {}

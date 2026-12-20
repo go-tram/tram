@@ -2,11 +2,12 @@
 import { computed } from 'vue'
 import { NInput, NSelect, NSwitch, NText } from 'naive-ui'
 import { useDepots } from '../queries'
+import LineMetricsSettings from './LineMetricsSettings.vue'
 import type { Draft } from '../builder'
 
 // The settings of a Line in the draft, in one row above its graph: the
-// Depots that run it and, while it is new, its namespace, name and whether
-// it starts suspended. A Line keeps its name; Suspend and Resume of a
+// Depots that run it, its node metrics and, while it is new, its namespace,
+// name and whether it starts suspended. A Line keeps its name; Suspend and Resume of a
 // running one take effect right away.
 const props = defineProps<{ draft: Draft; creating?: boolean }>()
 
@@ -38,6 +39,7 @@ const depotOptions = computed(() => (depotQuery.data.value ?? []).map((e) => ({ 
       <NText depth="3">Suspended</NText>
       <NSwitch v-model:value="draft.suspended" size="small" />
     </label>
+    <LineMetricsSettings :draft="draft" />
   </div>
 </template>
 

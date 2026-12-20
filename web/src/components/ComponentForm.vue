@@ -4,6 +4,7 @@ import { NButton, NForm, NFormItem, NGrid, NGridItem, NIcon, NInput, NSelect, NS
 import { InformationCircleOutline } from '@vicons/ionicons5'
 import YamlEditor from './YamlEditor.vue'
 import SchemaPanel from './SchemaPanel.vue'
+import NodeMetrics from './NodeMetrics.vue'
 import { changeDriver, changeType, docsUrl, driverOf, rename, sourceName, upstream, type BuilderNode, type Draft } from '../builder'
 import { errorText } from '../api'
 import { specSchema } from '../schema'
@@ -84,6 +85,7 @@ function resetSpec() {
         </NGridItem>
       </NGrid>
     </NForm>
+    <NodeMetrics :draft="draft" :node="node" :entry="entry" />
     <NText v-if="!fill" depth="3" style="display: block; margin: 10px 0 6px">{{ entry?.description }}</NText>
     <div class="spec-row">
       <div class="spec-title">

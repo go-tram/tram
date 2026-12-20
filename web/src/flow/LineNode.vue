@@ -2,14 +2,17 @@
 import { computed, inject } from 'vue'
 import { Handle, Position, type NodeProps } from '@vue-flow/core'
 import { NIcon, useThemeVars } from 'naive-ui'
-import { AddOutline, CloseOutline } from '@vicons/ionicons5'
+import { AddOutline, CloseOutline, StatsChartOutline } from '@vicons/ionicons5'
 import { flowContext } from './context'
 import { iconOf } from './icons'
 import { rate } from '../format'
+import { groupOn, groupsOf } from '../metrics'
+import { useCatalog } from '../queries'
 import type { LineNodeData } from './layout'
 
-// A component of a Line: an icon for its type, its name, kind and type, and
-// with metrics the records it receives per second. In the builder, the + on
+// A component of a Line: an icon for its type, its name, kind and type, the
+// groups of its own metrics it turns on, and with metrics the records it
+// receives per second. In the builder, the + on
 // its right adds a component after it and the x removes it.
 const props = defineProps<NodeProps<LineNodeData>>()
 const ctx = inject(flowContext)!
@@ -22,6 +25,13 @@ const accent = computed(() => {
   return vars.value.primaryColor
 })
 const isSelected = computed(() => ctx.selected.value === props.id)
+// The groups of its own metrics the component records, its defaults included.
+const catalog = useCatalog()
+const metricsOn = computed(() => {
+  const entry = catalog.data.value?.find((c) => c.kind === props.data.kind && c.type === props.data.type)
+  const fields = Object.fromEntries((props.data.fields ?? []).map((f) => [f, true]))
+  return groupsOf(entry, fields).filter((g) => groupOn(props.data.metrics, g)).map((g) => g.name)
+})
 const mark = computed(() => ctx.marks.value?.[props.id])
 // A new component runs nowhere yet, so it has no rates.
 const r = computed(() => (mark.value === 'new' ? undefined : ctx.rates.value?.[props.id]))
@@ -42,9 +52,14 @@ const pill = computed(() => (ctx.rates.value && r.value?.failed ? `${rate(r.valu
       </div>
       <div class="meta"><span class="kind">{{ data.kind }}</span><span class="type">{{ data.type }}</span></div>
     </div>
-    <div v-if="mark === 'new'" class="pill new-pill" title="Added, not applied yet">new</div>
-    <div v-else-if="pill" class="pill" :class="{ failed: r?.failed }" :title="`${rate(r?.failed ?? 0)} records per second failed`">
-      {{ pill }}
+    <div class="pills">
+      <div v-if="mark === 'new'" class="pill new-pill" title="Added, not applied yet">new</div>
+      <div v-else-if="pill" class="pill" :class="{ failed: r?.failed }" :title="`${rate(r?.failed ?? 0)} records per second failed`">
+        {{ pill }}
+      </div>
+      <div v-if="metricsOn.length" class="pill metrics" :title="`Metrics on: ${metricsOn.join(', ')}`">
+        <NIcon :component="StatsChartOutline" :size="11" />{{ metricsOn.length }}
+      </div>
     </div>
     <Handle v-if="data.kind !== 'sink'" type="source" :position="Position.Right" class="handle" />
     <button
@@ -80,10 +95,12 @@ const pill = computed(() => (ctx.rates.value && r.value?.failed ? `${rate(r.valu
 .name { font-weight: 600; font-size: 13.5px; color: var(--text1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meta { display: flex; gap: 6px; align-items: baseline; margin-top: 2px; font-size: 11.5px; color: var(--text3); }
 .kind { text-transform: uppercase; letter-spacing: 0.06em; font-size: 9.5px; font-weight: 700; color: var(--accent); }
+.pills { position: absolute; top: -10px; right: 14px; display: flex; gap: 4px; }
 .pill {
-  position: absolute; top: -10px; right: 10px; padding: 1px 7px; border-radius: 9px; font-size: 11px; font-weight: 600;
+  padding: 1px 7px; border-radius: 9px; font-size: 11px; font-weight: 600;
   background: var(--card); border: 1px solid var(--border); color: var(--text1); white-space: nowrap;
 }
+.pill.metrics { display: inline-flex; align-items: center; gap: 3px; color: var(--accent); }
 .new { border-style: dashed; border-left-style: solid; }
 .new-pill { color: var(--accent); border-color: var(--accent); border-style: dashed; }
 .changed { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; }

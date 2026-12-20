@@ -103,6 +103,17 @@ export interface CatalogEntry {
   driverFields?: Record<string, FieldDoc[]>
   // The JSON Schema of the spec, generated from the Go specs.
   schema?: Record<string, any>
+  // The groups of the component's own metrics, which the metrics of its node
+  // turn on or off.
+  metricGroups?: MetricGroupDoc[]
+}
+
+export interface MetricGroupDoc {
+  name: string
+  default: boolean
+  description: string
+  // The spec field the group needs, e.g. claim_check.
+  requires?: string
 }
 
 export interface FieldDoc {

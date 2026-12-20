@@ -51,7 +51,7 @@ func NewFactory(logger *slog.Logger, opts ...Option) *Factory {
 // Only those that keep claim checks or objects in object storage record
 // metrics of their own, in the groups of [store.MetricGroups].
 func (f *Factory) New(spec domain.SourceSpec, line domain.LineContext) (domain.Source, error) {
-	if err := metricGroups(spec.Type).Check(spec.Metrics); err != nil {
+	if err := MetricGroups(spec.Type).Check(spec.Metrics); err != nil {
 		return nil, err
 	}
 	switch spec.Type {
@@ -74,7 +74,7 @@ func (f *Factory) New(spec domain.SourceSpec, line domain.LineContext) (domain.S
 // source opens its queue in the factory's data directory, so check with a
 // data directory of its own.
 func (f *Factory) Check(spec domain.SourceSpec) error {
-	if err := metricGroups(spec.Type).Check(spec.Metrics); err != nil {
+	if err := MetricGroups(spec.Type).Check(spec.Metrics); err != nil {
 		return err
 	}
 	switch spec.Type {
@@ -90,10 +90,10 @@ func (f *Factory) Check(spec domain.SourceSpec) error {
 	return s.Stop()
 }
 
-// metricGroups are the groups of the own metrics of the sources of typ: those
+// MetricGroups are the groups of the own metrics of the sources of typ: those
 // of object storage for the sources that keep objects or claim checks there,
 // none for the others.
-func metricGroups(typ string) domain.MetricGroups {
+func MetricGroups(typ string) domain.MetricGroups {
 	switch typ {
 	case broker.Type:
 		return store.MetricGroups()

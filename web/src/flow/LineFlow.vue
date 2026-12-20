@@ -72,6 +72,15 @@ const flow = shallowRef(lineFlow(props.line))
 watch(() => shapeOf(props.line), () => {
   flow.value = lineFlow(props.line)
 })
+// What a node shows besides its shape, like the metric groups it turns on,
+// changes its data in place, without laying the graph out again.
+const metricsOf = (st: Line) => JSON.stringify(
+  [st.spec.source, ...(st.spec.stages ?? []), ...st.spec.sinks].map((c) => [c.metrics ?? {}, Object.keys(c.spec ?? {})]),
+)
+watch(() => metricsOf(props.line), () => {
+  const fresh = new Map(lineFlow(props.line).nodes.map((n) => [n.id, n.data]))
+  flow.value = { ...flow.value, nodes: flow.value.nodes.map((n) => ({ ...n, data: fresh.get(n.id) ?? n.data })) }
+})
 
 // The height follows the graph, so a short Line takes little room.
 const height = computed(() => {

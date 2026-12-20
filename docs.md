@@ -919,7 +919,7 @@ stages:
 
 The `sequence_check` stage is the exception that records its metrics by default: they are the evidence it exists for. The metrics of the `sequence` stage only explain what a check counts, e.g. whether a lost number belongs to a burn marker that was dropped.
 
-Like the node metrics, a component's labels are those of its line, see [Labelling the metrics of a line](#labelling-the-metrics-of-a-line). The field is part of the line in the API, in the files of the file sync and in the `Line` resource of the Kubernetes operator. Changing it rewires the component.
+Like the node metrics, a component's labels are those of its line, see [Labelling the metrics of a line](#labelling-the-metrics-of-a-line). The field is part of the line in the API, in the files of the file sync and in the `Line` resource of the Kubernetes operator; the web UI of the dispatcher shows a switch per group in the form of each component. Changing it replaces only this component, see [Updating a Line](#updating-a-line): a `sequence` stage starts new epochs, a `sequence_check` stage forgets the numbers it waits for.
 
 ### Labelling the metrics of a line
 

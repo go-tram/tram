@@ -19,6 +19,8 @@ type (
 	UIComponent = ui.Component
 	// UIFieldDoc documents a field of a component's spec.
 	UIFieldDoc = ui.FieldDoc
+	// UIMetricGroupDoc describes a group of a component's own metrics.
+	UIMetricGroupDoc = ui.MetricGroupDoc
 	// UIAuthMode is how the UI's users are authenticated.
 	UIAuthMode = ui.AuthMode
 )
