@@ -24,12 +24,13 @@ const Name = "amqp"
 
 type Driver struct {
 	validator *validator.Validate
+	timing    timing
 }
 
 var _ broker.Driver = (*Driver)(nil)
 
 func New(validator *validator.Validate) *Driver {
-	return &Driver{validator: validator}
+	return &Driver{validator: validator, timing: defaultTiming()}
 }
 
 func (d *Driver) NewPublisher(
@@ -41,7 +42,7 @@ func (d *Driver) NewPublisher(
 	if err != nil {
 		return nil, err
 	}
-	return newPublisher(spec, cfg, logger), nil
+	return newPublisher(spec, cfg, logger, d.timing), nil
 }
 
 func (d *Driver) NewSubscriber(
@@ -53,7 +54,7 @@ func (d *Driver) NewSubscriber(
 	if err != nil {
 		return nil, err
 	}
-	return newSubscriber(spec, cfg, logger), nil
+	return newSubscriber(spec, cfg, logger, d.timing), nil
 }
 
 func (d *Driver) CheckPublisher(opts map[string]any) error {

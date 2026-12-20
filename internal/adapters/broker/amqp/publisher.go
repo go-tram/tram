@@ -21,7 +21,7 @@ import (
 )
 
 const (
-	// How long the broker may take to settle a message. Like the publish
+	// How long the broker may take to settle a message, like the publish
 	// timeout of the NATS driver.
 	sendTimeout = 10 * time.Second
 	// How long Close waits for messages in flight.
@@ -37,6 +37,7 @@ type publisher struct {
 	maxBytes       int
 	anonymousRelay bool
 	slots          chan struct{}
+	sendTimeout    time.Duration
 	wg             sync.WaitGroup
 
 	mu      sync.Mutex
@@ -49,12 +50,13 @@ type sender struct {
 	generation int
 }
 
-func newPublisher(spec *PublisherSpec, cfg broker.PublisherConfig, logger *slog.Logger) *publisher {
+func newPublisher(spec *PublisherSpec, cfg broker.PublisherConfig, logger *slog.Logger, t timing) *publisher {
 	return &publisher{
-		session:        newSession(spec.ConnectionSpec, cfg.Name, logger),
+		session:        newSession(spec.ConnectionSpec, cfg.Name, logger, t),
 		maxBytes:       spec.MaxMessageBytes,
 		anonymousRelay: spec.AnonymousRelay,
 		slots:          make(chan struct{}, cfg.MaxPending),
+		sendTimeout:    t.send,
 		senders:        map[string]sender{},
 	}
 }
@@ -101,7 +103,7 @@ func (p *publisher) Publish(ctx context.Context, m broker.Message) (broker.Ack, 
 	done := make(chan error, 1)
 	p.wg.Go(func() {
 		defer func() { <-p.slots }()
-		sendCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sendTimeout)
+		sendCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), p.sendTimeout)
 		defer cancel()
 		sendErr := s.link.Send(sendCtx, p.message(m), nil)
 		if sendErr != nil {
@@ -133,18 +135,22 @@ func (p *publisher) message(m broker.Message) *amqp.Message {
 }
 
 // sender returns the sender link of target, attaching one if there is none for
-// the current session. An empty target attaches an anonymous relay link.
+// the current session. An empty target attaches an anonymous relay link. The
+// lock is not held while attaching, so a broker that does not answer holds
+// up only the callers that need the new link, each for as long as its
+// context allows.
 func (p *publisher) sender(ctx context.Context, target string) (sender, error) {
 	sess, generation, err := p.session.get(ctx)
 	if err != nil {
 		return sender{}, err
 	}
 	p.mu.Lock()
-	defer p.mu.Unlock()
-	if s, ok := p.senders[target]; ok && s.generation == generation {
+	s, ok := p.senders[target]
+	p.mu.Unlock()
+	if ok && s.generation == generation {
 		return s, nil
 	}
-	attachCtx, cancel := context.WithTimeout(ctx, connectTimeout)
+	attachCtx, cancel := context.WithTimeout(ctx, p.session.timing.connect)
 	defer cancel()
 	link, err := sess.NewSender(attachCtx, target, nil)
 	if err != nil {
@@ -154,7 +160,16 @@ func (p *publisher) sender(ctx context.Context, target string) (sender, error) {
 		}
 		return sender{}, fmt.Errorf("failed to attach to address %s: %w", target, err)
 	}
-	s := sender{link: link, generation: generation}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if current, found := p.senders[target]; found && current.generation == generation {
+		// Attached by another caller meanwhile: use that one, and close
+		// this one without making the caller wait for the broker.
+		//nolint:gosec // Closing outlives the caller's context on purpose.
+		go func() { _ = link.Close(context.Background()) }()
+		return current, nil
+	}
+	s = sender{link: link, generation: generation}
 	p.senders[target] = s
 	return s, nil
 }
@@ -162,9 +177,18 @@ func (p *publisher) sender(ctx context.Context, target string) (sender, error) {
 // drop forgets the link of target after a failed send, so the next message
 // attaches a new one, and the session if the failure ended it.
 func (p *publisher) drop(target string, s sender, err error) {
-	p.session.fail(s.generation, err)
+	if errors.Is(err, context.DeadlineExceeded) {
+		// The broker did not settle the message in time: the connection
+		// may be cut without either side knowing, as in a network
+		// partition. Open a new one, which fails fast while the broker
+		// stays unreachable, instead of letting every send wait out its
+		// timeout on the old one.
+		p.session.reset(s.generation, err)
+	} else {
+		p.session.fail(s.generation, err)
+	}
 	var linkErr *amqp.LinkError
-	if !errors.As(err, &linkErr) && !broken(err) {
+	if !errors.As(err, &linkErr) && !broken(err) && !errors.Is(err, context.DeadlineExceeded) {
 		return
 	}
 	p.mu.Lock()

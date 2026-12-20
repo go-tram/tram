@@ -7,6 +7,7 @@ package nats
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -78,9 +79,22 @@ func (p *publisher) Publish(ctx context.Context, m broker.Message) (broker.Ack, 
 	future, err := p.js.PublishMsgAsync(&nats.Msg{Subject: m.Destination, Data: m.Body},
 		jetstream.WithStallWait(publishAckTimeout))
 	if err != nil {
+		if unavailable(err) {
+			return nil, fmt.Errorf("%w: NATS: %w", broker.ErrUnavailable, err)
+		}
 		return nil, err
 	}
 	return ack{future}, nil
+}
+
+// unavailable reports whether err means the connection is down, so a later
+// publish may succeed: with no reconnect buffer, publishing while
+// disconnected fails at once with one of these.
+func unavailable(err error) bool {
+	return errors.Is(err, nats.ErrReconnectBufExceeded) ||
+		errors.Is(err, nats.ErrConnectionReconnecting) ||
+		errors.Is(err, nats.ErrConnectionClosed) ||
+		errors.Is(err, nats.ErrDisconnected)
 }
 
 func (p *publisher) Close() error {

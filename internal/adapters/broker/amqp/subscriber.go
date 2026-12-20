@@ -42,12 +42,12 @@ type subscriber struct {
 	delay      time.Duration
 }
 
-func newSubscriber(spec *SubscriberSpec, cfg broker.SubscriberConfig, logger *slog.Logger) *subscriber {
+func newSubscriber(spec *SubscriberSpec, cfg broker.SubscriberConfig, logger *slog.Logger, t timing) *subscriber {
 	return &subscriber{
 		spec:     spec,
 		capacity: cfg.Capacity,
 		logger:   logger,
-		session:  newSession(spec.ConnectionSpec, cfg.Name, logger),
+		session:  newSession(spec.ConnectionSpec, cfg.Name, logger, t),
 	}
 }
 
@@ -64,7 +64,7 @@ func (s *subscriber) attach(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	attachCtx, cancel := context.WithTimeout(ctx, connectTimeout)
+	attachCtx, cancel := context.WithTimeout(ctx, s.session.timing.connect)
 	defer cancel()
 	receiver, err := sess.NewReceiver(attachCtx, s.spec.Address, &amqp.ReceiverOptions{
 		Credit: int32(unsettledPerWorker * s.capacity), //nolint:gosec // Workers are at most 10,000.

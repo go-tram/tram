@@ -7,9 +7,11 @@ package amqp_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -243,4 +245,102 @@ func TestReconnectsAfterAnOutage(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A network partition leaves the connection open but silent: without failing
+// fast, every publish held its message for a connect or send timeout, and a
+// hub ran out of memory while the broker was unreachable.
+func TestFailsFastWhileTheBrokerIsPartitioned(t *testing.T) {
+	t.Parallel()
+	d := amqpdriver.NewWithTimeouts(
+		validator.New(validator.WithRequiredStructEnabled()),
+		time.Second,
+		time.Second,
+		2*time.Second,
+	)
+
+	b := amqptest.Start(t)
+	queue := "partition"
+	b.CreateQueue(t, queue)
+	p := tcpproxy.New(t, strings.TrimPrefix(b.URL, "amqp://"))
+	pub, err := d.NewPublisher(
+		map[string]any{"url": "amqp://" + p.Addr()},
+		broker.PublisherConfig{Name: "partition", MaxPending: 64},
+		slog.New(slog.DiscardHandler),
+	)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = pub.Close() })
+
+	publish := func(ctx context.Context) error {
+		ack, publishErr := pub.Publish(ctx, broker.Message{Destination: queue, Body: []byte("x")})
+		if publishErr != nil {
+			return publishErr
+		}
+		return ack.Wait(ctx)
+	}
+	require.NoError(t, publish(t.Context()))
+
+	p.Blackhole()
+	// The first sends wait out the send timeout on the silent connection,
+	// which then is given up; the attempt to open a new one is waited for
+	// briefly, and once it failed, publishing fails at once.
+	require.Eventually(t, func() bool {
+		start := time.Now()
+		return errors.Is(publish(t.Context()), broker.ErrUnavailable) && time.Since(start) < 50*time.Millisecond
+	}, 10*time.Second, 10*time.Millisecond, "publishing fails fast with ErrUnavailable")
+
+	// While the broker stays unreachable, every publish fails at once, also
+	// many at the same time, instead of each waiting for a timeout.
+	start := time.Now()
+	var wg sync.WaitGroup
+	var unavailable atomic.Int64
+	for range 200 {
+		wg.Go(func() {
+			if errors.Is(publish(t.Context()), broker.ErrUnavailable) {
+				unavailable.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	assert.Less(t, time.Since(start), 300*time.Millisecond, "200 publishes fail fast")
+	assert.EqualValues(t, 200, unavailable.Load())
+
+	p.Restore()
+	require.Eventually(t, func() bool { return publish(t.Context()) == nil }, 15*time.Second, 100*time.Millisecond,
+		"the publisher connects again once the partition ends")
+}
+
+// A caller waits for the first connection only as long as its context allows,
+// and not behind other callers.
+func TestConnectingRespectsTheCallersContext(t *testing.T) {
+	t.Parallel()
+	d := amqpdriver.NewWithTimeouts(
+		validator.New(validator.WithRequiredStructEnabled()),
+		5*time.Second,
+		5*time.Second,
+		time.Second,
+	)
+
+	p := tcpproxy.New(t, "127.0.0.1:1")
+	p.Blackhole()
+	pub, err := d.NewPublisher(
+		map[string]any{"url": "amqp://" + p.Addr()},
+		broker.PublisherConfig{Name: "context", MaxPending: 64},
+		slog.New(slog.DiscardHandler),
+	)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = pub.Close() })
+
+	start := time.Now()
+	var wg sync.WaitGroup
+	for range 50 {
+		wg.Go(func() {
+			ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+			defer cancel()
+			_, publishErr := pub.Publish(ctx, broker.Message{Destination: "q", Body: []byte("x")})
+			assert.ErrorIs(t, publishErr, context.DeadlineExceeded)
+		})
+	}
+	wg.Wait()
+	assert.Less(t, time.Since(start), time.Second, "no caller waits for the 5s connect timeout")
 }
