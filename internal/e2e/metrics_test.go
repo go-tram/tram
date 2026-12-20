@@ -121,6 +121,7 @@ func allowedLabelKeys() []string {
 		metricnames.LabelEncoding,
 		metricnames.LabelBody,
 		metricnames.LabelOp,
+		metricnames.LabelUse,
 	}
 }
 

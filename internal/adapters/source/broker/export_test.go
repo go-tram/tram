@@ -23,7 +23,7 @@ func NewWithDrivers(
 	logger *slog.Logger,
 	driverFactory driver.Factory[contract.SubscriberDriver],
 ) (*Source, error) {
-	return newSource(source, validator, logger, driverFactory, nil)
+	return newSource(source, validator, logger, driverFactory, nil, domain.LineContext{})
 }
 
 // NewWithStores is NewWithDrivers with the drivers of the claim check's store.
@@ -34,5 +34,5 @@ func NewWithStores(
 	driverFactory driver.Factory[contract.SubscriberDriver],
 	storeFactory driver.Factory[objectstorage.Driver],
 ) (*Source, error) {
-	return newSource(source, validator, logger, driverFactory, storeFactory)
+	return newSource(source, validator, logger, driverFactory, storeFactory, domain.LineContext{})
 }

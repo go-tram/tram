@@ -1883,6 +1883,25 @@ spec:
 
     `id` is the UUIDv7 in the object's name, `source` names the sink, and `type` ends with the signal. A Broker Source also accepts claims of other producers: it needs `dataref`, `datasize`, `datasha256`, any `id`, `source` and `type`, and, if set, `datacontenttype` `application/x-protobuf`. `dataref` must point to the source's own bucket. Claims of TRAM 0.13.0 (`{"tram.claim":…}`) are rejected; drain the broker before upgrading
 
+**Metrics of the claim check:** a Broker Sink and a Broker Source with `claim_check` measure their object storage, with the `line`, the `node` and the labels of the line's [`metrics.labels`](docs.md#labelling-the-metrics-of-a-line) as labels and `use` set to `claim_check`. They are off by default; the component's [`metrics`](docs.md#choosing-the-metrics-of-a-component) turns on `operations` for the counters, `durations` and `sizes` for the histograms, which add a series per bucket:
+
+| Metric | Group | Type | Labels | Description |
+|--------|-------|------|--------|-------------|
+| `tram_sink_broker_claim_check_puts_total` | `operations` | Counter | `line`, `node`, `use`, `outcome` | Bodies the sink stored; `outcome` is `ok`, `not_found`, `rejected`, `cancelled` (the caller gave up or `timeout` expired) or `error` |
+| `tram_sink_broker_claim_check_put_duration_seconds` | `durations` | Histogram | `line`, `node`, `use`, `outcome` | Time storing a body took |
+| `tram_sink_broker_claim_check_put_bytes` | `sizes` | Histogram | `line`, `node`, `use`, `outcome` | Size of the bodies stored, after compression |
+| `tram_source_broker_claim_check_gets_total` | `operations` | Counter | `line`, `node`, `use`, `outcome` | Objects the source fetched for claims |
+| `tram_source_broker_claim_check_get_duration_seconds` | `durations` | Histogram | `line`, `node`, `use`, `outcome` | Time until the object's body started to arrive |
+| `tram_source_broker_claim_check_get_bytes` | `sizes` | Histogram | `line`, `node`, `use` | Bytes read from an object |
+
+```yaml
+sinks:
+  - name: audit
+    type: broker
+    metrics: { operations: true }
+    spec: { ... }
+```
+
 #### Performance
 
 Every message waits for the broker's acknowledgement, which dominates small events; put a batch stage before the sink, so fewer, larger messages are published. The drivers differ most there; in the benchmarks, a single Kafka publish waits much longer than one to NATS or AMQP, so with Kafka a batch stage or many concurrent callers matter even more. Up to about ten addresses per event change the cost per record little; with hundreds, e.g. when a line routes a batch to many tenants, messages get small and the cost per record grows several times, up to a message per record. Batch per address where possible, or route to fewer, coarser addresses first.
@@ -2121,6 +2140,14 @@ Writes OTLP signal groups as objects to the storage chosen by `driver` (driver o
 The sink stores OTLP protobuf with content type `application/x-protobuf`. With [`compression`](#compression), `gzip` adds the `.gz` suffix and `zstd` the `.zst` suffix, and the object's content encoding names the method. The sink uploads the groups of an event concurrently, up to 16 at a time, and applies its timeout to each upload. By default every object name ends with a UUIDv7, so each upload gets its own key. If you set `filename_append_uuid` to `false`, a later upload to the same key overwrites the object, and different signals must use distinct prefixes. With UUIDs, retrying an event after a partial upload can create duplicates. With the `s3` driver, the sink rejects an event when a key starts with `/`, has an empty path segment or a `.` or `..` segment. Some S3-compatible stores such as MinIO refuse these keys. An attribute that `get_attr` does not find resolves to `""`, so a key like `"logs/" + resource.attributes.get_attr("service.name") + "/"` is rejected for records without `service.name`. The sink also rejects an event when the store refuses the object itself (`InvalidArgument`, `InvalidObjectName`, `KeyTooLongError`, `EntityTooLarge`, `XMinioInvalidObjectName`). Other upload errors are treated as temporary. If one upload of an event fails temporarily, the sink retries the whole event, even when the store rejected another of its objects.
 
 If `s3.credentials` is omitted, the driver reads `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and the optional `AWS_SESSION_TOKEN` from the environment. The Kubernetes example deploys SeaweedFS with a preconfigured bucket. [SeaweedFS example](examples/s3/README.md)
+
+**Metrics:** besides the node metrics of its line, the sink measures its object storage, with the `line`, the `node` and the labels of the line's [`metrics.labels`](docs.md#labelling-the-metrics-of-a-line) as labels and `use` set to `object_storage`. They are off by default; the component's [`metrics`](docs.md#choosing-the-metrics-of-a-component) turns on `operations` for the counters, `durations` and `sizes` for the histograms, which add a series per bucket:
+
+| Metric | Group | Type | Labels | Description |
+|--------|-------|------|--------|-------------|
+| `tram_sink_object_storage_puts_total` | `operations` | Counter | `line`, `node`, `use`, `outcome` | Objects the sink stored; `outcome` is `ok`, `not_found`, `rejected`, `cancelled` (the caller gave up or `timeout` expired) or `error` |
+| `tram_sink_object_storage_put_duration_seconds` | `durations` | Histogram | `line`, `node`, `use`, `outcome` | Time storing an object took |
+| `tram_sink_object_storage_put_bytes` | `sizes` | Histogram | `line`, `node`, `use`, `outcome` | Size of the objects stored, after compression |
 
 ### OTLP Sink
 

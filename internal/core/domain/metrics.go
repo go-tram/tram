@@ -55,7 +55,7 @@ var metricLabelPattern = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
 // ReservedMetricLabels are the labels TRAM sets itself, which a line cannot
 // add.
 func ReservedMetricLabels() []string {
-	return []string{"line", "node", "kind", "signal", "outcome", "encoding", "body", "op"}
+	return []string{"line", "node", "kind", "signal", "outcome", "encoding", "body", "op", "use"}
 }
 
 // ValidateMetricLabels checks the labels a line adds to its metrics: at most

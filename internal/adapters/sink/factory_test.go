@@ -47,3 +47,28 @@ func TestFactoryOTLPSink(t *testing.T) {
 	assert.Equal(t, "test-source", sink.From())
 	assert.NoError(t, sink.Stop())
 }
+
+// Only sinks that keep objects or claim checks in object storage have metrics
+// of their own; the factory refuses any other group before it builds a sink.
+func TestFactoryRefusesUnknownMetricGroups(t *testing.T) {
+	t.Parallel()
+
+	factory := sink.NewFactory(slog.New(slog.DiscardHandler))
+	for _, tc := range []struct {
+		spec domain.SinkSpec
+		want string
+	}{
+		{domain.SinkSpec{Name: "s", Type: "otlp", Metrics: domain.ComponentMetrics{"operations": true}},
+			"no metrics of its own"},
+		{domain.SinkSpec{Name: "s", Type: "broker", Metrics: domain.ComponentMetrics{"markers": true}},
+			"durations, operations, sizes"},
+		{domain.SinkSpec{Name: "s", Type: "object_storage", Metrics: domain.ComponentMetrics{"lookups": true}},
+			"durations, operations, sizes"},
+	} {
+		_, err := factory.New(tc.spec, domain.LineContext{Name: "line"})
+		require.ErrorIs(t, err, domain.ErrInvalidMetricGroups, tc.spec.Type)
+		require.ErrorContains(t, err, tc.want, tc.spec.Type)
+		err = factory.Check(tc.spec)
+		require.ErrorIs(t, err, domain.ErrInvalidMetricGroups, tc.spec.Type)
+	}
+}

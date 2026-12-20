@@ -84,6 +84,6 @@ func TestLinesCannotAddTheLabelsTRAMSets(t *testing.T) {
 
 	assert.ElementsMatch(t, []string{
 		metrics.LabelLine, metrics.LabelNode, metrics.LabelKind, metrics.LabelSignal,
-		metrics.LabelOutcome, metrics.LabelEncoding, metrics.LabelBody, metrics.LabelOp,
+		metrics.LabelOutcome, metrics.LabelEncoding, metrics.LabelBody, metrics.LabelOp, metrics.LabelUse,
 	}, domain.ReservedMetricLabels(), "a line label of the same name would replace TRAM's own")
 }

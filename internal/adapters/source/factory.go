@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-playground/validator/v10"
 
+	store "github.com/go-tram/tram/internal/adapters/objectstorage"
 	"github.com/go-tram/tram/internal/adapters/source/broker"
 	"github.com/go-tram/tram/internal/adapters/source/buffer"
 	"github.com/go-tram/tram/internal/adapters/source/generator"
@@ -46,15 +47,16 @@ func NewFactory(logger *slog.Logger, opts ...Option) *Factory {
 	return f
 }
 
-// New creates the source of spec. It ignores the line it belongs to:
-// sources record no metrics of their own, so it refuses metric groups.
-func (f *Factory) New(spec domain.SourceSpec, _ domain.LineContext) (domain.Source, error) {
-	if err := (domain.MetricGroups{}).Check(spec.Metrics); err != nil {
+// New creates the source of spec for line.
+// Only those that keep claim checks or objects in object storage record
+// metrics of their own, in the groups of [store.MetricGroups].
+func (f *Factory) New(spec domain.SourceSpec, line domain.LineContext) (domain.Source, error) {
+	if err := metricGroups(spec.Type).Check(spec.Metrics); err != nil {
 		return nil, err
 	}
 	switch spec.Type {
 	case broker.Type:
-		return broker.New(spec, f.validator, f.logger)
+		return broker.New(spec, f.validator, f.logger, line)
 	case buffer.Type:
 		return buffer.New(spec, f.validator, f.logger, f.dataDir)
 	case generator.Type:
@@ -72,7 +74,7 @@ func (f *Factory) New(spec domain.SourceSpec, _ domain.LineContext) (domain.Sour
 // source opens its queue in the factory's data directory, so check with a
 // data directory of its own.
 func (f *Factory) Check(spec domain.SourceSpec) error {
-	if err := (domain.MetricGroups{}).Check(spec.Metrics); err != nil {
+	if err := metricGroups(spec.Type).Check(spec.Metrics); err != nil {
 		return err
 	}
 	switch spec.Type {
@@ -86,4 +88,16 @@ func (f *Factory) Check(spec domain.SourceSpec) error {
 		return err
 	}
 	return s.Stop()
+}
+
+// metricGroups are the groups of the own metrics of the sources of typ: those
+// of object storage for the sources that keep objects or claim checks there,
+// none for the others.
+func metricGroups(typ string) domain.MetricGroups {
+	switch typ {
+	case broker.Type:
+		return store.MetricGroups()
+	default:
+		return nil
+	}
 }
