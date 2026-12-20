@@ -10,6 +10,7 @@ import (
 	"errors"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-tram/tram/internal/adapters/otlpcopy"
@@ -19,18 +20,24 @@ import (
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 )
 
-// Sending of burn and close markers. A burn marker that cannot be sent is
-// dropped: its numbers stay gaps, so a loss is never taken for a burn.
+// Sending of burn and close markers. A marker is retried until it is sent,
+// rejected or the stage stops, so it survives an outage of its path; one
+// that cannot be sent is dropped: its numbers stay gaps, so a loss is never
+// taken for a burn.
 const (
-	// markerQueue bounds the markers waiting to be sent.
-	markerQueue = 1024
-	// markerAttempts is how often a marker is sent before it is dropped.
+	// DefaultMarkerQueue bounds the events of markers waiting to be sent,
+	// unless marker_queue sets it.
+	DefaultMarkerQueue = 1024
+	// markerAttempts is how often the close markers of a stopping stage are
+	// sent before they are dropped.
 	markerAttempts = 3
 	// markerTimeout bounds one attempt.
 	markerTimeout = 10 * time.Second
 	// markerBackoff is the wait before the second attempt, doubled before
-	// every further one.
-	markerBackoff = time.Second
+	// every further one up to maxMarkerBackoff.
+	markerBackoff       = time.Second
+	maxMarkerBackoff    = 10 * time.Second
+	markerBackoffGrowth = 2
 )
 
 // Outcomes of a burn marker, the values of the outcome label.
@@ -62,20 +69,33 @@ type queued struct {
 // markerSender sends markers from a goroutine of its own, so a failed event,
 // or one that ends an epoch, does not wait for them.
 type markerSender struct {
-	queue    chan queued
-	stop     chan struct{}
-	done     chan struct{}
-	stopOnce sync.Once
-	backoff  time.Duration
+	queue      chan queued
+	stop       chan struct{}
+	done       chan struct{}
+	stopOnce   sync.Once
+	backoff    time.Duration
+	maxBackoff time.Duration
+	// retrying holds the event being retried, not in the queue any more.
+	retrying atomic.Int64
+	// head is the event that was being retried when the stage stopped; it is
+	// sent first while draining. Only the sender goroutine uses it.
+	head *queued
 }
 
-func newMarkerSender() *markerSender {
+func newMarkerSender(size int) *markerSender {
 	return &markerSender{
-		queue:   make(chan queued, markerQueue),
-		stop:    make(chan struct{}),
-		done:    make(chan struct{}),
-		backoff: markerBackoff,
+		queue:      make(chan queued, size),
+		stop:       make(chan struct{}),
+		done:       make(chan struct{}),
+		backoff:    markerBackoff,
+		maxBackoff: maxMarkerBackoff,
 	}
+}
+
+// waiting is the number of events of markers waiting to be sent, including
+// the one being retried.
+func (m *markerSender) waiting() int {
+	return len(m.queue) + int(m.retrying.Load())
 }
 
 // burnMarkers returns the burn markers of the log numbers in k: per key, a
@@ -159,50 +179,70 @@ func (s *Sequence) sendMarkers() {
 	}
 }
 
-// drainMarkers sends every queued marker once, until deadline, and drops the
-// rest.
+// drainMarkers sends the marker that was being retried and every queued
+// marker once, until deadline, and drops the rest.
 func (s *Sequence) drainMarkers(deadline time.Time) {
+	if head := s.markers.head; head != nil {
+		s.markers.head = nil
+		s.drainOne(*head, deadline)
+		s.markers.retrying.Store(0)
+	}
 	for {
 		select {
 		case q := <-s.markers.queue:
-			if !time.Now().Before(deadline) {
-				s.metrics.marker(q.kind, markerDropped, q.n)
-				continue
-			}
-			ctx, cancel := context.WithDeadline(context.Background(), deadline)
-			err := s.NotifySubscribers(ctx, q.event)
-			cancel()
-			s.sent(q, err)
+			s.drainOne(q, deadline)
 		default:
 			return
 		}
 	}
 }
 
-// sendMarker passes markers on, again after a failure, unless it was
-// rejected: retrying cannot change that.
+// drainOne sends q once, unless deadline passed.
+func (s *Sequence) drainOne(q queued, deadline time.Time) {
+	if !time.Now().Before(deadline) {
+		s.metrics.marker(q.kind, markerDropped, q.n)
+		return
+	}
+	ctx, cancel := context.WithDeadline(context.Background(), deadline)
+	err := s.NotifySubscribers(ctx, q.event)
+	cancel()
+	s.sent(q, err)
+}
+
+// sendMarker passes markers on, again after a failure, until they are sent
+// or the stage stops, unless they were rejected: retrying cannot change that.
+// The markers behind wait, so they keep their order; while the path is down,
+// every marker would fail anyway.
 func (s *Sequence) sendMarker(q queued) {
+	s.markers.retrying.Store(1)
+	defer s.markers.retrying.Store(0)
 	backoff := s.markers.backoff
-	var err error
-	for attempt := range markerAttempts {
-		if attempt > 0 {
-			select {
-			case <-s.markers.stop:
-				// Sent once more while the stage stops, if there is room.
-				s.queueMarkers(q)
-				return
-			case <-time.After(backoff):
-			}
-			backoff *= 2
-		}
+	for attempt := 1; ; attempt++ {
 		ctx, cancel := context.WithTimeout(context.Background(), markerTimeout)
-		err = s.NotifySubscribers(ctx, q.event)
+		err := s.NotifySubscribers(ctx, q.event)
 		cancel()
 		if err == nil || errors.Is(err, domain.ErrEventRejected) {
-			break
+			if attempt > 1 && err == nil {
+				s.logger.Info("Markers are sent again", slog.Int("attempts", attempt),
+					slog.Int("waiting", s.markers.waiting()))
+			}
+			s.sent(q, err)
+			return
 		}
+		if attempt == 1 {
+			s.logger.Warn("Markers cannot be sent, retrying until they are or the stage stops",
+				slog.Int("waiting", s.markers.waiting()), slog.Any("error", err))
+		}
+		select {
+		case <-s.markers.stop:
+			// Sent once more first while the stage stops.
+			s.markers.head = &q
+			s.markers.retrying.Store(0)
+			return
+		case <-time.After(backoff):
+		}
+		backoff = min(markerBackoffGrowth*backoff, s.markers.maxBackoff)
 	}
-	s.sent(q, err)
 }
 
 // sent counts markers with the outcome of their last attempt and logs a

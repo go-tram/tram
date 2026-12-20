@@ -144,6 +144,7 @@ nav = [
           { "0032: Line Labels and Bytes in Metrics" = "development/decisions/0032-line-labels-and-bytes-in-metrics.md" },
           { "0033: Brokers Fail Fast While Unreachable" = "development/decisions/0033-brokers-fail-fast-while-unreachable.md" },
           { "0034: Component Metrics Are Chosen per Component" = "development/decisions/0034-component-metrics-are-chosen-per-component.md" },
+          { "0035: Markers Are Retried Until Sent" = "development/decisions/0035-markers-are-retried-until-sent.md" },
       ] },
   ] },
 ]

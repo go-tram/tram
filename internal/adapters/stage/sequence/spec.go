@@ -52,6 +52,13 @@ type Spec struct {
 	CloseMarkers bool `json:"close_markers,omitempty"`
 	// Attribute that marks a close marker, set to true.
 	ClosedAttr string `json:"closed_attr,omitempty" default:"tram.seq.closed"`
+	// Most events of burn or close markers waiting to be sent. A marker
+	// that cannot be sent is retried until it is, so while its path is down,
+	// e.g. the broker or the object storage of a claim check, markers queue
+	// up; beyond this many, further markers are dropped and their numbers
+	// stay gaps. Size it as failed events per second times the outage to
+	// bridge; a marker takes about 2 to 4 KB. 0 means 1024.
+	MarkerQueue int `json:"marker_queue,omitempty" validate:"min=0" default:"1024"`
 	// Most keys counted at once; beyond it the key idle the longest is
 	// forgotten and starts a new epoch with its next event. 0 means no limit.
 	MaxKeys int `json:"max_keys,omitempty" validate:"min=0" default:"0"`

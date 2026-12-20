@@ -49,6 +49,7 @@ type stageMetrics struct {
 	line      domain.LineContext
 	node      string
 	reg       metric.Registration
+	queueReg  metric.Registration
 }
 
 func newStageMetrics(
@@ -56,6 +57,7 @@ func newStageMetrics(
 	line domain.LineContext, node string,
 	signals []domain.Signal,
 	keys func() int,
+	waiting func() int,
 	burnMarkers, closeMarkers bool,
 ) *stageMetrics {
 	m := &stageMetrics{line: line, node: node}
@@ -95,6 +97,20 @@ func newStageMetrics(
 			o.ObserveInt64(gauge, int64(keys()), attrs)
 			return nil
 		}, gauge)
+	}
+	if waiting != nil {
+		markerMeter := groups.Meter(GroupMarkers)
+		queued, queuedErr := markerMeter.Int64ObservableGauge(metrics.Name("stage", Type, "markers_queued"),
+			metric.WithUnit("{event}"),
+			metric.WithDescription("Events of burn or close markers waiting to be sent, the one being retried "+
+				"included; it grows while their path is down"))
+		if queuedErr == nil {
+			attrs := metrics.WithNode(line, node)
+			m.queueReg, _ = markerMeter.RegisterCallback(func(_ context.Context, o metric.Observer) error {
+				o.ObserveInt64(queued, int64(waiting()), attrs)
+				return nil
+			}, queued)
+		}
 	}
 	return m
 }
@@ -153,6 +169,9 @@ func (m *stageMetrics) evicted(reason string, n int) {
 }
 
 func (m *stageMetrics) stop() {
+	if m.queueReg != nil {
+		_ = m.queueReg.Unregister()
+	}
 	if m.reg != nil {
 		_ = m.reg.Unregister()
 	}

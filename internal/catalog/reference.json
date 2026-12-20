@@ -2818,6 +2818,13 @@
         "description": "Attribute that marks a close marker, set to true"
       },
       {
+        "name": "marker_queue",
+        "type": "int",
+        "required": "No",
+        "default": "1024",
+        "description": "Most events of burn or close markers waiting to be sent. A marker that cannot be sent is retried until it is, so while its path is down, e.g. the broker or the object storage of a claim check, markers queue up; beyond this many, further markers are dropped and their numbers stay gaps. Size it as failed events per second times the outage to bridge; a marker takes about 2 to 4 KB. 0 means 1024"
+      },
+      {
         "name": "max_keys",
         "type": "int",
         "required": "No",
@@ -2887,6 +2894,13 @@
             "required": "No",
             "default": "tram.seq.closed",
             "description": "Attribute that marks a close marker, set to true"
+          },
+          {
+            "name": "marker_queue",
+            "type": "int",
+            "required": "No",
+            "default": "1024",
+            "description": "Most events of burn or close markers waiting to be sent. A marker that cannot be sent is retried until it is, so while its path is down, e.g. the broker or the object storage of a claim check, markers queue up; beyond this many, further markers are dropped and their numbers stay gaps. Size it as failed events per second times the outage to bridge; a marker takes about 2 to 4 KB. 0 means 1024"
           },
           {
             "name": "max_keys",
@@ -3001,6 +3015,12 @@
           "type": "string",
           "description": "Attribute that marks a close marker, set to true.",
           "default": "tram.seq.closed"
+        },
+        "marker_queue": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Most events of burn or close markers waiting to be sent. A marker\nthat cannot be sent is retried until it is, so while its path is down,\ne.g. the broker or the object storage of a claim check, markers queue\nup; beyond this many, further markers are dropped and their numbers\nstay gaps. Size it as failed events per second times the outage to\nbridge; a marker takes about 2 to 4 KB. 0 means 1024.",
+          "default": 1024
         },
         "max_keys": {
           "type": "integer",

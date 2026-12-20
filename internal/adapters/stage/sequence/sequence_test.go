@@ -394,31 +394,100 @@ func TestBurnMarkersAreOnlyForLogs(t *testing.T) {
 	assert.Len(t, records(out.received()[0]), 1)
 }
 
-func TestAFailingBurnMarkerIsCounted(t *testing.T) {
+func TestARejectedBurnMarkerIsNotRetried(t *testing.T) {
 	t.Parallel()
-	for name, tc := range map[string]struct {
-		err   error
-		calls int
-	}{
-		"retried":  {err: errors.New("sink down"), calls: 1 + 3},
-		"rejected": {err: domain.Reject(errors.New("too large")), calls: 1 + 1},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			reader := sdkmetric.NewManualReader()
-			s, out := newStage(t, map[string]any{"key": map[string]any{"logs": tenantKey}, "burn_markers": true},
-				withReader(reader))
-			s.SetMarkerBackoff(time.Millisecond)
-			out.fail = tc.err
+	reader := sdkmetric.NewManualReader()
+	s, out := newStage(t, map[string]any{"key": map[string]any{"logs": tenantKey}, "burn_markers": true},
+		withReader(reader))
+	s.SetMarkerBackoff(time.Millisecond)
+	out.fail = domain.Reject(errors.New("too large"))
 
-			require.Error(t, s.Notify(t.Context(), logs("a")))
-			require.Eventually(t, func() bool { return markerOutcomes(t, reader)["failed"] == 1 },
-				5*time.Second, 10*time.Millisecond)
-			out.mu.Lock()
-			defer out.mu.Unlock()
-			assert.Equal(t, tc.calls, out.calls, "the event, then the marker's attempts")
-		})
+	require.Error(t, s.Notify(t.Context(), logs("a")))
+	require.Eventually(t, func() bool { return markerOutcomes(t, reader)["failed"] == 1 },
+		5*time.Second, 10*time.Millisecond)
+	out.mu.Lock()
+	defer out.mu.Unlock()
+	assert.Equal(t, 1+1, out.calls, "the event, then the marker once")
+}
+
+// A marker whose path is down is retried until the path is back, however
+// long that takes, and its numbers count as burned, not lost.
+func TestABurnMarkerSurvivesAnOutage(t *testing.T) {
+	t.Parallel()
+	reader := sdkmetric.NewManualReader()
+	s, out := newStage(t, map[string]any{"key": map[string]any{"logs": tenantKey}, "burn_markers": true},
+		withReader(reader))
+	s.SetMarkerBackoff(time.Millisecond)
+	out.fail, out.failures = errors.New("sink down"), 1+20
+
+	require.Error(t, s.Notify(t.Context(), logs("a")))
+	require.Eventually(t, func() bool { return markerOutcomes(t, reader)["sent"] == 1 },
+		5*time.Second, time.Millisecond)
+	assert.Equal(t, map[string]int64{"sent": 1, "failed": 0, "dropped": 0}, markerOutcomes(t, reader))
+	require.Len(t, out.received(), 1)
+	assert.True(t, burned(records(out.received()[0])[0].GetAttributes()))
+	out.mu.Lock()
+	defer out.mu.Unlock()
+	assert.Equal(t, 1+21, out.calls, "the event, 20 failed attempts and the one that passed")
+}
+
+// While the path is down, the markers queue up to marker_queue and the gauge
+// shows them; beyond it they are dropped.
+func TestMarkersQueueUpWhileTheirPathIsDown(t *testing.T) {
+	t.Parallel()
+	reader := sdkmetric.NewManualReader()
+	s, out := newStage(t, map[string]any{
+		"key": map[string]any{"logs": tenantKey}, "burn_markers": true, "marker_queue": 2,
+	}, withReader(reader))
+	s.SetMarkerBackoff(time.Millisecond)
+	out.mu.Lock()
+	out.fail = errors.New("sink down")
+	out.mu.Unlock()
+
+	for range 4 {
+		require.Error(t, s.Notify(t.Context(), logs("a")))
 	}
+	// One is retried, two wait in the queue: the fourth found no room. The
+	// first may still be on its way from the queue to the sender, then the
+	// queue was full for the third already.
+	require.Eventually(t, func() bool { return gaugeValue(t, reader, "tram.stage.sequence.markers_queued") == 3 },
+		5*time.Second, time.Millisecond)
+	assert.GreaterOrEqual(t, markerOutcomes(t, reader)["dropped"], int64(1))
+
+	out.mu.Lock()
+	out.fail = nil
+	out.mu.Unlock()
+	require.Eventually(t, func() bool { return gaugeValue(t, reader, "tram.stage.sequence.markers_queued") == 0 },
+		5*time.Second, time.Millisecond)
+	outcomes := markerOutcomes(t, reader)
+	assert.Equal(t, int64(4), outcomes["sent"]+outcomes["dropped"], "every marker sent or dropped")
+	assert.Equal(t, int64(0), outcomes["failed"])
+}
+
+// A marker still retried when the stage stops is sent once more while it
+// stops, before the queued ones, and counts as failed if that fails too.
+func TestAMarkerRetriedWhenTheStageStopsIsSentOnceMore(t *testing.T) {
+	t.Parallel()
+	reader := sdkmetric.NewManualReader()
+	s, out := newStage(t, map[string]any{"key": map[string]any{"logs": tenantKey}, "burn_markers": true},
+		withReader(reader))
+	s.SetMarkerBackoff(time.Hour)
+	out.mu.Lock()
+	out.fail = errors.New("sink down")
+	out.mu.Unlock()
+
+	require.Error(t, s.Notify(t.Context(), logs("a")))
+	require.Eventually(t, func() bool {
+		out.mu.Lock()
+		defer out.mu.Unlock()
+		return out.calls == 2
+	}, 5*time.Second, time.Millisecond, "the event and the marker's first attempt")
+	require.NoError(t, s.Stop())
+
+	assert.Equal(t, map[string]int64{"sent": 0, "failed": 1, "dropped": 0}, markerOutcomes(t, reader))
+	out.mu.Lock()
+	defer out.mu.Unlock()
+	assert.Equal(t, 3, out.calls, "one more attempt while stopping, without waiting the backoff")
 }
 
 func TestNoBurnMarkersWithoutTheOption(t *testing.T) {
@@ -817,4 +886,19 @@ func TestTheMetricsCarryTheLabelsOfTheLine(t *testing.T) {
 		}
 	}
 	assert.Positive(t, seen)
+}
+
+// gaugeValue returns the value of the int64 gauge name, or -1 without it.
+func gaugeValue(t *testing.T, reader sdkmetric.Reader, name string) int64 {
+	t.Helper()
+	var rm metricdata.ResourceMetrics
+	require.NoError(t, reader.Collect(t.Context(), &rm))
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			if g, ok := m.Data.(metricdata.Gauge[int64]); ok && m.Name == name && len(g.DataPoints) > 0 {
+				return g.DataPoints[0].Value
+			}
+		}
+	}
+	return -1
 }
