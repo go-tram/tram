@@ -77,6 +77,7 @@ func uiChecks(logger *slog.Logger) k8scrd.UIChecks {
 			Kind: string(c.Kind), Type: c.Type, Drivers: c.Drivers, Description: c.Description,
 			Example: example.Spec, DriverOptions: example.Drivers,
 			Fields: fieldDocs(ref.Fields), DriverFields: driverFieldDocs(ref.DriverFields), Schema: ref.Schema,
+			MetricGroups: metricGroupDocs(catalog.MetricGroups(c.Kind, c.Type)),
 		})
 	}
 	return k8scrd.UIChecks{
@@ -114,6 +115,14 @@ func fieldDocs(fields []catalog.Field) []k8scrd.UIFieldDoc {
 	out := make([]k8scrd.UIFieldDoc, 0, len(fields))
 	for _, f := range fields {
 		out = append(out, k8scrd.UIFieldDoc(f))
+	}
+	return out
+}
+
+func metricGroupDocs(groups []catalog.MetricGroup) []k8scrd.UIMetricGroupDoc {
+	out := make([]k8scrd.UIMetricGroupDoc, 0, len(groups))
+	for _, g := range groups {
+		out = append(out, k8scrd.UIMetricGroupDoc(g))
 	}
 	return out
 }

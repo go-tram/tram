@@ -9,6 +9,10 @@ export type FlowKind = 'source' | 'stage' | 'sink'
 export interface LineNodeData {
   kind: FlowKind
   type: string
+  // metrics are the component's choices of its own metric groups, and
+  // fields the names of the fields its spec sets, which some groups need.
+  metrics?: { [group: string]: boolean | undefined }
+  fields?: string[]
 }
 
 export interface LineEdgeData {
@@ -23,9 +27,9 @@ export const NODE_HEIGHT = 64
 export function lineFlow(line: Line): { nodes: Node<LineNodeData>[]; edges: Edge<LineEdgeData>[] } {
   const spec = line.spec
   const components = [
-    { name: spec.source.name, type: spec.source.type, kind: 'source' as const, from: undefined as string | undefined },
-    ...(spec.stages ?? []).map((c) => ({ name: c.name, type: c.type, kind: 'stage' as const, from: c.from || spec.source.name })),
-    ...(spec.sinks ?? []).map((c) => ({ name: c.name, type: c.type, kind: 'sink' as const, from: c.from || spec.source.name })),
+    { ...spec.source, kind: 'source' as const, from: undefined as string | undefined },
+    ...(spec.stages ?? []).map((c) => ({ ...c, kind: 'stage' as const, from: c.from || spec.source.name })),
+    ...(spec.sinks ?? []).map((c) => ({ ...c, kind: 'sink' as const, from: c.from || spec.source.name })),
   ]
   const names = new Set(components.map((c) => c.name))
 
@@ -42,7 +46,7 @@ export function lineFlow(line: Line): { nodes: Node<LineNodeData>[]; edges: Edge
       id: c.name,
       type: 'line',
       position: { x: p.x - NODE_WIDTH / 2, y: p.y - NODE_HEIGHT / 2 },
-      data: { kind: c.kind, type: c.type },
+      data: { kind: c.kind, type: c.type, metrics: c.metrics, fields: Object.keys(c.spec ?? {}) },
       draggable: false,
       connectable: true,
     }

@@ -83,6 +83,18 @@ type Component struct {
 	// Schema is the JSON Schema of the spec, with the options of every
 	// driver, for completion and validation in the editors.
 	Schema json.RawMessage `json:"schema,omitempty"`
+	// MetricGroups are the groups of the component's own metrics, which the
+	// metrics of its node turn on or off.
+	MetricGroups []MetricGroupDoc `json:"metricGroups,omitempty"`
+}
+
+// MetricGroupDoc describes a group of a component's own metrics.
+type MetricGroupDoc struct {
+	Name        string `json:"name"`
+	Default     bool   `json:"default"`
+	Description string `json:"description"`
+	// Requires is the spec field the group needs, e.g. claim_check.
+	Requires string `json:"requires,omitempty"`
 }
 
 // FieldDoc documents a field of a component's spec.

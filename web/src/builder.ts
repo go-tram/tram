@@ -3,6 +3,7 @@
 // component does not lose the others.
 import { fromYaml, toYaml } from './yaml'
 import type { CatalogEntry, Line } from './types'
+import type { GroupChoices, LineMetrics } from './metrics'
 
 export type NodeKind = 'source' | 'stage' | 'sink'
 
@@ -14,6 +15,9 @@ export interface BuilderNode {
   type: string
   from?: string
   specText: string
+  // metrics turns groups of the component's own metrics on or off; only the
+  // choices that differ from the defaults.
+  metrics?: GroupChoices
 }
 
 export interface Draft {
@@ -25,15 +29,19 @@ export interface Draft {
   source?: BuilderNode
   stages: BuilderNode[]
   sinks: BuilderNode[]
+  // metrics are the node metrics and labels of the Line.
+  metrics?: LineMetrics
   // The resource the draft was opened from, for the fields the builder does
-  // not show (metrics, labels, annotations) and the resourceVersion.
+  // not show (labels, annotations) and the resourceVersion.
   original?: Line
 }
 
 let nextId = 1
 
-export function node(kind: NodeKind, name: string, type: string, spec?: Record<string, unknown>, from?: string): BuilderNode {
-  return { id: nextId++, kind, name, type, from, specText: specToText(spec) }
+export function node(
+  kind: NodeKind, name: string, type: string, spec?: Record<string, unknown>, from?: string, metrics?: GroupChoices,
+): BuilderNode {
+  return { id: nextId++, kind, name, type, from, specText: specToText(spec), ...(metrics ? { metrics: { ...metrics } } : {}) }
 }
 
 function specToText(spec?: Record<string, unknown>) {
@@ -71,9 +79,10 @@ export function fromLine(line: Line): Draft {
     name: line.metadata.name,
     depots: (s.depotRefs ?? []).map((e) => e.name),
     suspended: !!s.suspended,
-    source: node('source', s.source.name, s.source.type, s.source.spec),
-    stages: (s.stages ?? []).map((c) => node('stage', c.name, c.type, c.spec, c.from)),
-    sinks: s.sinks.map((c) => node('sink', c.name, c.type, c.spec, c.from)),
+    source: node('source', s.source.name, s.source.type, s.source.spec, undefined, s.source.metrics),
+    stages: (s.stages ?? []).map((c) => node('stage', c.name, c.type, c.spec, c.from, c.metrics)),
+    sinks: s.sinks.map((c) => node('sink', c.name, c.type, c.spec, c.from, c.metrics)),
+    ...(s.metrics ? { metrics: JSON.parse(JSON.stringify(s.metrics)) } : {}),
     original: line,
   }
 }
@@ -129,7 +138,8 @@ export function toLine(d: Draft): Line {
       return {}
     }
   }
-  const component = (n: BuilderNode) => ({ name: n.name, type: n.type, ...specOf(n) })
+  const metricsOf = (n: BuilderNode) => (n.metrics && Object.keys(n.metrics).length ? { metrics: { ...n.metrics } } : {})
+  const component = (n: BuilderNode) => ({ name: n.name, type: n.type, ...specOf(n), ...metricsOf(n) })
   const child = (n: BuilderNode) => ({ ...component(n), from: n.from || sourceName(d) })
   const original = d.original
   const metadata: Line['metadata'] = { name: d.name, namespace: d.namespace }
@@ -145,7 +155,7 @@ export function toLine(d: Draft): Line {
     ...(d.stages.length ? { stages: d.stages.map(child) } : {}),
     sinks: d.sinks.map(child),
   }
-  if (original?.spec.metrics) spec.metrics = original.spec.metrics
+  if (d.metrics && Object.keys(d.metrics).length) spec.metrics = d.metrics
   if (d.suspended) spec.suspended = true
   return { apiVersion: 'io.tram.core/v1', kind: 'Line', metadata, spec }
 }
@@ -207,6 +217,9 @@ export function remove(d: Draft, n: BuilderNode) {
 
 // changeType starts the component over with the example of its new type.
 export function changeType(catalog: CatalogEntry[], n: BuilderNode, type: string) {
+  // Another type has other metric groups, or none, but resetting the spec of
+  // the same type keeps them.
+  if (n.type !== type) n.metrics = undefined
   n.type = type
   n.specText = specToText(example(catalog, n.kind, type))
 }
