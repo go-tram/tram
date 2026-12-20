@@ -2758,6 +2758,8 @@
       
         
       
+        
+      
     
     
     
@@ -3700,6 +3702,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0034-component-metrics-are-chosen-per-component/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0034: Component Metrics Are Chosen per Component
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -4005,11 +4034,12 @@
 <a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a><span class="p">}</span>
 </code></pre></div>
 <p><code>examples/tests/otlp_with_transform.json</code> holds this line with test cases; run them with <code>tram test</code>.</p>
-<p><strong>Metrics:</strong> besides the node metrics of its line, the stage counts the statements that failed, with the <code>line</code>, the <code>node</code> of the stage, the <code>signal</code> and the labels of the line's <a href="../../../operations/metrics/#labelling-the-metrics-of-a-line"><code>metrics.labels</code></a> as labels:</p>
+<p><strong>Metrics:</strong> besides the node metrics of its line, the stage counts the statements that failed, with the <code>line</code>, the <code>node</code> of the stage, the <code>signal</code> and the labels of the line's <a href="../../../operations/metrics/#labelling-the-metrics-of-a-line"><code>metrics.labels</code></a> as labels. The count is off by default; the stage's <a href="../../../operations/metrics/#choosing-the-metrics-of-a-component"><code>metrics</code></a> turns it on:</p>
 <table>
 <thead>
 <tr>
 <th>Metric</th>
+<th>Group</th>
 <th>Type</th>
 <th>Labels</th>
 <th>Description</th>
@@ -4018,6 +4048,7 @@
 <tbody>
 <tr>
 <td><code>tram_stage_transform_failed_total</code></td>
+<td><code>failures</code></td>
 <td>Counter</td>
 <td><code>line</code>, <code>node</code>, <code>signal</code></td>
 <td>Statements that failed on a resource, scope or entry, whatever <code>on_error</code> then did</td>

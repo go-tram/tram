@@ -2758,6 +2758,8 @@
       
         
       
+        
+      
     
     
     
@@ -3700,6 +3702,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0034-component-metrics-are-chosen-per-component/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0034: Component Metrics Are Chosen per Component
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3954,11 +3983,12 @@
 </tr>
 </tbody>
 </table>
-<p><strong>Metrics:</strong> besides the node metrics of its line, with the <code>line</code> and the <code>node</code> of the stage and the labels of the line's <a href="../../../operations/metrics/#labelling-the-metrics-of-a-line"><code>metrics.labels</code></a> as labels:</p>
+<p><strong>Metrics:</strong> besides the node metrics of its line, the stage records metrics of its own, with the <code>line</code> and the <code>node</code> of the stage and the labels of the line's <a href="../../../operations/metrics/#labelling-the-metrics-of-a-line"><code>metrics.labels</code></a> as labels. Unlike the metrics of other components, they are on by default, as they are what the stage is for; the stage's <a href="../../../operations/metrics/#choosing-the-metrics-of-a-component"><code>metrics</code></a> turns each group off:</p>
 <table>
 <thead>
 <tr>
 <th>Metric</th>
+<th>Group</th>
 <th>Type</th>
 <th>Labels</th>
 <th>Description</th>
@@ -3967,24 +3997,28 @@
 <tbody>
 <tr>
 <td><code>tram_stage_sequence_check_numbers_total</code></td>
+<td><code>outcomes</code></td>
 <td>Counter</td>
 <td><code>line</code>, <code>node</code>, <code>outcome</code></td>
 <td>Numbers checked, by outcome</td>
 </tr>
 <tr>
 <td><code>tram_stage_sequence_check_unsequenced_total</code></td>
+<td><code>outcomes</code></td>
 <td>Counter</td>
 <td><code>line</code>, <code>node</code>, <code>signal</code></td>
 <td>Records without an epoch or number, which the stage cannot check</td>
 </tr>
 <tr>
 <td><code>tram_stage_sequence_check_epochs</code></td>
+<td><code>waiting</code></td>
 <td>Gauge</td>
 <td><code>line</code>, <code>node</code></td>
 <td>Epochs the stage tracks</td>
 </tr>
 <tr>
 <td><code>tram_stage_sequence_check_waiting</code></td>
+<td><code>waiting</code></td>
 <td>Gauge</td>
 <td><code>line</code>, <code>node</code></td>
 <td>Numbers missing, or with records missing, within <code>gap_timeout</code></td>

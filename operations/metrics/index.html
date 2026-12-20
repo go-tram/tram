@@ -2525,6 +2525,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#choosing-the-metrics-of-a-component" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Choosing the metrics of a component
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#labelling-the-metrics-of-a-line" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2701,6 +2712,8 @@
       
         
           
+        
+      
         
       
         
@@ -3711,6 +3724,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/decisions/0034-component-metrics-are-chosen-per-component/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0034: Component Metrics Are Chosen per Component
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3780,6 +3820,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#choosing-the-metrics-of-a-component" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Choosing the metrics of a component
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#labelling-the-metrics-of-a-line" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3811,7 +3862,12 @@
 
 
 <h1 id="metrics">Metrics<a class="headerlink" href="#metrics" title="Permanent link">&para;</a></h1>
-<p><code>GET /metrics</code> on the HTTP API serves TRAM's metrics in the Prometheus format, for Prometheus or any other scraper. By default the source and the sinks of every line are measured, whatever their type, and the stages are not; see <a href="#choosing-the-metrics-of-a-line">Choosing the metrics of a line</a>:</p>
+<p><code>GET /metrics</code> on the HTTP API serves TRAM's metrics in the Prometheus format, for Prometheus or any other scraper. They come in two kinds:</p>
+<ul>
+<li><strong>Node metrics</strong> are what the core measures around every node, whatever its type: records, bytes and durations. By default the source and the sinks of every line are measured and the stages are not; a line chooses them in its <code>metrics</code>, see <a href="#choosing-the-metrics-of-a-line">Choosing the metrics of a line</a>. They are listed below</li>
+<li><strong>Component metrics</strong> are what a component measures itself, like the numbers a <code>sequence_check</code> stage checked. They are off by default, except those of the <code>sequence_check</code> stage; a component chooses them in its own <code>metrics</code>, see <a href="#choosing-the-metrics-of-a-component">Choosing the metrics of a component</a>. They are listed with each component in <a href="../../components/">COMPONENTS.md</a></li>
+</ul>
+<p>The node metrics:</p>
 <p>To check that every event arrived, number the events and check the numbers downstream; <a href="../../guide/delivery/">Checking Delivery End to End</a> shows how, with these metrics and without them.</p>
 <table>
 <thead>
@@ -3873,7 +3929,7 @@
 </code></pre></div>
 <p>A stage that drops every record of a signal, such as a <code>filter</code> whose CEL expression for it is <code>"false"</code>, has no output series for that signal, so drop the <code>signal</code> label or use <code>or vector(0)</code> when comparing per signal.</p>
 <h2 id="choosing-the-metrics-of-a-line">Choosing the metrics of a line<a class="headerlink" href="#choosing-the-metrics-of-a-line" title="Permanent link">&para;</a></h2>
-<p>Every node is a series of its own per metric, so many lines with several stages each add up to many series. The optional <code>metrics</code> field of a line turns each metric on or off per kind of node; fields left out keep their defaults:</p>
+<p>Every node is a series of its own per metric, so many lines with several stages each add up to many series. The optional <code>metrics</code> field of a line turns each node metric on or off per kind of node; fields left out keep their defaults:</p>
 <table>
 <thead>
 <tr>
@@ -3903,16 +3959,6 @@
 <td><code>tram_node_bytes_total</code></td>
 <td><code>source: false</code>, <code>stages: false</code>, <code>sinks: true</code>; a source's sizes are in <code>tram_source_request_size_bytes</code></td>
 </tr>
-<tr>
-<td><code>lookups</code></td>
-<td>the lookup counters of <a href="../../components/stages/value-map/"><code>value_map</code></a> stages, per record</td>
-<td><code>false</code></td>
-</tr>
-<tr>
-<td><code>tables</code></td>
-<td>the table metrics of <a href="../../components/stages/value-map/"><code>value_map</code></a> stages: size, staleness, connection, updates</td>
-<td><code>true</code></td>
-</tr>
 </tbody>
 </table>
 <p>To see what each stage of a line drops and how long it takes:</p>
@@ -3923,11 +3969,87 @@
 </code></pre></div>
 <p>The field also sets the labels of the line's metrics, see <a href="#labelling-the-metrics-of-a-line">Labelling the metrics of a line</a>.</p>
 <p>The field is part of the line in the API, in the files of the file sync and in the <code>Line</code> resource of the Kubernetes operator (<code>spec.metrics</code>). Changing it rewires the line's stages and sinks but keeps its source running. Series of a node that stops being measured stay at their last value until TRAM restarts.</p>
+<h2 id="choosing-the-metrics-of-a-component">Choosing the metrics of a component<a class="headerlink" href="#choosing-the-metrics-of-a-component" title="Permanent link">&para;</a></h2>
+<p>A component's own metrics come in groups, and the optional <code>metrics</code> field of the source, a stage or a sink turns each group on or off by its name; groups left out keep their defaults. A group the component does not have is refused, as is any group for a component without metrics of its own:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">stages</span><span class="p">:</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sequence</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sequence</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">in</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="nt">metrics</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> markers</span><span class="p">:</span><span class="w"> </span><span class="nv">true</span><span class="w"> </span><span class="p p-Indicator">}</span><span class="w">      </span><span class="c1"># the marker counters, the rest stays off</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="nt">spec</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="w"> </span><span class="nv">...</span><span class="w"> </span><span class="p p-Indicator">}</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">check</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sequence_check</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">    </span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sequence</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">    </span><span class="nt">metrics</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> waiting</span><span class="p">:</span><span class="w"> </span><span class="nv">false</span><span class="w"> </span><span class="p p-Indicator">}</span><span class="w">     </span><span class="c1"># the outcomes stay on</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">    </span><span class="nt">spec</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="w"> </span><span class="nv">...</span><span class="w"> </span><span class="p p-Indicator">}</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Group</th>
+<th>Metrics</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../../components/stages/sequence/"><code>sequence</code></a></td>
+<td><code>numbers</code></td>
+<td>numbers given and burned, records left unnumbered</td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>markers</code></td>
+<td>burn and close markers by outcome</td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>keys</code></td>
+<td>keys counted, counters forgotten</td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td><a href="../../components/stages/sequence-check/"><code>sequence_check</code></a></td>
+<td><code>outcomes</code></td>
+<td>numbers checked by outcome, records without a number</td>
+<td><code>true</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>waiting</code></td>
+<td>epochs tracked, numbers still awaited</td>
+<td><code>true</code></td>
+</tr>
+<tr>
+<td><a href="../../components/stages/transform/"><code>transform</code></a></td>
+<td><code>failures</code></td>
+<td>statements that failed</td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td><a href="../../components/stages/value-map/"><code>value_map</code></a></td>
+<td><code>lookups</code></td>
+<td>lookup outcomes and values, counted per record</td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>tables</code></td>
+<td>size, staleness, connection and updates of the table</td>
+<td><code>false</code></td>
+</tr>
+</tbody>
+</table>
+<p>The <code>sequence_check</code> stage is the exception that records its metrics by default: they are the evidence it exists for. The metrics of the <code>sequence</code> stage only explain what a check counts, e.g. whether a lost number belongs to a burn marker that was dropped.</p>
+<p>Like the node metrics, a component's labels are those of its line, see <a href="#labelling-the-metrics-of-a-line">Labelling the metrics of a line</a>. The field is part of the line in the API, in the files of the file sync and in the <code>Line</code> resource of the Kubernetes operator. Changing it rewires the component.</p>
 <h2 id="labelling-the-metrics-of-a-line">Labelling the metrics of a line<a class="headerlink" href="#labelling-the-metrics-of-a-line" title="Permanent link">&para;</a></h2>
 <p>The <code>line</code> label names a line, but not what it belongs to, such as the tenant it delivers for. Many lines of one tenant can run in one instance, so neither the pod nor the namespace tells them apart. <code>metrics.labels</code> adds fixed labels to every metric of the line, the core's and its components':</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">"metrics"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">"labels"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"tenant_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0b5e1d2c-3f4a-4b6c-8d9e-0a1b2c3d4e5f"</span><span class="p">,</span><span class="w"> </span><span class="nt">"tier"</span><span class="p">:</span><span class="w"> </span><span class="s2">"shared"</span><span class="p">,</span><span class="w"> </span><span class="nt">"class"</span><span class="p">:</span><span class="w"> </span><span class="s2">"logs"</span><span class="p">}</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">"metrics"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">"labels"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"tenant_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0b5e1d2c-3f4a-4b6c-8d9e-0a1b2c3d4e5f"</span><span class="p">,</span><span class="w"> </span><span class="nt">"tier"</span><span class="p">:</span><span class="w"> </span><span class="s2">"shared"</span><span class="p">,</span><span class="w"> </span><span class="nt">"class"</span><span class="p">:</span><span class="w"> </span><span class="s2">"logs"</span><span class="p">}</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="p">}</span>
 </code></pre></div>
 <p>A line has one value per label, so labels add no series. The rules:</p>
 <ul>
@@ -3938,8 +4060,8 @@
 </ul>
 <p>A line with invalid labels is refused. Changing the labels rewires the line's stages and sinks but keeps its source running; the series with the old labels stay at their last value until TRAM restarts.</p>
 <p>What a tenant's lines delivered, over all of them, in bytes and records per second:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">tenant_id</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">rate</span><span class="o">(</span><span class="nv">tram_node_bytes_total</span><span class="p">{</span><span class="nl">kind</span><span class="o">=</span><span class="p">"</span><span class="s">sink</span><span class="p">"}[</span><span class="s">5m</span><span class="p">]</span><span class="o">))</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">tenant_id</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">rate</span><span class="o">(</span><span class="nv">tram_node_records_total</span><span class="p">{</span><span class="nl">kind</span><span class="o">=</span><span class="p">"</span><span class="s">sink</span><span class="p">"}[</span><span class="s">5m</span><span class="p">]</span><span class="o">))</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">tenant_id</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">rate</span><span class="o">(</span><span class="nv">tram_node_bytes_total</span><span class="p">{</span><span class="nl">kind</span><span class="o">=</span><span class="p">"</span><span class="s">sink</span><span class="p">"}[</span><span class="s">5m</span><span class="p">]</span><span class="o">))</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">sum</span><span class="w"> </span><span class="k">by</span><span class="w"> </span><span class="o">(</span><span class="nv">tenant_id</span><span class="o">)</span><span class="w"> </span><span class="o">(</span><span class="kr">rate</span><span class="o">(</span><span class="nv">tram_node_records_total</span><span class="p">{</span><span class="nl">kind</span><span class="o">=</span><span class="p">"</span><span class="s">sink</span><span class="p">"}[</span><span class="s">5m</span><span class="p">]</span><span class="o">))</span>
 </code></pre></div>
 <p>Restrict <code>node</code> to the sinks that deliver, if lines also have sinks that hand events on inside TRAM, such as a buffer.</p>
 

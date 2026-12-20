@@ -2758,6 +2758,8 @@
       
         
       
+        
+      
     
     
     
@@ -3700,6 +3702,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0034-component-metrics-are-chosen-per-component/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0034: Component Metrics Are Chosen per Component
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3949,11 +3978,12 @@
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">    </span><span class="nt">metrics</span><span class="p">:</span><span class="w"> </span><span class="s">"datapoint.attributes.get_attr('tenant.id')"</span>
 </code></pre></div>
 <p>Put into the key everything that later splits the records of a key over different sinks or Lines, like the log type above: a check that sees only the audit logs of a tenant would otherwise report the numbers of its service logs as lost.</p>
-<p><strong>Metrics:</strong> besides the node metrics of its line, with the <code>line</code> and the <code>node</code> of the stage and the labels of the line's <a href="../../../operations/metrics/#labelling-the-metrics-of-a-line"><code>metrics.labels</code></a> as labels:</p>
+<p><strong>Metrics:</strong> besides the node metrics of its line, the stage records metrics of its own, with the <code>line</code> and the <code>node</code> of the stage and the labels of the line's <a href="../../../operations/metrics/#labelling-the-metrics-of-a-line"><code>metrics.labels</code></a> as labels. They are off by default; the stage's <a href="../../../operations/metrics/#choosing-the-metrics-of-a-component"><code>metrics</code></a> turns each group on. They explain what a <a href="../sequence-check/">Sequence Check Stage</a> counts, the evidence is the check's:</p>
 <table>
 <thead>
 <tr>
 <th>Metric</th>
+<th>Group</th>
 <th>Type</th>
 <th>Labels</th>
 <th>Description</th>
@@ -3962,42 +3992,49 @@
 <tbody>
 <tr>
 <td><code>tram_stage_sequence_numbers_total</code></td>
+<td><code>numbers</code></td>
 <td>Counter</td>
 <td><code>line</code>, <code>node</code>, <code>signal</code></td>
 <td>Numbers assigned, one per event and key</td>
 </tr>
 <tr>
 <td><code>tram_stage_sequence_burned_total</code></td>
+<td><code>numbers</code></td>
 <td>Counter</td>
 <td><code>line</code>, <code>node</code>, <code>signal</code></td>
 <td>Numbers of events that failed after the stage; a check reports them as lost although the event was rejected or failed, not lost on the way</td>
 </tr>
 <tr>
 <td><code>tram_stage_sequence_unkeyed_total</code></td>
+<td><code>numbers</code></td>
 <td>Counter</td>
 <td><code>line</code>, <code>node</code>, <code>signal</code></td>
 <td>Records passed on unnumbered because their key is empty</td>
 </tr>
 <tr>
 <td><code>tram_stage_sequence_evictions_total</code></td>
+<td><code>keys</code></td>
 <td>Counter</td>
 <td><code>line</code>, <code>node</code>, <code>op</code></td>
 <td>Counters forgotten, <code>op</code> is <code>idle</code> or <code>max_keys</code>; their keys continue in a new epoch</td>
 </tr>
 <tr>
 <td><code>tram_stage_sequence_keys</code></td>
+<td><code>keys</code></td>
 <td>Gauge</td>
 <td><code>line</code>, <code>node</code></td>
 <td>Keys the stage counts</td>
 </tr>
 <tr>
 <td><code>tram_stage_sequence_burn_markers_total</code></td>
+<td><code>markers</code></td>
 <td>Counter</td>
 <td><code>line</code>, <code>node</code>, <code>outcome</code></td>
 <td>With <code>burn_markers</code>: markers <code>sent</code>, <code>failed</code> after three attempts, or <code>dropped</code> because more than 1024 were waiting or the stage stopped</td>
 </tr>
 <tr>
 <td><code>tram_stage_sequence_close_markers_total</code></td>
+<td><code>markers</code></td>
 <td>Counter</td>
 <td><code>line</code>, <code>node</code>, <code>outcome</code></td>
 <td>With <code>close_markers</code>: markers, one per epoch, <code>sent</code>, <code>failed</code> after three attempts, or <code>dropped</code> because more than 1024 events of markers were waiting or the stage stopped</td>

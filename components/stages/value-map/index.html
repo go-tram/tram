@@ -2758,6 +2758,8 @@
       
         
       
+        
+      
     
     
     
@@ -3700,6 +3702,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../development/decisions/0034-component-metrics-are-chosen-per-component/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0034: Component Metrics Are Chosen per Component
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -3971,11 +4000,12 @@
 <a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">    </span><span class="nt">bucket</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">routing</span>
 <a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="nt">prefix</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">links</span><span class="w">          </span><span class="c1"># keys: links.&lt;tenant&gt;.&lt;line&gt;</span>
 </code></pre></div>
-<p><strong>Metrics:</strong> besides the node metrics of its line, the stage records metrics of its own, with the <code>line</code> and the <code>node</code> of the stage and the labels of the line's <a href="../../../operations/metrics/#labelling-the-metrics-of-a-line"><code>metrics.labels</code></a> as labels. The line's <a href="../../../operations/metrics/#choosing-the-metrics-of-a-line"><code>metrics</code></a> turns them on and off: <code>lookups</code> (off by default) for the counters per record, <code>tables</code> (on by default) for the state of the table:</p>
+<p><strong>Metrics:</strong> besides the node metrics of its line, the stage records metrics of its own, with the <code>line</code> and the <code>node</code> of the stage and the labels of the line's <a href="../../../operations/metrics/#labelling-the-metrics-of-a-line"><code>metrics.labels</code></a> as labels. They are off by default; the stage's <a href="../../../operations/metrics/#choosing-the-metrics-of-a-component"><code>metrics</code></a> turns on <code>lookups</code> for the counters per record and <code>tables</code> for the state of the table:</p>
 <table>
 <thead>
 <tr>
 <th>Metric</th>
+<th>Group</th>
 <th>Type</th>
 <th>Labels</th>
 <th>Description</th>
@@ -3984,57 +4014,66 @@
 <tbody>
 <tr>
 <td><code>tram_stage_value_map_mapped_total</code></td>
+<td><code>lookups</code></td>
 <td>Counter</td>
 <td><code>line</code>, <code>node</code>, <code>signal</code></td>
-<td><code>lookups</code>: records whose source value the table maps, which received the mapped values</td>
+<td>Records whose source value the table maps, which received the mapped values</td>
 </tr>
 <tr>
 <td><code>tram_stage_value_map_lookup_missing_attr_total</code></td>
+<td><code>lookups</code></td>
 <td>Counter</td>
 <td><code>line</code>, <code>node</code>, <code>signal</code></td>
-<td><code>lookups</code>: records without the source attribute, which received the default value</td>
+<td>Records without the source attribute, which received the default value</td>
 </tr>
 <tr>
 <td><code>tram_stage_value_map_lookup_no_entry_total</code></td>
+<td><code>lookups</code></td>
 <td>Counter</td>
 <td><code>line</code>, <code>node</code>, <code>signal</code></td>
-<td><code>lookups</code>: records whose source value has no table entry, which received the default value</td>
+<td>Records whose source value has no table entry, which received the default value</td>
 </tr>
 <tr>
 <td><code>tram_stage_value_map_values_total</code></td>
+<td><code>lookups</code></td>
 <td>Counter</td>
 <td><code>line</code>, <code>node</code>, <code>signal</code></td>
-<td><code>lookups</code>: records the stage passed on, one per value of a mapped record; against <code>mapped</code> it shows the fan-out</td>
+<td>Records the stage passed on, one per value of a mapped record; against <code>mapped</code> it shows the fan-out</td>
 </tr>
 <tr>
 <td><code>tram_stage_value_map_table_keys</code></td>
+<td><code>tables</code></td>
 <td>Gauge</td>
 <td><code>line</code>, <code>node</code></td>
-<td><code>tables</code>: keys of the local copy of the table</td>
+<td>Keys of the local copy of the table</td>
 </tr>
 <tr>
 <td><code>tram_stage_value_map_table_values</code></td>
+<td><code>tables</code></td>
 <td>Gauge</td>
 <td><code>line</code>, <code>node</code></td>
-<td><code>tables</code>: values of all keys of the local copy</td>
+<td>Values of all keys of the local copy</td>
 </tr>
 <tr>
 <td><code>tram_stage_value_map_table_staleness_seconds</code></td>
+<td><code>tables</code></td>
 <td>Gauge</td>
 <td><code>line</code>, <code>node</code></td>
-<td><code>tables</code>: time since the copy was last known to be complete and current; grows while <code>nats_kv</code> cannot reach NATS</td>
+<td>Time since the copy was last known to be complete and current; grows while <code>nats_kv</code> cannot reach NATS</td>
 </tr>
 <tr>
 <td><code>tram_stage_value_map_table_connected</code></td>
+<td><code>tables</code></td>
 <td>Gauge</td>
 <td><code>line</code>, <code>node</code></td>
-<td><code>tables</code>: 1 while the table is connected to where it is kept, always 1 for <code>static</code></td>
+<td>1 while the table is connected to where it is kept, always 1 for <code>static</code></td>
 </tr>
 <tr>
 <td><code>tram_stage_value_map_table_updates_total</code></td>
+<td><code>tables</code></td>
 <td>Counter</td>
 <td><code>line</code>, <code>node</code>, <code>op</code></td>
-<td><code>tables</code>: updates applied to the copy, <code>op</code> is <code>put</code> and <code>delete</code> per value, <code>resync</code> per complete load</td>
+<td>Updates applied to the copy, <code>op</code> is <code>put</code> and <code>delete</code> per value, <code>resync</code> per complete load</td>
 </tr>
 </tbody>
 </table>

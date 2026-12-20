@@ -214,6 +214,9 @@
         <loc>https://gotram.dev/development/decisions/0033-brokers-fail-fast-while-unreachable/</loc>
       </url>
       <url>
+        <loc>https://gotram.dev/development/decisions/0034-component-metrics-are-chosen-per-component/</loc>
+      </url>
+      <url>
         <loc>https://gotram.dev/development/releases/</loc>
       </url>
       <url>
