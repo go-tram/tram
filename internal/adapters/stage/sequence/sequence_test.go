@@ -42,6 +42,8 @@ type collector struct {
 	// failures fails as many events with fail, then passes them.
 	failures int
 	calls    int
+	// check, if set, fails the events it returns an error for.
+	check func(*domain.Event) error
 }
 
 func (c *collector) Name() string { return "collector" }
@@ -54,6 +56,11 @@ func (c *collector) Notify(_ context.Context, event *domain.Event) error {
 	c.calls++
 	if c.fail != nil && (c.failures == 0 || c.calls <= c.failures) {
 		return c.fail
+	}
+	if c.check != nil {
+		if err := c.check(event); err != nil {
+			return err
+		}
 	}
 	c.events = append(c.events, event)
 	return nil
@@ -101,6 +108,17 @@ func logs(tenants ...string) *domain.Event {
 
 func records(e *domain.Event) []*logspb.LogRecord {
 	return e.Logs.GetResourceLogs()[0].GetScopeLogs()[0].GetLogRecords()
+}
+
+// allRecords returns the log records of every resource and scope of e.
+func allRecords(e *domain.Event) []*logspb.LogRecord {
+	var out []*logspb.LogRecord
+	for _, rl := range e.Logs.GetResourceLogs() {
+		for _, sl := range rl.GetScopeLogs() {
+			out = append(out, sl.GetLogRecords()...)
+		}
+	}
+	return out
 }
 
 type numbered struct {
@@ -435,8 +453,8 @@ func TestABurnMarkerSurvivesAnOutage(t *testing.T) {
 	assert.Equal(t, 1+21, out.calls, "the event, 20 failed attempts and the one that passed")
 }
 
-// While the path is down, the markers queue up to marker_queue and the gauge
-// shows them; beyond it they are dropped.
+// While the path is down, the markers wait up to marker_queue, the ones
+// retried included, and the gauge shows them; beyond it they are dropped.
 func TestMarkersQueueUpWhileTheirPathIsDown(t *testing.T) {
 	t.Parallel()
 	reader := sdkmetric.NewManualReader()
@@ -448,29 +466,158 @@ func TestMarkersQueueUpWhileTheirPathIsDown(t *testing.T) {
 	out.fail = errors.New("sink down")
 	out.mu.Unlock()
 
-	// The first marker is taken from the queue and retried; only then do the
-	// others come, so the queue holds the next two and the fourth finds no
-	// room.
+	// The first marker fails and is retried; only then do the others come.
 	require.Error(t, s.Notify(t.Context(), logs("a")))
-	require.Eventually(t, func() bool {
-		out.mu.Lock()
-		defer out.mu.Unlock()
-		return out.calls >= 2
-	}, 5*time.Second, time.Millisecond, "the event and the marker's first attempt, out of the queue")
+	require.Eventually(t, func() bool { return queuedMarkers(t, reader) == 1 },
+		5*time.Second, time.Millisecond)
 	for range 3 {
 		require.Error(t, s.Notify(t.Context(), logs("a")))
 	}
-	assert.Equal(t, int64(3), gaugeValue(t, reader, "tram.stage.sequence.markers_queued"))
-	assert.Equal(t, int64(1), markerOutcomes(t, reader)["dropped"])
+	assert.Equal(t, int64(2), queuedMarkers(t, reader))
+	assert.Equal(t, int64(2), markerOutcomes(t, reader)["dropped"])
 
 	out.mu.Lock()
 	out.fail = nil
 	out.mu.Unlock()
-	require.Eventually(t, func() bool { return gaugeValue(t, reader, "tram.stage.sequence.markers_queued") == 0 },
+	require.Eventually(t, func() bool { return queuedMarkers(t, reader) == 0 },
 		5*time.Second, time.Millisecond)
-	outcomes := markerOutcomes(t, reader)
-	assert.Equal(t, int64(4), outcomes["sent"]+outcomes["dropped"], "every marker sent or dropped")
-	assert.Equal(t, int64(0), outcomes["failed"])
+	assert.Equal(t, map[string]int64{"sent": 2, "failed": 0, "dropped": 2}, markerOutcomes(t, reader))
+}
+
+// Markers that failed are sent together once their path is back, at most
+// marker_batch_bytes in one event.
+func TestFailedMarkersAreSentInBatches(t *testing.T) {
+	t.Parallel()
+	reader := sdkmetric.NewManualReader()
+	s, out := newStage(t, map[string]any{"key": map[string]any{"logs": tenantKey}, "burn_markers": true},
+		withReader(reader))
+	s.SetMarkerBackoff(time.Hour)
+	out.mu.Lock()
+	out.fail = errors.New("sink down")
+	out.mu.Unlock()
+
+	// Every marker has the same size; a batch holds three of them.
+	require.Error(t, s.Notify(t.Context(), logs("a")))
+	require.Eventually(t, func() bool { return queuedMarkers(t, reader) == 1 }, 5*time.Second, time.Millisecond)
+	s.SetMarkerBatchBytes(3 * int(s.WaitingMarkerBytes()))
+	for range 6 {
+		require.Error(t, s.Notify(t.Context(), logs("a")))
+	}
+	require.Eventually(t, func() bool { return queuedMarkers(t, reader) == 7 },
+		5*time.Second, time.Millisecond)
+	out.mu.Lock()
+	out.fail = nil
+	out.mu.Unlock()
+	// The stage stops before the hour of backoff passed: the pending markers
+	// are sent once, in batches.
+	require.NoError(t, s.Stop())
+
+	var sizes []int
+	for _, event := range out.received() {
+		sizes = append(sizes, len(allRecords(event)))
+	}
+	assert.Equal(t, []int{3, 3, 1}, sizes, "seven markers in batches of three")
+	assert.Equal(t, map[string]int64{"sent": 7, "failed": 0, "dropped": 0}, markerOutcomes(t, reader))
+}
+
+// Beyond marker_queue_bytes, further markers are dropped; the bytes of the
+// markers sent are freed again.
+func TestMarkersAreDroppedBeyondTheirBytes(t *testing.T) {
+	t.Parallel()
+	reader := sdkmetric.NewManualReader()
+	s, out := newStage(t, map[string]any{"key": map[string]any{"logs": tenantKey}, "burn_markers": true},
+		withReader(reader))
+	s.SetMarkerBackoff(time.Millisecond)
+	out.mu.Lock()
+	out.fail = errors.New("sink down")
+	out.mu.Unlock()
+
+	require.Error(t, s.Notify(t.Context(), logs("a")))
+	require.Eventually(t, func() bool { return queuedMarkers(t, reader) == 1 }, 5*time.Second, time.Millisecond)
+	one := s.WaitingMarkerBytes()
+	s.SetMarkerQueueBytes(int(2*one + one/2))
+	for range 3 {
+		require.Error(t, s.Notify(t.Context(), logs("a")))
+	}
+	assert.Equal(t, int64(2), queuedMarkers(t, reader))
+	assert.Equal(t, 2*one, s.WaitingMarkerBytes())
+	assert.Equal(t, int64(2), markerOutcomes(t, reader)["dropped"])
+
+	out.mu.Lock()
+	out.fail = nil
+	out.mu.Unlock()
+	require.Eventually(t, func() bool { return queuedMarkers(t, reader) == 0 }, 5*time.Second, time.Millisecond)
+	assert.Zero(t, s.WaitingMarkerBytes())
+	assert.Equal(t, map[string]int64{"sent": 2, "failed": 0, "dropped": 2}, markerOutcomes(t, reader))
+}
+
+// The retry sends the pending markers together as soon as the path is back.
+func TestARetrySendsThePendingMarkersTogether(t *testing.T) {
+	t.Parallel()
+	reader := sdkmetric.NewManualReader()
+	s, out := newStage(t, map[string]any{"key": map[string]any{"logs": tenantKey}, "burn_markers": true},
+		withReader(reader))
+	s.SetMarkerBackoff(20 * time.Millisecond)
+	out.mu.Lock()
+	out.fail = errors.New("sink down")
+	out.mu.Unlock()
+
+	for range 5 {
+		require.Error(t, s.Notify(t.Context(), logs("a")))
+	}
+	require.Eventually(t, func() bool { return queuedMarkers(t, reader) == 5 },
+		5*time.Second, time.Millisecond)
+	out.mu.Lock()
+	out.fail = nil
+	out.mu.Unlock()
+	require.Eventually(
+		t,
+		func() bool { return markerOutcomes(t, reader)["sent"] == 5 },
+		5*time.Second,
+		time.Millisecond,
+	)
+	require.Len(t, out.received(), 1, "one event for all five")
+	assert.Len(t, allRecords(out.received()[0]), 5)
+}
+
+// A rejected batch is split until the marker that cannot pass is alone; the
+// others are sent.
+func TestARejectedBatchIsSplit(t *testing.T) {
+	t.Parallel()
+	reader := sdkmetric.NewManualReader()
+	s, out := newStage(t, map[string]any{"key": map[string]any{"logs": tenantKey}, "burn_markers": true},
+		withReader(reader))
+	s.SetMarkerBackoff(time.Hour)
+	out.mu.Lock()
+	out.fail = errors.New("sink down")
+	out.check = func(event *domain.Event) error {
+		for _, r := range allRecords(event) {
+			if r.GetAttributes()[0].GetValue().GetStringValue() == "bad" {
+				return domain.Reject(errors.New("not allowed"))
+			}
+		}
+		return nil
+	}
+	out.mu.Unlock()
+
+	for _, tenant := range []string{"a", "b", "bad", "c"} {
+		require.Error(t, s.Notify(t.Context(), logs(tenant)))
+	}
+	require.Eventually(t, func() bool { return queuedMarkers(t, reader) == 4 },
+		5*time.Second, time.Millisecond)
+	out.mu.Lock()
+	out.fail = nil
+	out.mu.Unlock()
+	require.NoError(t, s.Stop())
+
+	var tenants []string
+	for _, event := range out.received() {
+		for _, r := range allRecords(event) {
+			tenants = append(tenants, r.GetAttributes()[0].GetValue().GetStringValue())
+		}
+	}
+	assert.ElementsMatch(t, []string{"a", "b", "c"}, tenants)
+	assert.Equal(t, map[string]int64{"sent": 3, "failed": 1, "dropped": 0}, markerOutcomes(t, reader))
 }
 
 // A marker still retried when the stage stops is sent once more while it
@@ -785,7 +932,9 @@ func TestInvalidSpecs(t *testing.T) {
 		"close markers, no logs": {
 			"key": map[string]any{"metrics": "datapoint.attributes.get_attr('tenant')"}, "close_markers": true,
 		},
-		"same as closed": {"key": map[string]any{"logs": tenantKey}, "closed_attr": sequence.DefaultBurnedAttr},
+		"same as closed":        {"key": map[string]any{"logs": tenantKey}, "closed_attr": sequence.DefaultBurnedAttr},
+		"negative marker bytes": {"key": map[string]any{"logs": tenantKey}, "marker_queue_bytes": -1},
+		"tiny marker batch":     {"key": map[string]any{"logs": tenantKey}, "marker_batch_bytes": 100},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -897,14 +1046,15 @@ func TestTheMetricsCarryTheLabelsOfTheLine(t *testing.T) {
 	assert.Positive(t, seen)
 }
 
-// gaugeValue returns the value of the int64 gauge name, or -1 without it.
-func gaugeValue(t *testing.T, reader sdkmetric.Reader, name string) int64 {
+// queuedMarkers returns the value of the queued markers gauge, or -1 without it.
+func queuedMarkers(t *testing.T, reader sdkmetric.Reader) int64 {
 	t.Helper()
 	var rm metricdata.ResourceMetrics
 	require.NoError(t, reader.Collect(t.Context(), &rm))
 	for _, sm := range rm.ScopeMetrics {
 		for _, m := range sm.Metrics {
-			if g, ok := m.Data.(metricdata.Gauge[int64]); ok && m.Name == name && len(g.DataPoints) > 0 {
+			g, ok := m.Data.(metricdata.Gauge[int64])
+			if ok && m.Name == "tram.stage.sequence.markers_queued" && len(g.DataPoints) > 0 {
 				return g.DataPoints[0].Value
 			}
 		}

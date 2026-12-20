@@ -59,6 +59,15 @@ type Spec struct {
 	// stay gaps. Size it as failed events per second times the outage to
 	// bridge; a marker takes about 2 to 4 KB. 0 means 1024.
 	MarkerQueue int `json:"marker_queue,omitempty" validate:"min=0" default:"1024"`
+	// Most bytes of burn or close markers waiting to be sent, measured
+	// encoded, like max_bytes of a batch stage; in memory they take about two
+	// to three times as much. Applies besides marker_queue: whichever is
+	// reached first drops further markers. 0 means no limit.
+	MarkerQueueBytes int `json:"marker_queue_bytes,omitempty" validate:"min=0" default:"0 (no limit)"`
+	// Most bytes, encoded, of one event of markers sent together after a
+	// failure. Keep it below the limits further down, like the max_bytes of
+	// a batch stage or a broker's message size. 0 means 1 MiB.
+	MarkerBatchBytes int `json:"marker_batch_bytes,omitempty" validate:"omitempty,min=1024" default:"1048576 (1 MiB)"`
 	// Most keys counted at once; beyond it the key idle the longest is
 	// forgotten and starts a new epoch with its next event. 0 means no limit.
 	MaxKeys int `json:"max_keys,omitempty" validate:"min=0" default:"0"`
