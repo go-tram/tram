@@ -129,7 +129,7 @@ func TestFactoryTurnsMetricGroupsOnAndOff(t *testing.T) {
 	}{
 		{"sequence by default", sequenceSpec(nil), nil},
 		{"sequence markers", sequenceSpec(domain.ComponentMetrics{sequence.GroupMarkers: true}),
-			[]string{"tram.stage.sequence.burn_markers"}},
+			[]string{"tram.stage.sequence.burn_markers", "tram.stage.sequence.markers_queued"}},
 		{"sequence check by default", checkSpec(nil),
 			[]string{"tram.stage.sequence_check.numbers", "tram.stage.sequence_check.unsequenced",
 				"tram.stage.sequence_check.epochs", "tram.stage.sequence_check.waiting"}},

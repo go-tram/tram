@@ -38,6 +38,7 @@ This directory records the decisions that shape TRAM, as Architecture Decision R
 | [0032](0032-line-labels-and-bytes-in-metrics.md) | Line labels and bytes in metrics | Accepted |
 | [0033](0033-brokers-fail-fast-while-unreachable.md) | Brokers fail fast while unreachable | Accepted |
 | [0034](0034-component-metrics-are-chosen-per-component.md) | Component metrics are chosen per component | Accepted |
+| [0035](0035-markers-are-retried-until-sent.md) | Markers are retried until sent | Accepted |
 
 ## Writing a Record
 

@@ -28,6 +28,9 @@ func NewWithClock(
 	return newSequence(stage, validator, logger, provider, domain.LineContext{Name: line}, now)
 }
 
-// SetMarkerBackoff sets the wait between attempts to send a burn marker.
-// Call it before the first marker is queued.
-func (s *Sequence) SetMarkerBackoff(d time.Duration) { s.markers.backoff = d }
+// SetMarkerBackoff sets the wait between attempts to send a marker, and its
+// upper bound. Call it before the first marker is queued.
+func (s *Sequence) SetMarkerBackoff(d time.Duration) {
+	s.markers.backoff = d
+	s.markers.maxBackoff = d
+}

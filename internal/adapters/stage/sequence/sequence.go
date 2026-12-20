@@ -126,10 +126,14 @@ func newSequence(
 
 	// The counters report evictions only from assign, once the metrics exist.
 	s.counters = newCounters(idleTTL, spec.MaxKeys, now, func() string { return uuid.NewV7().String() }, s.evicted)
-	s.metrics = newStageMetrics(metrics.NewGroups(provider, meterName, MetricGroups(), stage.Metrics),
-		line, stage.Name, s.keyedSignals(), s.counters.len, spec.BurnMarkers, spec.CloseMarkers)
+	var waiting func() int
 	if spec.BurnMarkers || spec.CloseMarkers {
-		s.markers = newMarkerSender()
+		s.markers = newMarkerSender(cmp.Or(spec.MarkerQueue, DefaultMarkerQueue))
+		waiting = s.markers.waiting
+	}
+	s.metrics = newStageMetrics(metrics.NewGroups(provider, meterName, MetricGroups(), stage.Metrics),
+		line, stage.Name, s.keyedSignals(), s.counters.len, waiting, spec.BurnMarkers, spec.CloseMarkers)
+	if s.markers != nil {
 		go s.sendMarkers()
 	}
 	return s, nil

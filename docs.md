@@ -495,7 +495,7 @@ clamp_min(
 
 #### When Lost Is Not Lost
 
-- **A burn marker did not arrive.** The ingest line sends it with retries, but it can fail or be dropped; its numbers then count as `lost`. `tram_stage_sequence_burn_markers_total` with `outcome` `failed` or `dropped` counts these markers, and the ingest line logs `Burn marker failed, its numbers stay gaps`.
+- **A burn marker did not arrive.** The ingest line retries it until it is sent, also through an outage of its path, but it is dropped when more than `marker_queue` events of markers wait, and it fails when the path rejects it or the line stops first; its numbers then count as `lost`. `tram_stage_sequence_burn_markers_total` with `outcome` `failed` or `dropped` counts these markers, `tram_stage_sequence_markers_queued` shows the queue filling during an outage, and the ingest line logs `Burn marker failed, its numbers stay gaps`.
 - **No burn markers.** Without `burn_markers`, failed events count as `lost`; compare with `tram_stage_sequence_burned_total` of the sequence stage.
 
 The other way round, a loss can go unseen at the end of an epoch: `tram_stage_sequence_close_markers_total` with `outcome` `failed` or `dropped` counts close markers that did not go out.
@@ -906,7 +906,7 @@ stages:
 | | `durations` | time the puts took | `false` |
 | | `sizes` | bytes put | `false` |
 | [`sequence`](COMPONENTS.md#sequence-stage) | `numbers` | numbers given and burned, records left unnumbered | `false` |
-| | `markers` | burn and close markers by outcome | `false` |
+| | `markers` | burn and close markers by outcome, markers waiting to be sent | `false` |
 | | `keys` | keys counted, counters forgotten | `false` |
 | [`sequence_check`](COMPONENTS.md#sequence-check-stage) | `outcomes` | numbers checked by outcome, records without a number | `true` |
 | | `waiting` | epochs tracked, numbers still awaited | `true` |
