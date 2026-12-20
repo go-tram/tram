@@ -2847,6 +2847,8 @@
       
         
       
+        
+      
     
     
     
@@ -3816,6 +3818,33 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../development/decisions/0035-markers-are-retried-until-sent/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  0035: Markers Are Retried Until Sent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -4085,7 +4114,7 @@
 <p><code>clamp_min</code> covers a number counted <code>lost</code> before the time range and <code>late</code> within it.</p>
 <h3 id="when-lost-is-not-lost">When Lost Is Not Lost<a class="headerlink" href="#when-lost-is-not-lost" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>A burn marker did not arrive.</strong> The ingest line sends it with retries, but it can fail or be dropped; its numbers then count as <code>lost</code>. <code>tram_stage_sequence_burn_markers_total</code> with <code>outcome</code> <code>failed</code> or <code>dropped</code> counts these markers, and the ingest line logs <code>Burn marker failed, its numbers stay gaps</code>.</li>
+<li><strong>A burn marker did not arrive.</strong> The ingest line retries it until it is sent, also through an outage of its path, but it is dropped when more than <code>marker_queue</code> events of markers wait, and it fails when the path rejects it or the line stops first; its numbers then count as <code>lost</code>. <code>tram_stage_sequence_burn_markers_total</code> with <code>outcome</code> <code>failed</code> or <code>dropped</code> counts these markers, <code>tram_stage_sequence_markers_queued</code> shows the queue filling during an outage, and the ingest line logs <code>Burn marker failed, its numbers stay gaps</code>.</li>
 <li><strong>No burn markers.</strong> Without <code>burn_markers</code>, failed events count as <code>lost</code>; compare with <code>tram_stage_sequence_burned_total</code> of the sequence stage.</li>
 </ul>
 <p>The other way round, a loss can go unseen at the end of an epoch: <code>tram_stage_sequence_close_markers_total</code> with <code>outcome</code> <code>failed</code> or <code>dropped</code> counts close markers that did not go out.</p>

@@ -217,6 +217,9 @@
         <loc>https://gotram.dev/development/decisions/0034-component-metrics-are-chosen-per-component/</loc>
       </url>
       <url>
+        <loc>https://gotram.dev/development/decisions/0035-markers-are-retried-until-sent/</loc>
+      </url>
+      <url>
         <loc>https://gotram.dev/development/releases/</loc>
       </url>
       <url>
