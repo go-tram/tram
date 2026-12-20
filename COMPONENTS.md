@@ -1125,17 +1125,17 @@ spec:
 
 Put into the key everything that later splits the records of a key over different sinks or Lines, like the log type above: a check that sees only the audit logs of a tenant would otherwise report the numbers of its service logs as lost.
 
-**Metrics:** besides the node metrics of its line, with the `line` and the `node` of the stage and the labels of the line's [`metrics.labels`](docs.md#labelling-the-metrics-of-a-line) as labels:
+**Metrics:** besides the node metrics of its line, the stage records metrics of its own, with the `line` and the `node` of the stage and the labels of the line's [`metrics.labels`](docs.md#labelling-the-metrics-of-a-line) as labels. They are off by default; the stage's [`metrics`](docs.md#choosing-the-metrics-of-a-component) turns each group on. They explain what a [Sequence Check Stage](#sequence-check-stage) counts, the evidence is the check's:
 
-| Metric | Type | Labels | Description |
-|--------|------|--------|-------------|
-| `tram_stage_sequence_numbers_total` | Counter | `line`, `node`, `signal` | Numbers assigned, one per event and key |
-| `tram_stage_sequence_burned_total` | Counter | `line`, `node`, `signal` | Numbers of events that failed after the stage; a check reports them as lost although the event was rejected or failed, not lost on the way |
-| `tram_stage_sequence_unkeyed_total` | Counter | `line`, `node`, `signal` | Records passed on unnumbered because their key is empty |
-| `tram_stage_sequence_evictions_total` | Counter | `line`, `node`, `op` | Counters forgotten, `op` is `idle` or `max_keys`; their keys continue in a new epoch |
-| `tram_stage_sequence_keys` | Gauge | `line`, `node` | Keys the stage counts |
-| `tram_stage_sequence_burn_markers_total` | Counter | `line`, `node`, `outcome` | With `burn_markers`: markers `sent`, `failed` after three attempts, or `dropped` because more than 1024 were waiting or the stage stopped |
-| `tram_stage_sequence_close_markers_total` | Counter | `line`, `node`, `outcome` | With `close_markers`: markers, one per epoch, `sent`, `failed` after three attempts, or `dropped` because more than 1024 events of markers were waiting or the stage stopped |
+| Metric | Group | Type | Labels | Description |
+|--------|-------|------|--------|-------------|
+| `tram_stage_sequence_numbers_total` | `numbers` | Counter | `line`, `node`, `signal` | Numbers assigned, one per event and key |
+| `tram_stage_sequence_burned_total` | `numbers` | Counter | `line`, `node`, `signal` | Numbers of events that failed after the stage; a check reports them as lost although the event was rejected or failed, not lost on the way |
+| `tram_stage_sequence_unkeyed_total` | `numbers` | Counter | `line`, `node`, `signal` | Records passed on unnumbered because their key is empty |
+| `tram_stage_sequence_evictions_total` | `keys` | Counter | `line`, `node`, `op` | Counters forgotten, `op` is `idle` or `max_keys`; their keys continue in a new epoch |
+| `tram_stage_sequence_keys` | `keys` | Gauge | `line`, `node` | Keys the stage counts |
+| `tram_stage_sequence_burn_markers_total` | `markers` | Counter | `line`, `node`, `outcome` | With `burn_markers`: markers `sent`, `failed` after three attempts, or `dropped` because more than 1024 were waiting or the stage stopped |
+| `tram_stage_sequence_close_markers_total` | `markers` | Counter | `line`, `node`, `outcome` | With `close_markers`: markers, one per epoch, `sent`, `failed` after three attempts, or `dropped` because more than 1024 events of markers were waiting or the stage stopped |
 
 The counters of every keyed signal, both eviction reasons and, with `burn_markers` or `close_markers`, every marker outcome start at 0 when the stage starts, so `increase()` and `rate()` count the first burned number too.
 
@@ -1223,14 +1223,14 @@ spec:
 | `closed` | A close marker of the [Sequence Stage](#sequence-stage) took the number: its epoch ended before it |
 | `before_start` | Lower than the first number the check saw of its epoch; not checked |
 
-**Metrics:** besides the node metrics of its line, with the `line` and the `node` of the stage and the labels of the line's [`metrics.labels`](docs.md#labelling-the-metrics-of-a-line) as labels:
+**Metrics:** besides the node metrics of its line, the stage records metrics of its own, with the `line` and the `node` of the stage and the labels of the line's [`metrics.labels`](docs.md#labelling-the-metrics-of-a-line) as labels. Unlike the metrics of other components, they are on by default, as they are what the stage is for; the stage's [`metrics`](docs.md#choosing-the-metrics-of-a-component) turns each group off:
 
-| Metric | Type | Labels | Description |
-|--------|------|--------|-------------|
-| `tram_stage_sequence_check_numbers_total` | Counter | `line`, `node`, `outcome` | Numbers checked, by outcome |
-| `tram_stage_sequence_check_unsequenced_total` | Counter | `line`, `node`, `signal` | Records without an epoch or number, which the stage cannot check |
-| `tram_stage_sequence_check_epochs` | Gauge | `line`, `node` | Epochs the stage tracks |
-| `tram_stage_sequence_check_waiting` | Gauge | `line`, `node` | Numbers missing, or with records missing, within `gap_timeout` |
+| Metric | Group | Type | Labels | Description |
+|--------|-------|------|--------|-------------|
+| `tram_stage_sequence_check_numbers_total` | `outcomes` | Counter | `line`, `node`, `outcome` | Numbers checked, by outcome |
+| `tram_stage_sequence_check_unsequenced_total` | `outcomes` | Counter | `line`, `node`, `signal` | Records without an epoch or number, which the stage cannot check |
+| `tram_stage_sequence_check_epochs` | `waiting` | Gauge | `line`, `node` | Epochs the stage tracks |
+| `tram_stage_sequence_check_waiting` | `waiting` | Gauge | `line`, `node` | Numbers missing, or with records missing, within `gap_timeout` |
 
 Every outcome and signal starts at 0 when the stage starts, so `increase()` and `rate()` count the first lost number of a line too.
 
@@ -1362,11 +1362,11 @@ Within a signal, the resource statements run first, then the scope statements, t
 
 `examples/tests/otlp_with_transform.json` holds this line with test cases; run them with `tram test`.
 
-**Metrics:** besides the node metrics of its line, the stage counts the statements that failed, with the `line`, the `node` of the stage, the `signal` and the labels of the line's [`metrics.labels`](docs.md#labelling-the-metrics-of-a-line) as labels:
+**Metrics:** besides the node metrics of its line, the stage counts the statements that failed, with the `line`, the `node` of the stage, the `signal` and the labels of the line's [`metrics.labels`](docs.md#labelling-the-metrics-of-a-line) as labels. The count is off by default; the stage's [`metrics`](docs.md#choosing-the-metrics-of-a-component) turns it on:
 
-| Metric | Type | Labels | Description |
-|--------|------|--------|-------------|
-| `tram_stage_transform_failed_total` | Counter | `line`, `node`, `signal` | Statements that failed on a resource, scope or entry, whatever `on_error` then did |
+| Metric | Group | Type | Labels | Description |
+|--------|-------|------|--------|-------------|
+| `tram_stage_transform_failed_total` | `failures` | Counter | `line`, `node`, `signal` | Statements that failed on a resource, scope or entry, whatever `on_error` then did |
 
 The node metrics framework counts records and durations only, not failed statements, which is why the stage adds its own counter, created from the meter provider its factory passes. It is labeled like the node metrics, so every line and stage has a series of its own. The first failure in a minute is also logged as a warning with its error.
 
@@ -1592,19 +1592,19 @@ spec:
     prefix: links          # keys: links.<tenant>.<line>
 ```
 
-**Metrics:** besides the node metrics of its line, the stage records metrics of its own, with the `line` and the `node` of the stage and the labels of the line's [`metrics.labels`](docs.md#labelling-the-metrics-of-a-line) as labels. The line's [`metrics`](docs.md#choosing-the-metrics-of-a-line) turns them on and off: `lookups` (off by default) for the counters per record, `tables` (on by default) for the state of the table:
+**Metrics:** besides the node metrics of its line, the stage records metrics of its own, with the `line` and the `node` of the stage and the labels of the line's [`metrics.labels`](docs.md#labelling-the-metrics-of-a-line) as labels. They are off by default; the stage's [`metrics`](docs.md#choosing-the-metrics-of-a-component) turns on `lookups` for the counters per record and `tables` for the state of the table:
 
-| Metric | Type | Labels | Description |
-|--------|------|--------|-------------|
-| `tram_stage_value_map_mapped_total` | Counter | `line`, `node`, `signal` | `lookups`: records whose source value the table maps, which received the mapped values |
-| `tram_stage_value_map_lookup_missing_attr_total` | Counter | `line`, `node`, `signal` | `lookups`: records without the source attribute, which received the default value |
-| `tram_stage_value_map_lookup_no_entry_total` | Counter | `line`, `node`, `signal` | `lookups`: records whose source value has no table entry, which received the default value |
-| `tram_stage_value_map_values_total` | Counter | `line`, `node`, `signal` | `lookups`: records the stage passed on, one per value of a mapped record; against `mapped` it shows the fan-out |
-| `tram_stage_value_map_table_keys` | Gauge | `line`, `node` | `tables`: keys of the local copy of the table |
-| `tram_stage_value_map_table_values` | Gauge | `line`, `node` | `tables`: values of all keys of the local copy |
-| `tram_stage_value_map_table_staleness_seconds` | Gauge | `line`, `node` | `tables`: time since the copy was last known to be complete and current; grows while `nats_kv` cannot reach NATS |
-| `tram_stage_value_map_table_connected` | Gauge | `line`, `node` | `tables`: 1 while the table is connected to where it is kept, always 1 for `static` |
-| `tram_stage_value_map_table_updates_total` | Counter | `line`, `node`, `op` | `tables`: updates applied to the copy, `op` is `put` and `delete` per value, `resync` per complete load |
+| Metric | Group | Type | Labels | Description |
+|--------|-------|------|--------|-------------|
+| `tram_stage_value_map_mapped_total` | `lookups` | Counter | `line`, `node`, `signal` | Records whose source value the table maps, which received the mapped values |
+| `tram_stage_value_map_lookup_missing_attr_total` | `lookups` | Counter | `line`, `node`, `signal` | Records without the source attribute, which received the default value |
+| `tram_stage_value_map_lookup_no_entry_total` | `lookups` | Counter | `line`, `node`, `signal` | Records whose source value has no table entry, which received the default value |
+| `tram_stage_value_map_values_total` | `lookups` | Counter | `line`, `node`, `signal` | Records the stage passed on, one per value of a mapped record; against `mapped` it shows the fan-out |
+| `tram_stage_value_map_table_keys` | `tables` | Gauge | `line`, `node` | Keys of the local copy of the table |
+| `tram_stage_value_map_table_values` | `tables` | Gauge | `line`, `node` | Values of all keys of the local copy |
+| `tram_stage_value_map_table_staleness_seconds` | `tables` | Gauge | `line`, `node` | Time since the copy was last known to be complete and current; grows while `nats_kv` cannot reach NATS |
+| `tram_stage_value_map_table_connected` | `tables` | Gauge | `line`, `node` | 1 while the table is connected to where it is kept, always 1 for `static` |
+| `tram_stage_value_map_table_updates_total` | `tables` | Counter | `line`, `node`, `op` | Updates applied to the copy, `op` is `put` and `delete` per value, `resync` per complete load |
 
 The node metrics framework counts records and durations only, not lookup outcomes, which is why the stage adds its own metrics, created from the meter provider its factory passes. They are labeled like the node metrics, so every line and stage has a series of its own.
 

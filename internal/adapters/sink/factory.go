@@ -49,8 +49,11 @@ func NewFactory(logger *slog.Logger, opts ...Option) *Factory {
 }
 
 // New creates the sink of spec. It ignores the line it belongs to:
-// sinks record no metrics of their own.
+// sinks record no metrics of their own, so it refuses metric groups.
 func (f *Factory) New(spec domain.SinkSpec, _ domain.LineContext) (domain.Sink, error) {
+	if err := (domain.MetricGroups{}).Check(spec.Metrics); err != nil {
+		return nil, err
+	}
 	switch spec.Type {
 	case broker.Type:
 		return broker.New(spec, f.validator, f.logger)
@@ -74,6 +77,9 @@ func (f *Factory) New(spec domain.SinkSpec, _ domain.LineContext) (domain.Sink, 
 // stopped again. A buffer sink opens its queue in the factory's data
 // directory, so check with a data directory of its own.
 func (f *Factory) Check(spec domain.SinkSpec) error {
+	if err := (domain.MetricGroups{}).Check(spec.Metrics); err != nil {
+		return err
+	}
 	if spec.Type == broker.Type {
 		return broker.Check(spec, f.validator)
 	}

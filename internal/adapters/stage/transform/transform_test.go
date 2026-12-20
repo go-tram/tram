@@ -279,8 +279,9 @@ func TestFailuresAreCounted(t *testing.T) {
 	t.Parallel()
 	reader := sdkmetric.NewManualReader()
 	provider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
-	s, err := transform.New(domain.StageSpec{Name: "normalize", Type: transform.Type, Spec: celSpec("", "logs",
-		map[string]any{"set": "attributes['x']", "value": "attr(record.attributes, 'nope')"})},
+	s, err := transform.New(domain.StageSpec{Name: "normalize", Type: transform.Type,
+		Metrics: domain.ComponentMetrics{transform.GroupFailures: true}, Spec: celSpec("", "logs",
+			map[string]any{"set": "attributes['x']", "value": "attr(record.attributes, 'nope')"})},
 		validator.New(), slog.New(slog.DiscardHandler), provider, domain.LineContext{Name: "line-1"})
 	require.NoError(t, err)
 	require.NoError(t, s.Subscribe(&capture{}))

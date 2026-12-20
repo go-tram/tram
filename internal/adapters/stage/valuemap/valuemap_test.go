@@ -560,9 +560,12 @@ func TestLookupMetricsCarryLine(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, provider.Shutdown(context.Background())) })
 
 	s, err := valuemap.New(
-		domain.StageSpec{Name: "mapper", From: "source", Spec: mappedSpec(map[string]string{team0: "cart"})},
+		domain.StageSpec{
+			Name: "mapper", From: "source", Spec: mappedSpec(map[string]string{team0: "cart"}),
+			Metrics: domain.ComponentMetrics{valuemap.GroupLookups: true},
+		},
 		validator.New(), slog.Default(), provider,
-		domain.LineContext{Name: "telemetry", Metrics: domain.MetricsSpec{Lookups: new(true), Tables: new(false)}},
+		domain.LineContext{Name: "telemetry"},
 	)
 	require.NoError(t, err)
 	require.NoError(t, s.Subscribe(&capture{}))

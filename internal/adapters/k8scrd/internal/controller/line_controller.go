@@ -247,9 +247,10 @@ func toDomain(name string, s tramv1.Line) (*domain.LineSpec, error) {
 	}
 
 	source := domain.SourceSpec{
-		Name: s.Spec.Source.Name,
-		Type: s.Spec.Source.Type,
-		Spec: sourceSpec,
+		Name:    s.Spec.Source.Name,
+		Type:    s.Spec.Source.Type,
+		Spec:    sourceSpec,
+		Metrics: s.Spec.Source.Metrics,
 	}
 
 	var stages []domain.StageSpec
@@ -259,10 +260,11 @@ func toDomain(name string, s tramv1.Line) (*domain.LineSpec, error) {
 			return nil, fmt.Errorf("stage %s: %w", stage.Name, specErr)
 		}
 		stages = append(stages, domain.StageSpec{
-			Name: stage.Name,
-			Type: stage.Type,
-			From: stage.From,
-			Spec: spec,
+			Name:    stage.Name,
+			Type:    stage.Type,
+			From:    stage.From,
+			Spec:    spec,
+			Metrics: stage.Metrics,
 		})
 	}
 
@@ -273,10 +275,11 @@ func toDomain(name string, s tramv1.Line) (*domain.LineSpec, error) {
 			return nil, fmt.Errorf("sink %s: %w", sink.Name, specErr)
 		}
 		sinks = append(sinks, domain.SinkSpec{
-			Name: sink.Name,
-			Type: sink.Type,
-			From: sink.From,
-			Spec: spec,
+			Name:    sink.Name,
+			Type:    sink.Type,
+			From:    sink.From,
+			Spec:    spec,
+			Metrics: sink.Metrics,
 		})
 	}
 
@@ -298,8 +301,6 @@ func metricsToDomain(m *tramv1.MetricsSpec) domain.MetricsSpec {
 		Records:     nodeMetricsToDomain(m.Records),
 		Duration:    nodeMetricsToDomain(m.Duration),
 		RequestSize: m.RequestSize,
-		Lookups:     m.Lookups,
-		Tables:      m.Tables,
 		Bytes:       nodeMetricsToDomain(m.Bytes),
 		Labels:      m.Labels,
 	}

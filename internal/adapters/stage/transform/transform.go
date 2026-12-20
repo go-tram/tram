@@ -40,6 +40,9 @@ const (
 	Type      = "transform"
 	meterName = "github.com/go-tram/tram/internal/adapters/stage/transform"
 
+	// GroupFailures are the statements that failed.
+	GroupFailures = "failures"
+
 	// OnErrorSkip skips a failed statement and keeps the entry; the default.
 	OnErrorSkip = "skip"
 	// OnErrorDrop drops the entry, scope or resource a statement failed on.
@@ -113,8 +116,14 @@ func newTransform(
 		action:  action(b.Spec().OnError),
 		logger:  logger.With(slog.String("stage", stage.Name)),
 	}
-	t.failures, t.failureOptions = newFailureMetric(provider, line, stage.Name)
+	groups := metrics.NewGroups(provider, meterName, MetricGroups(), stage.Metrics)
+	t.failures, t.failureOptions = newFailureMetric(groups.Meter(GroupFailures), line, stage.Name)
 	return t, nil
+}
+
+// MetricGroups are the groups of the stage's own metrics, all off by default.
+func MetricGroups() domain.MetricGroups {
+	return domain.MetricGroups{GroupFailures: false}
 }
 
 func action(onError string) st.Action {
@@ -129,10 +138,10 @@ func action(onError string) st.Action {
 }
 
 func newFailureMetric(
-	provider metric.MeterProvider,
+	meter metric.Meter,
 	line domain.LineContext, node string,
 ) (metric.Int64Counter, map[domain.Signal][]metric.AddOption) {
-	counter, err := provider.Meter(meterName).Int64Counter(
+	counter, err := meter.Int64Counter(
 		metrics.Name("stage", Type, "failed"),
 		metric.WithUnit("{statement}"),
 		metric.WithDescription("Statements that failed on a resource, scope or entry, whatever on_error then did"),

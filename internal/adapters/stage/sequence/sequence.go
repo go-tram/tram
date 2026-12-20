@@ -32,6 +32,7 @@ import (
 	"github.com/go-tram/tram/internal/adapters/celentry"
 	"github.com/go-tram/tram/internal/adapters/stage/base"
 	"github.com/go-tram/tram/internal/core/domain"
+	"github.com/go-tram/tram/internal/metrics"
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 )
@@ -125,8 +126,8 @@ func newSequence(
 
 	// The counters report evictions only from assign, once the metrics exist.
 	s.counters = newCounters(idleTTL, spec.MaxKeys, now, func() string { return uuid.NewV7().String() }, s.evicted)
-	s.metrics = newStageMetrics(provider.Meter(meterName), line, stage.Name, s.keyedSignals(), s.counters.len,
-		spec.BurnMarkers, spec.CloseMarkers)
+	s.metrics = newStageMetrics(metrics.NewGroups(provider, meterName, MetricGroups(), stage.Metrics),
+		line, stage.Name, s.keyedSignals(), s.counters.len, spec.BurnMarkers, spec.CloseMarkers)
 	if spec.BurnMarkers || spec.CloseMarkers {
 		s.markers = newMarkerSender()
 		go s.sendMarkers()

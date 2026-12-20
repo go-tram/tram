@@ -47,8 +47,11 @@ func NewFactory(logger *slog.Logger, opts ...Option) *Factory {
 }
 
 // New creates the source of spec. It ignores the line it belongs to:
-// sources record no metrics of their own.
+// sources record no metrics of their own, so it refuses metric groups.
 func (f *Factory) New(spec domain.SourceSpec, _ domain.LineContext) (domain.Source, error) {
+	if err := (domain.MetricGroups{}).Check(spec.Metrics); err != nil {
+		return nil, err
+	}
 	switch spec.Type {
 	case broker.Type:
 		return broker.New(spec, f.validator, f.logger)
@@ -69,6 +72,9 @@ func (f *Factory) New(spec domain.SourceSpec, _ domain.LineContext) (domain.Sour
 // source opens its queue in the factory's data directory, so check with a
 // data directory of its own.
 func (f *Factory) Check(spec domain.SourceSpec) error {
+	if err := (domain.MetricGroups{}).Check(spec.Metrics); err != nil {
+		return err
+	}
 	switch spec.Type {
 	case broker.Type:
 		return broker.Check(spec, f.validator)

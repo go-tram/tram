@@ -34,6 +34,10 @@ type Spec struct {
 	// +kubebuilder:pruning:PreserveUnknownFields
 	// +kubebuilder:validation:Type=object
 	Spec *runtime.RawExtension `json:"spec,omitempty"`
+	// Metrics turns groups of the component's own metrics on or off, by the
+	// group's name; groups left out keep the component's default.
+	// +optional
+	Metrics map[string]bool `json:"metrics,omitempty"`
 }
 
 type ReceiverSpec struct {
@@ -45,6 +49,10 @@ type ReceiverSpec struct {
 	// +kubebuilder:validation:Type=object
 	Spec *runtime.RawExtension `json:"spec,omitempty"`
 	From string                `json:"from"`
+	// Metrics turns groups of the component's own metrics on or off, by the
+	// group's name; groups left out keep the component's default.
+	// +optional
+	Metrics map[string]bool `json:"metrics,omitempty"`
 }
 
 // DepotReference refers to a Depot in the namespace of the Line.
@@ -67,8 +75,9 @@ type LineSpec struct {
 	Source Spec           `json:"source"`
 	Stages []ReceiverSpec `json:"stages,omitempty"`
 	Sinks  []ReceiverSpec `json:"sinks"`
-	// Metrics chooses the metrics the line records; unset fields keep their
-	// defaults.
+	// Metrics chooses the node metrics the line records, what the core
+	// measures around every node; unset fields keep their defaults. The
+	// metrics of a component are chosen at the component.
 	// +optional
 	Metrics *MetricsSpec `json:"metrics,omitempty"`
 
@@ -90,14 +99,6 @@ type MetricsSpec struct {
 	// RequestSize covers tram.source.request.size. Defaults to true.
 	// +optional
 	RequestSize *bool `json:"request_size,omitempty"`
-	// Lookups covers the lookup outcomes and values of value map stages,
-	// counted per record. Defaults to false.
-	// +optional
-	Lookups *bool `json:"lookups,omitempty"`
-	// Tables covers the state of the tables of value map stages. Defaults to
-	// true.
-	// +optional
-	Tables *bool `json:"tables,omitempty"`
 	// Bytes covers tram.node.bytes, the size of the OTLP data a node
 	// received. Sinks default to true, sources and stages to false.
 	// +optional

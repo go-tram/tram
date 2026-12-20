@@ -33,8 +33,6 @@ func pbMetricsToMetricsSpec(req *v1.Metrics) domain.MetricsSpec {
 		Records:     pbNodeMetricsToNodeMetrics(req.GetRecords()),
 		Duration:    pbNodeMetricsToNodeMetrics(req.GetDuration()),
 		RequestSize: req.RequestSize,
-		Lookups:     req.Lookups,
-		Tables:      req.Tables,
 		Bytes:       pbNodeMetricsToNodeMetrics(req.GetBytes()),
 		Labels:      req.GetLabels(),
 	}
@@ -49,27 +47,30 @@ func pbNodeMetricsToNodeMetrics(req *v1.NodeMetrics) domain.NodeMetrics {
 
 func pbSourceToSourceSpec(req *v1.Source) domain.SourceSpec {
 	return domain.SourceSpec{
-		Name: req.GetName(),
-		Type: req.GetType(),
-		Spec: req.GetSpec().AsMap(),
+		Name:    req.GetName(),
+		Type:    req.GetType(),
+		Spec:    req.GetSpec().AsMap(),
+		Metrics: req.GetMetrics(),
 	}
 }
 
 func pbStageToStageSpec(req *v1.Stage) domain.StageSpec {
 	return domain.StageSpec{
-		Name: req.GetName(),
-		Type: req.GetType(),
-		From: req.GetFrom(),
-		Spec: req.GetSpec().AsMap(),
+		Name:    req.GetName(),
+		Type:    req.GetType(),
+		From:    req.GetFrom(),
+		Spec:    req.GetSpec().AsMap(),
+		Metrics: req.GetMetrics(),
 	}
 }
 
 func pbSinkToSinkSpec(req *v1.Sink) domain.SinkSpec {
 	return domain.SinkSpec{
-		Name: req.GetName(),
-		Type: req.GetType(),
-		From: req.GetFrom(),
-		Spec: req.GetSpec().AsMap(),
+		Name:    req.GetName(),
+		Type:    req.GetType(),
+		From:    req.GetFrom(),
+		Spec:    req.GetSpec().AsMap(),
+		Metrics: req.GetMetrics(),
 	}
 }
 
@@ -89,7 +90,7 @@ func metricsSpecToPBMetrics(spec domain.MetricsSpec) *v1.Metrics {
 	records := nodeMetricsToPBNodeMetrics(spec.Records)
 	duration := nodeMetricsToPBNodeMetrics(spec.Duration)
 	bytes := nodeMetricsToPBNodeMetrics(spec.Bytes)
-	if records == nil && duration == nil && spec.RequestSize == nil && spec.Lookups == nil && spec.Tables == nil &&
+	if records == nil && duration == nil && spec.RequestSize == nil &&
 		bytes == nil && len(spec.Labels) == 0 {
 		return nil
 	}
@@ -97,8 +98,6 @@ func metricsSpecToPBMetrics(spec domain.MetricsSpec) *v1.Metrics {
 		Records:     records,
 		Duration:    duration,
 		RequestSize: spec.RequestSize,
-		Lookups:     spec.Lookups,
-		Tables:      spec.Tables,
 		Bytes:       bytes,
 		Labels:      spec.Labels,
 	}
@@ -114,29 +113,32 @@ func nodeMetricsToPBNodeMetrics(spec domain.NodeMetrics) *v1.NodeMetrics {
 func sourceSpecToPBSource(spec domain.SourceSpec) *v1.Source {
 	pbSpec, _ := structpb.NewValue(spec.Spec)
 	return &v1.Source{
-		Name: spec.Name,
-		Type: spec.Type,
-		Spec: pbSpec.GetStructValue(),
+		Name:    spec.Name,
+		Type:    spec.Type,
+		Spec:    pbSpec.GetStructValue(),
+		Metrics: spec.Metrics,
 	}
 }
 
 func stageSpecToPBStage(spec domain.StageSpec) *v1.Stage {
 	pbSpec, _ := structpb.NewValue(spec.Spec)
 	return &v1.Stage{
-		Name: spec.Name,
-		Type: spec.Type,
-		From: spec.From,
-		Spec: pbSpec.GetStructValue(),
+		Name:    spec.Name,
+		Type:    spec.Type,
+		From:    spec.From,
+		Spec:    pbSpec.GetStructValue(),
+		Metrics: spec.Metrics,
 	}
 }
 
 func sinkSpecToPBSink(spec domain.SinkSpec) *v1.Sink {
 	pbSpec, _ := structpb.NewValue(spec.Spec)
 	return &v1.Sink{
-		Name: spec.Name,
-		Type: spec.Type,
-		From: spec.From,
-		Spec: pbSpec.GetStructValue(),
+		Name:    spec.Name,
+		Type:    spec.Type,
+		From:    spec.From,
+		Spec:    pbSpec.GetStructValue(),
+		Metrics: spec.Metrics,
 	}
 }
 

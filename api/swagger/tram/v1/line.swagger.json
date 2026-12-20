@@ -319,14 +319,6 @@
           "type": "boolean",
           "description": "tram.source.request.size. Defaults to true."
         },
-        "lookups": {
-          "type": "boolean",
-          "description": "The lookup outcomes and values of value map stages, counted per record.\nDefaults to false."
-        },
-        "tables": {
-          "type": "boolean",
-          "description": "The state of the tables of value map stages: entries, staleness,\nconnection and updates. Defaults to true."
-        },
         "bytes": {
           "$ref": "#/definitions/v1NodeMetrics",
           "description": "tram.node.bytes, the size of the OTLP data a node received. Sinks default\nto true, sources and stages to false."
@@ -339,7 +331,7 @@
           "description": "Labels added to every metric of the line. Names are letters, digits and\nunderscores, do not start with a digit or __, and are not one of TRAM's\nown labels."
         }
       },
-      "description": "Chooses the metrics a line records. Unset fields keep their defaults."
+      "description": "Chooses the node metrics a line records, what the core measures around\nevery node. The metrics of a component are chosen at the component. Unset\nfields keep their defaults."
     },
     "v1NodeMetrics": {
       "type": "object",
@@ -385,6 +377,13 @@
         },
         "spec": {
           "type": "object"
+        },
+        "metrics": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "boolean"
+          },
+          "description": "Turns groups of the component's own metrics on or off, by the group's\nname; groups left out keep the component's default."
         }
       }
     },
@@ -399,6 +398,13 @@
         },
         "spec": {
           "type": "object"
+        },
+        "metrics": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "boolean"
+          },
+          "description": "Turns groups of the component's own metrics on or off, by the group's\nname; groups left out keep the component's default."
         }
       }
     },
@@ -416,6 +422,13 @@
         },
         "spec": {
           "type": "object"
+        },
+        "metrics": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "boolean"
+          },
+          "description": "Turns groups of the component's own metrics on or off, by the group's\nname; groups left out keep the component's default."
         }
       }
     }

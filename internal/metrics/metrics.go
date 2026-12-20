@@ -25,6 +25,7 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/metric/noop"
 
 	"github.com/go-tram/tram/internal/core/domain"
 )
@@ -75,4 +76,34 @@ func NodeLabels(line domain.LineContext, node string, extra ...attribute.KeyValu
 // Observe. Build it once per series: it sorts the labels into a set.
 func WithNode(line domain.LineContext, node string, extra ...attribute.KeyValue) metric.MeasurementOption {
 	return metric.WithAttributeSet(attribute.NewSet(NodeLabels(line, node, extra...)...))
+}
+
+// Groups hands out the meters of a component's metric groups: the provider's
+// for a group that is on, one that records nothing for a group that is off.
+// The component builds its instruments the same either way.
+type Groups struct {
+	provider metric.MeterProvider
+	scope    string
+	groups   domain.MetricGroups
+	set      domain.ComponentMetrics
+}
+
+// NewGroups returns the meters of a component with groups, as set by set.
+func NewGroups(
+	provider metric.MeterProvider, scope string, groups domain.MetricGroups, set domain.ComponentMetrics,
+) Groups {
+	return Groups{provider: provider, scope: scope, groups: groups, set: set}
+}
+
+// Meter returns the meter of group.
+func (g Groups) Meter(group string) metric.Meter {
+	if g.provider == nil || !g.groups.Enabled(g.set, group) {
+		return noop.Meter{}
+	}
+	return g.provider.Meter(g.scope)
+}
+
+// Enabled reports whether group is on.
+func (g Groups) Enabled(group string) bool {
+	return g.groups.Enabled(g.set, group)
 }

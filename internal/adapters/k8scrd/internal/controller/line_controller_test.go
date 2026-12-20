@@ -183,6 +183,17 @@ func TestToDomainMapsMetrics(t *testing.T) {
 	}, spec.Metrics)
 }
 
+func TestToDomainMapsComponentMetrics(t *testing.T) {
+	t.Parallel()
+
+	line := newLine("default")
+	line.Spec.Sinks[0].Metrics = map[string]bool{"operations": true}
+
+	spec, err := controller.ToDomain(defaultLine, *line)
+	require.NoError(t, err)
+	assert.Equal(t, domain.ComponentMetrics{"operations": true}, spec.Sinks[0].Metrics)
+}
+
 func TestReconcileRunsOnlyLinesThatReferToTheDepot(t *testing.T) {
 	t.Parallel()
 

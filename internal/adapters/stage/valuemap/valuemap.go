@@ -33,6 +33,7 @@ import (
 	"github.com/go-tram/tram/internal/adapters/stage/valuemap/drivers"
 	"github.com/go-tram/tram/internal/adapters/stage/valuemap/table"
 	"github.com/go-tram/tram/internal/core/domain"
+	"github.com/go-tram/tram/internal/metrics"
 )
 
 const Type = "value_map"
@@ -125,7 +126,8 @@ func newValueMap(
 		return nil, err
 	}
 
-	meter := provider.Meter(meterName)
+	groups := metrics.NewGroups(provider, meterName, MetricGroups(), stage.Metrics)
+	meter := groups.Meter(GroupTables)
 	s := &ValueMap{
 		Stage:        b,
 		sourceAttr:   spec.SourceAttr,
@@ -137,11 +139,11 @@ func newValueMap(
 		stopped:      make(chan struct{}),
 		meter:        meter,
 		line:         line,
-		tablesOn:     line.Metrics.TablesEnabled(),
+		tablesOn:     groups.Enabled(GroupTables),
 		logger:       stageLogger,
 	}
-	if line.Metrics.LookupsEnabled() {
-		s.lookups = newLookupMetrics(line, stage.Name, meter)
+	if groups.Enabled(GroupLookups) {
+		s.lookups = newLookupMetrics(line, stage.Name, groups.Meter(GroupLookups))
 	}
 	return s, nil
 }

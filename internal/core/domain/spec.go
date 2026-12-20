@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"reflect"
 	"regexp"
 )
@@ -42,21 +43,24 @@ func ParseSpec[T any](raw map[string]any, spec T) (T, error) {
 }
 
 type SourceSpec struct {
-	Name string
-	Type string
-	Spec map[string]any
+	Name    string
+	Type    string
+	Spec    map[string]any
+	Metrics ComponentMetrics
 }
 type StageSpec struct {
-	Name string
-	Type string
-	From string
-	Spec map[string]any
+	Name    string
+	Type    string
+	From    string
+	Spec    map[string]any
+	Metrics ComponentMetrics
 }
 type SinkSpec struct {
-	Name string
-	Type string
-	From string
-	Spec map[string]any
+	Name    string
+	Type    string
+	From    string
+	Spec    map[string]any
+	Metrics ComponentMetrics
 }
 type LineSpec struct {
 	Name    string
@@ -74,15 +78,18 @@ type LineSpec struct {
 }
 
 func (s SourceSpec) Equal(o SourceSpec) bool {
-	return s.Name == o.Name && s.Type == o.Type && componentSpecsEqual(s.Spec, o.Spec)
+	return s.Name == o.Name && s.Type == o.Type && componentSpecsEqual(s.Spec, o.Spec) &&
+		maps.Equal(s.Metrics, o.Metrics)
 }
 
 func (s StageSpec) Equal(o StageSpec) bool {
-	return s.Name == o.Name && s.Type == o.Type && s.From == o.From && componentSpecsEqual(s.Spec, o.Spec)
+	return s.Name == o.Name && s.Type == o.Type && s.From == o.From && componentSpecsEqual(s.Spec, o.Spec) &&
+		maps.Equal(s.Metrics, o.Metrics)
 }
 
 func (s SinkSpec) Equal(o SinkSpec) bool {
-	return s.Name == o.Name && s.Type == o.Type && s.From == o.From && componentSpecsEqual(s.Spec, o.Spec)
+	return s.Name == o.Name && s.Type == o.Type && s.From == o.From && componentSpecsEqual(s.Spec, o.Spec) &&
+		maps.Equal(s.Metrics, o.Metrics)
 }
 
 func (s LineSpec) Equal(o LineSpec) bool {

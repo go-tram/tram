@@ -10,6 +10,7 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strings"
 )
 
 // LineContext is what the factories pass on of the line a component
@@ -21,7 +22,8 @@ type LineContext struct {
 	Metrics MetricsSpec
 }
 
-// MetricsSpec chooses the metrics a line records. Every node is a series of
+// MetricsSpec chooses the node metrics a line records: what the core measures
+// around every node, the same for every component. Every node is a series of
 // its own per metric, so lines with many stages, or many alike lines, can
 // leave out what they do not need. Unset fields keep their defaults.
 type MetricsSpec struct {
@@ -34,12 +36,6 @@ type MetricsSpec struct {
 	// RequestSize covers tram.source.request.size, recorded by sources only.
 	// Defaults to true.
 	RequestSize *bool
-	// Lookups covers the lookup outcomes and values of value map stages,
-	// counted per record. Defaults to false.
-	Lookups *bool
-	// Tables covers the state of the tables of value map stages: entries,
-	// staleness, connection and updates. Defaults to true.
-	Tables *bool
 	// Bytes covers tram.node.bytes, the size of the OTLP data a node
 	// received. Sinks default to true, sources and stages to false.
 	Bytes NodeMetrics
@@ -128,23 +124,10 @@ func (m MetricsSpec) RequestSizeEnabled() bool {
 	return valueOr(m.RequestSize, true)
 }
 
-// LookupsEnabled reports whether value map stages count their lookups.
-func (m MetricsSpec) LookupsEnabled() bool {
-	return valueOr(m.Lookups, false)
-}
-
-// TablesEnabled reports whether value map stages report the state of their
-// tables.
-func (m MetricsSpec) TablesEnabled() bool {
-	return valueOr(m.Tables, true)
-}
-
 // Equal compares the effective settings, so an unset field equals its default.
 func (m MetricsSpec) Equal(o MetricsSpec) bool {
 	return m.Records.Equal(o.Records) && m.Duration.Equal(o.Duration) &&
 		m.RequestSizeEnabled() == o.RequestSizeEnabled() &&
-		m.LookupsEnabled() == o.LookupsEnabled() &&
-		m.TablesEnabled() == o.TablesEnabled() &&
 		m.bytesEqual(o) &&
 		maps.Equal(m.Labels, o.Labels)
 }
@@ -173,4 +156,35 @@ func valueOr(value *bool, fallback bool) bool {
 		return fallback
 	}
 	return *value
+}
+
+// ComponentMetrics turns the groups of a component's own metrics on or off, by
+// the group's name. Groups left out keep the component's default.
+type ComponentMetrics map[string]bool
+
+// MetricGroups are the groups of a component's own metrics, each with whether
+// it is on by default. A component without metrics of its own has none.
+type MetricGroups map[string]bool
+
+// Check refuses groups the component does not have.
+func (g MetricGroups) Check(set ComponentMetrics) error {
+	for _, name := range slices.Sorted(maps.Keys(set)) {
+		if _, ok := g[name]; ok {
+			continue
+		}
+		if len(g) == 0 {
+			return fmt.Errorf("%w: %q, the component has no metrics of its own", ErrInvalidMetricGroups, name)
+		}
+		return fmt.Errorf("%w: %q, the component has %s", ErrInvalidMetricGroups, name,
+			strings.Join(slices.Sorted(maps.Keys(g)), ", "))
+	}
+	return nil
+}
+
+// Enabled reports whether the group is on: as set, or else by its default.
+func (g MetricGroups) Enabled(set ComponentMetrics, group string) bool {
+	if on, ok := set[group]; ok {
+		return on
+	}
+	return g[group]
 }

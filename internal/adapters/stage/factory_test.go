@@ -6,15 +6,18 @@
 package stage_test
 
 import (
+	"log/slog"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"log/slog"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 
 	"github.com/go-tram/tram/internal/adapters/stage"
 	"github.com/go-tram/tram/internal/adapters/stage/filter"
+	"github.com/go-tram/tram/internal/adapters/stage/sequence"
+	"github.com/go-tram/tram/internal/adapters/stage/sequencecheck"
 	"github.com/go-tram/tram/internal/adapters/stage/validation"
 	"github.com/go-tram/tram/internal/core/domain"
 )
@@ -104,4 +107,68 @@ func TestFactoryDrivers(t *testing.T) {
 			assert.ErrorContains(t, err, c.expectErr)
 		})
 	}
+}
+
+// A stage records the groups of its own metrics that are on: by default those
+// of the sequence check, the others when the stage turns them on.
+func TestFactoryTurnsMetricGroupsOnAndOff(t *testing.T) {
+	t.Parallel()
+
+	sequenceSpec := func(metrics domain.ComponentMetrics) domain.StageSpec {
+		return domain.StageSpec{Name: "seq", Type: sequence.Type, Metrics: metrics, Spec: map[string]any{
+			"key": map[string]any{"logs": "record.attributes.get_attr('tenant')"}, "burn_markers": true,
+		}}
+	}
+	checkSpec := func(metrics domain.ComponentMetrics) domain.StageSpec {
+		return domain.StageSpec{Name: "check", Type: sequencecheck.Type, Metrics: metrics, Spec: map[string]any{}}
+	}
+	cases := []struct {
+		name string
+		spec domain.StageSpec
+		want []string
+	}{
+		{"sequence by default", sequenceSpec(nil), nil},
+		{"sequence markers", sequenceSpec(domain.ComponentMetrics{sequence.GroupMarkers: true}),
+			[]string{"tram.stage.sequence.burn_markers"}},
+		{"sequence check by default", checkSpec(nil),
+			[]string{"tram.stage.sequence_check.numbers", "tram.stage.sequence_check.unsequenced",
+				"tram.stage.sequence_check.epochs", "tram.stage.sequence_check.waiting"}},
+		{"sequence check without waiting", checkSpec(domain.ComponentMetrics{sequencecheck.GroupWaiting: false}),
+			[]string{"tram.stage.sequence_check.numbers", "tram.stage.sequence_check.unsequenced"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			reader := sdkmetric.NewManualReader()
+			s, err := stage.NewFactory(slog.New(slog.DiscardHandler),
+				stage.WithMeterProvider(sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)))).
+				New(tc.spec, domain.LineContext{Name: "line"})
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = s.Stop() })
+
+			var rm metricdata.ResourceMetrics
+			require.NoError(t, reader.Collect(t.Context(), &rm))
+			var got []string
+			for _, sm := range rm.ScopeMetrics {
+				for _, m := range sm.Metrics {
+					got = append(got, m.Name)
+				}
+			}
+			assert.ElementsMatch(t, tc.want, got)
+		})
+	}
+}
+
+func TestFactoryRefusesUnknownMetricGroups(t *testing.T) {
+	t.Parallel()
+
+	factory := stage.NewFactory(slog.New(slog.DiscardHandler))
+	_, err := factory.New(domain.StageSpec{Name: "f", Type: filter.Type, Metrics: domain.ComponentMetrics{"x": true},
+		Spec: map[string]any{"driver": "cel", "cel": map[string]any{"logs": "true"}}}, domain.LineContext{Name: "line"})
+	require.ErrorIs(t, err, domain.ErrInvalidMetricGroups)
+
+	_, err = factory.New(domain.StageSpec{Name: "c", Type: sequencecheck.Type,
+		Metrics: domain.ComponentMetrics{"markers": true}, Spec: map[string]any{}}, domain.LineContext{Name: "line"})
+	require.ErrorIs(t, err, domain.ErrInvalidMetricGroups)
+	assert.ErrorContains(t, err, "outcomes, waiting")
 }

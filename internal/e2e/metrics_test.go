@@ -37,12 +37,13 @@ func TestMetricsFollowTheNamingContract(t *testing.T) {
 	otel.SetMeterProvider(sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)))
 
 	p := newPipelineWithMetrics(t,
-		// Every metric of the stage is on, so all of them are checked.
-		domain.MetricsSpec{Lookups: new(true), Tables: new(true)},
+		domain.MetricsSpec{},
 		[]domain.StageSpec{{
 			Name: "mapper",
 			Type: "value_map",
 			From: "in",
+			// Every metric of the stage is on, so all of them are checked.
+			Metrics: domain.ComponentMetrics{"lookups": true, "tables": true},
 			Spec: map[string]any{
 				"source_attr": "team",
 				"target_attr": "team.id",

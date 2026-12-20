@@ -27,7 +27,7 @@ This directory records the decisions that shape TRAM, as Architecture Decision R
 | [0021](0021-ui-proxies-the-kubernetes-api.md) | The UI reads and writes through a proxied Kubernetes API | Accepted |
 | [0022](0022-oauth2-proxy-signs-in-to-the-ui.md) | An oauth2-proxy signs users in to the UI | Accepted |
 | [0023](0023-component-reference-from-go.md) | The Go specs are the source of the component reference | Accepted |
-| [0024](0024-value-map-drivers-and-fan-out.md) | value_map gets drivers and maps a key to a list of values | Accepted |
+| [0024](0024-value-map-drivers-and-fan-out.md) | value_map gets drivers and maps a key to a list of values | Accepted; metrics part superseded by 0034 |
 | [0025](0025-lines-depots-and-the-dispatcher.md) | Streams become Lines, Engines Depots, and the Manager the Dispatcher | Accepted |
 | [0026](0026-encrypt-fields-as-one-sealed-attribute.md) | Encryption seals the listed fields into one attribute | Accepted |
 | [0027](0027-claim-check-in-the-broker-source-and-sink.md) | Claim check in the broker source and sink | Accepted, claim format superseded by [0028](0028-claims-are-cloudevents.md) |
@@ -37,6 +37,7 @@ This directory records the decisions that shape TRAM, as Architecture Decision R
 | [0031](0031-close-markers-take-the-next-number.md) | Close markers take the next number | Accepted |
 | [0032](0032-line-labels-and-bytes-in-metrics.md) | Line labels and bytes in metrics | Accepted |
 | [0033](0033-brokers-fail-fast-while-unreachable.md) | Brokers fail fast while unreachable | Accepted |
+| [0034](0034-component-metrics-are-chosen-per-component.md) | Component metrics are chosen per component | Accepted |
 
 ## Writing a Record
 

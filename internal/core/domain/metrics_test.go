@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/go-tram/tram/internal/core/domain"
 )
@@ -97,4 +98,38 @@ func TestValidateMetricLabels(t *testing.T) {
 	} {
 		assert.ErrorIs(t, domain.ValidateMetricLabels(labels), domain.ErrInvalidMetricLabels, "%v", labels)
 	}
+}
+
+func TestMetricGroups(t *testing.T) {
+	t.Parallel()
+
+	groups := domain.MetricGroups{"outcomes": true, "markers": false}
+	require.NoError(t, groups.Check(domain.ComponentMetrics{"markers": true}))
+	require.NoError(t, groups.Check(nil))
+
+	err := groups.Check(domain.ComponentMetrics{"marker": true})
+	require.ErrorIs(t, err, domain.ErrInvalidMetricGroups)
+	require.ErrorContains(t, err, `"marker", the component has markers, outcomes`)
+
+	err = domain.MetricGroups{}.Check(domain.ComponentMetrics{"markers": true})
+	require.ErrorIs(t, err, domain.ErrInvalidMetricGroups)
+	require.ErrorContains(t, err, "has no metrics of its own")
+
+	assert.True(t, groups.Enabled(nil, "outcomes"), "default on")
+	assert.False(t, groups.Enabled(nil, "markers"), "default off")
+	assert.False(t, groups.Enabled(domain.ComponentMetrics{"outcomes": false}, "outcomes"))
+	assert.True(t, groups.Enabled(domain.ComponentMetrics{"markers": true}, "markers"))
+}
+
+func TestStageSpecEqualComparesMetrics(t *testing.T) {
+	t.Parallel()
+
+	a := domain.StageSpec{Name: "s", Type: "sequence"}
+	b := a
+	b.Metrics = domain.ComponentMetrics{"markers": true}
+	assert.False(t, a.Equal(b))
+	assert.True(
+		t,
+		b.Equal(domain.StageSpec{Name: "s", Type: "sequence", Metrics: domain.ComponentMetrics{"markers": true}}),
+	)
 }

@@ -124,6 +124,15 @@ func numbersOf(attrs []*commonpb.KeyValue) numbered {
 	return n
 }
 
+// allGroups turns every group of the stage's metrics on.
+//
+//nolint:gochecknoglobals // a fixture shared by the tests
+var allGroups = domain.ComponentMetrics{
+	sequence.GroupNumbers: true,
+	sequence.GroupMarkers: true,
+	sequence.GroupKeys:    true,
+}
+
 func newStage(t *testing.T, spec map[string]any, opts ...func(*options)) (*sequence.Sequence, *collector) {
 	t.Helper()
 	o := options{provider: noop.NewMeterProvider(), now: time.Now}
@@ -131,7 +140,8 @@ func newStage(t *testing.T, spec map[string]any, opts ...func(*options)) (*seque
 		opt(&o)
 	}
 	s, err := sequence.NewWithClock(
-		domain.StageSpec{Name: "seq", Type: sequence.Type, From: "in", Spec: spec},
+		// Every group is on, so the tests see every metric.
+		domain.StageSpec{Name: "seq", Type: sequence.Type, From: "in", Spec: spec, Metrics: allGroups},
 		validator.New(validator.WithRequiredStructEnabled()),
 		slog.New(slog.DiscardHandler), o.provider, "line", o.now,
 	)
@@ -778,7 +788,7 @@ func TestTheMetricsCarryTheLabelsOfTheLine(t *testing.T) {
 	reader := sdkmetric.NewManualReader()
 	line := domain.LineContext{Name: "line", Metrics: domain.MetricsSpec{Labels: map[string]string{"router_id": "r1"}}}
 	s, err := sequence.New(
-		domain.StageSpec{Name: "seq", Type: sequence.Type, From: "in", Spec: map[string]any{
+		domain.StageSpec{Name: "seq", Type: sequence.Type, From: "in", Metrics: allGroups, Spec: map[string]any{
 			"key": map[string]any{"logs": tenantKey},
 		}},
 		validator.New(validator.WithRequiredStructEnabled()), slog.New(slog.DiscardHandler),

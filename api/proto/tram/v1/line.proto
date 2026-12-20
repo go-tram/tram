@@ -15,6 +15,9 @@ message Source {
   string name = 1 [(buf.validate.field).string.min_len = 1];
   string type = 2 [(buf.validate.field).string.min_len = 1];
   google.protobuf.Struct spec = 3;
+  // Turns groups of the component's own metrics on or off, by the group's
+  // name; groups left out keep the component's default.
+  map<string, bool> metrics = 4;
 }
 
 message Stage {
@@ -22,6 +25,9 @@ message Stage {
   string type = 2 [(buf.validate.field).string.min_len = 1];
   string from = 3;
   google.protobuf.Struct spec = 4;
+  // Turns groups of the component's own metrics on or off, by the group's
+  // name; groups left out keep the component's default.
+  map<string, bool> metrics = 5;
 }
 
 message Sink {
@@ -29,6 +35,9 @@ message Sink {
   string type = 2 [(buf.validate.field).string.min_len = 1];
   string from = 3;
   google.protobuf.Struct spec = 4;
+  // Turns groups of the component's own metrics on or off, by the group's
+  // name; groups left out keep the component's default.
+  map<string, bool> metrics = 5;
 }
 
 // Enables a metric per kind of node. Unset fields keep their defaults.
@@ -41,20 +50,19 @@ message NodeMetrics {
   optional bool sinks = 3;
 }
 
-// Chooses the metrics a line records. Unset fields keep their defaults.
+// Chooses the node metrics a line records, what the core measures around
+// every node. The metrics of a component are chosen at the component. Unset
+// fields keep their defaults.
 message Metrics {
+  // The value map settings moved to the metrics of the stage.
+  reserved 4, 5;
+  reserved "lookups", "tables";
   // tram.node.records and tram.node.records.out.
   NodeMetrics records = 1;
   // tram.node.duration.
   NodeMetrics duration = 2;
   // tram.source.request.size. Defaults to true.
   optional bool request_size = 3;
-  // The lookup outcomes and values of value map stages, counted per record.
-  // Defaults to false.
-  optional bool lookups = 4;
-  // The state of the tables of value map stages: entries, staleness,
-  // connection and updates. Defaults to true.
-  optional bool tables = 5;
   // tram.node.bytes, the size of the OTLP data a node received. Sinks default
   // to true, sources and stages to false.
   NodeMetrics bytes = 6;

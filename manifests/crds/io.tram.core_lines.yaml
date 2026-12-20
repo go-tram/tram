@@ -71,8 +71,9 @@ spec:
                 x-kubernetes-list-type: map
               metrics:
                 description: |-
-                  Metrics chooses the metrics the line records; unset fields keep their
-                  defaults.
+                  Metrics chooses the node metrics the line records, what the core
+                  measures around every node; unset fields keep their defaults. The
+                  metrics of a component are chosen at the component.
                 properties:
                   bytes:
                     description: |-
@@ -121,11 +122,6 @@ spec:
                         'outcome', 'encoding', 'body', 'op']))
                     - message: label values are at most 256 characters
                       rule: self.all(k, self[k].size() <= 256)
-                  lookups:
-                    description: |-
-                      Lookups covers the lookup outcomes and values of value map stages,
-                      counted per record. Defaults to false.
-                    type: boolean
                   records:
                     description: Records covers tram.node.records and tram.node.records.out.
                     properties:
@@ -143,17 +139,19 @@ spec:
                     description: RequestSize covers tram.source.request.size. Defaults
                       to true.
                     type: boolean
-                  tables:
-                    description: |-
-                      Tables covers the state of the tables of value map stages. Defaults to
-                      true.
-                    type: boolean
                 type: object
               sinks:
                 items:
                   properties:
                     from:
                       type: string
+                    metrics:
+                      additionalProperties:
+                        type: boolean
+                      description: |-
+                        Metrics turns groups of the component's own metrics on or off, by the
+                        group's name; groups left out keep the component's default.
+                      type: object
                     name:
                       type: string
                     spec:
@@ -172,6 +170,13 @@ spec:
                 type: array
               source:
                 properties:
+                  metrics:
+                    additionalProperties:
+                      type: boolean
+                    description: |-
+                      Metrics turns groups of the component's own metrics on or off, by the
+                      group's name; groups left out keep the component's default.
+                    type: object
                   name:
                     type: string
                   spec:
@@ -191,6 +196,13 @@ spec:
                   properties:
                     from:
                       type: string
+                    metrics:
+                      additionalProperties:
+                        type: boolean
+                      description: |-
+                        Metrics turns groups of the component's own metrics on or off, by the
+                        group's name; groups left out keep the component's default.
+                      type: object
                     name:
                       type: string
                     spec:

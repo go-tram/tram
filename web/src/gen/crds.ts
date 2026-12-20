@@ -1522,8 +1522,9 @@ export interface LineResource {
       name: string;
     }[];
     /**
-     * Metrics chooses the metrics the line records; unset fields keep their
-     * defaults.
+     * Metrics chooses the node metrics the line records, what the core
+     * measures around every node; unset fields keep their defaults. The
+     * metrics of a component are chosen at the component.
      */
     metrics?: {
       /**
@@ -1570,11 +1571,6 @@ export interface LineResource {
         [k: string]: string | undefined;
       };
       /**
-       * Lookups covers the lookup outcomes and values of value map stages,
-       * counted per record. Defaults to false.
-       */
-      lookups?: boolean;
-      /**
        * Records covers tram.node.records and tram.node.records.out.
        */
       records?: {
@@ -1595,14 +1591,16 @@ export interface LineResource {
        * RequestSize covers tram.source.request.size. Defaults to true.
        */
       request_size?: boolean;
-      /**
-       * Tables covers the state of the tables of value map stages. Defaults to
-       * true.
-       */
-      tables?: boolean;
     };
     sinks: {
       from: string;
+      /**
+       * Metrics turns groups of the component's own metrics on or off, by the
+       * group's name; groups left out keep the component's default.
+       */
+      metrics?: {
+        [k: string]: boolean | undefined;
+      };
       name: string;
       /**
        * Spec is the component specific configuration. It is passed through
@@ -1614,6 +1612,13 @@ export interface LineResource {
       type: string;
     }[];
     source: {
+      /**
+       * Metrics turns groups of the component's own metrics on or off, by the
+       * group's name; groups left out keep the component's default.
+       */
+      metrics?: {
+        [k: string]: boolean | undefined;
+      };
       name: string;
       /**
        * Spec is the component specific configuration. It is passed through
@@ -1626,6 +1631,13 @@ export interface LineResource {
     };
     stages?: {
       from: string;
+      /**
+       * Metrics turns groups of the component's own metrics on or off, by the
+       * group's name; groups left out keep the component's default.
+       */
+      metrics?: {
+        [k: string]: boolean | undefined;
+      };
       name: string;
       /**
        * Spec is the component specific configuration. It is passed through

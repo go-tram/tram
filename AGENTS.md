@@ -49,7 +49,7 @@ Tram is a cloud-native, in-memory data pipeline framework that:
 
 - **Metric naming contract:** done on `feature/metric_validation`. `internal/metrics` holds the prefix, attribute keys and kind values; `internal/core/metrics.go` and `internal/adapters/stage/valuemap/valuemap.go` build their names and labels from it; docs/content/guide/metrics.md documents the schema; `TestMetricsFollowTheNamingContract` in `internal/e2e/` collects every instrument of a running pipeline and asserts name grammar, label keys, the line label, and description and unit, so a component that ignores the contract fails a test.
   Context: introduced with the line-labeled value_map metrics on the buffer-stage branch.
-- Declarative on/off for the metrics of components: done with ADR 0024. A line's `metrics` has `lookups` and `tables` for `value_map`, and the factories pass the line's metrics settings to the components (`domain.LineContext`); a further component's metrics get a field there.
+- Declarative on/off for the metrics of components: ADR 0034. Node metrics (core) are chosen per kind in the line's `metrics`; a component's own metrics come in groups chosen in the node's `metrics` (`domain.ComponentMetrics`). A component declares `MetricGroups()` with defaults, builds its instruments from `metrics.NewGroups(...).Meter(group)` (a noop meter when off), and the stage factory's `metricGroups` lists it so unknown groups are refused. Off by default, `sequence_check` on.
 
 ### Review Focus Areas
 

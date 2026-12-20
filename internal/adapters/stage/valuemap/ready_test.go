@@ -79,7 +79,7 @@ func fakeStage(
 	tbl *fakeTable,
 	readyTimeout string,
 	provider metric.MeterProvider,
-	metrics domain.MetricsSpec,
+	metrics domain.ComponentMetrics,
 ) (*valuemap.ValueMap, *capture) {
 	t.Helper()
 	spec := map[string]any{
@@ -90,9 +90,9 @@ func fakeStage(
 		spec["ready_timeout"] = readyTimeout
 	}
 	s, err := valuemap.NewWithDrivers(
-		domain.StageSpec{Name: "mapper", From: "source", Spec: spec},
+		domain.StageSpec{Name: "mapper", From: "source", Spec: spec, Metrics: metrics},
 		validator.New(), slog.Default(), provider,
-		domain.LineContext{Name: "telemetry", Metrics: metrics},
+		domain.LineContext{Name: "telemetry"},
 		driver.Set[table.Driver]{"fake": fakeDriver{table: tbl}},
 	)
 	require.NoError(t, err)
@@ -106,7 +106,7 @@ func TestTableIsNotStartedByNew(t *testing.T) {
 	t.Parallel()
 
 	tbl := newFakeTable(nil)
-	s, _ := fakeStage(t, tbl, "", otel.GetMeterProvider(), domain.MetricsSpec{})
+	s, _ := fakeStage(t, tbl, "", otel.GetMeterProvider(), nil)
 	started, _ := tbl.state()
 	assert.False(t, started, "a stage created only to validate a line does not load its table")
 
@@ -120,7 +120,7 @@ func TestReadyWaitsForTheTable(t *testing.T) {
 	t.Parallel()
 
 	tbl := newFakeTable(map[string][]string{team0: {"a"}})
-	s, _ := fakeStage(t, tbl, "", otel.GetMeterProvider(), domain.MetricsSpec{})
+	s, _ := fakeStage(t, tbl, "", otel.GetMeterProvider(), nil)
 
 	result := make(chan error, 1)
 	go func() { result <- s.Ready(t.Context()) }()
@@ -141,14 +141,14 @@ func TestReadyWaitsForTheTable(t *testing.T) {
 func TestReadyTimesOut(t *testing.T) {
 	t.Parallel()
 
-	s, _ := fakeStage(t, newFakeTable(nil), "20ms", otel.GetMeterProvider(), domain.MetricsSpec{})
+	s, _ := fakeStage(t, newFakeTable(nil), "20ms", otel.GetMeterProvider(), nil)
 	require.ErrorIs(t, s.Ready(t.Context()), valuemap.ErrTableNotReady)
 }
 
 func TestStopEndsTheWaitForReady(t *testing.T) {
 	t.Parallel()
 
-	s, _ := fakeStage(t, newFakeTable(nil), "", otel.GetMeterProvider(), domain.MetricsSpec{})
+	s, _ := fakeStage(t, newFakeTable(nil), "", otel.GetMeterProvider(), nil)
 	result := make(chan error, 1)
 	go func() { result <- s.Ready(context.Background()) }()
 	time.Sleep(20 * time.Millisecond)
@@ -165,7 +165,7 @@ func TestNotifyWaitsForTheTable(t *testing.T) {
 	t.Parallel()
 
 	tbl := newFakeTable(map[string][]string{team0: {"a", "b"}})
-	s, out := fakeStage(t, tbl, "", otel.GetMeterProvider(), domain.MetricsSpec{})
+	s, out := fakeStage(t, tbl, "", otel.GetMeterProvider(), nil)
 
 	result := make(chan error, 1)
 	go func() {
@@ -184,7 +184,7 @@ func TestNotifyWaitsForTheTable(t *testing.T) {
 func TestNotifyFailsWhenTheTableIsNotReady(t *testing.T) {
 	t.Parallel()
 
-	s, out := fakeStage(t, newFakeTable(nil), "20ms", otel.GetMeterProvider(), domain.MetricsSpec{})
+	s, out := fakeStage(t, newFakeTable(nil), "20ms", otel.GetMeterProvider(), nil)
 	err := s.Notify(t.Context(), logs([]*logspb.LogRecord{record(stringAttr("team", team0))}))
 	require.ErrorIs(t, err, valuemap.ErrTableNotReady)
 	require.NotErrorIs(t, err, domain.ErrEventRejected, "the event can be retried")
@@ -219,14 +219,30 @@ func TestMetricsDefaults(t *testing.T) {
 	reader, provider := newReader(t)
 	tbl := newFakeTable(map[string][]string{team0: {"a"}})
 	close(tbl.ready)
-	s, _ := fakeStage(t, tbl, "", provider, domain.MetricsSpec{})
+	s, _ := fakeStage(t, tbl, "", provider, nil)
 	require.NoError(t, s.Notify(t.Context(), logs([]*logspb.LogRecord{record(stringAttr("team", team0))})))
 
 	metrics := collect(t, reader)
 	assert.NotContains(t, metrics, "tram.stage.value_map.mapped", "lookups are off by default")
 	assert.NotContains(t, metrics, "tram.stage.value_map.values", "lookups are off by default")
 	for _, name := range []string{"keys", "values", "staleness", "connected", "updates"} {
-		assert.Contains(t, metrics, "tram.stage.value_map.table."+name, "tables are on by default")
+		assert.NotContains(t, metrics, "tram.stage.value_map.table."+name, "tables are off by default")
+	}
+}
+
+func TestTableMetrics(t *testing.T) {
+	t.Parallel()
+
+	reader, provider := newReader(t)
+	tbl := newFakeTable(map[string][]string{team0: {"a"}})
+	close(tbl.ready)
+	s, _ := fakeStage(t, tbl, "", provider, domain.ComponentMetrics{valuemap.GroupTables: true})
+	require.NoError(t, s.Notify(t.Context(), logs([]*logspb.LogRecord{record(stringAttr("team", team0))})))
+
+	metrics := collect(t, reader)
+	assert.NotContains(t, metrics, "tram.stage.value_map.mapped", "lookups stay off")
+	for _, name := range []string{"keys", "values", "staleness", "connected", "updates"} {
+		assert.Contains(t, metrics, "tram.stage.value_map.table."+name)
 	}
 
 	updates, ok := metrics["tram.stage.value_map.table.updates"].(metricdata.Sum[int64])
@@ -251,7 +267,7 @@ func TestMetricsTurnedAround(t *testing.T) {
 	reader, provider := newReader(t)
 	tbl := newFakeTable(map[string][]string{team0: {"a", "b"}})
 	close(tbl.ready)
-	s, _ := fakeStage(t, tbl, "", provider, domain.MetricsSpec{Lookups: new(true), Tables: new(false)})
+	s, _ := fakeStage(t, tbl, "", provider, domain.ComponentMetrics{valuemap.GroupLookups: true})
 	require.NoError(t, s.Notify(t.Context(), logs([]*logspb.LogRecord{
 		record(stringAttr("team", team0)),
 		record(stringAttr("team", team1)),

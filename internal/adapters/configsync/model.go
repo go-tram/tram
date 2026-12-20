@@ -12,21 +12,24 @@ import (
 )
 
 type SourceSpec struct {
-	Name string         `json:"name"`
-	Type string         `json:"type"`
-	Spec map[string]any `json:"spec"`
+	Name    string          `json:"name"`
+	Type    string          `json:"type"`
+	Spec    map[string]any  `json:"spec"`
+	Metrics map[string]bool `json:"metrics,omitempty"`
 }
 type StageSpec struct {
-	Name string         `json:"name"`
-	Type string         `json:"type"`
-	From string         `json:"from"`
-	Spec map[string]any `json:"spec"`
+	Name    string          `json:"name"`
+	Type    string          `json:"type"`
+	From    string          `json:"from"`
+	Spec    map[string]any  `json:"spec"`
+	Metrics map[string]bool `json:"metrics,omitempty"`
 }
 type SinkSpec struct {
-	Name string         `json:"name"`
-	Type string         `json:"type"`
-	From string         `json:"from"`
-	Spec map[string]any `json:"spec"`
+	Name    string          `json:"name"`
+	Type    string          `json:"type"`
+	From    string          `json:"from"`
+	Spec    map[string]any  `json:"spec"`
+	Metrics map[string]bool `json:"metrics,omitempty"`
 }
 type LineSpec struct {
 	Name    string       `json:"name"`
@@ -44,8 +47,6 @@ type MetricsSpec struct {
 	Records     *NodeMetricsSpec  `json:"records,omitempty"`
 	Duration    *NodeMetricsSpec  `json:"duration,omitempty"`
 	RequestSize *bool             `json:"request_size,omitempty"`
-	Lookups     *bool             `json:"lookups,omitempty"`
-	Tables      *bool             `json:"tables,omitempty"`
 	Bytes       *NodeMetricsSpec  `json:"bytes,omitempty"`
 	Labels      map[string]string `json:"labels,omitempty"`
 }
@@ -64,8 +65,6 @@ func (m *MetricsSpec) asDomain() domain.MetricsSpec {
 		Records:     m.Records.asDomain(),
 		Duration:    m.Duration.asDomain(),
 		RequestSize: m.RequestSize,
-		Lookups:     m.Lookups,
-		Tables:      m.Tables,
 		Bytes:       m.Bytes.asDomain(),
 		Labels:      m.Labels,
 	}
@@ -83,13 +82,11 @@ func metricsFromDomain(m domain.MetricsSpec) *MetricsSpec {
 		Records:     nodeMetricsFromDomain(m.Records),
 		Duration:    nodeMetricsFromDomain(m.Duration),
 		RequestSize: m.RequestSize,
-		Lookups:     m.Lookups,
-		Tables:      m.Tables,
 		Bytes:       nodeMetricsFromDomain(m.Bytes),
 		Labels:      m.Labels,
 	}
 	if spec.Records == nil && spec.Duration == nil && spec.RequestSize == nil &&
-		spec.Lookups == nil && spec.Tables == nil && spec.Bytes == nil && len(spec.Labels) == 0 {
+		spec.Bytes == nil && len(spec.Labels) == 0 {
 		return nil
 	}
 	return spec
@@ -114,29 +111,32 @@ func (s *Line) AsDomain() *domain.LineSpec {
 	stages := make([]domain.StageSpec, 0, len(s.Line.Stages))
 	for _, stage := range s.Line.Stages {
 		stages = append(stages, domain.StageSpec{
-			Name: stage.Name,
-			Type: stage.Type,
-			From: stage.From,
-			Spec: stage.Spec,
+			Name:    stage.Name,
+			Type:    stage.Type,
+			From:    stage.From,
+			Spec:    stage.Spec,
+			Metrics: stage.Metrics,
 		})
 	}
 
 	sinks := make([]domain.SinkSpec, 0, len(s.Line.Sinks))
 	for _, sink := range s.Line.Sinks {
 		sinks = append(sinks, domain.SinkSpec{
-			Name: sink.Name,
-			Type: sink.Type,
-			From: sink.From,
-			Spec: sink.Spec,
+			Name:    sink.Name,
+			Type:    sink.Type,
+			From:    sink.From,
+			Spec:    sink.Spec,
+			Metrics: sink.Metrics,
 		})
 	}
 
 	return &domain.LineSpec{
 		Name: s.Line.Name,
 		Source: domain.SourceSpec{
-			Name: s.Line.Source.Name,
-			Type: s.Line.Source.Type,
-			Spec: s.Line.Source.Spec,
+			Name:    s.Line.Source.Name,
+			Type:    s.Line.Source.Type,
+			Spec:    s.Line.Source.Spec,
+			Metrics: s.Line.Source.Metrics,
 		},
 		Stages:    stages,
 		Sinks:     sinks,
@@ -149,20 +149,22 @@ func LineFromDomain(spec domain.LineSpec) *Line {
 	stages := make([]StageSpec, 0, len(spec.Stages))
 	for _, stage := range spec.Stages {
 		stages = append(stages, StageSpec{
-			Name: stage.Name,
-			Type: stage.Type,
-			From: stage.From,
-			Spec: stage.Spec,
+			Name:    stage.Name,
+			Type:    stage.Type,
+			From:    stage.From,
+			Spec:    stage.Spec,
+			Metrics: stage.Metrics,
 		})
 	}
 
 	sinks := make([]SinkSpec, 0, len(spec.Sinks))
 	for _, sink := range spec.Sinks {
 		sinks = append(sinks, SinkSpec{
-			Name: sink.Name,
-			Type: sink.Type,
-			From: sink.From,
-			Spec: sink.Spec,
+			Name:    sink.Name,
+			Type:    sink.Type,
+			From:    sink.From,
+			Spec:    sink.Spec,
+			Metrics: sink.Metrics,
 		})
 	}
 
@@ -170,9 +172,10 @@ func LineFromDomain(spec domain.LineSpec) *Line {
 		Line: LineSpec{
 			Name: spec.Name,
 			Source: SourceSpec{
-				Name: spec.Source.Name,
-				Type: spec.Source.Type,
-				Spec: spec.Source.Spec,
+				Name:    spec.Source.Name,
+				Type:    spec.Source.Type,
+				Spec:    spec.Source.Spec,
+				Metrics: spec.Source.Metrics,
 			},
 			Stages:    stages,
 			Sinks:     sinks,

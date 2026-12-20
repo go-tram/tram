@@ -809,7 +809,12 @@ Give every line one source that owns it and change it only there:
 
 ## 📊 Metrics
 
-`GET /metrics` on the HTTP API serves TRAM's metrics in the Prometheus format, for Prometheus or any other scraper. By default the source and the sinks of every line are measured, whatever their type, and the stages are not; see [Choosing the metrics of a line](#choosing-the-metrics-of-a-line):
+`GET /metrics` on the HTTP API serves TRAM's metrics in the Prometheus format, for Prometheus or any other scraper. They come in two kinds:
+
+- **Node metrics** are what the core measures around every node, whatever its type: records, bytes and durations. By default the source and the sinks of every line are measured and the stages are not; a line chooses them in its `metrics`, see [Choosing the metrics of a line](#choosing-the-metrics-of-a-line). They are listed below
+- **Component metrics** are what a component measures itself, like the numbers a `sequence_check` stage checked. They are off by default, except those of the `sequence_check` stage; a component chooses them in its own `metrics`, see [Choosing the metrics of a component](#choosing-the-metrics-of-a-component). They are listed with each component in [COMPONENTS.md](COMPONENTS.md)
+
+The node metrics:
 
 To check that every event arrived, number the events and check the numbers downstream; [Checking Delivery End to End](#checking-delivery-end-to-end) shows how, with these metrics and without them.
 
@@ -852,7 +857,7 @@ A stage that drops every record of a signal, such as a `filter` whose CEL expres
 
 ### Choosing the metrics of a line
 
-Every node is a series of its own per metric, so many lines with several stages each add up to many series. The optional `metrics` field of a line turns each metric on or off per kind of node; fields left out keep their defaults:
+Every node is a series of its own per metric, so many lines with several stages each add up to many series. The optional `metrics` field of a line turns each node metric on or off per kind of node; fields left out keep their defaults:
 
 | Field | Metrics | Defaults |
 |-------|---------|----------|
@@ -860,8 +865,6 @@ Every node is a series of its own per metric, so many lines with several stages 
 | `duration` | `tram_node_duration_seconds` | `source: true`, `stages: false`, `sinks: true` |
 | `request_size` | `tram_source_request_size_bytes` | `true` |
 | `bytes` | `tram_node_bytes_total` | `source: false`, `stages: false`, `sinks: true`; a source's sizes are in `tram_source_request_size_bytes` |
-| `lookups` | the lookup counters of [`value_map`](COMPONENTS.md#value-map-stage) stages, per record | `false` |
-| `tables` | the table metrics of [`value_map`](COMPONENTS.md#value-map-stage) stages: size, staleness, connection, updates | `true` |
 
 To see what each stage of a line drops and how long it takes:
 
@@ -875,6 +878,39 @@ To see what each stage of a line drops and how long it takes:
 The field also sets the labels of the line's metrics, see [Labelling the metrics of a line](#labelling-the-metrics-of-a-line).
 
 The field is part of the line in the API, in the files of the file sync and in the `Line` resource of the Kubernetes operator (`spec.metrics`). Changing it rewires the line's stages and sinks but keeps its source running. Series of a node that stops being measured stay at their last value until TRAM restarts.
+
+### Choosing the metrics of a component
+
+A component's own metrics come in groups, and the optional `metrics` field of the source, a stage or a sink turns each group on or off by its name; groups left out keep their defaults. A group the component does not have is refused, as is any group for a component without metrics of its own:
+
+```yaml
+stages:
+  - name: sequence
+    type: sequence
+    from: in
+    metrics: { markers: true }      # the marker counters, the rest stays off
+    spec: { ... }
+  - name: check
+    type: sequence_check
+    from: sequence
+    metrics: { waiting: false }     # the outcomes stay on
+    spec: { ... }
+```
+
+| Component | Group | Metrics | Default |
+|-----------|-------|---------|---------|
+| [`sequence`](COMPONENTS.md#sequence-stage) | `numbers` | numbers given and burned, records left unnumbered | `false` |
+| | `markers` | burn and close markers by outcome | `false` |
+| | `keys` | keys counted, counters forgotten | `false` |
+| [`sequence_check`](COMPONENTS.md#sequence-check-stage) | `outcomes` | numbers checked by outcome, records without a number | `true` |
+| | `waiting` | epochs tracked, numbers still awaited | `true` |
+| [`transform`](COMPONENTS.md#transform-stage) | `failures` | statements that failed | `false` |
+| [`value_map`](COMPONENTS.md#value-map-stage) | `lookups` | lookup outcomes and values, counted per record | `false` |
+| | `tables` | size, staleness, connection and updates of the table | `false` |
+
+The `sequence_check` stage is the exception that records its metrics by default: they are the evidence it exists for. The metrics of the `sequence` stage only explain what a check counts, e.g. whether a lost number belongs to a burn marker that was dropped.
+
+Like the node metrics, a component's labels are those of its line, see [Labelling the metrics of a line](#labelling-the-metrics-of-a-line). The field is part of the line in the API, in the files of the file sync and in the `Line` resource of the Kubernetes operator. Changing it rewires the component.
 
 ### Labelling the metrics of a line
 

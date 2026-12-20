@@ -34,6 +34,7 @@ import (
 	"github.com/go-tram/tram/internal/adapters/stage/base"
 	"github.com/go-tram/tram/internal/adapters/stage/sequence"
 	"github.com/go-tram/tram/internal/core/domain"
+	"github.com/go-tram/tram/internal/metrics"
 )
 
 const Type = "sequence_check"
@@ -136,7 +137,8 @@ func newCheck(
 		return nil, fmt.Errorf("%w: key: %w", ErrInvalidSpec, err)
 	}
 	c.tracker = newTracker(gapTimeout, idleTTL, now())
-	c.metrics = newStageMetrics(provider.Meter(meterName), line, stage.Name, c.tracker.stats)
+	c.metrics = newStageMetrics(metrics.NewGroups(provider, meterName, MetricGroups(), stage.Metrics),
+		line, stage.Name, c.tracker.stats)
 	return c, nil
 }
 

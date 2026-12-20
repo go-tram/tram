@@ -18,6 +18,23 @@ import (
 // meterName names the meter the metrics of the stage are created with.
 const meterName = "github.com/go-tram/tram/internal/adapters/stage/sequence"
 
+// The groups of the stage's own metrics.
+const (
+	// GroupNumbers are the numbers given and burned and the records left
+	// unnumbered.
+	GroupNumbers = "numbers"
+	// GroupMarkers are the burn and close markers by outcome.
+	GroupMarkers = "markers"
+	// GroupKeys are the keys counted and the counters forgotten.
+	GroupKeys = "keys"
+)
+
+// MetricGroups are the groups of the stage's own metrics, all off by default:
+// they explain what a sequence check counts, the evidence is the check's.
+func MetricGroups() domain.MetricGroups {
+	return domain.MetricGroups{GroupNumbers: false, GroupMarkers: false, GroupKeys: false}
+}
+
 // stageMetrics are the metrics of one sequence stage. A counter that could
 // not be created stays nil and records nothing. Every series a stage can
 // record starts at zero: a series that first appears with its first count
@@ -35,13 +52,14 @@ type stageMetrics struct {
 }
 
 func newStageMetrics(
-	meter metric.Meter,
+	groups metrics.Groups,
 	line domain.LineContext, node string,
 	signals []domain.Signal,
 	keys func() int,
 	burnMarkers, closeMarkers bool,
 ) *stageMetrics {
 	m := &stageMetrics{line: line, node: node}
+	meter := groups.Meter(GroupNumbers)
 	m.numbers, _ = meter.Int64Counter(metrics.Name("stage", Type, "numbers"),
 		metric.WithUnit("{number}"),
 		metric.WithDescription("Numbers the stage assigned: one per event and key"))
@@ -51,17 +69,18 @@ func newStageMetrics(
 	m.unkeyed, _ = meter.Int64Counter(metrics.Name("stage", Type, "unkeyed"),
 		metric.WithUnit("{record}"),
 		metric.WithDescription("Records passed on unnumbered because their key is empty"))
+	meter = groups.Meter(GroupKeys)
 	m.evictions, _ = meter.Int64Counter(metrics.Name("stage", Type, "evictions"),
 		metric.WithUnit("{key}"),
 		metric.WithDescription("Counters forgotten, by idle_ttl or max_keys; their keys start a new epoch"))
 	if burnMarkers {
-		m.markers, _ = meter.Int64Counter(metrics.Name("stage", Type, "burn_markers"),
+		m.markers, _ = groups.Meter(GroupMarkers).Int64Counter(metrics.Name("stage", Type, "burn_markers"),
 			metric.WithUnit("{event}"),
 			metric.WithDescription("Burn markers by outcome: sent, failed after retries, or dropped "+
 				"because the queue was full or the stage stopped"))
 	}
 	if closeMarkers {
-		m.closes, _ = meter.Int64Counter(metrics.Name("stage", Type, "close_markers"),
+		m.closes, _ = groups.Meter(GroupMarkers).Int64Counter(metrics.Name("stage", Type, "close_markers"),
 			metric.WithUnit("{epoch}"),
 			metric.WithDescription("Close markers by outcome, one per epoch: sent, failed after retries, or "+
 				"dropped because the queue was full or the stage stopped"))

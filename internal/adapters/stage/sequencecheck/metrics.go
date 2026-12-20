@@ -18,6 +18,21 @@ import (
 // meterName names the meter the metrics of the stage are created with.
 const meterName = "github.com/go-tram/tram/internal/adapters/stage/sequencecheck"
 
+// The groups of the stage's own metrics.
+const (
+	// GroupOutcomes are the numbers checked by outcome and the records
+	// without a number.
+	GroupOutcomes = "outcomes"
+	// GroupWaiting are the epochs tracked and the numbers still awaited.
+	GroupWaiting = "waiting"
+)
+
+// MetricGroups are the groups of the stage's own metrics. Unlike those of
+// other components they are on by default: they are what the stage is for.
+func MetricGroups() domain.MetricGroups {
+	return domain.MetricGroups{GroupOutcomes: true, GroupWaiting: true}
+}
+
 // stageMetrics are the metrics of one sequence check stage. A counter that
 // could not be created stays nil and records nothing. Every series a stage can
 // record starts at zero: a series that first appears with its first count,
@@ -31,8 +46,11 @@ type stageMetrics struct {
 	reg         metric.Registration
 }
 
-func newStageMetrics(meter metric.Meter, line domain.LineContext, node string, stats func() (int, int)) *stageMetrics {
+func newStageMetrics(
+	groups metrics.Groups, line domain.LineContext, node string, stats func() (int, int),
+) *stageMetrics {
 	m := &stageMetrics{line: line, node: node, byOutcome: map[string]metric.AddOption{}}
+	meter := groups.Meter(GroupOutcomes)
 	for _, outcome := range outcomes() {
 		m.byOutcome[outcome] = m.with(metrics.LabelOutcome, outcome)
 	}
@@ -48,6 +66,7 @@ func newStageMetrics(meter metric.Meter, line domain.LineContext, node string, s
 		metric.WithUnit("{record}"),
 		metric.WithDescription("Records without an epoch or number, which the stage cannot check"))
 	m.zero()
+	meter = groups.Meter(GroupWaiting)
 	epochs, errEpochs := meter.Int64ObservableGauge(metrics.Name("stage", Type, "epochs"),
 		metric.WithUnit("{epoch}"),
 		metric.WithDescription("Epochs the stage tracks"))

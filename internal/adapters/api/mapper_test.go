@@ -69,3 +69,20 @@ func TestMapperMapsSuspended(t *testing.T) {
 	assert.False(t, spec.Suspended)
 	assert.False(t, api.LineSpecToPBLine(spec).GetSuspended())
 }
+
+func TestMapperMapsComponentMetrics(t *testing.T) {
+	t.Parallel()
+
+	line := &v1.Line{
+		Name:   "s",
+		Source: &v1.Source{Name: "in", Type: "otlp"},
+		Stages: []*v1.Stage{{Name: "seq", Type: "sequence", From: "in", Metrics: map[string]bool{"markers": true}}},
+		Sinks:  []*v1.Sink{{Name: "out", Type: "noop", From: "seq"}},
+	}
+
+	spec := api.PBLineToLineSpec(line)
+	assert.Equal(t, domain.ComponentMetrics{"markers": true}, spec.Stages[0].Metrics)
+	assert.Empty(t, spec.Sinks[0].Metrics)
+	assert.Equal(t, map[string]bool{"markers": true}, api.LineSpecToPBLine(spec).GetStages()[0].GetMetrics(),
+		"a response shows the metrics the stage sets")
+}

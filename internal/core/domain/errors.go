@@ -29,6 +29,7 @@ var (
 	ErrLineNotFound         = errors.New("line not found")
 	ErrInvalidLineName      = errors.New("line name is invalid")
 	ErrInvalidMetricLabels  = errors.New("metric labels are invalid")
+	ErrInvalidMetricGroups  = errors.New("metric groups are invalid")
 	ErrLineStopFailed       = errors.New("line stop failed")
 	ErrLineWireFailed       = errors.New("line wire failed")
 	ErrLineBuildFailed      = errors.New("line build failed")

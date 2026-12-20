@@ -1,6 +1,6 @@
 # 0024: value_map Gets Drivers and Maps a Key to a List of Values
 
-- **Status:** Accepted
+- **Status:** Accepted; the metrics part is superseded by [0034](0034-component-metrics-are-chosen-per-component.md)
 - **Date:** 2026-12-09
 
 ## Context

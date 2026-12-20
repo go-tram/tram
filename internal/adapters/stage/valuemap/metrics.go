@@ -22,6 +22,20 @@ import (
 // Prometheus format like the core's metrics.
 const meterName = "github.com/go-tram/tram/internal/adapters/stage/valuemap"
 
+// The groups of the stage's own metrics.
+const (
+	// GroupLookups are the lookup outcomes and values, counted per record.
+	GroupLookups = "lookups"
+	// GroupTables are the state of the table: size, staleness, connection
+	// and updates.
+	GroupTables = "tables"
+)
+
+// MetricGroups are the groups of the stage's own metrics, all off by default.
+func MetricGroups() domain.MetricGroups {
+	return domain.MetricGroups{GroupLookups: false, GroupTables: false}
+}
+
 // Outcomes of a lookup, in the order of their counters. A miss is a defined
 // state, not an error: the record receives the default value.
 const (

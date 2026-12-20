@@ -58,6 +58,9 @@ func NewFactory(logger *slog.Logger, opts ...Option) *Factory {
 }
 
 func (f *Factory) New(spec domain.StageSpec, line domain.LineContext) (domain.Stage, error) {
+	if err := metricGroups(spec.Type).Check(spec.Metrics); err != nil {
+		return nil, err
+	}
 	switch spec.Type {
 	case noop.Type:
 		return noop.New(spec, f.validator, f.logger)
@@ -83,5 +86,22 @@ func (f *Factory) New(spec domain.StageSpec, line domain.LineContext) (domain.St
 		return sequencecheck.New(spec, f.validator, f.logger, f.provider, line)
 	default:
 		return nil, fmt.Errorf("%w: %q", domain.ErrInvalidStageType, spec.Type)
+	}
+}
+
+// metricGroups are the groups of the own metrics of the stages of typ; most
+// stages have none.
+func metricGroups(typ string) domain.MetricGroups {
+	switch typ {
+	case valuemap.Type:
+		return valuemap.MetricGroups()
+	case transform.Type:
+		return transform.MetricGroups()
+	case sequence.Type:
+		return sequence.MetricGroups()
+	case sequencecheck.Type:
+		return sequencecheck.MetricGroups()
+	default:
+		return nil
 	}
 }

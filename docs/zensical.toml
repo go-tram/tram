@@ -143,6 +143,7 @@ nav = [
           { "0031: Close Markers Take the Next Number" = "development/decisions/0031-close-markers-take-the-next-number.md" },
           { "0032: Line Labels and Bytes in Metrics" = "development/decisions/0032-line-labels-and-bytes-in-metrics.md" },
           { "0033: Brokers Fail Fast While Unreachable" = "development/decisions/0033-brokers-fail-fast-while-unreachable.md" },
+          { "0034: Component Metrics Are Chosen per Component" = "development/decisions/0034-component-metrics-are-chosen-per-component.md" },
       ] },
   ] },
 ]
