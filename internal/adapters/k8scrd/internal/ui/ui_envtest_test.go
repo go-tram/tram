@@ -19,9 +19,11 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	authorizationv1 "k8s.io/api/authorization/v1"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	kruntime "k8s.io/apimachinery/pkg/runtime"
@@ -127,6 +129,21 @@ func (c *envCluster) allow(t *testing.T, ns, user string) {
 		Subjects: []rbacv1.Subject{{APIGroup: rbacv1.GroupName, Kind: rbacv1.UserKind, Name: user}},
 	}
 	require.NoError(t, c.admin.Create(t.Context(), binding))
+	// The API server authorizes from a cache of the RBAC objects, which may
+	// not hold the new ones yet: wait until it grants every rule.
+	for _, resource := range role.Rules[0].Resources {
+		for _, verb := range role.Rules[0].Verbs {
+			require.Eventually(t, func() bool {
+				review := &authorizationv1.SubjectAccessReview{Spec: authorizationv1.SubjectAccessReviewSpec{
+					User: user,
+					ResourceAttributes: &authorizationv1.ResourceAttributes{
+						Namespace: ns, Verb: verb, Group: tramv1.GroupVersion.Group, Resource: resource,
+					},
+				}}
+				return c.admin.Create(t.Context(), review) == nil && review.Status.Allowed
+			}, 10*time.Second, 20*time.Millisecond, "%s may %s %s", user, verb, resource)
+		}
+	}
 }
 
 // call sends a request as user and decodes the JSON answer into out.
