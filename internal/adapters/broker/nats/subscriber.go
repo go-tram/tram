@@ -23,6 +23,11 @@ const (
 	defaultMaxAckPending = 1000
 	// A worker's message being handled and one buffered for it.
 	unackedPerWorker = 2
+	// pullHeartbeat is how often NATS signals an idle pull. Two missed ones
+	// make Next check whether the consumer is gone: NATS does not tell a
+	// waiting pull that its consumer was deleted. nats.go's default is 15s;
+	// a shorter one finds a deleted consumer within about 10s.
+	pullHeartbeat = 5 * time.Second
 )
 
 // How long Next waits before pulling again after the iterator ended.
@@ -120,17 +125,42 @@ func (s *subscriber) Next(ctx context.Context) (broker.Delivery, error) {
 			return nil, ctx.Err()
 		}
 		// The iterator pulls again by itself after missed heartbeats, e.g.
-		// while NATS is unreachable. Every other error ends it.
+		// while NATS is unreachable, unless the consumer is gone. Every other
+		// error ends it.
 		if errors.Is(err, jetstream.ErrNoHeartbeat) {
 			s.logger.WarnContext(ctx, "Missed heartbeats from NATS", slog.Any("error", err))
+			if s.recreateIfGone(ctx) {
+				it.Stop()
+				s.it = nil
+			}
 			continue
 		}
 		it.Stop()
 		s.it = nil
+		if s.recreateIfGone(ctx) {
+			continue
+		}
 		if err = s.wait(ctx, err); err != nil {
 			return nil, err
 		}
 	}
+}
+
+// recreateIfGone creates the consumer again if it no longer exists, e.g.
+// because an operator deleted it, and reports whether it did. Until then
+// NATS keeps no messages for it on a stream with interest retention, so it
+// is created right away instead of at the next restart. It changes nothing
+// while NATS is unreachable, since then it cannot tell.
+func (s *subscriber) recreateIfGone(ctx context.Context) bool {
+	if _, err := s.consumer.Info(ctx); !errors.Is(err, jetstream.ErrConsumerNotFound) {
+		return false
+	}
+	if err := s.Open(ctx); err != nil {
+		s.logger.ErrorContext(ctx, "NATS consumer is gone, could not create it again", slog.Any("error", err))
+		return false
+	}
+	s.logger.WarnContext(ctx, "NATS consumer was gone, created it again", slog.String("consumer", s.spec.Durable))
+	return true
 }
 
 // iterator returns the pull iterator, starting one if there is none. It
@@ -140,10 +170,13 @@ func (s *subscriber) iterator(ctx context.Context) (jetstream.MessagesContext, e
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		it, err := s.consumer.Messages(jetstream.PullMaxMessages(s.capacity))
+		it, err := s.consumer.Messages(jetstream.PullMaxMessages(s.capacity), jetstream.PullHeartbeat(pullHeartbeat))
 		if err == nil {
 			s.it = it
 			break
+		}
+		if s.recreateIfGone(ctx) {
+			continue
 		}
 		if err = s.wait(ctx, err); err != nil {
 			return nil, err
