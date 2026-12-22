@@ -1069,6 +1069,10 @@ export interface DepotResource {
           value?: string;
         }[];
         /**
+         * TopologySpreadConstraints are keyed by topologyKey and
+         * whenUnsatisfiable, as in a pod: two constraints with the same pair
+         * are rejected.
+         *
          * Items: TopologySpreadConstraint specifies how to spread matching pods among the given topology.
          */
         topologySpreadConstraints?: {
