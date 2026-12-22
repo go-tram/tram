@@ -112,6 +112,8 @@ spec:
 
 With a memory limit in `resources.limits.memory`, or in `storage.drainResources` for the drain Jobs, the dispatcher sets `GOMEMLIMIT` of the `tram` container to 90% of it. The Go runtime then collects garbage harder as it nears the limit, instead of the container being killed for running out of memory; the remaining 10% are for memory the runtime does not count, e.g. of SQLite. Adding or changing the limit rolls the instances out, as any change of the pod template does.
 
+The dispatcher copies `podTemplate.spec` into the pod template of the instances unchanged. As in a pod, two `topologySpreadConstraints` with the same `topologyKey` and `whenUnsatisfiable` are not allowed; the Depot is rejected when it is applied. To combine a zone spread of one Depot's instances with one of all Depots in the namespace, give them different `whenUnsatisfiable`, e.g. `DoNotSchedule` for the Depot's own.
+
 The `tram` container of the instances, and of the drain Jobs, runs as non-root with a read-only root file system, without privilege escalation or capabilities, and with the `RuntimeDefault` seccomp profile; these settings cannot be changed. Temporary files, e.g. those of SQLite, go to an empty directory mounted at `/tmp`. `podTemplate.spec.securityContext` sets the pod-level context, e.g. another `fsGroup`.
 
 The Helm chart [`charts/tram`](../../../charts/tram/) or the kustomization in [`manifests/`](../../../manifests/) deploys the dispatcher with the CRDs and roles, and `examples/k8s/examples/` holds a Depot and Lines that run on it.

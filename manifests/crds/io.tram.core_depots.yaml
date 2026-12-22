@@ -1377,6 +1377,10 @@ spec:
                         type: array
                         x-kubernetes-list-type: atomic
                       topologySpreadConstraints:
+                        description: |-
+                          TopologySpreadConstraints are keyed by topologyKey and
+                          whenUnsatisfiable, as in a pod: two constraints with the same pair
+                          are rejected.
                         items:
                           description: TopologySpreadConstraint specifies how to spread
                             matching pods among the given topology.
@@ -1549,7 +1553,10 @@ spec:
                           - whenUnsatisfiable
                           type: object
                         type: array
-                        x-kubernetes-list-type: atomic
+                        x-kubernetes-list-map-keys:
+                        - topologyKey
+                        - whenUnsatisfiable
+                        x-kubernetes-list-type: map
                     type: object
                 type: object
               ports:

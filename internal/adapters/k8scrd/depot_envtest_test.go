@@ -380,11 +380,47 @@ func TestDepotRejectsInvalidSpecs(t *testing.T) {
 		{"managed-pod-label", tramv1alpha1.DepotSpec{PodTemplate: tramv1alpha1.PodTemplate{
 			Metadata: tramv1alpha1.PodMetadata{Labels: map[string]string{"tram.io/depot": "other"}},
 		}}},
+		// The Deployment would reject them, so the Depot could not be updated.
+		{"spread-rules-with-the-same-key", tramv1alpha1.DepotSpec{PodTemplate: tramv1alpha1.PodTemplate{
+			Spec: tramv1alpha1.PodSpec{TopologySpreadConstraints: []corev1.TopologySpreadConstraint{
+				zoneSpread(map[string]string{"tram.io/depot": "spread-rules-with-the-same-key"}),
+				zoneSpread(map[string]string{"app.kubernetes.io/component": "depot"}),
+			}},
+		}}},
 	}
 	for _, tt := range tests {
 		depot := &tramv1alpha1.Depot{Namespace: ns, Name: tt.name, Spec: tt.spec}
 		err := c.admin.Create(t.Context(), depot)
 		assert.True(t, apierrors.IsInvalid(err), "%s: %v", tt.name, err)
+	}
+}
+
+// Spread rules of one Depot may share a topology key if they differ in
+// whenUnsatisfiable, as a pod's may.
+func TestDepotAcceptsSpreadRulesWithDifferentKeys(t *testing.T) {
+	t.Parallel()
+	c := startDepotCluster(t)
+	ns := c.newNamespace(t)
+
+	strict := zoneSpread(map[string]string{"tram.io/depot": "spread"})
+	strict.WhenUnsatisfiable = corev1.DoNotSchedule
+	depot := &tramv1alpha1.Depot{Namespace: ns, Name: "spread", Spec: tramv1alpha1.DepotSpec{
+		PodTemplate: tramv1alpha1.PodTemplate{Spec: tramv1alpha1.PodSpec{
+			TopologySpreadConstraints: []corev1.TopologySpreadConstraint{
+				strict, zoneSpread(map[string]string{"app.kubernetes.io/component": "depot"}),
+			},
+		}},
+	}}
+	require.NoError(t, c.admin.Create(t.Context(), depot))
+}
+
+// zoneSpread is a zone spread rule that schedules anyway.
+func zoneSpread(labels map[string]string) corev1.TopologySpreadConstraint {
+	return corev1.TopologySpreadConstraint{
+		MaxSkew:           1,
+		TopologyKey:       "topology.kubernetes.io/zone",
+		WhenUnsatisfiable: corev1.ScheduleAnyway,
+		LabelSelector:     &metav1.LabelSelector{MatchLabels: labels},
 	}
 }
 
