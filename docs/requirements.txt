@@ -1,2 +1,2 @@
-zensical>=0.1.6,<1
+zensical>=0.1.7,<1
 git-cliff>=2.14.2,<3
