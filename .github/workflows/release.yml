@@ -205,7 +205,7 @@ jobs:
           cosign sign --yes "${CHARTS#oci://}/tram@${digest}"
 
       - name: Install oras
-        uses: oras-project/setup-oras@ac735097e22fe643015b0d19645f7c9a69942128 # v2.0.4
+        uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
 
       # Artifact Hub reads the repository metadata from the tag artifacthub.io
       # of the chart's repository, with these media types.
